@@ -605,7 +605,8 @@ void CRidgeMycar::PlayerFrameStep()
    HOW: the volatile store of the spec pointer is a device, not the real source: it only keeps
    retail's two steps, this+7092 and then offset 48, which the compiler otherwise joins.
    DIFFERS (16 of 28 words, same size): this has 6 uses and the spec 4, so this takes s0 here. In
-   retail the spec has s0, so it was used more often there; those uses are not found. */
+   retail the spec has s0, so it was used more often there; those uses are not found. A plain store
+   through Set or a pointer to the drive is always joined to 7140 of this. */
 void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;

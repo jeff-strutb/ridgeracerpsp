@@ -3397,9 +3397,9 @@ extern "C" void FollowProbeSegment(CarPhys *p)
    call follows the test directly.
    Remaining difference: 4 of 362 words, registers only: the angle's load takes v0 and v1 in turn the
    other way round. Reload hands the two out by turns, so retail has one more reload before the
-   walk's first load, which fits the high half of the scale's address being formed again there. The
-   side as -1, then 1 behind an if, does bring that half over, but the other registers move.
-   The two searches are written as in FollowProbeSegment; that leaves these four words as they were. */
+   walk's first load: the high half of the scale's address formed again there, or the 1 of the walk's
+   first test kept outside the loop. The side as -1, then 1 behind an if, brings the loaded scale
+   over with the half (354 of 356 instructions); a helper that returns the side changes nothing. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();

@@ -235,29 +235,34 @@ static inline void SetDirection(Vec4 *d, float x, float y, float z)
     d->z = z;
 }
 
-/* How far x has gone from the start of a range of the given length: 0 at the start, 1 at the end. */
-static inline float cfx01Fraction(float x, float from, float range)
+/* How far x has gone from the start of a range of the given length: 0 at the start, 1 at the end;
+   kept between the two when asked to. */
+static inline float cfx01Fraction(float x, float from, float range, bool limit = false)
 {
-    return (x - from) / range;
+    float f = (x - from) / range;
+    if (limit) {
+        if (f < 0)
+            f = 0;
+        else if (f > 1.0f)
+            f = 1.0f;
+    }
+    return f;
 }
 
-/* @draft 0x033034 us CarEffectsDraw
+/* @implements 0x033034 us CarEffectsDraw
    WHAT IT DOES: Draws all car effects. First, for each shown car, works out how far it is
    faded with distance from the camera and, if it has a backfire or flame running, moves its
    exhaust pipes into world space with their directions (straight back, or splayed for cars
    with twin pipes). Then draws, with the camera's rotation as world matrix, every car's spark
    bursts (advancing and retiring them when the race has stepped), the backfire flashes and the
    nitro flames, and finally restores the drawing state.
-   HOW: four loops over the cars: distances and pipes, sparks, backfires, flames. The start of
-   the fade range is passed as a parameter, since retail subtracts the literal -0.0f.
+   HOW: four loops over the cars: distances and pipes, sparks, backfires, flames. The fade's range
+   and its whole are locals set before the hidden test, so 1.0f's high half is formed on every
+   round and leaves the loop; the fraction helper's optional limit, off here, keeps the f > 1.0f
+   test from sharing the local. The start of the range is a variable: retail subtracts -0.0f.
+   That limit is our reading: the bytes show a test folded away at that place, not what it tested.
    WAITS: no
-   entry: m = the effects, view = the camera, dl = display list; exit: the list's new end.
-   Remaining difference: 14 of 513 words (2052 of 2048 bytes). Retail hoists the high half of the
-   address of 1.0f out of the first loop and the f > 1.0f test loads through it; ours forms it
-   twice in the loop, so it is not hoisted: gcse puts a second copy of the high half in the f < 0
-   arm, and a register set twice is never moved. Retail's gcse adds no such copy, as if only the
-   test formed the high half at that point, not the 1.0f of the subtraction that joins both arms.
-   A default of 1.0f in the fraction helper is worse (2044 bytes). */
+   entry: m = the effects, view = the camera, dl = display list; exit: the list's new end. */
 extern "C" unsigned int *CarEffectsDraw(CarFxMgr *const m, View *view, unsigned int *dl)
 {
     Matrix rot;
@@ -268,9 +273,12 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *const m, View *view, unsigned 
     for (int i = 0; i < m->ncars; i++) {
         CarFx *e = &m->cars[i];
         RaceCar *car = e->car;
+        float from = -0.0f;
+        float range = -80000.0f;
+        float full = 1.0f;
         if (car->hidden)
             continue;
-        float f = cfx01Fraction(car->dist / view->lensScale, -0.0f, -80000.0f);
+        float f = cfx01Fraction(car->dist / view->lensScale, from, range);
         e->faded = 1;
         e->fade = f;
         if (f < 0)
@@ -279,7 +287,7 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *const m, View *view, unsigned 
             e->fade = 1.0f;
         else
             e->faded = 0;
-        e->fade = 1.0f - e->fade;
+        e->fade = full - e->fade;
         e->alpha = (unsigned int)(e->fade * 115.0f);
         if (e->backfire >= 10 && !e->nitroOn)
             continue;
