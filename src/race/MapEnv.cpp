@@ -572,21 +572,16 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     Printf(g_logBuffer, 1024, "MapEnv Init Done\n");
 }
 
-/* @draft 0x0d9f8c us _ZN3Map7CMapEnv7MakeFog
+/* @implements 0x0d9f8c us _ZN3Map7CMapEnv7MakeFog
    WHAT IT DOES: Builds the fog commands: the line through the two (distance, level) pairs
    gives the distances where the level is 0 and 255; the end, the reciprocal span and the
    colour (from 0..1 components) become graphics engine commands.
    HOW: the first distance and level are read once, into locals, ahead of the second ones; read
-   again in the later blocks they would each cost a register copy. The start is worked out
-   before the end: the end, as the last user of the line's terms, is then issued first.
-   The slope's variable also takes the span, which keeps it in f5; the colour parts are read
-   blue first, so red ends the pointer's life and is issued ahead of blue.
-   DIFFERS: 24 words, the right size: the end command is finished in the wait for the start's division,
-   while the colour's pointer still lives, so it has a3; retail finishes it after the colour is read, in
-   the a2 the pointer leaves, and has its bits in a0 for v0. 255 and 0 have f6 and f4, retail f4 and f6.
-   The bits taken through the end's address give it its f1; through a union it has f2. The three guards
-   as one inline helper, or 255 in a variable at the top: no better.
-   WAITS: no
+   again in the later blocks they would each cost a register copy. The end is worked out before
+   the start, so 255 is loaded ahead of 0. The slope's variable also takes the span, which keeps
+   it in f5. The reciprocal is taken before the end command is stored: with the store first, the
+   scheduler makes the 1.0 wait for it and hurries the end command ahead of the colour. The bits
+   are taken through the end's address, which gives it its f1.
    entry: the fog, its colour; exit: its commands and the two distances */
 void CMapEnv::MakeFog(Fog *f, float *col)
 {
@@ -599,19 +594,19 @@ void CMapEnv::MakeFog(Fog *f, float *col)
     if (k == 0.0f)
         k = 1e-06f;
     float b = l0 - k * d0;
-    float start = (0.0f - b) / k;
     float end = (255.0f - b) / k;
+    float start = (0.0f - b) / k;
     f->start = start;
     f->end = end;
     k = end - start;
-    int blue = (int)(col[2] * 255.0f);
-    int green = (int)(col[1] * 255.0f);
     int red = (int)(col[0] * 255.0f);
+    int green = (int)(col[1] * 255.0f);
+    int blue = (int)(col[2] * 255.0f);
     f->cmdColor = red | (green << 8) | (blue << 16) | 0xcf000000;
     if (k == 0.0f)
         k = 1e-06f;
-    f->cmdEnd = (*(unsigned int *)&end >> 8) | 0xcd000000;
     float rate = 1.0f / k;
+    f->cmdEnd = (*(unsigned int *)&end >> 8) | 0xcd000000;
     f->cmdDist = (*(unsigned int *)&rate >> 8) | 0xce000000;
 }
 

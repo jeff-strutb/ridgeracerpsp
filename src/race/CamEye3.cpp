@@ -613,9 +613,10 @@ void CCamEye3::Start(int *arg)
    rotation and the copy share one stack slot, and the third angle's store is dead).
    REMAINING DIFFERENCE: 5 words: t0 and t1 are swapped between the first and the last word of the
    angles' copy: the last word ranks just above the first (302 against 293); one more instruction
-   between the loads and the stores would level them. The view taken in the call, the lens set
-   first or stored before the angles, the first angle copied as an angle (as CCamDammyEye3 does):
-   all further off. */
+   between the loads and the stores would level them. The lens through half and full locals (as in
+   CCamEye1) or an inline, the view read before the copies: the same words. The view taken in the
+   call or between the copies, the lens set first or stored before the angles, the first angle
+   copied as an angle (as CCamDammyEye3 does): all further off. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;
