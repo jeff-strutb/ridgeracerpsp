@@ -350,6 +350,9 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    values are local to the block. It does once the turn's share, alone or with 1.5708, is a value of
    the whole function: a block boundary after the division that is gone after the allocation. No
    natural source for one was found.
+   The turn's share is not one variable of both arms: retail has it in f2 in the first and in f1 in the
+   other (set in each arm: 46 words with a two step limit, else 4 to 8 bytes longer; read above them:
+   4 bytes shorter). The quarter turn in a local: 8 to 16 bytes longer.
    Tried: one variable for the share and the blend (40 words; grip stored first 47); the turn's share
    and the grip in one variable, 1.5708 in the push's (41, 42); one variable for the limits, here or
    in the whole function (41 to 57); the product in the limit's variable (4 bytes longer); a ratio
