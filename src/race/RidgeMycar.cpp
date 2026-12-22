@@ -602,10 +602,10 @@ void CRidgeMycar::PlayerFrameStep()
 
 /* @draft 0x0c071c us RidgeMycarLoadSpec
    WHAT IT DOES: Clears the physics record, loads the spec, and keeps the spec pointer.
-   HOW: the spec pointer goes in through a volatile store: that keeps retail's two steps, this+7092
-   and then offset 48.
-   DIFFERS (16 of 28 words, same size): the 1.0 is loaded before the record's store here, after it
-   in retail; this and the spec then swap s0 and s1. */
+   HOW: the volatile store of the spec pointer is a device, not the real source: it only keeps
+   retail's two steps, this+7092 and then offset 48, which the compiler otherwise joins.
+   DIFFERS (16 of 28 words, same size): this has 6 uses and the spec 4, so this takes s0 here. In
+   retail the spec has s0, so it was used more often there; those uses are not found. */
 void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;

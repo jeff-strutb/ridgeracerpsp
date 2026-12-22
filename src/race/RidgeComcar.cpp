@@ -68,7 +68,8 @@ struct Pose {
 
 extern void *g_bodyRecord;
 extern int g_comcarCatchUp;
-extern int g_playerCar;
+class CCar;
+extern CCar *g_playerCar;
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
@@ -196,14 +197,9 @@ struct Follow {
     float m24;
 };
 
-/* The second base: clears the shared catch-up flag and the car's own word at +10120 before the
-   vtable pointer is set. The word is handed in, as the members here are laid out in one class. */
+/* The second base: clears the shared catch-up flag before the vtable pointer is set. */
 struct ComCount {
-    ComCount(int &word)
-    {
-        g_comcarCatchUp = 0;
-        word = 0;
-    }
+    ComCount() { g_comcarCatchUp = 0; }
 };
 
 namespace RRP {
@@ -355,21 +351,19 @@ public:
 
 using namespace RRP;
 
-/* @draft 0x0c078c us _ZN3RRP12CRidgeComcarC2Ev
+/* @implements 0x0c078c us _ZN3RRP12CRidgeComcarC2Ev
    WHAT IT DOES: Builds the race car, clears the two shared counters, and starts with no
    target (-1) and one lap (base object constructor).
-   HOW: a second base clears the flag and the word at +10120 before the vtable pointer is set: the
-   store between the two addresses lets both have v0.
-   DIFFERS (8 of 21 words, order and registers): retail finishes the vtable pointer's store before
-   it makes 1 and -1, and stores 10140 before 10136; here both constants come first. */
-/* @draft 0x0c07e0 us _ZN3RRP12CRidgeComcarC1Ev
-   WHAT IT DOES: The same (complete object constructor).
-   DIFFERS: as the base object constructor. */
-CRidgeComcar::CRidgeComcar() : ComCount(m10120)
+   HOW: a second base clears the flag before the vtable pointer is set; the player's car is a
+   pointer, so its store does not wait for the car's own words. */
+/* @implements 0x0c07e0 us _ZN3RRP12CRidgeComcarC1Ev
+   WHAT IT DOES: The same (complete object constructor). */
+CRidgeComcar::CRidgeComcar()
 {
-    m10140 = 1;
-    m10136 = -1;
     g_playerCar = 0;
+    m10120 = 0;
+    m10136 = -1;
+    m10140 = 1;
 }
 
 /* @implements 0x0c0834 us _ZN3RRP12CRidgeComcarD2Ev
@@ -457,15 +451,12 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
     m10132 = 0;
 }
 
-/* @draft 0x0c0b3c us _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec
+/* @implements 0x0c0b3c us _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec
    WHAT IT DOES: Sets the car up from a spec record: as the table setup, with the parameter
    block copied into the car, the start heading taken from the course areas at the car's
    start position, and the target and lap counters reset.
-   HOW: the lane is read inside the sum, and the two 1s are stored after the speeds: that shortens
-   the life of the constant, which gives it s0 ahead of the lane.
-   DIFFERS (6 of 113 words, registers right but one): retail clears g_comcarCatchUp before it stores
-   10140. Written in that order the registers are wrong (15
-   words), with the 1s ahead of the speeds or after them. */
+   HOW: ends as the table setup does: the lane and the random step are read first, the shared flag
+   is cleared, and the car's own words are set last, 10140 at the end. */
 void CRidgeComcar::SetupFromSpec(Spec *s)
 {
     Phys *p = &phys;
@@ -488,14 +479,16 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     d->m4 = 1;
     d->m0 = 1;
     d->m28 = RandomStepFloat(p->random) * 3.0f + 5.0f;
-    d->m576 = f->m0->m128 + RandomStepFloat(p->random) * 3000.0f;
-    m10140 = 1;
+    Lane *l = f->m0;
+    float g = RandomStepFloat(p->random);
     g_comcarCatchUp = 0;
-    m10136 = -1;
+    d->m576 = l->m128 + g * 3000.0f;
     f->m24 = 1.0f;
     m10124 = 0.0f;
     m10128 = 0.0f;
     m10132 = 0;
+    m10136 = -1;
+    m10140 = 1;
 }
 
 /* @implements 0x0c0d00 us _ZN3RRP12CRidgeComcar8LoadSpecEP4Spec

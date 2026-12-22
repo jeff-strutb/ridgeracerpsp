@@ -92,7 +92,7 @@ struct DbRec {
 /* A word read as an integer or as a float (the retail code copies these through integer registers). */
 union FloatBits {
     float f;
-    int i;
+    long i;
 };
 
 /* A 16-byte vector whose words are copied through integer registers. */
@@ -159,32 +159,37 @@ struct Angle {
         WrapAngleSplitTurn(&v.f);
     }
     Angle operator-() const { return Angle(-v.f); }
+    /* By reference: the angle is then read as a plain float, not as a part of the union. */
+    const float &Value() const { return v.f; }
 };
+
+/* The order the three turns are applied in. */
+enum RotOrder { ROT_XYZ, ROT_4 = 4 };
 
 /* Three angles (pitch, heading, roll) and the order they are applied in. */
 struct Rot3 {
     Angle a[3];
-    long w;
+    RotOrder w;
     Rot3(float x, float y, float z)
     {
         a[0] = Angle(x);
         a[1] = Angle(y);
         a[2] = Angle(z);
-        w = 0;
+        w = ROT_XYZ;
     }
-    Rot3(Angle x, Angle y, Angle z, long order)
+    Rot3(Angle x, Angle y, Angle z, int order)
     {
         a[0] = x;
         a[1] = y;
         a[2] = z;
-        w = order;
+        w = (RotOrder)order;
     }
-    void Set(Angle x, Angle y, Angle z, long order)
+    void Set(Angle x, Angle y, Angle z, int order)
     {
         a[0] = x;
         a[1] = y;
         a[2] = z;
-        w = order;
+        w = (RotOrder)order;
     }
 };
 
@@ -574,7 +579,9 @@ extern "C" void RidgeCarCompleteDestructor(void *p)
    HOW: the position is a copy of the record's vector, turned in place.
    Remaining difference (2 of 77 words): the place along the road is truncated in f0, the register
    it was loaded in; here in f1. Two values of one block never share a register that way, so
-   retail's whole number is used in more than one block. Where is not found.
+   retail's whole number is set more than once or used in more than one block. Holding the
+   segment number in the same variable before the first call gives f0, but its load then moves
+   the vector's code.
    WAITS: no
    entry: c = the car; exit: nothing */
 extern "C" void f_0b708c(void *cp)
@@ -1315,7 +1322,7 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
     ph->extForce.Set(0.0f, 0.0f, 0.0f, 0.0f);
 }
 
-/* @draft 0x0b7ff4 us RidgeCarIntegrate
+/* @implements 0x0b7ff4 us RidgeCarIntegrate
    WHAT IT DOES: The position half of the car's physics step. Turns the angular velocity and the
    yaw rate (+912) into this step's rotation, rounded to a thousandth of a radian, and applies it
    to the car's angles with f_0bf604. In the air the pitch is held within a quarter of pi and the
@@ -1323,9 +1330,10 @@ extern "C" void RidgeCarCalcMotion(void *cp, int unused)
    the same way; while the replay state is 2 only the height moves and the velocity is cleared),
    keeps the heading of the velocity, and rebuilds the world to body matrix from the three angles
    and the position, with the gravity and the down direction in body space.
-   HOW: angles are made with the Angle class, which wraps the value when it is built.
-   Remaining difference (38 of 430 words, same size): schedule. Retail clears the w word of a
-   rotation before the calls that round the next one, here the store sinks below them. */
+   HOW: angles are made with the Angle class, which wraps the value when it is built. The order
+   word is an enum, a wheel count an int and an angle's whole word a long: stores and loads of the
+   three do not wait for each other. The turn takes the angles through Value(), so the order
+   word's store does not wait for those loads either. */
 extern "C" void RidgeCarIntegrate(void *cp)
 {
     RaceCar *c = (RaceCar *)cp;
@@ -1344,7 +1352,7 @@ extern "C" void RidgeCarIntegrate(void *cp)
     g->turn.v[VY] += yaw.v.f;
     Rot3 r(Angle(g->turn.v[VX]), Angle(g->turn.v[VY]), Angle(g->turn.v[VZ]), 0);
     IVec4 n;
-    g->turn.Set(r.a[0].v.f, r.a[1].v.f, r.a[2].v.f, 1.0f);
+    g->turn.Set(r.a[0].Value(), r.a[1].Value(), r.a[2].Value(), 1.0f);
     Vec3ScaleSelf(&g->turn, 1000.0f);
     n.x = (int)g->turn.v[VX];
     n.y = (int)g->turn.v[VY];
@@ -1830,9 +1838,9 @@ extern "C" void Matrix44CopyRotation(float *dst, float *src)
    +9584, the steer list at +9640 and the headlight list at +9672. A headlight count of 255
    sets the flag at +2112 instead.
    HOW: f_0368e8 finds each cell, memcpy copies its value through g_cellValue
-   Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0 before lw a2;
-   here sched2 issues the lw first (the lui's v0 gives it one dependent fewer than the lw, a tie then
-   broken by order). Cause of the different register not found. */
+   Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0
+   before lw a2, here the lw comes first. The two tie in sched2 (same priority, two dependents each)
+   and the order sched1 left decides; what puts the address first there is not found. */
 extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
 {
     char *c = (char *)cp;
@@ -1910,8 +1918,9 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
    Remaining difference (412 bytes against 404): this build addresses the database's fields from
    its high part (one extra pointer) and tests the key in v1 before copying it to a1; retail
    forms the database's address once and loads the key straight into a1. Cause: sched1 moves the
-   call's arguments up into the entry block here, in retail nothing moves between blocks. A local
-   with an empty destructor round the last copy does not stop it and costs a stack slot. */
+   call's arguments up into the entry block here, in retail nothing moves between blocks. That
+   motion stops at 100 instructions and this function has 96, so retail had about five more
+   then, perhaps one for each field read. */
 extern "C" void RidgeCarLoadDriftValues(void *cp)
 {
     char *c = (char *)cp;

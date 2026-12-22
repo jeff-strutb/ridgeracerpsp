@@ -220,11 +220,10 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
    WAITS: no
    entry: the event list, the car; exit: none
    Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
-   the third copy and loads them back (four instructions, gone here; a 64-bit zero goes through two
-   registers and is not it), and stores the contact's values nearly in source order; here they come
-   mixed. Copying lastPos as whole words puts the flipped end position ahead of it as in retail;
-   only the end position's x is still early. The registers follow: retail has the edge pointer in
-   s2 and the sum in s7, here the address of slide is kept in s8. */
+   the third copy and loads them back. Here sched1 moves those two stores up to the first four,
+   where the pass after reload drops them as repeats; retail kept them behind the car's stores,
+   which are nearly in source order. The registers follow: retail has the edge pointer in s2 and
+   the sum in s7, here the address of slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = D_2456d0;
