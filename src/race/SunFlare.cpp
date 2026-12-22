@@ -94,7 +94,7 @@ extern SVert g_sunClearPoint;
 
 /* Sets the sun sprite's colour, alpha and size; its texture sits near the top of video
    memory. */
-static __inline__ void SetSprite(int r, int g, int b, int alpha, int w, int h)
+static __inline__ void SetSprite(int b, int g, int r, int alpha, int w, int h)
 {
     g_sunColor = b << 16 | g << 8 | r;
     g_sunAlpha = alpha;
@@ -108,18 +108,15 @@ static __inline__ void Copy(Vec4 *d, const Vec4 *s)
     *d = *s;
 }
 
-/* @draft 0x0ffb1c us SunFlareStart
+/* @implements 0x0ffb1c us SunFlareStart
    WHAT IT DOES: Sets the sun up for a race: runs the sun texture's lists into a recorded call
    list and keeps its video memory address (and its offset from the start of video memory)
    and its record, puts the sun a million units along the course's sun direction, and copies
    the course's sun colour, alpha and size into the sprite settings, with the sampling target
    near the top of video memory.
-   DIFFERS: 4 words, order only: retail loads and shifts the blue byte before the green one, with
-   the same registers. Reading blue first in the source (as the first parameter, or in a colour
-   packed at the call) gives the order but puts the blue chain in a0 (15 words), so the first
-   scheduling pass has green first, as here, and only the second one turns the two round.
-   With blue first its chain lives one insn longer (13, not 12), so its priority drops below the
-   1.0 of the address half of g_sunColor, which then takes v0. */
+   HOW: the light setup's address is taken before the scaling call. The sampling address's first
+   half then fills the slot after the call, the colour's chain is one step shorter and keeps v0.
+   The colour is read blue first. */
 void SunFlareStart(void)
 {
     MapMgr *mm;
@@ -132,9 +129,9 @@ void SunFlareStart(void)
     mm = &g_mapManager;
     g_sunTextureInfo = TextureInfoFind(0x0a000005);
     Copy(&g_sunPosition, &mm->light.sunDir);
-    Vec3Scale(&g_sunPosition, &g_sunPosition, 1000000.0f);
     l = &mm->light;
-    SetSprite(l->rgb[0], l->rgb[1], l->rgb[2], l->alpha, l->width, l->height);
+    Vec3Scale(&g_sunPosition, &g_sunPosition, 1000000.0f);
+    SetSprite(l->rgb[2], l->rgb[1], l->rgb[0], l->alpha, l->width, l->height);
     g_sunSampleAddress = (unsigned int)sceGeEdramGetAddr() + (unsigned int)g_sunSampleBuffer;
 }
 

@@ -97,7 +97,7 @@ extern "C" void PolyTreeFree(PolyTree *t)
     }
 }
 
-/* @draft 0x0c61fc us PolyTreeGatherNode
+/* @implements 0x0c61fc us PolyTreeGatherNode
    WHAT IT DOES: Gathers the polygon ids under a point into out, from the node n at the
    given depth, and returns how many were written. A node with a level above 0 holds that
    many ids (cell values); the special block codes 0xf400, 0xf800 and 0xfc00 in its top 6
@@ -107,40 +107,41 @@ extern "C" void PolyTreeFree(PolyTree *t)
    One variable holds the block code, then each cell value and the child index (retail keeps
    all of them in t2).
    HOW: the branch of cells is written first and returns; the other codes follow as one chain. The
-   rectangle's height is read before the first index is clamped and scaled after.
-   Open (5 of 148 words, same size): retail clears ret ahead of the first test and still clamps against
-   a zero of its own (t1); with ret cleared there the clamps take ret. */
+   rectangle's height is read before the first index is clamped and scaled after. The count of ids
+   and the result are two variables: the result, cleared in the branch and used to the end, is the
+   zero both indices are clamped against. The child's offset is added before the corner is set. */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int root, Rect *r, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
     short *cell = t->block + (h & 0x3ff) * 16;
     int k = h & 0xfc00;
+    int count = 0;
+    int ret;
     int i, j;
     if (k == 0xf400) {
+        ret = 0;
         Rect c;
         c.w = r->w * 0.25f;
         float high = r->h;
         i = (x - r->x) * (1.0f / c.w);
-        if (i < 0)
-            i = 0;
+        i = i < 0 ? 0 : i;
         if (i > 3)
             i = 3;
         c.h = high * 0.25f;
         j = (z - r->z) * (1.0f / c.h);
-        if (j < 0)
-            j = 0;
+        j = j < 0 ? 0 : j;
         if (j > 3)
             j = 3;
         k = cell[j * 4 + i];
         if (k < 0)
-            return 0;
+            return ret;
+        k += n->child;
         c.x = r->x + i * c.w;
         c.z = r->z + j * c.h;
-        k += n->child;
         depth++;
-        return PolyTreeGatherNode(t, out, x, z, root, &c, &t->node[k], depth);
+        ret = PolyTreeGatherNode(t, out, x, z, root, &c, &t->node[k], depth);
+        return ret;
     }
-    int ret = 0;
     if (k == 0xfc00) {
         for (i = 0; i < 16; i++) {
             k = cell[i];
@@ -150,71 +151,66 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int r
         depth++;
         n++;
         return PolyTreeGatherNode(t, out, x, z, root, r, n, depth) + 16;
-    } else if (k == 0xf800) {
+    }
+    if (k == 0xf800) {
         k = cell[root];
         if (k < 0)
             return 0;
         k += n->child;
         return PolyTreeGatherNode(t, out, x, z, root, r, &t->node[k], depth);
-    } else {
-        int lv = (short)h >> 10;
-        if (lv > 0) {
-            for (i = 0; i < lv; i++) {
-                k = cell[i];
-                k += n->child;
-                *out++ = t->ids + k * t->hdr->scale;
-                ret++;
-            }
-        }
-        return ret;
     }
+    int lv = (short)h >> 10;
+    if (lv > 0) {
+        for (i = 0; i < lv; i++) {
+            k = cell[i];
+            k += n->child;
+            *out++ = t->ids + k * t->hdr->scale;
+            count++;
+        }
+    }
+    ret = count;
+    return ret;
 }
 
-/* @draft 0x0c644c us PolyTreeLeafDepthNode
+/* @implements 0x0c644c us PolyTreeLeafDepthNode
    WHAT IT DOES: Finds the leaf under a point: at a branch, picks the cell of its 4x4 grid
    holding the point and descends into its child (0 when the cell has none); at a leaf,
    returns the depth reached.
    HOW: the level and the block index start as two copies of the node's first halfword.
-   The height is read before the first index is clamped, as in PolyTreeGatherNode.
-   Open (68 of 77 words, same size, most of them only registers): retail clamps against a zero of its
-   own (t5). Returning 0 and the depth directly gives retail's order of the results, but the clamps
-   then take the level, known to be 0 there, and the function is two words short. */
+   The height is read before the first index is clamped, as in PolyTreeGatherNode. The result is
+   cleared after the leaf's return and is the zero both indices are clamped against. */
 extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
 {
     int block = *(short *)n;
-    int ret = 0;
     int level = block;
     block &= 0x3ff;
     level >>= 10;
     short *cell = t->block + block * 16;
 
-    if (level == 0) {
-        Rect c;
-        int i, j, k;
+    if (level != 0)
+        return depth;
+    int ret = 0;
+    Rect c;
+    int i, j, k;
 
-        c.w = r->w * 0.25f;
-        float high = r->h;
-        i = (x - r->x) * (1.0f / c.w);
-        if (i < 0)
-            i = 0;
-        if (i > 3)
-            i = 3;
-        c.h = high * 0.25f;
-        j = (z - r->z) * (1.0f / c.h);
-        if (j < 0)
-            j = 0;
-        if (j > 3)
-            j = 3;
-        k = cell[j * 4 + i];
-        if (k >= 0) {
-            c.x = r->x + i * c.w;
-            c.z = r->z + j * c.h;
-            k += n->child;
-            ret = PolyTreeLeafDepthNode(t, &c, &t->node[k], depth + 1, x, z);
-        }
-    } else {
-        ret = depth;
-    }
+    c.w = r->w * 0.25f;
+    float high = r->h;
+    i = (x - r->x) * (1.0f / c.w);
+    i = i < 0 ? 0 : i;
+    if (i > 3)
+        i = 3;
+    c.h = high * 0.25f;
+    j = (z - r->z) * (1.0f / c.h);
+    j = j < 0 ? 0 : j;
+    if (j > 3)
+        j = 3;
+    k = cell[j * 4 + i];
+    if (k < 0)
+        return ret;
+    k += n->child;
+    c.x = r->x + i * c.w;
+    c.z = r->z + j * c.h;
+    ret = PolyTreeLeafDepthNode(t, &c, &t->node[k], depth + 1, x, z);
     return ret;
 }
 

@@ -1056,33 +1056,31 @@ extern "C" void UpdateLateralTarget(MapOwner *o)
     c->idleTime = r2 + 1.0f;
 }
 
-/* @draft 0x0fc4a8 us StepLateralMove
+/* @implements 0x0fc4a8 us StepLateralMove
    WHAT IT DOES: Steps the car's sideways move. By room shares (mode 1) the line share is
    cleared and, while the move's time runs, the room share goes by the rate towards its target.
    By line shares (mode 0) the line share goes towards its target at a rate that rises to twice
    the mean at half the move's length and falls again. The share and the time step only while
    the drive state is 4; a share that reaches its target ends the move, and a move whose time is
    up is put on the target. With no move running the idle time counts down.
-   HOW: length starts at 0 and is set again in mode 0, so cse uses its register for every 0.0
-   up to the first join of each case (retail's f3); past half of the move it becomes the part gone.
-   step is one variable for both modes (f2). The other zeros are literals. In each direction test
-   the target is read first.
+   HOW: a zero set at the top is what the time is tested against in both modes, and cse uses its
+   register for every 0.0 up to the first join of each case (f3); the other zeros are literals. The
+   move's length is a local of mode 0 and past half of the move becomes the part gone. step is one
+   variable for both modes (f2). In each direction test the target is read first.
    The switch, mode 0 first, gives the second empty return of retail.
-   Open (23 of 144 words): length and the move's time have f4 and f3, retail the other way round;
-   length's priority in the global pass is 1050 here, the time's 1209.
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void StepLateralMove(MapOwner *o)
 {
     Phys *ph = &o->phys;
     CarBlock *c = &o->phys.car;
-    float length = 0.0f;
+    float zero = 0.0f;
     float step;
 
     switch (c->mode) {
     case 0:
-        if (0.0f < c->moveTime) {
-            float mean, half, part;
+        if (zero < c->moveTime) {
+            float length, mean, half, part;
 
             length = c->moveLength;
             mean = c->moveRate / length * (1.0f / 60.0f);
@@ -1123,7 +1121,7 @@ extern "C" void StepLateralMove(MapOwner *o)
     case 1:
         c->lineShare = 0.0f;
         c->lineShareTarget = 0.0f;
-        if (0.0f < c->moveTime) {
+        if (zero < c->moveTime) {
             step = c->moveRate;
             if (ph->driveState == 4) {
                 c->roomShare += step;
