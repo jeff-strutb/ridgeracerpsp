@@ -163,9 +163,9 @@ struct RaceLaps {
     int sectorTimes[99][3];      /* the player's time at each sector end, per lap */
     int m1188[99][3];
     int sector;          /* the player's sector */
-    int m2380;
+    int leaderSector;
     int lap;          /* the player's lap */
-    int m2388;
+    int leaderLap;
     float sectorEnd[3];     /* where each sector ends */
     int sectorCount;          /* sectors per lap */
     int carSectorTimes[13][99][3]; /* every car's time at each sector end */

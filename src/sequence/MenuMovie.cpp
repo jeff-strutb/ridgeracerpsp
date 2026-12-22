@@ -2921,7 +2921,7 @@ struct Menu01State {
     char pad536[864 - 536];
     bool carShowDone;
     unsigned char carShowWaiting;
-    bool m866;
+    bool openedAtRrm500;
     char pad867[868 - 867];
     int wonTour;
     Menu01List newCourses;
@@ -2966,17 +2966,17 @@ struct Menu01State {
     int cp;
     char pad2340[2352 - 2340];
     int track;
-    bool m2356;
-    bool m2357;
+    bool linkUsable;
+    bool linkReported;
     char pad2358[2372 - 2358];
     bool joinReply;
     char pad2373[2376 - 2373];
     int raceRow;
-    bool m2380;
+    bool racePermitted;
     char pad2381[2388 - 2381];
-    bool m2388;
+    bool sessionClosed;
     char pad2389[3636 - 2389];
-    bool m3636;
+    bool carShowStarted;
     char pad3637[3656 - 3637];
     unsigned char tourRaces[48];
     unsigned char tourQualifyCP[48];
@@ -2997,9 +2997,9 @@ struct Menu01State {
     char pad7248[7252 - 7248];
     Menu01PrizeList distancePrizes;
     char pad7296[7304 - 7296];
-    int m7304;
+    int consolesFound;
     char pad7308[7476 - 7308];
-    int m7476;
+    int racersListed;
     char pad7480[7500 - 7480];
     int *raceCarLevel;
     char pad7504[7508 - 7504];
@@ -3051,9 +3051,9 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
         OWNER->query12Answered = true;
         return 0;
     case 13:
-        if (!OWNER->m866)
+        if (!OWNER->openedAtRrm500)
             return 0;
-        OWNER->m866 = false;
+        OWNER->openedAtRrm500 = false;
         return 1;
     case 14: /* the first tour won whose win has not been shown */
         OWNER->wonTour = 0;
@@ -3248,9 +3248,9 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
     case 72:
         return !OWNER->carShowWaiting;
     case 73:
-        if (!OWNER->m3636)
+        if (!OWNER->carShowStarted)
             return 1;
-        OWNER->m3636 = false;
+        OWNER->carShowStarted = false;
         OWNER->carShowWaiting = false;
         return 0;
     case 5:
@@ -3286,24 +3286,24 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
         OWNER->joinReply = false;
         return 1;
     case 203:
-        return OWNER->m7476;
+        return OWNER->racersListed;
     case 204:
-        return OWNER->m2380;
+        return OWNER->racePermitted;
     case 206:
         return OWNER->joinReply;
     case 207:
         return OWNER->raceCarLevel[OWNER->raceRow];
     case 208:
-        return OWNER->m7304;
+        return OWNER->consolesFound;
     case 209:
-        return OWNER->m2388;
+        return OWNER->sessionClosed;
     case 210:
-        if (!OWNER->m2357)
+        if (!OWNER->linkReported)
             return 0;
-        OWNER->m2357 = false;
+        OWNER->linkReported = false;
         return 1;
     case 211:
-        return OWNER->m2356;
+        return OWNER->linkUsable;
     case 222:
         return 8;
     case 250:

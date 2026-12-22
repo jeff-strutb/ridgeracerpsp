@@ -107,9 +107,9 @@ struct InfoSub {
 struct Records {
     int a[297];
     int b[297];
-    int m2376, m2380, playerLap, m2388;
+    int playerSector, leaderSector, playerLap, leaderLap;
     char m2392[12];
-    int m2404;
+    int sectorsPerLap;
     char m2408[15600];
     int c[297];
 };
@@ -1608,12 +1608,12 @@ int C2DInfoWin::StepPiece()
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
-    if (lap != g_raceInfo->rec->playerLap || split != g_raceInfo->rec->m2376) {
+    if (lap != g_raceInfo->rec->playerLap || split != g_raceInfo->rec->playerSector) {
         changed |= 1;
         if (!firstChanged)
             firstChanged = 1;
     }
-    if (lap != g_raceInfo->rec->m2388 || split != g_raceInfo->rec->m2380) {
+    if (lap != g_raceInfo->rec->leaderLap || split != g_raceInfo->rec->leaderSector) {
         changed |= 2;
         if (!firstChanged)
             firstChanged = 2;
@@ -1629,7 +1629,7 @@ int C2DInfoWin::StepPiece()
             panel1.x = 120.0f;
             panel1.y = 272.0f;
             PlacePanels();
-            split = g_raceInfo->rec->m2376;
+            split = g_raceInfo->rec->playerSector;
             layout = 1;
             if (split == 0)
                 lap++;
@@ -1649,7 +1649,7 @@ int C2DInfoWin::StepPiece()
                 panel1.x = 58.0f;
                 panel1.y = 272.0f;
                 PlacePanels();
-                split = g_raceInfo->rec->m2376;
+                split = g_raceInfo->rec->playerSector;
                 layout = 1;
             } else {
                 time = g_raceInfo->rec->a[lap * 3 + split];
@@ -1659,7 +1659,7 @@ int C2DInfoWin::StepPiece()
                 panel1.x = 40.0f;
                 panel1.y = 302.0f;
                 PlacePanels();
-                split = g_raceInfo->rec->m2380;
+                split = g_raceInfo->rec->leaderSector;
                 layout = 0;
             }
             if (split == 0)
@@ -1787,7 +1787,7 @@ int C2DInfoWin::StepPiece()
                 p.y = panel1.y;
                 ShowNameTag(p.x, p.y, 0, 0);
             } else if (OVERLAY(race)->GetRaceKind() == 2) {
-                int n = g_raceInfo->rec->m2404;
+                int n = g_raceInfo->rec->sectorsPerLap;
                 int d;
 
                 p.x = panel0.x + 20.0f;
