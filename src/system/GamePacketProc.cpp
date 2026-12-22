@@ -148,15 +148,15 @@ const char *PacketChannelName(int ch)
     return "";
 }
 
-/* @implements 0x082e4c us f_082e4c
+/* @implements 0x082e4c us DumpQueuedPackets
    WHAT IT DOES: Debug dump of the queues (compiled out). */
-void f_082e4c()
+void DumpQueuedPackets()
 {
 }
 
-/* @implements 0x082e54 us f_082e54
+/* @implements 0x082e54 us DumpPacket
    WHAT IT DOES: Debug dump of a packet (compiled out). */
-void f_082e54()
+void DumpPacket()
 {
 }
 

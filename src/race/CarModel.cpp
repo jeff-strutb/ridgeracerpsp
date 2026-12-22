@@ -160,7 +160,7 @@ struct CModel {
     {
         data = 0;
         colour = 0;
-        m12 = 0;
+        texture = 0;
         SET_IDENTITY(world);
         SET_IDENTITY(inverse);
         for (int k = 0; k < 17; k++)
@@ -197,7 +197,7 @@ struct CModel {
     CModelHeader *data;
     int m4;
     int colour;
-    int m12;
+    int texture;
     Mat world;
     Mat inverse;
     Mat part[17];
@@ -221,7 +221,7 @@ struct CModel {
 /* A car's physics state, as far as the model reads it. */
 struct CCarState {
     char m0[128];
-    int m128;
+    int hidden;
     char m132[124];
     Vec4 wheelPos[4];
     char m320[64];
@@ -229,18 +229,18 @@ struct CCarState {
     char m448[128];
     Mat world;
     char m640[1088];
-    float m1728;
+    float brakeDiscGlow;
     float m1732;
-    float m1736;
-    float m1740;
+    float brakeGlow;
+    float braking;
     char m1744[12];
-    float m1756;
+    float rpm;
     char m1760[32];
-    float m1792;
-    int m1796;
+    float boostShare;
+    int jumpEvent;
     char m1800[312];
-    int m2112;
-    float m2116;
+    int lamp;
+    float wheelTurn;
 
     /* A wheel's place and rotation. */
     Vec4 *WheelPos(int i) { return &wheelPos[i]; }
@@ -260,17 +260,17 @@ public:
             wheelRot[i].x = 0;
         }
         steer = 0;
-        m204 = 0;
-        m200 = 0;
-        m208 = 0;
-        m2723 = 0;
-        m2725 = 0;
-        m2708 = 0;
-        m2704 = 0;
-        m2712 = 0;
+        wheelSpeed = 0;
+        wheelTurn = 0;
+        wheelAngle = 0;
+        headLightFlag = 0;
+        lightsOn = 0;
+        headLightLevel = 0;
+        lampLevel = 0;
+        headLightBright = 0;
         anim = 0;
         hiddenBits = 0;
-        m2728 = 0;
+        inJump = 0;
     }
     int SetupCarModel(CModelHeader *data, int a, int b, int colour);
     void Release();
@@ -304,33 +304,33 @@ public:
     Vec4 knuckle[2];
     float steerMax;
     float steer;
-    float m200;
-    float m204;
-    float m208;
+    float wheelTurn;
+    float wheelSpeed;
+    float wheelAngle;
     int m212[3];
     Vec4 wheelRot[4];
     CModel model;
     CResource res;
     CAnimTable table;
-    float m2672;
-    float m2676;
-    float m2680;
-    float m2684;
-    float m2688;
-    float m2692;
+    float brakeGlowLevel;
+    float brakeLightLevel;
+    float light5Level;
+    float light6Level;
+    float light7Level;
+    float light8Level;
     float m2696;
     float m2700;
-    float m2704;
-    float m2708;
-    float m2712;
-    float m2716;
+    float lampLevel;
+    float headLightLevel;
+    float headLightBright;
+    float flareSize;
     unsigned char col[3];
-    signed char m2723;
+    signed char headLightFlag;
     signed char mode;
-    signed char m2725;
+    signed char lightsOn;
     signed char anim;
     unsigned char hiddenBits;
-    unsigned char m2728;
+    unsigned char inJump;
     char m2729[7];
 };
 typedef char CCarModelSize[sizeof(CCarModel) == 2736 ? 1 : -1];
@@ -430,7 +430,7 @@ int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
     light[1].x = -lx;
     light[1].y = ly;
     light[1].z = lz;
-    m2716 = h->m140 * 0.5f * 136.0f;
+    flareSize = h->m140 * 0.5f * 136.0f;
     col[0] = h->m144[0];
     col[1] = h->m144[1];
     col[2] = h->m144[2];
@@ -472,7 +472,7 @@ int CCarModel::SetupCarModel(CModelHeader *data, int a, int b, int colour)
     pivot[1].x = -ax * 0.00024414062f;
     pivot[1].y = ay * 0.00024414062f;
     pivot[1].z = az * 0.00024414062f;
-    m2723 = h->flags & 1;
+    headLightFlag = h->flags & 1;
     mode = (h->flags >> 1) & 3;
     PaintBody(&res, h->colour[colour][0], h->colour[colour][1], h->colour[colour][2]);
     ApplyPalettes(&res);
@@ -847,7 +847,7 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
     Vec4 wrot;
 
     hiddenBits = 0;
-    m2728 = 0;
+    inJump = 0;
     StoreTransform(&save);
     cmd01LoadBody(&model.part[0]);
     cmd01StoreProduct(world, &model.world);
@@ -1009,14 +1009,14 @@ void CCarModel::PlaceModelFromCar(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, vo
     Mat save;
     Vec4 wrot;
 
-    int hidden = s->m128;
+    int hidden = s->hidden;
     hiddenBits = hidden;
     if ((signed char)hidden != 0)
         return;
-    m2728 = s->m1796 != 0;
-    int lightsOn = s->m2112;
-    m2725 = lightsOn;
-    double d = s->m2116;
+    inJump = s->jumpEvent != 0;
+    int lightsOn = s->lamp;
+    this->lightsOn = lightsOn;
+    double d = s->wheelTurn;
     if (!(d >= 0.0))
         d = -d;
     {
@@ -1031,23 +1031,23 @@ void CCarModel::PlaceModelFromCar(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, vo
         model.SetLevel(9, (unsigned int)(255.0f - slip));
         model.SetLevel(10, (unsigned int)slip);
     }
-    model.SetLevel(1, (unsigned int)(s->m1728 * 255.0f));
-    model.SetLevel(2, (unsigned int)(s->m1728 * 255.0f));
+    model.SetLevel(1, (unsigned int)(s->brakeDiscGlow * 255.0f));
+    model.SetLevel(2, (unsigned int)(s->brakeDiscGlow * 255.0f));
     {
-        float scaled = s->m1736 * 255.0f;
+        float scaled = s->brakeGlow * 255.0f;
         model.SetLevel(3, (unsigned int)scaled);
-        m2672 = scaled;
+        brakeGlowLevel = scaled;
     }
     {
-        float scaled = s->m1740 * 255.0f;
+        float scaled = s->braking * 255.0f;
         model.SetLevel(4, (unsigned int)scaled);
-        m2676 = scaled;
+        brakeLightLevel = scaled;
     }
     if (mode == 2)
-        m200 = s->m2116 * 0.2f;
+        wheelTurn = s->wheelTurn * 0.2f;
     if (mode == 3) {
-        float glow = s->m1756;
-        float lamp = s->m1792 * 255.0f;
+        float glow = s->rpm;
+        float lamp = s->boostShare * 255.0f;
         if (glow < -10000.0f)
             glow = 0.0f;
         else if (glow < 14000.0f)
@@ -1126,7 +1126,7 @@ void CCarModel::PlaceModelFromCar(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, vo
                     angle = 0.69813174f;
             }
         } else if (mode == 2) {
-            turn = m208;
+            turn = wheelAngle;
             angle = -turn;
         } else {
             angle = steer;
@@ -1143,7 +1143,7 @@ void CCarModel::PlaceModelFromCar(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, vo
                     angle = 0.69813174f;
             }
         } else if (mode == 2) {
-            turn = m208;
+            turn = wheelAngle;
             angle = -turn;
         } else {
             angle = steer;
@@ -1249,21 +1249,21 @@ void CCarModel::StepLights()
 {
     float f;
 
-    if (m2725) {
-        m2704 = LightRiseFifth(m2704);
+    if (lightsOn) {
+        lampLevel = LightRiseFifth(lampLevel);
         if (steerMax != 0.0f) {
             steer = steer + 0.017453292f;
             if (!(steerMax <= steer))
                 goto levels;
             steer = steerMax;
         }
-        m2708 = LightRiseFifth(m2708);
-        m2712 = LightBrighten(m2712);
+        headLightLevel = LightRiseFifth(headLightLevel);
+        headLightBright = LightBrighten(headLightBright);
     } else {
-        m2704 = LightFallFifth(m2704);
-        float g = m2708 = LightFadeTenth(m2708);
-        float dark = m2712 = LightDim(m2712);
-        if (!m2723)
+        lampLevel = LightFallFifth(lampLevel);
+        float g = headLightLevel = LightFadeTenth(headLightLevel);
+        float dark = headLightBright = LightDim(headLightBright);
+        if (!headLightFlag)
             dark = g;
         if (dark == 0.0f && steerMax != 0.0f) {
             steer = steer - 0.017453292f;
@@ -1272,26 +1272,26 @@ void CCarModel::StepLights()
         }
     }
 levels:
-    f = m2704 * 255.0f;
+    f = lampLevel * 255.0f;
     model.SetLevel(5, (unsigned int)(f));
-    m2680 = f;
-    f = m2708 * 255.0f;
+    light5Level = f;
+    f = headLightLevel * 255.0f;
     model.SetLevel(7, (unsigned int)(f));
-    m2688 = f;
-    f = m2712 * 255.0f;
+    light7Level = f;
+    f = headLightBright * 255.0f;
     model.SetLevel(8, (unsigned int)(f));
-    m2692 = f;
-    if (m2725) {
+    light8Level = f;
+    if (lightsOn) {
         model.SetLevel(6, 255);
-        m2684 = 255.0f;
+        light6Level = 255.0f;
     } else {
         model.SetLevel(6, 0);
-        m2684 = 0;
+        light6Level = 0;
     }
     FadeLights(&table);
     if (mode == 2) {
         float target = 0.06981317f;
-        float speed = m200;
+        float speed = wheelTurn;
         if (speed < target) {
             speed = target;
         } else if (speed < 0.34906587f) {
@@ -1301,19 +1301,19 @@ levels:
             target = (float)fmod(target, 0.34906587f) + 0.34906587f;
         }
         if (target < 0.34906587f) {
-            if (m204 < target)
-                m204 = m204 + 0.0034906587f;
-            else if (target < m204)
-                m204 = m204 - 0.0069813174f;
+            if (wheelSpeed < target)
+                wheelSpeed = wheelSpeed + 0.0034906587f;
+            else if (target < wheelSpeed)
+                wheelSpeed = wheelSpeed - 0.0069813174f;
         } else {
-            if (m204 < target)
-                m204 = m204 + 0.0034906587f;
-            else if (target < m204)
-                m204 = m204 - 0.0034906587f;
+            if (wheelSpeed < target)
+                wheelSpeed = wheelSpeed + 0.0034906587f;
+            else if (target < wheelSpeed)
+                wheelSpeed = wheelSpeed - 0.0034906587f;
         }
-        m208 = m208 + m204;
-        if (6.2831855f < m208)
-            m208 = m208 - 6.2831855f;
+        wheelAngle = wheelAngle + wheelSpeed;
+        if (6.2831855f < wheelAngle)
+            wheelAngle = wheelAngle - 6.2831855f;
     }
 }
 
@@ -1322,7 +1322,7 @@ levels:
 void CCarModel::SetTexture(int a)
 {
     CModel *m = &model;
-    m->m12 = FindTextureInfo(a);
+    m->texture = FindTextureInfo(a);
 }
 
 /* @implements 0x01f264 us BeginFlarePass
@@ -1408,7 +1408,7 @@ unsigned int *CCarModel::DrawHeadLightFlares(unsigned int *list)
     short pt[3];
     FlareVertex *v;
 
-    cmd01SetSmall((cmd01FlareLook *)g_flareLook, m2723 ? m2712 : m2708);
+    cmd01SetSmall((cmd01FlareLook *)g_flareLook, headLightFlag ? headLightBright : headLightLevel);
     const Mat *place = &model.world;
     if (place->m[10] < 0.0f) {
         cmd01FlareLook *look = (cmd01FlareLook *)g_flareLook;
@@ -1471,7 +1471,7 @@ unsigned int *CCarModel::DrawHeadLightFlares(unsigned int *list)
                 "\tvmul.s S100.s, S102.s, S200.s\n"
                 "\tvmul.s S101.s, S102.s, S210.s\n"
                 "\tsv.q C100.q, %0"
-                : "=m"(size) : "m"(m2716));
+                : "=m"(size) : "m"(flareSize));
             int k = 0;
             unsigned char *large = level.large;
             for (; k < 2; k++) {

@@ -48,7 +48,7 @@ addr,name,evidence
 0x076c0c,PauseMenuGetFlagBlock,slot 20 of the pause menu's vtable: returns the address of its flag block at +472
 0x077dc4,MusicMenuTextId,returns the text id of entry n of the block at 17002000; sits with MusicDiscNameTextId and MusicTrackTextId
 0x07d878,MessageTextDetach,clears the pointer at +8 of a message text
-0x082e4c,DumpPacketQueues,"empty; after PacketTypeName and PacketChannelName, the names a packet print needs; purpose not certain"
+0x082e4c,DumpQueuedPackets,"empty; after PacketTypeName and PacketChannelName, the names a packet print needs; purpose not certain"
 0x082e54,DumpPacket,"empty; after PacketTypeName and PacketChannelName, the names a packet print needs; purpose not certain"
 0x08d2b0,MovieFileOpenStub,returns 1; the movie player calls it with the file name and 1 and treats a result below 0 as an error; purpose not certain
 0x08d32c,MovieFileReturnOne,method of CMovieFile between Close and Read that returns 1; purpose not certain

@@ -105,17 +105,17 @@ struct CCar {
     virtual void v208(float a, float b, float c);
     virtual void v212();
     char m4[72];
-    int m76;
-    int m80;
+    int active;
+    int carType;
     char m84[16];
-    int m100;
+    int linkId;
     char m104[24];
-    int m128;
+    int hidden;
     char m132[1996];
     CarSub sub;
     char m2156[7980];
-    int m10136;
-    int m10140;
+    int lastStateTime;
+    int waitingFirstState;
 };
 
 /* Per car tuning of a global car group (the 3 floats of the global g_comcarPace at +228). */
@@ -134,12 +134,12 @@ struct CarState {
     float m16;
     float m20;
     char m24[8];
-    int m32;
-    bool m36;
-    bool m37;
+    int frames;
+    bool boosting;
+    bool rearBottomed;
     bool m38;
-    bool m39;
-    bool m40;
+    bool brake;
+    bool throttle;
     bool m41;
     bool m42;
     Vec4 pos;
@@ -210,8 +210,8 @@ void StepGroupedCars(int n, CCar *c)
     int i;
     if (n <= 0) return;
     for (i = 0; i < n; i++, c++) {
-        if (c->m76) {
-            if (!c->m128)
+        if (c->active) {
+            if (!c->hidden)
                 a[na++] = c;
             else
                 b[nb++] = c;
@@ -252,12 +252,12 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
     d = d / speed;
     if (d < 0.0f)
         d = -d;
-    if (!car->m128) {
+    if (!car->hidden) {
         if (d > on)
-            car->m128 = 1;
+            car->hidden = 1;
     } else {
         if (d < off)
-            car->m128 = 0;
+            car->hidden = 0;
     }
 }
 
@@ -282,18 +282,18 @@ void LevelGroupedCars(int n, CCar *player, CCar *c)
         memcpy(g_cellValue, ((DB::CDataBase *)&D_2407d0)->Get("CCar_Level", mode, 0, 0), s_cellSizeByte);
         if (!g_cellValue[0]) {
             for (i = 0; i < n; i++)
-                c[i].m128 = 0;
+                c[i].hidden = 0;
             return;
         }
     }
     CarSub *ps = &player->sub;
     for (i = 0; i < n; i++) {
-        if (!c[i].m76) {
-            c[i].m128 = 1;
+        if (!c[i].active) {
+            c[i].hidden = 1;
             continue;
         }
-        if (c[i].m80 != 2) {
-            c[i].m128 = 0;
+        if (c[i].carType != 2) {
+            c[i].hidden = 0;
             continue;
         }
         float ref = ps->m16;
@@ -327,8 +327,8 @@ int StepAndLevelCarGroup(int n, CCar *player, CCar *c)
     if (n <= 0) return 0;
     LevelGroupedCars(n, player, c);
     for (i = 0; i < n; i++) {
-        if (c[i].m76) {
-            if (!c[i].m128)
+        if (c[i].active) {
+            if (!c[i].hidden)
                 a[na++] = &c[i];
             else
                 b[nb++] = &c[i];
@@ -380,13 +380,13 @@ void StepCarGroupPhysics(int n, CCar **cars)
     if (n <= 0) return;
     for (i = 0; i < n; i++) {
         CCar *p = cars[i];
-        if (p->m76) {
-            if (p->m80 == 0x2002)
+        if (p->active) {
+            if (p->carType == 0x2002)
                 b[nb++] = p;
-            else if (p->m80 & 1) {
+            else if (p->carType & 1) {
                 a[na++] = p;
                 continue;
-            } else if (!p->m128) {
+            } else if (!p->hidden) {
                 a[na++] = p;
                 continue;
             } else
@@ -404,7 +404,7 @@ void StepCarGroupPhysics(int n, CCar **cars)
     for (i = 0; i < na; i++) GroupStepBlendOffRoad(&a[i]->sub);
     for (i = 0; i < na; i++) GroupStepFinish(&a[i]->sub);
     for (i = 0; i < nb; i++) {
-        if (b[i]->m80 == 0x2002)
+        if (b[i]->carType == 0x2002)
             StepBodyOnly(&b[i]->sub);
         else
             StepOnFlatGround(&b[i]->sub);
@@ -431,12 +431,12 @@ void FinishCarGroupStep(int n, CCar **cars)
     if (n <= 0) return;
     for (i = 0; i < n; i++) {
         CCar *p = cars[i];
-        if (p->m76) {
-            if (p->m80 & 1) {
+        if (p->active) {
+            if (p->carType & 1) {
                 a[na++] = p;
                 continue;
             }
-            if (p->m128) {
+            if (p->hidden) {
                 b[nb++] = p;
                 continue;
             }
@@ -462,7 +462,7 @@ void SettleCarGroup(int n1, CCar **list1, int n2, CCar *arr2, int n3, CCar *arr3
     for (int k = 0; k < 20; k++) {
         if (arr2) {
             for (int i = 0; i < n2; i++) {
-                if (arr2[i].m76) {
+                if (arr2[i].active) {
                     RidgeCarSetReplayState(&arr2[i], 2, 0);
                     arr2[i].v12();
                 }
@@ -471,12 +471,12 @@ void SettleCarGroup(int n1, CCar **list1, int n2, CCar *arr2, int n3, CCar *arr3
         FinishCarGroupStep(n1, list1);
         if (arr2) {
             for (int i = 0; i < n2; i++) {
-                if (arr2[i].m76) arr2[i].v48();
+                if (arr2[i].active) arr2[i].v48();
             }
         }
         if (arr3) {
             for (int i = 0; i < n3; i++) {
-                if (arr3[i].m76) arr3[i].v48();
+                if (arr3[i].active) arr3[i].v48();
             }
         }
     }
@@ -521,27 +521,27 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
     if (!flag) {
         for (int i = 0; i < n; i++) {
             CCar *car = &cars[i];
-            if (car->m80 == 0x2002) {
+            if (car->carType == 0x2002) {
                 BufState got;
                 int time;
-                int r = g_netRacePacket.f_084048(car->m100, &got, (char *)&time);
-                if (r != -1 && car->m10136 < time) {
+                int r = g_netRacePacket.f_084048(car->linkId, &got, (char *)&time);
+                if (r != -1 && car->lastStateTime < time) {
                     g_remoteStatesReceived++;
                     newest[i] = got;
                     previous[i] = newest[i];
-                    car->m10136 = time;
-                    if (car->m10140) {
+                    car->lastStateTime = time;
+                    if (car->waitingFirstState) {
                         current[i] = newest[i];
                         current[i].Restart();
-                        car->m10140 = 0;
+                        car->waitingFirstState = 0;
                     }
                     newest[i].f_084bd8(g_gamePacketProc - time);
                     current[i].UpdateFollowRate(&newest[i]);
-                } else if (!car->m10140) {
+                } else if (!car->waitingFirstState) {
                     newest[i] = previous[i];
-                    newest[i].f_084bd8(g_gamePacketProc - car->m10136);
+                    newest[i].f_084bd8(g_gamePacketProc - car->lastStateTime);
                 }
-                if (!car->m10140) {
+                if (!car->waitingFirstState) {
                     current[i].StepTowardsState(&newest[i]);
                     current[i].f_084ad0(car);
                 }
