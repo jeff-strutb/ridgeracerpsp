@@ -3379,9 +3379,11 @@ extern "C" void FollowProbeSegment(CarPhys *p)
    HOW: at most 20 segments either way for the first step, then the whole ring; a position is past a segment's start when the vector from the start to it points along the segment, and the side of a course point is CourseSide. probeStart is the middle point itself when no segment is past the car.
    WAITS: no
    entry: p (car, position and segment); exit: p->probeStart
-   Remaining difference: 136 words: retail holds p in s7 and spills the found point (sp+136), ours
-   the reverse; f22 and f23 are swapped. p has 7 uses and by its priority needs 8;
-   two calls in place of from and to give 9, but not retail's end (4 bytes more). */
+   The two calls give p the uses that keep it in s7; the found case is written first, so its first
+   call follows the test directly.
+   Remaining difference: 13 of 362 words, registers only: the walk's two constants (the angle scale
+   and 0.0) have f22 and f23 swapped as the scale lives two instructions longer, the angle's load
+   takes v0 and v1 in turn the other way round, and f0 and f1 at the first position. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();
@@ -3429,15 +3431,12 @@ extern "C" void FindProbeStart(CarPhys *p)
             break;
         }
     }
-    if (found == -1) {
-        p->probeStart = m;
+    if (found != -1) {
+        if (dir == 1)
+            p->probeStart = FindRoadPointBetween(&p->posX, m, found);
+        else
+            p->probeStart = FindRoadPointBetween(&p->posX, found, m);
     } else {
-        int from = m;
-        int to = found;
-        if (dir != 1) {
-            from = found;
-            to = m;
-        }
-        p->probeStart = FindRoadPointBetween(&p->posX, from, to);
+        p->probeStart = m;
     }
 }

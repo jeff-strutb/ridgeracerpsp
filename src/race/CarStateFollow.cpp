@@ -9,6 +9,15 @@ float sqrtf(float);
 
 struct Vec4 {
     float x, y, z, w;
+
+    /* A point: w is 1. */
+    void Set(float a, float b, float c)
+    {
+        x = a;
+        y = b;
+        z = c;
+        w = 1.0f;
+    }
 } __attribute__((aligned(16)));
 struct Rot4 {
     float x, y, z, w;
@@ -44,10 +53,7 @@ static inline Vec4 operator/(const Vec4 &v, float d)
 static inline Vec4 operator+(const Vec4 &p, const Vec4 &v)
 {
     Vec4 r;
-    r.x = p.x + v.x;
-    r.y = p.y + v.y;
-    r.z = p.z + v.z;
-    r.w = 1.0f;
+    r.Set(p.x + v.x, p.y + v.y, p.z + v.z);
     return r;
 }
 static inline Vec4 operator-(const Vec4 &p, const Vec4 &v)
@@ -125,10 +131,11 @@ struct CarState {
    results at 48): a, b declared with d, and assigned from d and the velocity.
    HOW: the step's quotient is k / l, replaced by lim / l when that is smaller; an if and else
    there ends the compiler's common path and 1.0 is loaded again at the end.
-   DRAFT: same size, 60 words, all in the last block: the order of the copies (velocity, flags,
-   orientation) among the step and the position's sum, and f1/f2/f3 after it. Retail loads the
-   orientation's first word before the last two sums are stored, and forms the step's x product
-   first; here z goes first, as the step dies in it. No order of the statements changes that. */
+   The sum goes through Set, which puts the step's x product first; the offset is scaled before the
+   velocity is copied.
+   DRAFT: same size, 28 words: l is in f2, retail has f3 (5 words); in the last block retail loads
+   the position's y and z before the flags are stored, here they come next to their sums. The
+   position set before the flags gives 62 words. */
 void CarState::StepTowardsState(CarState *s)
 {
     speed += rate;
@@ -157,8 +164,8 @@ void CarState::StepTowardsState(CarState *s)
         f = lim / l;
     if (dot <= 0.0f)
         f = 0.0f;
-    vel = s->vel;
     d = f * d;
+    vel = s->vel;
     boosting = s->boosting;
     rearBottomed = s->rearBottomed;
     skidding = s->skidding;

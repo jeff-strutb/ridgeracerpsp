@@ -170,6 +170,15 @@ struct CarName {
     int index;
 };
 
+/* The car's colour and the name words after it, also written as plain bytes. */
+union ColourName {
+    struct {
+        int colour;
+        short words[8];
+    } part;
+    char bytes[20];
+};
+
 /* The car's motion state (made and destroyed elsewhere). */
 struct CMotion {
     char p0[624];
@@ -265,8 +274,7 @@ public:
     int randomValue;
     CarName name;
     int linkId;
-    int colourBytes;
-    short nameWords[8];
+    ColourName colourName;
     int replayState;
     int hidden;
     char p132[12];
@@ -475,7 +483,7 @@ void CCarBufferPSP::GetSecondWheelMatrix44(int i, Mat44 &out) const
    WHAT IT DOES: Copies the car's six colour bytes. */
 void CCarBufferPSP::SetColourBytes(const char *c)
 {
-    memcpy(&colourBytes, c, 6);
+    memcpy(colourName.bytes, c, 6);
 }
 
 /* @draft 0x0ecc4c us _ZN3Car13CCarBufferPSP5ResetEv
@@ -486,10 +494,9 @@ void CCarBufferPSP::SetColourBytes(const char *c)
    the two sets of wheel angles, and fills the nine matrices of each set from one local. The
    empty name, the identity orientation and the two matrices are declared before the wheels are
    set: their stack slots (0, 16, 32, 96) come before those of the wheel angles (160 on).
-   Remaining difference: 118 of 434 words, the size is right. Retail stores the name's index and
-   the link id before it loads the orientation back from the stack; here the orientation goes
-   first, which moves the first vector stores and most registers. The order of the
-   statements does not change it.
+   The colour and name words are a union, whose clears wait for the vectors' stores.
+   Remaining difference: 2 of 434 words: the addresses of wheelPos[1] and wheelPos[2] are formed in
+   the other order (same registers); the scheduler holds the two equal and takes the first written.
    WAITS: no
    entry: this; exit: nothing */
 void CCarBufferPSP::Reset()
@@ -500,25 +507,25 @@ void CCarBufferPSP::Reset()
     carType = 0;
     ownCar = 0;
     n.rec = 0;
-    linkId = -1;
-    colourBytes = 0;
-    nameWords[0] = 0;
-    nameWords[1] = 0;
-    nameWords[2] = 0;
-    nameWords[3] = 0;
-    nameWords[4] = 0;
-    nameWords[5] = 0;
-    nameWords[6] = 0;
-    nameWords[7] = 0;
     name = n;
+    linkId = -1;
+    colourName.part.colour = 0;
+    colourName.part.words[0] = 0;
+    colourName.part.words[1] = 0;
+    colourName.part.words[2] = 0;
+    colourName.part.words[3] = 0;
+    colourName.part.words[4] = 0;
+    colourName.part.words[5] = 0;
+    colourName.part.words[6] = 0;
+    colourName.part.words[7] = 0;
+    replayState = 0;
+    hidden = 0;
+    randomValue = 0;
     Quat q(0, 0, 0, 1.0f);
     Mat view;
     Mat43p id;
     rot = q;
     pos.Set(0, 0, 0);
-    replayState = 0;
-    hidden = 0;
-    randomValue = 0;
     vel.Set(0, 0, 0);
     accel.Set(0, 0, 0);
     speed = 0;

@@ -343,7 +343,9 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    Remaining difference (40 of 379 words, registers only): in the turn's share retail has the limit in f0, the
    push in f1 and the zero in f2; here the push comes first, so f2 is free for the turn, which
    retail has in f7. The limit is a constant, so its live length counts twice in the global
-   pass and it ranks behind the push. */
+   pass and it ranks behind the push; set first and replaced by the push it gives the same words.
+   Retail's constants stand as 1.0, 0.5, 0.2, so the share is blended before the grip is worked
+   out; written so, the constants agree but 41 words differ. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;

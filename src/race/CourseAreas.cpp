@@ -934,7 +934,7 @@ int WalkSegmentAgainstPlanes(HitList *h, const Vec4 *a, const Vec4 *b, Vec4 *out
 void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
 }
 
-/* @draft 0x0e3bb0 us _ZN11CourseAreas15PlaceAlongWallsEiffPfS0_S0_S0_S0_S0_S0_S0_S0_S0_
+/* @implements 0x0e3bb0 us _ZN11CourseAreas15PlaceAlongWallsEiffPfS0_S0_S0_S0_S0_S0_S0_S0_S0_
    WHAT IT DOES: Places a point on the course from road point i towards (x, z): walks from the
    road centre to the point in steps of at most 2000 units against the sector's wall list and
    stops at the first wall hit (pushed back by the wall's offset), then takes the ground height
@@ -943,10 +943,8 @@ void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS
    point's distance in *head.
    HOW: the points are set by one helper that works out x, y and z before it stores them, w = 1
    last. r is cleared x, y, z, w; the point index at the end is a variable of its own.
-   p is set in place: through the helper its 0.0 costs a register more.
-   Open (38 of 322 words, same size): c.z is loaded too early and the 1.0 too late in the first
-   block, and all of r is cleared before c is copied into q; retail clears y and z behind the
-   copy, so f22 is still in use there and d.y / n takes f5.
+   p is set in place: through the helper its 0.0 costs a register more. r is cleared after d is
+   divided into steps, so the 0.0 outlives d.y / n and has a register of its own.
    WAITS: no
    entry: the road point, the position wanted, the ten results' addresses; exit: the results */
 void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx,
@@ -975,24 +973,19 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
     p.y = 0.0f;
     p.z = z;
     p.w = 1.0f;
-    float dx = p.x - c.x;
-    float dz = p.z - c.z;
-    d.x = dx;
-    d.y = p.y - c.y;
-    d.z = dz;
-    d.w = 1.0f;
+    cra01SetPoint(&d, p.x - c.x, p.y - c.y, p.z - c.z);
     float l2 = d.x * d.x + d.y * d.y + d.z * d.z;
     int n = (int)sqrtf(l2) / 2000 + 1;
     int k = 0;
     int hit = 0;
     q = c;
+    d.x /= n;
+    d.y /= n;
+    d.z /= n;
     r.x = 0.0f;
     r.y = 0.0f;
     r.z = 0.0f;
     r.w = 0.0f;
-    d.x /= n;
-    d.y /= n;
-    d.z /= n;
     for (; k < n; k++) {
         cra01SetPoint(&e, q.x + d.x, q.y + d.y, q.z + d.z);
         CollectPlanes(&h, sect, e.x, e.z);
