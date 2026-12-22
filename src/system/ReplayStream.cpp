@@ -9,11 +9,12 @@
    method at byte offset 4 * n. Slot 2 adds a reference, 3 locks and 4 releases it. */
 class Replay;
 struct Node;
+struct Owner;
 class Target {
 public:
     virtual int s0();
     virtual int s1();
-    virtual void s2();
+    virtual void s2(Owner *owner);
     virtual void s3(Node *seed);
     virtual void s4();
     virtual int s5();
@@ -74,7 +75,7 @@ public:
     virtual int s59();
     virtual int s60();
     virtual int s61();
-    virtual void s62(int off, int a, int n);
+    virtual void s62(int off, int a, int n, unsigned char *words);
     virtual int s63(int n);
     virtual int s64(int n);
     virtual int s65(int mode);
@@ -156,15 +157,14 @@ Node *MovieFindController(Owner *o, int id) __asm__("_ZN3swg5Movie14FindControll
 int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
 }
 
-/* @draft 0x161df8 us ReplayAttach
+/* @implements 0x161df8 us ReplayAttach
    WHAT IT DOES: attaches the replayer to its owner: remembers the owner and, when the owner
    uses a target, takes the owner's target and adds a reference to it.
    HOW: stores the owner, reads bit 0 of the owner's info flags, copies the owner's target
-   pointer when it is set (else 0), and calls the target's reference method (slot 2).
+   pointer when it is set (else 0), and calls the target's reference method (slot 2) with the
+   owner, which is still in a1.
    WAITS: no
-   entry: a0 = replayer, a1 = owner; exit: replayer's owner and target set
-   Remaining difference: 7 words, registers only: retail has self in a3 for the first store and
-   the target in v1, here a0 and a2. */
+   entry: a0 = replayer, a1 = owner; exit: replayer's owner and target set */
 extern "C" void ReplayAttach(Replay *self, Owner *owner)
 {
     Target *t;
@@ -176,7 +176,7 @@ extern "C" void ReplayAttach(Replay *self, Owner *owner)
         t = 0;
     self->target = t;
     if (t)
-        t->s2();
+        t->s2(owner);
 }
 
 /* @implements 0x161e48 us RunReplayScript
@@ -279,24 +279,22 @@ extern "C" void RunReplayOps(Replay *self)
     }
 }
 
-/* @draft 0x1620ec us RunReplayFrom
+/* @implements 0x1620ec us RunReplayFrom
    WHAT IT DOES: points the replayer at the owner's buffer at offset len and runs it, with the
    target locked (slot 3) while it runs and released (slot 4) after.
-   HOW: does nothing when the owner uses a target and the replayer has none. Else sets base,
-   cursor and handler, locks the target, calls RunReplayOps and unlocks the target.
+   HOW: does nothing when the owner uses a target and the replayer has none. Else sets
+   handler, base and cursor (the base plus the offset), locks the target, calls RunReplayOps
+   and unlocks the target.
    WAITS: no
-   entry: a0 = replayer, a1 = start offset; exit: stream played
-   Remaining difference: 7 words: retail stores the base after the handler and keeps the
-   buffer in a2; here the base goes first and the buffer has v0, the seed a2. */
+   entry: a0 = replayer, a1 = start offset; exit: stream played */
 extern "C" void RunReplayFrom(Replay *self, int len)
 {
     Owner *o = self->owner;
     if ((o->info->flags & 1) && !self->target)
         return;
-    char *buf = o->buffer;
-    self->cursor = (unsigned char *)(buf + len);
     self->handler = self->seed;
-    self->base = buf;
+    self->base = o->buffer;
+    self->cursor = (unsigned char *)(self->base + len);
     if (self->target)
         self->target->s3(self->seed);
     RunReplayOps(self);
@@ -662,20 +660,19 @@ extern "C" void ReplayOpBeginWith(Replay *self)
     self->handler = (Node *)self->target->s12();
 }
 
-/* @draft 0x163240 us ReplayOpDefineFunction
+/* @implements 0x163240 us ReplayOpDefineFunction
    WHAT IT DOES: reads a 32 bit value and a 16 bit count, then skips count 32 bit words:
-   hands the target (slot 62) the offset just past the words (plus 2), the value and the
-   count, and then skips the 16 bit length that follows.
+   hands the target (slot 62) the offset just past the words (plus 2), the value, the count and
+   the words themselves (t0), and then skips the 16 bit length that follows.
    WAITS: no
-   entry: a0 = replayer
-   Remaining difference: retail loads the vtable after the old cursor's address and copies the
-   count to a3 just before the call; here both are earlier. */
+   entry: a0 = replayer */
 extern "C" void ReplayOpDefineFunction(Replay *self)
 {
     int a = ReadReplayInt(&self->cursor);
     int n = ReadReplayShort(&self->cursor);
-    self->cursor += n * 4;
-    self->target->s62((char *)self->cursor - self->base + 2, a, n);
+    unsigned char *words = self->cursor;
+    self->cursor = words + n * 4;
+    self->target->s62((char *)self->cursor - self->base + 2, a, n, words);
     self->cursor += ReadReplayShort(&self->cursor);
 }
 
