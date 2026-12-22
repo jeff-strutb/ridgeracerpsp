@@ -355,7 +355,7 @@ void RallyXBegin(int demo)
     g_rallyXSeVolume = SeBankGetVolume(SeBank());
 }
 
-/* @draft 0x02e380 us RallyXNewGame
+/* @implements 0x02e380 us RallyXNewGame
    WHAT IT DOES: Starts a new game: three lives, no score, no extra life awarded, no new high
    score; unless a stage was chosen in stage select, starts from the first stage. Then starts
    the first round.
