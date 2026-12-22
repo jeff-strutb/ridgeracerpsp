@@ -635,9 +635,8 @@ void CCamEye3::Start(int *arg)
    A one-float angle class: retail copies the zero angles as integers, the class as floats (356 bytes).
    A braced position or angle triple in the view helper: its stores stay, as a call follows (368 to 396
    bytes); a pose in braces after the zero rotation's scope (404, 412).
-   NOT TRIED: an angle made from the float of another one (Angle b; b.f = a.f). Both sides are then
-   parts of integer registers, which cse does not take for a copy; if combine keeps it and both get one
-   register it would be an instruction that leaves no code. */
+   An angle made from the float of another one (b.f = a.f), for the first or for all three, in a helper or
+   in locals, or a second copy of the rotation: 344, 356 or 360 bytes. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;
