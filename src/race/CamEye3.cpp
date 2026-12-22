@@ -125,6 +125,9 @@ enum AxisOrder { AxisOrderNone };
 struct Rot4 {
     Rad r[3];
     AxisOrder order;
+    Angle X() const { return r[0].a; }
+    Angle Y() const { return r[1].a; }
+    Angle Z() const { return r[2].a; }
     Rot4(float x, float y, float z)
     {
         r[0] = Rad(x);
@@ -236,7 +239,7 @@ struct E3View {
     char p500[72];
     int lapsDone;
     char p576[32];
-    Angle angleX;
+    float angleX;
     float angleY;
     float angleZ;
     char p620[40];
@@ -345,9 +348,9 @@ struct ce301_Road {
 /* Puts the eye and the look angles on a view. */
 static inline void ce301_Look(E3View *v, const Rot4 &at, const Vec4 &eye)
 {
-    v->angleX.i = at.r[0].a.i;
-    v->angleY = at.r[1].a.f;
-    v->angleZ = at.r[2].a.f;
+    v->angleX = at.X().f;
+    v->angleY = at.Y().f;
+    v->angleZ = at.Z().f;
     v->x = eye.x;
     v->y = eye.y;
     v->z = eye.z;
@@ -610,7 +613,9 @@ void CCamEye3::Start(int *arg)
    WHAT IT DOES: Puts the camera on its view: the eye and the point looked at, a 55 degree
    lens and its scale, the car's setting, speed and position, and the lens span.
    HOW: the angles looked along are a local set to zero and then copied over (retail's zero
-   rotation and the copy share one stack slot, and the third angle's store is dead).
+   rotation and the copy share one stack slot, and the third angle's store is dead). All three angles
+   are handed over as values of the angle type: that alone gives retail's integer store of the first
+   one and float copies of the other two, with plain floats in the view.
    REMAINING DIFFERENCE: 5 words: t0 and t1 are swapped between the first and the last word of the
    angles' copy. local-alloc ranks the last word (2 references over 11 instructions) just above the
    first (3 over 17). One more instruction between the last word's load and its store, leaving no code,
@@ -626,7 +631,13 @@ void CCamEye3::Start(int *arg)
    first stack slot, so it is declared ahead of the zero rotation and filled after it, and the angles
    have a constructor. The angles or the whole pose in a braced record: a slot more (384, 404 bytes).
    A memberwise operator= of the angles gives the registers but is one instruction too long and
-   breaks 0x0c4df4. */
+   breaks 0x0c4df4.
+   A one-float angle class: retail copies the zero angles as integers, the class as floats (356 bytes).
+   A braced position or angle triple in the view helper: its stores stay, as a call follows (368 to 396
+   bytes); a pose in braces after the zero rotation's scope (404, 412).
+   NOT TRIED: an angle made from the float of another one (Angle b; b.f = a.f). Both sides are then
+   parts of integer registers, which cse does not take for a copy; if combine keeps it and both get one
+   register it would be an instruction that leaves no code. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;

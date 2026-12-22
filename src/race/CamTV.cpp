@@ -830,6 +830,11 @@ static inline void ctv01_SetBack(Vec4 &v)
    the compiler drops the arm before sched1 (10 words); through one reference its stores stay (448
    bytes). The call written in both arms of a test on the look's mode: 424 bytes.
    A braced vector after the call, for a compiled out drawing helper: its stores stay (464 bytes).
+   An else arm that stores rampValue or lookBlend again: the store stays (424 bytes), since its label
+   makes the pass after reload forget what memory holds. lookDir = lookDir in the else arm of the last
+   test, the angles or the car's rotation as objects of their own: the same 4 words.
+   An arm that combine or regmove empties is no answer: regmove is followed by a flow graph cleanup, so the
+   arm must still hold an instruction at sched1.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
