@@ -205,9 +205,9 @@ int AnCSwgSoundControllerStop(char *s, void *a1) {
     return r;
 }
 
-/* @implements 0x04a560 us f_04a560
+/* @implements 0x04a560 us AnCSwgSubConstructBase
    WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
-void f_04a560(void **self) {
+void AnCSwgSubConstructBase(void **self) {
     *self = AnCSwgSubVtable;
 }
 
@@ -217,9 +217,9 @@ void AnCSwgSubConstruct(void **self) {
     *self = AnCSwgSubVtable;
 }
 
-/* @implements 0x04a580 us f_04a580
+/* @implements 0x04a580 us AnCSwgSubDestructBase
    WHAT IT DOES: stores the vtable address AnCSwgSubVtable into the first word of the object. */
-void f_04a580(void **self) {
+void AnCSwgSubDestructBase(void **self) {
     *self = AnCSwgSubVtable;
 }
 
@@ -4059,7 +4059,7 @@ void swg13MakeKey(swg13Key *, swg13Vm *, const char *) __asm__("ASMemberKeyFromN
 void swg13EntryCtor(void *, const swg13Key *, const swg13Handle *) __asm__("SwgClipEntryConstruct");
 int swg13FindName(swg13Movie *, int kind, const char *name) __asm__("f_15c07c");
 const char *swg13GetString(swg13Movie *, int kind, int id) __asm__("f_15c098");
-int swg13NameToId(swg13Movie *, int name) __asm__("f_15c0f0");
+int swg13NameToId(swg13Movie *, int name) __asm__("GetMovieNameId");
 void swg13ReleaseClip(swg13Clip *, int on) __asm__("f_15fb50");
 swg13Clip *swg13CreateNested(swg13Clip *, int id) __asm__("f_15faf0");
 swg13Clip *swg13CloneClip(swg13Clip *, swg13Clip *into) __asm__("f_15fa60");
@@ -10598,20 +10598,18 @@ struct Obj64 {
 };
 
 extern "C" {
-/* @draft 0x0678b0 us ASContextAttachMovie
+/* @implements 0x0678b0 us ASContextAttachMovie
    WHAT IT DOES: attaches a symbol of the movie to a clip under a new name and level: a clip already at that level is released, the new one is created inside the target, gets its script object (prototype from the clip class, members from the init object when there is one), an entry in the machine's clip map, a member of the target's object and a place in the target's level tables. Levels from 16384 up count from there.
    HOW: does nothing when the movie does not know the symbol or the target is no clip.
    WAITS: no
-   entry: a0 = machine, a1 = target, a2 = symbol name, a3 = new name, t0 = level, t1 = init object; exit: none
-   Remaining difference: 13 of 259 words, registers only: the machine is in s3 and the parent clip and the flag of the new object in s4, ours the other way
-   round. The machine has too few uses to be served first (priority 394, the flag 474); what else uses it in retail is not found. */
+   entry: a0 = machine, a1 = target, a2 = symbol name, a3 = new name, t0 = level, t1 = init object; exit: none */
 void ASContextAttachMovie(swgF::swg13Vm *vm, swgF::swg13Variable *target, const swgF::swg13Key &symbol, const swgF::swg13Key &name, int level, const swgF::swg13Handle &init) {
     if (level >= 16384) level -= 16384;
     swgF::swg13Movie *movie = vm->movie;
     int id = swgF::swg13FindName(movie, 4, symbol.c_str());
     if (id == -1) return;
     if (!target) return;
-    swgF::swg13ClipObject *into = (swgF::swg13ClipObject *)swgF::swg13DynamicCast(target, swgF::swg13VariableType, swgF::swg13ClipType, 0);
+    swgF::swg13ClipObject *into = (swgF::swg13ClipObject *)__dynamic_cast(target, ASVariableTypeInfo, ASMovieClipTypeInfo, 0);
     if (!into) return;
     swgF::swg13Clip *parent = into->clip();
     swgF::swg13Clip *old = into->levelAt(level);
@@ -10625,17 +10623,15 @@ void ASContextAttachMovie(swgF::swg13Vm *vm, swgF::swg13Variable *target, const 
     into->setMember(name, object);
     into->setLevel(level, made);
 }
-/* @draft 0x06b0f0 us ASContextDuplicateMovieClip
+/* @implements 0x06b0f0 us ASContextDuplicateMovieClip
    WHAT IT DOES: duplicates a clip under a new name and level: the copy is made for the current scope's clip, a clip already at that level of the copy's parent is released, and the copy gets its script object (prototype from the clip class), an entry in the machine's clip map and, when it has a parent, a member of the parent's object and a place in the parent's level tables. Levels from 16384 up count from there.
    HOW: the method form of the "clone sprite" action ASContextCloneSprite.
    WAITS: no
-   entry: a0 = machine, a1 = clip to copy, a2 = new name, a3 = level; exit: none
-   Remaining difference: 5 of 237 words, registers only: in scopes.back() the list's end is in v1 and the last node in v0, ours the other way round (a tie of
-   two values with equal use); cause not found. */
+   entry: a0 = machine, a1 = clip to copy, a2 = new name, a3 = level; exit: none */
 void ASContextDuplicateMovieClip(swgF::swg13Vm *vm, swgF::swg13Clip *source, const swgF::swg13Key &name, int level) {
     if (level >= 16384) level -= 16384;
-    swgF::swg13ClipObject *into = 0;
     if (source) {
+        swgF::swg13ClipObject *into = 0;
         swgF::swg13Clip *made = swgF::swg13CloneClip(source, vm->scopes.back()->clip());
         swgF::swg13Clip *parent = made->above();
         if (parent) {
@@ -10787,7 +10783,7 @@ extern "C" {
 #define Q6(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void SwgHeapFreeNoThrow(void *, void *);
 void ASLevelMapConstruct(void *, void *, void *); void SwgHandleInit(void *, void *);
-int f_15c0f0(int, int); int f_15c07c(int, int, void *);
+int GetMovieNameId(int, int); int f_15c07c(int, int, void *);
 void SwgClipMapLowerBound(void *, void *, void *); void SwgClipMapInsertHint(void *, void *, void *, void *);
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 int sprintf(char *, const char *, ...);
@@ -11861,7 +11857,7 @@ extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void SwgHeapFreeNoThrow(void *, void *);
 void SwgHandleInit(void *, void *);
-int f_15c0f0(int, int); int f_15c07c(int, int, void *);
+int GetMovieNameId(int, int); int f_15c07c(int, int, void *);
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *); int ASMemberKeyEqual(void *, void *);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
@@ -12468,7 +12464,7 @@ void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2E
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern char g_swgEmptyStringRep[], ASStringVtable[], kASTextEmpty[], kASPathDot[];
-int f_15c0f0(int, int);
+int GetMovieNameId(int, int);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
 void ASMovieClipDropLevel(void *, int);
 void f_15fb50(void *, int);
@@ -12561,7 +12557,7 @@ struct ObjR : ObjBase {
     }
     ObjR(char *self, char *v) {
         Key4 k;
-        k.a = *(int *)(self + 40); k.b = f_15c0f0(*(int *)(self + 56), *(int *)(v + 164)); k.c = 0; k.d = 0;
+        k.a = *(int *)(self + 40); k.b = GetMovieNameId(*(int *)(self + 56), *(int *)(v + 164)); k.c = 0; k.d = 0;
         fin(k);
     }
     ObjR(char *self) {
@@ -13446,7 +13442,7 @@ extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void SwgHeapFreeNoThrow(void *, void *);
 void SwgHandleInit(void *, void *);
-int f_15c0f0(int, int); int f_15c07c(int, int, void *);
+int GetMovieNameId(int, int); int f_15c07c(int, int, void *);
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *); int ASMemberKeyEqual(void *, void *);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
@@ -13996,9 +13992,10 @@ struct Vc9 { int al; Nd9 *b, *e, *c; };
 /* @draft 0x060f8c us SelectorVectorInsertAux
    WHAT IT DOES: vector<ItemSelector>::_M_insert_aux: inserts a copy of the 56-byte selector *x before pos.
    HOW: the library body, as HandleVectorInsertAux: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by SelectorRangeCopyNewIter. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
-   Remaining difference: 46 of 279 words, two places. In `*pos = copy` retail reads the copied range's start again after the store, but late, as if the
-   store were known not to reach it; a plain pointer as the position drops the second read. In the loop over the old block retail tests the
-   range's start in one register and steps a copy of it (move v1,v0); ours has one register. Causes not found.
+   Remaining difference: 46 of 279 words, two places. In `*pos = copy` retail reads the copied range's start and end again; the store to the end (through
+   the range's own address, pos + 12) holds the later read back, the store to the start (straight off pos) does not. With pos a class both stores hold
+   the reads back; with a plain pointer copied into a local iterator neither does and the second reads go. In the loop over the old block retail tests the
+   range's start in one register and steps a copy of it (move v1,v0); ours has one register.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
 struct Selector060f8c {     /* as swgV::swg11Selector, with +36 a pointer */
@@ -15278,17 +15275,22 @@ struct swg09Conditions {
     swg09Conditions &operator=(const swg09Conditions &o) { first = o.first; last = o.last; cap = o.cap; return *this; }
     ~swg09Conditions() { for (swg09Condition *e = last, *p = first; p != e; ++p) { } }
 };
-/* the vtable pointer is of a type no other field has; each constructor stores its own class's */
+/* the vtable pointer is of a type no other field has; each constructor stores its own class's. The command and the
+   cursor belong to the base class: a copy sets them before the button's own vtable */
 struct swg09ControllerTable;
+struct swg09Command;
 struct swg09Controller {
     swg09ControllerTable *vt;
-    swg09Controller() { vt = (swg09ControllerTable *)SwgControllerVtable; }
+    const swg09Command *command;
+    int *cursor;
+    swg09Controller(const swg09Controller &o)
+        : vt((swg09ControllerTable *)SwgControllerVtable), command(o.command), cursor(o.cursor) {}
     ~swg09Controller() { vt = (swg09ControllerTable *)SwgControllerVtable; }
 };
-struct swg09ButtonBase : swg09Controller { swg09ButtonBase() { vt = (swg09ControllerTable *)SwgButtonControllerVtable; } };
+struct swg09ButtonBase : swg09Controller {
+    swg09ButtonBase(const swg09ButtonBase &o) : swg09Controller(o) { vt = (swg09ControllerTable *)SwgButtonControllerVtable; }
+};
 struct swg09Button : swg09ButtonBase {
-    const void *command;
-    int *cursor;
     void *table;
     swg09Conditions conditions;     /* +16 */
     int flag;
@@ -15296,7 +15298,7 @@ struct swg09Button : swg09ButtonBase {
     swg09Button *prev, *next;       /* pointers of the vector's own pointer type: a store may change its ends */
     static void *operator new(unsigned, void *p) throw() { return p; }
     swg09Button(const swg09Button &o)
-        : command(o.command), cursor(o.cursor), table(o.table), conditions(o.conditions), flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
+        : swg09ButtonBase(o), table(o.table), conditions(o.conditions), flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
     swg09Button &operator=(const swg09Button &o) {
         command = o.command; cursor = o.cursor; table = o.table;
         conditions = o.conditions;
@@ -15318,13 +15320,6 @@ struct swg09ButtonIter {
 struct swg09ButtonVector { int alloc; swg09Button *first, *last, *cap; };
 swg09Button *swg09CopyButtons(swg09ButtonIter first, swg09ButtonIter last, swg09Button *to, int tag) __asm__("ButtonRangeCopyNewIter");
 static inline swg09ButtonIter swg09At(swg09Button *p) { swg09ButtonIter i; i.at = p; return i; }
-static inline swg09Button *swg09MoveUp(swg09Button *first, swg09Button *last, swg09Button *to) {
-    for (int n = last - first; n > 0; --n) *--to = *--last;
-    return to;
-}
-static inline swg09ButtonIter swg09CopyBackward(swg09Button *first, swg09Button *last, swg09Button *to) {
-    return swg09ButtonIter(swg09MoveUp(first, last, to));
-}
 static inline void swg09DestroyIters(swg09ButtonIter first, swg09ButtonIter last) {
     for (; first != last; ++first) (*first).destroy();
 }
@@ -15340,19 +15335,19 @@ static inline void swg09DestroyButtons(swg09Button *first, swg09Button *last) {
 
 /* @draft 0x05c2b0 us ButtonVectorInsertAux
    WHAT IT DOES: puts a button controller into a vector at a position (the library's _M_insert_aux): with room left the elements from there on move up by one, else everything goes into a block of twice the size (one element when there was none) and the old block is destroyed and freed.
-   HOW: the library's text, the position an iterator by value. The value is copied before the elements move, since it may be one of them; a failing copy destroys what was built, frees the new block and is thrown on.
+   HOW: the library's text, the position a pointer held in an iterator. The value is copied before the elements move, since it may be one of them; a failing copy destroys what was built, frees the new block and is thrown on.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none
-   Remaining difference: 70 of 250 words, registers and order. Retail forms the address of the last element before the null test of the construct and stores the
-   vtable after the command and the cursor (a base class holds those two). At `*where = copy` it reads the copy's range again, as if the
-   position could point at it, yet orders the loads as if it could not; what gives both is not found. */
-void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09Button &x) __asm__("ButtonVectorInsertAux");
-void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09Button &x) {
+   Remaining difference: 29 of 250 words, all in `*where = copy` and the walk over the copy's range after it: retail loads and stores the fields in turn
+   and reads the range's start and end again, as in 0x060f8c; ours loads most fields first and keeps both ends in registers. */
+void swg09InsertButton(swg09ButtonVector *v, swg09Button *place, const swg09Button &x) __asm__("ButtonVectorInsertAux");
+void swg09InsertButton(swg09ButtonVector *v, swg09Button *place, const swg09Button &x) {
+    swg09ButtonIter where = swg09At(place);
     if (v->last != v->cap) {
-        new (v->last) swg09Button(*(v->last - 1));
+        swgV::swg11Construct(v->last, *(v->last - 1));
         ++v->last;
         swg09Button copy(x);
-        swg09CopyBackward(where.base(), v->last - 2, v->last - 1);
+        swgV::swg11CopyBack(swgV::swg11Iter<swg09Button>(where.base()), swgV::swg11Iter<swg09Button>(v->last - 2), swgV::swg11Iter<swg09Button>(v->last - 1));
         *where = copy;
     } else {
         unsigned size = v->last - v->first;
@@ -15361,7 +15356,7 @@ void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09B
         swg09Button *finish = start;
         try {
             finish = swg09CopyButtons(swg09At(v->first), where, start, 0);
-            new (finish) swg09Button(x);
+            swgV::swg11Construct(finish, x);
             ++finish;
             finish = swg09CopyButtons(where, swg09At(v->last), finish, 0);
         } catch (...) {
@@ -16044,7 +16039,7 @@ struct NameRef {
     NameRef &operator=(const NameRef &o) { set = o.set; key = o.key; return *this; }
 };
 int FindName(void *movie, int kind, const char *name) __asm__("f_15c07c");
-int NameToId(void *movie, int name) __asm__("f_15c0f0");
+int NameToId(void *movie, int name) __asm__("GetMovieNameId");
 const char *MovieGetString(void *movie, int kind, int id) __asm__("_ZN3swg5Movie9GetStringEii");
 
 /* a member name: the movie's id for it, or a reference to an entry of the machine's own name set */
