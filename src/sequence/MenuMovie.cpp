@@ -3915,7 +3915,7 @@ int ConvertSpeed(int) __attribute__((pure));
 int MusicTrackTextId(void *, int, int, int);
 extern signed char g_rallyXAttract;
 
-/* @draft 0x06e8c8 us MainMenuDrawItem
+/* @implements 0x06e8c8 us MainMenuDrawItem
    WHAT IT DOES: draws one text item of the main menu's movie. The item's name ends in its text id. Ids above
    99999999 are single lines that scroll sideways when they are wider than 480 pixels, moved faster or backwards
    with the pad; the others show menu text, a tour's name, a speed, a count, or the win record (5001006).
@@ -3923,14 +3923,16 @@ extern signed char g_rallyXAttract;
    HOW: atoi on the name past its four letter prefix, then a switch over the ids. One t holds the value being
    shown and one i the loop indexes and row numbers through the whole function; the win record counts in its own
    variables. The owner pointer is read again at every use, and each case makes its own SwgSetTextRef call.
-   The ids are decimal in groups of thousands. A label whose arm only returns 0 leaves no compare when it sits
+   The ids are decimal in groups of thousands. A label whose arm only breaks leaves no compare when it sits
    at a leaf of the compare tree, but it counts in the tree's balance, which gives how many there are and
    between which ids. Those whose value is not fixed by that are marked "leaf label". With them GCC's
    balancing gives retail's tree node for node.
    The order of the cases: those of the player names (6035018, 6035026, 6054003) come before those of the race rows
    (6035007 and the 6042 ones). The registers an earlier case prefers are handed on to the later ones, and only in
    this order do the row pointers prefer a1, which sends the return value to t2.
-   LEFT, 2 of 1665 words, in 6042004: before the first SwgSetText retail loads the text (a2) before the line (a1).
+   Cases of the second switch that leave the drawing to the movie end in `break` and share the one `return 0` at
+   the end. The block of 6042004 then ends in its last call. The text address, which reads the stack pointer, is
+   held back by the jump as well as by that call, one more than the line number, so it is loaded first.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 struct ItemSlots {
@@ -4194,18 +4196,18 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     switch (n) {
     case 2007001:
         SwgSetTextSjis(h, 0, OWNER->newPlayer == 1 ? OWNER->newPlayerName : OWNER->savedPlayerName, 0);
-        return 0;
+        break;
     case 3001007:
         t = OWNER->course;
         if (t >= 25)
             t -= 24;
         if (GetSpeedUnitMph()) {
             PRINT_COURSE_MILES
-            return 0;
+            break;
         }
         sprintf(buf, "%d", ConvertSpeed(OWNER->courseLength[t]));
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 3001008:
     case 6034003:
         t = OWNER->course;
@@ -4213,7 +4215,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             t -= 24;
         t += 13001000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 3003003:
         if (OWNER->shownCar == 58) {
             DRAW_CENTRED(3003015);
@@ -4221,21 +4223,21 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         }
         SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->carNumber[OWNER->shownCar]));
         SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->carNumber[OWNER->shownCar]));
-        return 0;
+        break;
     case 3003007:
         t = OWNER->carClass[OWNER->carNameRow] + 14004004;
         SwgSetTextRef(h, 0, t);
         t = OWNER->carNameRow + 14002000;
         SwgSetTextRef(h, 1, t);
-        return 0;
+        break;
     case 3003008:
         t = OWNER->carDriftType[OWNER->carNameRow] + 14004001;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 3003009:
         sprintf(buf, "%d", ConvertSpeed(OWNER->carSpeed[OWNER->carNameRow]));
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 3003013: /* leaf label, between 3003009 and 3004003; this id is in the first list above */
     case 3004003 ... 3004004:
     case 5005007:
@@ -4249,25 +4251,25 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     case 6017001:
     case 6018001:
     case 6024001:
-        return 0;
+        break;
     case 3004005:
         t = MusicTrackTextId(OWNER->music, OWNER->disc, OWNER->trackOnDisc, 1);
         if (t == 0)
             return 1;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 3004006:
         t = OWNER->disc + 17002000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 3005008:
         t = TourSecondLineTextId(OWNER->tour);
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 3005009:
         t = OWNER->carColor + n;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 3005015:
         if (OWNER->bgmMenuNo == 0)
             t = 17003044;
@@ -4276,7 +4278,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         else
             t = OWNER->bgmMenuNo + 17003007;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 4003009:
         return 1;
     case 4003010:
@@ -4286,7 +4288,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     case 4008004:
         t = OWNER->disc + 17001000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 4010009:
         t = MenuTrackToCourse(OWNER->track);
         if (t == 0)
@@ -4296,31 +4298,31 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         else
             t += 13001000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 4010010:
         t = MenuTrackToCourse(OWNER->track);
         if (t == 0 || t == 255)
             return 1;
         if (GetSpeedUnitMph()) {
             PRINT_COURSE_MILES
-            return 0;
+            break;
         }
         sprintf(buf, "%d", ConvertSpeed(OWNER->courseLength[t]));
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 5001003:
     case 5002002:
         SwgSetTextSjis(h, 0, OWNER->savedPlayerName, 0);
-        return 0;
+        break;
     case 5002001:
         SwgSetTextSjis(h, 0, OWNER->savedPlayerName, 0);
-        return 0;
+        break;
     case 5001004:
         SwgSetText(h, 0, OWNER->playerText1, 0);
-        return 0;
+        break;
     case 5001005:
         SwgSetText(h, 0, OWNER->playerText2, 0);
-        return 0;
+        break;
     case 5001006: {
         int won[7] = {0, 0, 0, 0, 0, 0, 0};
         char points[16] = "999+";
@@ -4367,14 +4369,14 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             return 1;
         SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->wonTour));
         SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->wonTour));
-        return 0;
+        break;
     case 5002004:
         if (OWNER->tourType[OWNER->wonTour] >= 4)
             t = 5002027;
         else
             t = OWNER->tourType[OWNER->wonTour] + n;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5002009:
         if (OWNER->tourPrizeType[OWNER->wonTour] != 1)
             return 1;
@@ -4386,15 +4388,15 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgSetTextRef(h, 0, t);
         t = OWNER->tourPrize[OWNER->wonTour] + 14001000;
         SwgSetTextRef(h, 1, t);
-        return 0;
+        break;
     case 5002017:
         t = OWNER->newCourses.item[OWNER->newCourses.count] + 13001000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5002018:
         t = OWNER->tourPrize[OWNER->wonTour] + 18001000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5002019:
         t = OWNER->tourPrize[OWNER->wonTour];
         switch (OWNER->tourPrizeType[OWNER->wonTour]) {
@@ -4412,14 +4414,14 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         }
         t += 18002000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5002020: {
         if (OWNER->distancePrizes.item[OWNER->distancePrizes.count] <= 0)
             return 1;
         T8 tbl = kDistancePrizeKm;
         t = OWNER->distancePrizes.item[OWNER->distancePrizes.count] - 1;
         SwgSetTextRef(h, 0, tbl.v[t]);
-        return 0;
+        break;
     }
     case 5002021: {
         if (OWNER->wonTour <= 0)
@@ -4433,7 +4435,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             DRAW_CENTRED(n + 7);
             return 1;
         }
-        return 0;
+        break;
     }
     case 5002022: {
         int car = OWNER->newTours.item[OWNER->newTours.count];
@@ -4450,7 +4452,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgSetTextRef(h, 0, t);
         SwgSetTextRef(h, 1, TourFirstLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
         SwgSetTextRef(h, 2, TourSecondLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
-        return 0;
+        break;
     }
     case 5002023:
         t = (int)(OWNER->distanceMiles * 1.609344f);
@@ -4458,7 +4460,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             t = 9999;
         sprintf(buf, "%d", ConvertSpeed(t));
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 5002025:
     case 5006004:
     case 15001041:
@@ -4466,22 +4468,22 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         t = OWNER->customTourMinutes;
         sprintf(buf, "%d", t);
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 5005004:
         t = OWNER->tour;
         t = TourFirstLineTextId(t);
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5005005:
         t = OWNER->tour;
         t = TourSecondLineTextId(t);
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5005006:
         t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[1];
         t += 13002000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5005009:
         if (OWNER->tour != 255)
             t = OWNER->tourCarLevel[OWNER->tour];
@@ -4489,32 +4491,32 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             t = OWNER->carClass[OWNER->car];
         t += 14004004;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5005013 ... 5005017:
         t = n - 5005011;
         t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[t];
         t += 13002000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5006005:
         t = MOVIE->customCarLevel + 3002001;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 5006014:
         t = OWNER->customCourseCount;
         sprintf(buf, "%d", t);
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 5015007:
         if (OWNER->car == 0)
             return 1;
         t = OWNER->car + 14002000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 6034002:
         t = OWNER->raceRank + 14004004;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 6035018 ... 6035025:
         i = n - 6035018;
         if (OWNER->playerName[i].c[0] == 0)
@@ -4533,18 +4535,18 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             t = 999;
         sprintf(buf, kFmt03d, t);
         SwgSetText(h, 1, buf, 0);
-        return 0;
+        break;
     case 6054003 ... 6054010:
         i = n - 6054003;
         if (OWNER->playerName[i].c[0] == 0)
             return 1;
         if (OWNER->playerCar[i] == 0) {
             SwgSetTextRef(h, 0, 6054011);
-            return 0;
+            break;
         }
         t = OWNER->playerCar[i] + 14002000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 6035007:
         if (OWNER->rowName == 0)
             return 1;
@@ -4565,11 +4567,11 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgSetText(h, 0, buf, 0);
         sprintf(buf, "%d", 8 - OWNER->rowPlayers[OWNER->raceRow]);
         SwgSetText(h, 1, buf, 0);
-        return 0;
+        break;
     case 6042007:
         sprintf(buf, kFmt02d, OWNER->raceRow + 1);
         SwgSetText(h, 0, buf, 0);
-        return 0;
+        break;
     case 6042009:
         if (OWNER->rowCarLevel == 0)
             return 1;
@@ -4581,14 +4583,14 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         t = OWNER->rowCar[OWNER->raceRow];
         t += 6042013;
         SwgSetTextRef(h, 1, t);
-        return 0;
+        break;
     case 6042012:
         if (OWNER->rowCourse == 0)
             return 1;
         t = OWNER->rowCourse[OWNER->raceRow];
         t += 13001000;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 6061002:
         SwgDrawTextScaled(h, (int)fx, (int)fy, 1.0f, 1.0f, f2, f3, f4, f5, 6061002, 480, OWNER->textures);
         return 1;
@@ -4596,10 +4598,10 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         t = OWNER->disc;
         t = n + t * 6 - 4999;
         SwgSetTextRef(h, 0, t);
-        return 0;
+        break;
     case 17008007:
         SwgSetTextRef(h, 0, 17003045);
-        return 0;
+        break;
     }
     return 0;
 }

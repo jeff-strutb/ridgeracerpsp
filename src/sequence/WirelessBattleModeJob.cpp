@@ -1035,7 +1035,7 @@ void EndSession(void)
     EndNetSession((void *)&g_netSession);
 }
 
-/* @draft 0x00e334 us WirelessState4Lobby
+/* @implements 0x00e334 us WirelessState4Lobby
    WHAT IT DOES: State 4: the wireless lobby itself, run every frame. It draws two random
    numbers for the session, tells the lobby screen how the link is (and whether this console
    hosts), and follows the session's state: it lists the consoles found while searching (state
@@ -1049,13 +1049,10 @@ void EndSession(void)
    on (event 4).
    HOW: the console list is ended by a `break` when not every member is ready; the refused arm of
    a join is written first; each empty racer place is passed over with `continue`.
-   Remaining difference: 2 of 1613 words, the size agrees: retail loads the course record (+6b4)
-   before the lap record (+6b8), here the other way round. Both loads have the same priority, but
-   the lap record's register is written again by the event queue's address (12 insns wait for it,
-   11 for the course record), so it goes first. Another type for the record time (long) moves its
-   store, and storing both through one inline call swaps the registers.
-   Also without effect: the two values read into locals first, in either order; the statements
-   swapped (6 words); either record array, or both, as long (17 words and more). */
+   The start arm ends in `return`, as the refused one does. The reply's destructor then runs before
+   that return and the block ends in a jump over the unwind code. With the jump, the course record
+   (+476) and the lap record (+1820) are each waited for by 12 steps and keep their order, course
+   record first; without it the lap record counts 12 against 11 and is read first. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();
@@ -1430,6 +1427,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     g_chosenCarOption[0] = 0;
     g_chosenPlayers = 1;
     queue.Push(4);
+    return;
 }
 
 /* @implements 0x00fc68 us WirelessState5Idle
