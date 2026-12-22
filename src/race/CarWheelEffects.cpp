@@ -9,7 +9,7 @@ struct Matrix;
 void LoadTransform(const Matrix *);
 
 struct Vec4 {
-    float x, y, z, w;
+    float v[4];
 } __attribute__((aligned(16)));
 
 struct Matrix {
@@ -30,7 +30,10 @@ struct Tyres {
 /* A direction passed by value, its fourth word a plain zero. */
 struct Dir {
     float x, y, z;
-    int w;
+    union {
+        int bits;
+        float w;
+    } last;
 };
 
 extern "C" {
@@ -315,7 +318,7 @@ static inline void cwe01_Tint(unsigned char *d, const T *s, const unsigned char 
 /* The car's direction of travel, as the skid marks take it. */
 static inline Dir cwe01_Heading(const RaceCar *c)
 {
-    Dir d = { c->tyres.dir[0], c->tyres.dir[1], c->tyres.dir[2], 0 };
+    Dir d = { c->tyres.dir[0], c->tyres.dir[1], c->tyres.dir[2], { 0 } };
 
     return d;
 }
@@ -386,7 +389,7 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
     }
 }
 
-/* @draft 0x10156c us _Z9SkidMarksP7RaceCarii
+/* @implements 0x10156c us _Z9SkidMarksP7RaceCarii
    WHAT IT DOES: The skid marks. Each wheel (only the rear ones unless all is set) that slides
    more than the skid threshold on a surface that marks, while the car is fast enough and off
    the grid, extends its skid mark along the car's direction, its width from the wheel and its
@@ -394,12 +397,10 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
    before it may start a new one.
    HOW: reads the wheel's surface first, then counts its wait down. The direction is passed by
    value from a function that returns it, so the argument's copy lies below the value itself on
-   the stack.
+   the stack; its last word is a union of an int and a float, stored as an int zero. The
+   strength is worked out in place, one step at a time.
    WAITS: no
-   entry: the car, its index, and whether the front wheels mark too; exit: nothing
-   Remaining difference (19 of 132 words): the strength stays in f13 throughout in retail, here
-   it starts in f1; the heading's zero word is stored before its copy's; the arm for a mark that
-   could not be fed comes first in retail. */
+   entry: the car, its index, and whether the front wheels mark too; exit: nothing */
 void SkidMarks(RaceCar *c, int idx, int all)
 {
     Tyres *t = &c->tyres;
@@ -413,12 +414,16 @@ void SkidMarks(RaceCar *c, int idx, int all)
         float s = c->slide[i];
         if (g_skidMinSlide < s && g_wheelEffectMinSpeed < c->speed && !c->onGrid && g_surfaceEffects[surface].skid &&
             (all || i >= 2) && c->skidWait[i] == 0) {
-            s = (s - g_skidMinSlide) / (1.0f - g_skidMinSlide) * 0.7f;
-            if (g_raceEffects.f_031dac(idx, i, &c->wheel[i], cwe01_Heading(c), t->skidWidth[i], s)) {
-                c->skid[i] = 1;
-            } else {
+            float span = 1.0f - g_skidMinSlide;
+
+            s = s - g_skidMinSlide;
+            s = s / span;
+            s = s * 0.7f;
+            if (!g_raceEffects.f_031dac(idx, i, &c->wheel[i], cwe01_Heading(c), t->skidWidth[i], s)) {
                 c->skid[i] = 0;
                 c->skidWait[i] = 255;
+            } else {
+                c->skid[i] = 1;
             }
         } else {
             if (c->skid[i]) {
@@ -433,24 +438,21 @@ void SkidMarks(RaceCar *c, int idx, int all)
 /* The up direction. */
 static const Vec4 D_1b0590 = { 0.0f, 1.0f, 0.0f, 0.0f };
 
-/* @draft 0x10177c us _Z6FlamesP7RaceCari
+/* @implements 0x10177c us _Z6FlamesP7RaceCari
    WHAT IT DOES: The flames. A car that has finished (and is not set to keep them) gets the
    finish flames; then the nitro flames by the boost state. When both rear wheels are on a
    surface that allows it, the car is fast and level and the mean load on the rear wheels is
    above 0.8, a burst of sparks of up to 50 frames is thrown once 60 quiet frames have passed,
    at the balance of the two loads; any other frame counts quiet frames.
    HOW: each test that fails goes to the quiet frame's count; the sum and the mean of the loads
-   are set on the way.
+   are both worked out before the sum is tested.
    WAITS: no
-   entry: the car and its index; exit: nothing
-   Remaining difference (536 of 540 bytes): retail loads the 0.5 of the mean between the sum and
-   its test against zero, here it is after the compare, which saves a nop; the zero and the rear
-   load have f0 and f1 swapped. */
+   entry: the car and its index; exit: nothing */
 void Flames(RaceCar *c, int idx)
 {
     const Matrix *m = &c->mtx;
     const Tyres *t;
-    float left, sum, mean;
+    float sum, mean;
 
     if (c->m2120 && !(c->flags & 2))
         CarEffectsBackfire(g_raceEffects.fx(), idx);
@@ -465,8 +467,7 @@ void Flames(RaceCar *c, int idx)
             goto quiet;
         if (Vec3Dot(&D_1b0590, &m->r[1]) < 0.998f)
             goto quiet;
-        left = c->load[2];
-        sum = c->load[3] + left;
+        sum = c->load[3] + c->load[2];
         mean = sum * 0.5f;
         if (sum == 0.0f)
             goto quiet;

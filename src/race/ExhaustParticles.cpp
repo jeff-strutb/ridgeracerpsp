@@ -386,13 +386,12 @@ void CParticles::Stop()
     g_exhaustTexture = 0;
 }
 
-/* @draft 0x032918 us BuildLooks
+/* @implements 0x032918 us BuildLooks
    WHAT IT DOES: Tabulates the particles' looks over their lives: for the 40 frames of an exhaust
    particle, opacity and size from curve 0 and one of 20 cells of a 4 x 5 grid of 32 x 16
    texels; for the 60 frames of a smoke puff, curve 1 and one fixed cell.
-   Remaining difference: alpha read into an unsigned char local before the clamp (retail's lbu)
-   gives retail's store order; left: the lbu of alpha comes after the loop's slti instead of
-   before it (2 words), and loop 2 sets 32 before 127 (s5/s6 swapped). */
+   HOW: the opacity is read into an unsigned char after the size is limited, before the cell is
+   written. */
 void BuildLooks(void)
 {
     int alpha, size;
@@ -403,9 +402,9 @@ void BuildLooks(void)
         int k = (int)(t * 19.0f);
         int u = (k % 4) * 32;
         int v = (k / 4) * 16;
-        unsigned char al = alpha;
         if (size > 128)
             size = 127;
+        unsigned char al = alpha;
         c->u0 = u;
         c->v0 = v;
         c->u1 = u + 31;
@@ -416,10 +415,10 @@ void BuildLooks(void)
     c = g_smokeCells;
     for (int i = 0; i < 60; i++, c++) {
         EvalLookCurve(1, &alpha, &size, (float)i / 59.0f * 255.0f);
-        unsigned char al = alpha;
         int u = 32;
         if (size > 128)
             size = 127;
+        unsigned char al = alpha;
         c->alpha = al;
         c->u0 = u;
         c->v0 = 80;
@@ -474,7 +473,8 @@ static inline unsigned int Bits(float f)
    WAITS: no
    entry: the particle and the display list; exit: the display list's new end
    Remaining difference (6 of 125 words): the left texture column and the lower row have s7 and
-   s8 swapped; the order in which the two are declared does not change it. */
+   s8 swapped; neither the order in which the two are declared nor that in which the corners are
+   read changes it. */
 unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
 {
     *p++ = 0x3a000009;
@@ -484,12 +484,12 @@ unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
     *p++ = (*(unsigned int *)&w->z >> 8) | 0x3b000000;
     Cell *c = &g_particleCellTables[e->type][e->age];
     unsigned int mask = 0xffffff;
-    int alpha = c->alpha * e->scale;
-    signed char s = c->size;
-    signed char ns = -c->size;
     unsigned char u0 = c->u0;
     unsigned char v0 = c->v0;
     unsigned char u1 = c->u1;
+    int alpha = c->alpha * e->scale;
+    signed char s = c->size;
+    signed char ns = -c->size;
     unsigned char v1 = c->v1;
     Vtx *q = (Vtx *)AllocFrameDataCall(4 * sizeof(Vtx));
     Vtx *v = q;

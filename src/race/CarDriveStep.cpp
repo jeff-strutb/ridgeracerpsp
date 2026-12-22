@@ -111,10 +111,10 @@ extern "C" void f_0fde50(void *car)
     FR(ph, 1088) = s / bnd;
 }
 
-/* @draft 0x0fd6f8 us f_0fd6f8
+/* @implements 0x0fd6f8 us f_0fd6f8
    WHAT IT DOES: Runs the car's per frame physics block: when the flag at +968 is set the
    speed term at +912 is advanced by the angle helper result (scaled by the spec's gain when
-   the spec's value is above 1/60 s), the flag word at +10092 is cleared, the term at +916 is
+   the spec's value is above 1/60 s), the slip at +10092 is cleared, the term at +916 is
    scaled by 1/60 and 10, and the drive record's two flags (+4 and +36) are updated from the
    spec's threshold (27.78) and the flag at +470. */
 extern "C" void f_0fd6f8(void *car)
@@ -129,8 +129,11 @@ extern "C" void f_0fd6f8(void *car)
         else
             FR(ph, 912) = FR(ph, 912) + r;
     }
-    WR(car, 10092) = 0;
-    FR(ph, 916) = FR(ph, 916) * 0.0166666675f * 10.0f;
+    FR(car, 10092) = 0.0f;
+    float turn = FR(ph, 916);
+    turn = turn * 0.0166666675f;
+    turn = turn * 10.0f;
+    FR(ph, 916) = turn;
     if (WR(ph, 1140) != 0) {
         if (WR(d, 36) == 0) {
             if (27.7800007f < FR(ph, 1096))
@@ -337,10 +340,10 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    rises with the speed, up to 300.
    WAITS: no
    entry: the car and its drive bits; exit: nothing
-   Remaining difference (1536 of 1516 bytes): the two arms of the pull back are not joined here
-   (the copy to yaw and the store come in another order in the second), and the shared pull and
-   turn variable takes f2 where retail has f7. In the turn's share, the push and its limit have
-   f0 and f1 swapped, and the later registers follow. */
+   Remaining difference (62 of 379 words, registers but for one store and one load): in the
+   turn's share retail has the limit in f0, the push in f1 and the zero in f2; here the push
+   comes first, so f2 is free for the turn, which retail has in f7. The pull back stores the yaw
+   before copying it, and the boost's share and low share have f2 and f3 swapped. */
 extern "C" void f_0fd80c(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -372,16 +375,9 @@ extern "C" void f_0fd80c(void *cp, void *bits)
         if (body->pushAngle < 0.0f)
             push = -body->pushAngle;
         if (push < 0.785398185f) {
-            if (yaw < 0.0f) {
-                if (0.0f < body->pushAngle) {
-                    body->yawCorrection = yaw + turn;
-                    yaw = body->yawCorrection;
-                }
-            } else {
-                if (body->pushAngle < 0.0f) {
-                    body->yawCorrection = yaw + turn;
-                    yaw = body->yawCorrection;
-                }
+            if (yaw < 0.0f ? 0.0f < body->pushAngle : body->pushAngle < 0.0f) {
+                body->yawCorrection = yaw + turn;
+                yaw = body->yawCorrection;
             }
         }
     }
@@ -390,7 +386,7 @@ extern "C" void f_0fd80c(void *cp, void *bits)
 
     turn = AngleDifference(f_0fe064(car, 2), body->turnAngle);
     if (body->driveState != 0) {
-        float part, share;
+        float share;
         if (0.0f < tuning->pullBack) {
             float push = body->pushAngle;
             if (push < 0.0f)
@@ -398,14 +394,15 @@ extern "C" void f_0fd80c(void *cp, void *bits)
             float bent = 0.785398185f;
             if (push < bent)
                 bent = push;
-            part = bent / 1.57079637f;
-            share = (1.0f - tuning->turnShare) + part * tuning->turnShare;
+            share = bent / 1.57079637f;
+            float grip = (0.5f - share) + 0.2f;
+            share = (1.0f - tuning->turnShare) + share * tuning->turnShare;
             body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
-            drive->grip = (0.5f - part) + 0.2f;
+            drive->grip = grip;
         } else {
-            part = body->sideShare + 1.0f;
-            part = part * 0.5f;
-            share = (1.0f - tuning->turnShare) + part * tuning->turnShare;
+            share = body->sideShare + 1.0f;
+            share = share * 0.5f;
+            share = (1.0f - tuning->turnShare) + share * tuning->turnShare;
             body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
             drive->grip = 1.0f;
         }
@@ -475,9 +472,10 @@ extern "C" void f_0fd80c(void *cp, void *bits)
             share = 1.0f;
         } else {
             share = speed - car->boostLowSpeed;
-            if (!(0.0f < share))
-                share = 0.0f;
-            float low = car->boostLowShare;
+            float low = 0.0f;
+            if (!(low < share))
+                share = low;
+            low = car->boostLowShare;
             float room = 1.0f - low;
             share = share * car->boostSpeedScale;
             share = low + room * share;
@@ -614,7 +612,7 @@ extern "C" float f_0fe064(void *car, int k)
    the revs over it after; its 2000 is a variable that both the mark and the range test use.
    Remaining difference (2 of 140 words): retail works out the revs over the mark before the
    gear test's branch, here that is in the arm. Written before the test, the revs and the 1000
-   swap registers (11 words).
+   swap registers (11 words), also with one mark and one variable for the revs over it.
    WAITS: no
    entry: the car; exit: nothing */
 extern "C" void f_0fe674(void *cp)
