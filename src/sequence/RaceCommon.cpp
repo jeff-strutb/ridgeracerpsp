@@ -83,7 +83,7 @@ extern MainLoopJobView *g_mainLoopJob;
 /* The race table (CTable) and the race being set up. */
 struct CTable;
 extern CTable D_2407d0;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 struct RaceInfo {
     char *sequence;
@@ -553,11 +553,11 @@ void BeginRaceSequence(CarList *list, int number, void *seq)
     char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
     int size = s_cellSize[1];
     try {
-        memcpy(g_cellValue, f, size);
+        memcpy(g_cellCopy, f, size);
     } catch (...) {
         throw;
     }
-    g_showRivalNames = g_cellValue[0] == 3;
+    g_showRivalNames = g_cellCopy[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         g_raceCarRecords->slot[j].car = list->cars[j];
     g_carManager.Allocate(list->nplayers + list->nrivals);

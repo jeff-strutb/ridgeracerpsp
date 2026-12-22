@@ -189,7 +189,7 @@ CDisplayTiming X;
 CMemoryStats g_memoryStats;
 Controller::CCustomController g_pad[1];
 CPackage g_soundCommonPackage;
-CPackage g_engineSoundPackage;
+CPackage g_engineSound;
 CPackage g_rallyXCommonPackage;
 CPackage g_rallyXBgmPackage;
 CPackage g_dataBasePackage;
@@ -283,7 +283,7 @@ void System::CMainLoopJob::Begin()
     }
     g_startupStage = 3;
     f_005a1c(g_sequence, &g_soundCommonPackage);
-    g_engineSoundPackage.Allocate("EngineSoundData", 0, 0);
+    g_engineSound.Allocate("EngineSoundData", 0, 0);
     f_095f9c(&g_streamManager);
     g_streamCommonPackage.Allocate("StreamCommon", 0, 0);
     g_streamCommonPackage.LoadPackage(0);

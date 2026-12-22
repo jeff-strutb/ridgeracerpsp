@@ -26,7 +26,7 @@ struct CDataBase {
 typedef DB::CDataBase CTable;
 extern CTable g_raceDataBase;
 extern CTable g_courseDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *name, int i, int *index, int count);
 
@@ -446,8 +446,8 @@ static inline int Sequence(int mode)
        half's life one insn sooner and gives it s6 ahead of the list argument in Init. */
     const char *name = "SequenceNumber";
     void *rec = g_raceDataBase.Get(name, (char *)mode, 0, 0);
-    memcpy(g_cellValue, rec, s_cellSize[1]);
-    return g_cellValue[0];
+    memcpy(g_cellCopy, rec, s_cellSize[1]);
+    return g_cellCopy[0];
 }
 
 /* @implements 0x03a51c us _ZN14CCarJobCtrlPSP4InitEP8CarSetupiP7CarList
@@ -464,12 +464,12 @@ void CCarJobCtrlPSP::Init(CarSetup *s, int seed, CarList *l)
     startSeed = seed;
     void *rec = g_raceDataBase.Get("CCar_Each", (char *)raceMode, 0, 0);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, rec, size);
-    int each = g_cellValue[0];
+    memcpy(g_cellCopy, rec, size);
+    int each = g_cellCopy[0];
     int mode = s->mode;
     carEach = each;
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", (char *)mode, 0, 0), size);
-    switch (g_cellValue[0]) {
+    memcpy(g_cellCopy, g_raceDataBase.Get("SequenceNumber", (char *)mode, 0, 0), size);
+    switch (g_cellCopy[0]) {
     case 1:
     case 4:
     case 5:
@@ -895,8 +895,8 @@ static inline int CarEach(int mode)
 {
     const char *name = "CCar_Each";
     void *rec = g_raceDataBase.Get(name, (char *)mode, 0, 0);
-    memcpy(g_cellValue, rec, s_cellSize[1]);
-    return g_cellValue[0];
+    memcpy(g_cellCopy, rec, s_cellSize[1]);
+    return g_cellCopy[0];
 }
 
 /* @draft 0x03bc38 us _ZN14CCarJobCtrlPSP16BuildCircuitCarsEP7CarList
@@ -925,15 +925,15 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
         Row r = CourseRow(raceMode);
         const char *key = "GridRzp_0";
         void *rec = g_courseDataBase.Get(key, r.rec, l->gridSlot * 2, 0);
-        memcpy(g_cellValue, rec, s_cellSize[4]);
-        rz = *(float *)g_cellValue;
+        memcpy(g_cellCopy, rec, s_cellSize[4]);
+        rz = *(float *)g_cellCopy;
     }
     {
         Row r = CourseRow(raceMode);
         const char *key = "GridRxp_0";
         void *rec = g_courseDataBase.Get(key, r.rec, l->gridSlot * 2, 0);
-        memcpy(g_cellValue, rec, s_cellSize[4]);
-        rx = *(float *)g_cellValue;
+        memcpy(g_cellCopy, rec, s_cellSize[4]);
+        rx = *(float *)g_cellCopy;
     }
     RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
     myCars->SetListValues(l->bodyColour, l->lightColour);
@@ -942,15 +942,15 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
             Row r = CourseRow(raceMode);
             const char *key = "GridRzp_0";
             void *rec = g_courseDataBase.Get(key, r.rec, l->otherGridSlot[i] * 2, 0);
-            memcpy(g_cellValue, rec, s_cellSize[4]);
-            rz = *(float *)g_cellValue;
+            memcpy(g_cellCopy, rec, s_cellSize[4]);
+            rz = *(float *)g_cellCopy;
         }
         {
             Row r = CourseRow(raceMode);
             const char *key = "GridRxp_0";
             void *rec = g_courseDataBase.Get(key, r.rec, l->otherGridSlot[i] * 2, 0);
-            memcpy(g_cellValue, rec, s_cellSize[4]);
-            rx = *(float *)g_cellValue;
+            memcpy(g_cellCopy, rec, s_cellSize[4]);
+            rx = *(float *)g_cellCopy;
         }
         RidgeCarSetupRace(&otherCars[i], 2, 0, l->other[i], (Rand(startSeed) + Rand(startSeed)) >> 1,
                           rz, rx, rz < 0.0f ? -1 : 0);
@@ -1050,14 +1050,14 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
     {
         Row r = CourseRow(raceMode);
         void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->gridSlot * 2, 0);
-        memcpy(g_cellValue, rec, s_cellSize[4]);
-        rz = *(float *)g_cellValue;
+        memcpy(g_cellCopy, rec, s_cellSize[4]);
+        rz = *(float *)g_cellCopy;
     }
     {
         Row r = CourseRow(raceMode);
         void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->gridSlot * 2, 0);
-        memcpy(g_cellValue, rec, s_cellSize[4]);
-        rx = *(float *)g_cellValue;
+        memcpy(g_cellCopy, rec, s_cellSize[4]);
+        rx = *(float *)g_cellCopy;
     }
     RidgeCarSetupRace(myCars, 1, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
     myCars->SetListValues(l->bodyColour, l->lightColour);
@@ -1145,15 +1145,15 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
         Row r = CourseRow(raceMode);
         const char *key = "GridRzp_0";
         void *rec = g_courseDataBase.Get(key, r.rec, l->gridSlot * 2, 0);
-        memcpy(g_cellValue, rec, s_cellSize[4]);
-        rz = *(float *)g_cellValue;
+        memcpy(g_cellCopy, rec, s_cellSize[4]);
+        rz = *(float *)g_cellCopy;
     }
     {
         Row r = CourseRow(raceMode);
         const char *key = "GridRxp_0";
         void *rec = g_courseDataBase.Get(key, r.rec, l->gridSlot * 2, 0);
-        memcpy(g_cellValue, rec, s_cellSize[4]);
-        rx = *(float *)g_cellValue;
+        memcpy(g_cellCopy, rec, s_cellSize[4]);
+        rx = *(float *)g_cellCopy;
     }
     RidgeCarSetupRace(myCars, 0x1001, 1, l->my[0], (Rand(startSeed) + Rand(startSeed)) >> 1, rz, rx, -1);
     myCars->SetListValues(l->bodyColour, l->lightColour);
@@ -1164,14 +1164,14 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
         {
             Row r = CourseRow(raceMode);
             void *rec = g_courseDataBase.Get("GridRzp_0", r.rec, l->otherGridSlot[i] * 2, 0);
-            memcpy(g_cellValue, rec, s_cellSize[4]);
-            rz = *(float *)g_cellValue;
+            memcpy(g_cellCopy, rec, s_cellSize[4]);
+            rz = *(float *)g_cellCopy;
         }
         {
             Row r = CourseRow(raceMode);
             void *rec = g_courseDataBase.Get("GridRxp_0", r.rec, l->otherGridSlot[i] * 2, 0);
-            memcpy(g_cellValue, rec, s_cellSize[4]);
-            rx = *(float *)g_cellValue;
+            memcpy(g_cellCopy, rec, s_cellSize[4]);
+            rx = *(float *)g_cellCopy;
         }
         RidgeCarSetupRace(&otherCars[i], 0x2002, 0, l->other[i], (Rand(startSeed) + Rand(startSeed)) >> 1,
                           rz, rx, rz < 0.0f ? -1 : 0);

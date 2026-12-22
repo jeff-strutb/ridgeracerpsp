@@ -21,7 +21,7 @@ struct CDataBase {
 }
 typedef DB::CDataBase CTable;
 extern CTable g_courseDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 
 /* A record found in a database table. */
@@ -161,25 +161,25 @@ int RadioDrive::SelectCourse(const char *course)
             SoundDebugPrint("RadioDrive: Setup Course[%s] index[%i]\n", r.rec, courseIndex);
             char *f = g_courseDataBase.Get("LastCornerRzp", r.rec, 0, 0);
             int size = s_cellSize[4];
-            memcpy(g_cellValue, f, size);
-            lastCornerPos = *(float *)g_cellValue;
-            memcpy(g_cellValue, g_courseDataBase.Get("LastStraightRzp", r.rec, 0, 0), size);
-            lastStraightPos = *(float *)g_cellValue;
+            memcpy(g_cellCopy, f, size);
+            lastCornerPos = *(float *)g_cellCopy;
+            memcpy(g_cellCopy, g_courseDataBase.Get("LastStraightRzp", r.rec, 0, 0), size);
+            lastStraightPos = *(float *)g_cellCopy;
             for (j = 0; j < 4; j++) {
                 char *g = g_courseDataBase.Get("DjJump_0", r.rec, j, 0);
                 int n = s_cellSize[1];
-                memcpy(g_cellValue, g, n);
-                talkJump[j] = g_cellValue[0];
-                memcpy(g_cellValue, g_courseDataBase.Get("JumpLarge_0", r.rec, j, 0), n);
-                jumpLarge[j] = g_cellValue[0];
+                memcpy(g_cellCopy, g, n);
+                talkJump[j] = g_cellCopy[0];
+                memcpy(g_cellCopy, g_courseDataBase.Get("JumpLarge_0", r.rec, j, 0), n);
+                jumpLarge[j] = g_cellCopy[0];
             }
             for (j = 0; j < 3; j++) {
                 char *g = g_courseDataBase.Get("DJCorner_0", r.rec, j, 0);
                 int n = s_cellSize[1];
-                memcpy(g_cellValue, g, n);
-                talkCorner[j] = g_cellValue[0];
-                memcpy(g_cellValue, g_courseDataBase.Get("DJDrift_0", r.rec, j, 0), n);
-                talkDrift[j] = g_cellValue[0];
+                memcpy(g_cellCopy, g, n);
+                talkCorner[j] = g_cellCopy[0];
+                memcpy(g_cellCopy, g_courseDataBase.Get("DJDrift_0", r.rec, j, 0), n);
+                talkDrift[j] = g_cellCopy[0];
             }
             return 0;
         }

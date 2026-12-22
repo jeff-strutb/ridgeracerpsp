@@ -138,7 +138,7 @@ extern PanelPart g_panelPartsRx[36];
 struct CTable;
 extern CTable g_carDataBase;
 extern CTable g_raceDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSizeByte;
 
 /* The race being set up (its own object file). */
@@ -182,23 +182,23 @@ int CRace2DNormal::Begin(int a, int b)
         raceKind = g_raceInfo->kind;
         char *cell = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
         int size = s_cellSizeByte;
-        memcpy(g_cellValue, cell, size);
-        type = g_cellValue[0];
+        memcpy(g_cellCopy, cell, size);
+        type = g_cellCopy[0];
         char *c = g_raceInfo->course;
         if (c)
             courseIndex = FindCourseIndex(c);
         if (raceKind == 4 || raceKind == 5) {
             char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, size);
-            int n = g_cellValue[0];
+            memcpy(g_cellCopy, f, size);
+            int n = g_cellCopy[0];
             tourNum = n;
             f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, size);
-            int extra = g_cellValue[0];
+            memcpy(g_cellCopy, f, size);
+            int extra = g_cellCopy[0];
             if (extra < 2) {
                 f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->raceKey, 0, 0);
-                memcpy(g_cellValue, f, size);
-                n = g_cellValue[0];
+                memcpy(g_cellCopy, f, size);
+                n = g_cellCopy[0];
             } else
                 n = 0;
             tourSubNum = n;

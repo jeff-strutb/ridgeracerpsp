@@ -27,7 +27,7 @@ extern DB::CDataBase g_raceDataBase;
 
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 
 /* The course's talking points for the DJ (RadioDrive.cpp): its corners, by car class, and its
@@ -212,8 +212,8 @@ void CCorneringJudge::Load()
     Pair p = GetM(0);
     char *c = p.a;
     char *f = g_carDataBase.Get("Class", c, 0, 0);
-    memcpy(g_cellValue, f, s_cellSize[1]);
-    int cls = g_cellValue[0];
+    memcpy(g_cellCopy, f, s_cellSize[1]);
+    int cls = g_cellCopy[0];
     cornerCount = g_radioInterface.drive->GetPointCount();
     int n = g_raceInfo->laps;
     if (cornerCount == 0) {
@@ -907,8 +907,8 @@ void CDjDetect::CheckFinish()
     if (IsSequence4()) {
         if (g_raceInfo->position < g_raceInfo->qualifyPlace) {
             char *f = g_raceDataBase.Get("TourExtra", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, s_cellSize[1]);
-            int cls = g_cellValue[0];
+            memcpy(g_cellCopy, f, s_cellSize[1]);
+            int cls = g_cellCopy[0];
             if (cls == 1)
                 RaiseEventOnce(54);
             if (cls == 2)

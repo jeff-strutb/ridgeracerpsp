@@ -41,7 +41,7 @@ extern DB::CDataBase g_carDataBase;  /* the cars */
 extern DB::CDataBase g_courseDataBase;  /* the courses */
 extern DB::CDataBase g_raceDataBase;  /* the races */
 
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[2];   /* the database field sizes */
 extern const int g_raceCellSize __asm__("s_cellSizeByte");      /* the same, second entry */
 extern int g_comCarCount;            /* the number of computer cars */
@@ -59,15 +59,15 @@ static inline bool IsSequence(const Pair &r, int n)
     char *f = g_raceDataBase.Get("SequenceNumber", r.a, 0, 0);
     int size = g_raceCellSize;
 
-    memcpy(g_cellValue, f, size);
-    return g_cellValue[0] == n;
+    memcpy(g_cellCopy, f, size);
+    return g_cellCopy[0] == n;
 }
 
 /* Whether a car plays the Pac-Man music. */
 static inline bool PlaysPackman(Pair car)
 {
-    memcpy(g_cellValue, g_carDataBase.Get("BgmPackman", car.a, 0, 0), g_raceCellSize);
-    return g_cellValue[0] != 0;
+    memcpy(g_cellCopy, g_carDataBase.Get("BgmPackman", car.a, 0, 0), g_raceCellSize);
+    return g_cellCopy[0] != 0;
 }
 
 namespace Stream {
@@ -165,8 +165,8 @@ void CBgm::SetupCourse(Pair course)
 {
     if (course.a) {
         char *f = g_courseDataBase.Get("Bgm", course.a, 0, 0);
-        memcpy(g_cellValue, f, s_cellSize[1]);
-        int bgm = g_cellValue[0];
+        memcpy(g_cellCopy, f, s_cellSize[1]);
+        int bgm = g_cellCopy[0];
         courseMenuNo = bgm;
         SoundDebugPrint("Stream CBgm: Setup: Course BGM:%d\n", bgm);
     }

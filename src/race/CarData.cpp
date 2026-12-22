@@ -57,7 +57,7 @@ public:
 };
 }
 
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 
 /* A computer car's settings. */
@@ -96,8 +96,8 @@ void RequestCarFreeScenes(void)
     if (n) {
         char *c = g_sequence.GetRival(0).a;
         char *f = g_carDataBase.Get("Class", c, 0, 0);
-        memcpy(g_cellValue, f, s_cellSize[1]);
-        sprintf(g_sceneName, "C%d_Free", g_cellValue[0]);
+        memcpy(g_cellCopy, f, s_cellSize[1]);
+        sprintf(g_sceneName, "C%d_Free", g_cellCopy[0]);
         g_sequence.RequestScene(g_sceneName);
     }
 }
@@ -123,8 +123,8 @@ void RequestPlayerCarScenes(void)
     if (n) {
         char *c = g_sequence.GetRival(0).a;
         char *f = g_carDataBase.Get("Class", c, 0, 0);
-        memcpy(g_cellValue, f, s_cellSize[1]);
-        sprintf(g_sceneName, "C%d", g_cellValue[0]);
+        memcpy(g_cellCopy, f, s_cellSize[1]);
+        sprintf(g_sceneName, "C%d", g_cellCopy[0]);
         g_sequence.RequestScene(g_sceneName);
     }
 }

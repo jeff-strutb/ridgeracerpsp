@@ -397,7 +397,7 @@ struct CTable {
 extern CTable g_carDataBase;
 extern CTable g_courseDataBase;
 extern CTable g_raceDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern "C" char *_ZN2DB9CDataBase6LookupEPKciPij(CTable *t, char *key, int i, int *index, int count);
 
@@ -513,8 +513,8 @@ extern int g_selectedCourse;
         int key_ = (num);                                                                \
         int i_;                                                                          \
         for (i_ = 0; i_ < g_carDataBase.count; i_++) {                                        \
-            memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, i_), s_cellSize[1]);   \
-            if (key_ == g_cellValue[0])                                                     \
+            memcpy(g_cellCopy, ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, i_), s_cellSize[1]);   \
+            if (key_ == g_cellCopy[0])                                                     \
                 break;                                                                   \
         }                                                                                \
         char *p_ = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, 0, i_, (int *)g_carDataBase.index, g_carDataBase.count);           \
@@ -532,8 +532,8 @@ extern int g_selectedCourse;
         int i_;                                                                          \
         for (i_ = 0; i_ < g_carDataBase.count; i_++) {                                        \
             char *f_ = ((DB::CDataBase *)&g_carDataBase)->Get("SelectNum", 0, 0, i_);              \
-            memcpy(g_cellValue, f_, s_cellSize[1]);   \
-            if (key_ == g_cellValue[0])                                                     \
+            memcpy(g_cellCopy, f_, s_cellSize[1]);   \
+            if (key_ == g_cellCopy[0])                                                     \
                 break;                                                                   \
         }                                                                                \
         char *p_ = _ZN2DB9CDataBase6LookupEPKciPij(&g_carDataBase, 0, i_, (int *)g_carDataBase.index, g_carDataBase.count);           \
@@ -637,8 +637,8 @@ extern "C" int BgmResumeMusic(char *);
         Row car_;                                                                        \
         FIND_CAR(&car_, selectedCar);                                                           \
         char *f_ = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car_.rec, 0, 0);                        \
-        memcpy(g_cellValue, f_, s_cellSize[1]);                                               \
-        int cls_ = g_cellValue[0] - 1;                                                      \
+        memcpy(g_cellCopy, f_, s_cellSize[1]);                                               \
+        int cls_ = g_cellCopy[0] - 1;                                                      \
         int index_ = CourseIndex(ChosenCourse(g_sequenceRaceRow));                                \
         int n_ = cls_ * 24 + index_;                                                     \
         g_chosenRecordLapTime = lapRecord[n_];                                                            \
@@ -1415,8 +1415,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
     Row c;
     FIND_CAR_ROW(&c, selectedCar);
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", c.rec, 0, 0);
-    memcpy(g_cellValue, f, s_cellSize[1]);
-    int cls = g_cellValue[0] - 1;
+    memcpy(g_cellCopy, f, s_cellSize[1]);
+    int cls = g_cellCopy[0] - 1;
     int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
     int k = cls * 24 + index;
     g_chosenRecordLapTime = lapRecord[k];
@@ -1635,8 +1635,8 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
     Row car;
     FIND_CAR(&car, selectedCar);
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Class", car.rec, 0, 0);
-    memcpy(g_cellValue, f, s_cellSize[1]);
-    int cls = g_cellValue[0] - 1;
+    memcpy(g_cellCopy, f, s_cellSize[1]);
+    int cls = g_cellCopy[0] - 1;
     int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
     int k = cls * 24 + index;
 

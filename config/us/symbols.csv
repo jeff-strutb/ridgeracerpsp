@@ -59,7 +59,7 @@ addr,name,evidence
 0x240800,g_raceResult,240 byte race result record defined in src/sequence/InfoBase.cpp: cleared by CInfoBase::ClearResult (0x0389c0) and filled by the race end (0x03ee54)
 0x27ecd8,g_lapOffset,cleared by CInfoBase::ClearLapOffset (0x038a6c); src/race/CheckRanking.cpp adds it to every car's lap count
 0x1a211c,s_cellSize,table DB::CDataBase::Cell (0x036ad0) indexes by column type for the row stride and the text offset copy size; defined in src/system/DataBase.cpp as {4,1,2,4,4,4,4}: bytes per cell of each column type
-0x24063c,g_cellValue,scratch word DB::CDataBase::Cell (0x036ad0) memcpys a text cell's offset into, and other callers (EngineSound, RaceSound) memcpy a cell's value into; defined in src/system/DataBase.cpp
+0x24063c,g_cellCopy,scratch word DB::CDataBase::Cell (0x036ad0) memcpys a text cell's offset into, and other callers (EngineSound, RaceSound) memcpy a cell's value into; defined in src/system/DataBase.cpp
 0x240640,g_fieldBuffer,256 byte buffer DB::CDataBase::Field (0x036b6c) strncpy's the selected comma separated field into and returns
 0x1e8ec4,g_gameModeJob,the System::CGameModeJob object built by the static init at 0x006a58 (constructor 0x0067fc) and stepped by the main loop; other files call RequestMode (0x0069ec) and Rand on it
 0x1e8ee0,g_titleModeJob,CTitleModeJob object: SelectJob (0x006978) returns it for mode 0
@@ -727,7 +727,7 @@ addr,name,evidence
 0x240740,g_carDataBase,"DB::CDataBase of the cars: SequenceManager's car scene preparation (0x003404) reads its CarGetBlock field and Class column for the chosen car; RadioBank.cpp calls it the cars table"
 0x240768,g_carBlockName,"64 byte buffer the car's course block name from CarGetBlock is copied into (0x003404) and scene names such as '%s_M_Free' are formatted in (0x036cb8)"
 0x2407d0,g_sequenceDataBase,"DB::CDataBase of the sequences: queried with the SequenceNumber column for the current sequence's record (0x0036a0); RadioBank.cpp calls it the sequences table"
-0x1a2120,s_cellSizeByte,"s_cellSize[1] (s_cellSize at 0x1a211c): the bytes copied out of a one byte column cell; the size memcpy'd into g_cellValue in 0x003404 and 0x0036a0"
+0x1a2120,s_cellSizeByte,"s_cellSize[1] (s_cellSize at 0x1a211c): the bytes copied out of a one byte column cell; the size memcpy'd into g_cellCopy in 0x003404 and 0x0036a0"
 0x036f84,RequestRivalCarScenes,"requests the scene '<car>_S' of each computer car (src/race/CarData.cpp doc)"
 0x03702c,RequestRivalCarScenesTwice,"requests the scene '<car>_S' of each computer car twice (src/race/CarData.cpp doc)"
 0x036cb8,RequestPlayerCarFreeScenes,"requests the free scenes '<car>_M_Free' of the two player cars and 'C<class>_Free' (src/race/CarData.cpp doc)"
@@ -1294,7 +1294,7 @@ addr,name,evidence
 0x240900,g_rivalCars,"src/sequence/RacePace.cpp: the race's per car record (the computer cars picked from the car table, their colours and names) that RaceSetup fills and MakeOrTakeDownPace clears"
 0x24ec70,g_engineCurvePoints,"src/sound/EngineCurve.c: the ten control points of both rows of the engine sound curve that InvertEngineCurve loads from its two short arrays and EvaluateEngineCurve sums with the basis weights"
 0x1ee170,g_sessionEndReason,"src/sequence/WirelessBattleModeJob.cpp: WirelessState11InLobby stores the lobby result (2 or 3) there when it ends the session and WirelessState22Message picks the message dialog from it (3 gives message 2)"
-0x1d8aa0,g_engineSoundPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"EngineSoundData\""
+0x1d8aa0,g_engineSound,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"EngineSoundData\""
 0x1d8bb8,g_rallyXCommonPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"RallyXCommon\" (RallyXSetup.cpp reads RallyXTex and Map1..6 from it)"
 0x1d8cd0,g_rallyXBgmPackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"RallyX_BGM\" (RallyX.cpp plays its entries by name, TitleModeJob looks up HIGH)"
 0x1d8de8,g_dataBasePackage,"src/system/MainLoopJob.cpp: the CPackage that Begin allocates with \"DB\" (the Course, Car, Race and MenuBgm tables are read from it)"

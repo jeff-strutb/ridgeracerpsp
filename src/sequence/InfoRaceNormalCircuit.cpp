@@ -103,7 +103,7 @@ typedef DB::CDataBase CTable;
 extern CTable g_raceDataBase; /* the race sequences */
 extern CTable g_courseDataBase; /* the courses */
 extern CTable g_carDataBase; /* the cars */
-extern unsigned char g_cellValue[]; /* a field read from a table */
+extern unsigned char g_cellCopy[]; /* a field read from a table */
 extern const int s_cellSize[];     /* the size of each field type */
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
@@ -317,8 +317,8 @@ public:
     int Qualify(int size)
     {
         void *rec = g_raceDataBase.Get("QualifyPos", (const char *)sequenceRow, 0);
-        memcpy(g_cellValue, rec, size);
-        return g_cellValue[0];
+        memcpy(g_cellCopy, rec, size);
+        return g_cellCopy[0];
     }
     int NormalCircuitCountdownState();
     int NormalCircuitRaceState();
@@ -386,16 +386,16 @@ CInfoRaceNormalCircuit::~CInfoRaceNormalCircuit()
 static inline int SectorEndOf(int course, int sector)
 {
     void *rec = g_courseDataBase.Get("SectionRzp_0", (const char *)course, sector, 0);
-    memcpy(g_cellValue, rec, s_cellSize[2]);
-    return *(short *)g_cellValue;
+    memcpy(g_cellCopy, rec, s_cellSize[2]);
+    return *(short *)g_cellCopy;
 }
 
 /* The number of the race sequence with the given row (size: the size of a byte cell). */
 static inline int SequenceNumberOf(int row, int size)
 {
     void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)row, 0);
-    memcpy(g_cellValue, rec, size);
-    return g_cellValue[0];
+    memcpy(g_cellCopy, rec, size);
+    return g_cellCopy[0];
 }
 
 /* Whether the race sequence with the given row has the given number (size: the size of a byte
@@ -405,7 +405,7 @@ static inline bool irc01SequenceIs(int row, int number, int size)
     return SequenceNumberOf(row, size) == number;
 }
 
-/* @draft 0x03e51c us SetupNormalCircuit
+/* @implements 0x03e51c us SetupNormalCircuit
    WHAT IT DOES: sets the information up for the race from the sequence's race setup: looks
        up the race sequence and its number, clears the frame count, takes the random seed, the
        replay flag and frames (the end and its timed events; none outside the replay) and the
@@ -426,11 +426,8 @@ static inline bool irc01SequenceIs(int row, int number, int size)
        are set, the course row before the sector and lap are cleared.
    WAITS: no
    entry: this, the race setup; exit: none
-   Remaining difference (401 of 524 words): the names of two globals. Which of
-   g_cellValue's and g_raceInfoOwner's upper halves gets s8 turns on which name comes first in the
-   compiler's hash table: in retail it is g_cellValue's, here g_raceInfoOwner's. With a name that
-   hashes ahead (g_cellData, for one) every instruction and register is
-   retail's. */
+   NAMES: g_cellCopy's name must be numbered ahead of g_raceInfoOwner's by the compiler's hash (it was chosen for it,
+   the original name is not known). */
 void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
 {
     ClearLapOffset();
@@ -441,8 +438,8 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
         sequenceRow = 0;
     {
         void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
-        sequenceNumber = g_cellValue[0];
+        memcpy(g_cellCopy, rec, s_cellSize[1]);
+        sequenceNumber = g_cellCopy[0];
     }
     seed = s->m8;
     frameCount = 0;
@@ -495,8 +492,8 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
     clockInfo->cars = s->m24->playerCars + s->m24->otherCars;
     void *number = g_raceDataBase.Get("SequenceNumber", (const char *)clockInfo->seq.a, 0);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, number, size);
-    clockInfo->timeTrial = g_cellValue[0] == 5;
+    memcpy(g_cellCopy, number, size);
+    clockInfo->timeTrial = g_cellCopy[0] == 5;
     RaceInfo *qualifyInfo = g_raceInfoOwner;
     qualifyInfo->qualifyPlace = (irc01SequenceIs(qualifyInfo->seq.a, 4, size)
                                  || irc01SequenceIs(g_raceInfoOwner->seq.a, 5, size))
@@ -528,12 +525,12 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
     {
         void *rec = g_carDataBase.Get("RedRev", (const char *)carInfo->car.a, 0);
         int size = s_cellSize[2];
-        memcpy(g_cellValue, rec, size);
-        carInfo->redZone = *(short *)g_cellValue;
+        memcpy(g_cellCopy, rec, size);
+        carInfo->redZone = *(short *)g_cellCopy;
         RaceInfo *revInfo = g_raceInfoOwner;
         rec = g_carDataBase.Get("MaxRev", (const char *)revInfo->car.a, 0);
-        memcpy(g_cellValue, rec, size);
-        revInfo->topRevs = *(short *)g_cellValue;
+        memcpy(g_cellCopy, rec, size);
+        revInfo->topRevs = *(short *)g_cellCopy;
     }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
@@ -542,8 +539,8 @@ void CInfoRaceNormalCircuit::SetupNormalCircuit(InfoSetup *s)
     l->lap = 0;
     {
         void *rec = g_courseDataBase.Get("SectionNum", courseRow, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
-        l->sectorCount = g_cellValue[0];
+        memcpy(g_cellCopy, rec, s_cellSize[1]);
+        l->sectorCount = g_cellCopy[0];
     }
     for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++) {
         g_raceInfoOwner->lapTimes->sectorEnd[j] = SectorEndOf(g_raceInfoOwner->course.a, j);

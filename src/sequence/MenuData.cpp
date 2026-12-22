@@ -31,7 +31,7 @@ public:
 extern DB::CDataBase g_carDataBase;
 extern DB::CDataBase g_courseDataBase;
 extern DB::CDataBase g_raceDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern "C" void *memcpy(void *d, const void *s, unsigned int n) throw();
 
@@ -52,8 +52,8 @@ static inline DbRow RowNamed(DB::CDataBase &db, const char *name)
     return r;
 }
 
-/* A cell of a row, size bytes copied out through g_cellValue, read as a byte, a short and a word. */
-#define CELL(db, col, row, size) (memcpy(g_cellValue, (db).Get(col, row, 0, 0), size), g_cellValue)
+/* A cell of a row, size bytes copied out through g_cellCopy, read as a byte, a short and a word. */
+#define CELL(db, col, row, size) (memcpy(g_cellCopy, (db).Get(col, row, 0, 0), size), g_cellCopy)
 #define CellByte(db, col, row, size) (*(unsigned char *)CELL(db, col, row, size))
 #define CellShort(db, col, row, size) (*(short *)CELL(db, col, row, size))
 #define CellWord(db, col, row, size) (*(int *)CELL(db, col, row, size))
@@ -370,10 +370,10 @@ struct CStartMenuData : CMenuData {
 }
 
 
-/* A cell of a row copied out through g_cellValue, its size read after the lookup and kept in size
+/* A cell of a row copied out through g_cellCopy, its size read after the lookup and kept in size
    for the cells of the same type that follow. */
 #define MDT01_CELL(cell, find, size, type)                                      \
-    ((cell) = (find), (size) = s_cellSize[type], memcpy(g_cellValue, (cell), (size)), g_cellValue)
+    ((cell) = (find), (size) = s_cellSize[type], memcpy(g_cellCopy, (cell), (size)), g_cellCopy)
 
 /* @draft 0x076f98 us LoadStartMenuRecord
    WHAT IT DOES: Fills the start menu's settings record from the game tables: each car's class,
@@ -382,7 +382,7 @@ struct CStartMenuData : CMenuData {
    or 5 its tour's race count, QualifyCP, car level, prize, the course of each race and the
    tour's type, keeping the lowest QualifyCP of tour types 2 to 4 (race table). Then marks
    which tour awards each car: prize type 1 names the car, prize type 2 a maker and grade.
-   HOW: every row of each table by index; each cell copied through g_cellValue
+   HOW: every row of each table by index; each cell copied through g_cellCopy
    WAITS: no
    entry: the record; reads g_carDataBase, g_courseDataBase, g_raceDataBase; exit: the record filled
    Settled from the listing: the three row handles are separate function-scope locals (retail
@@ -400,14 +400,14 @@ struct CStartMenuData : CMenuData {
    (retail shifts the car number after the copy of SelectTextID); a course's length is the other
    way round (the course number is shifted before the Get of SelectLength). Where a size is read
    and kept, it is read after the Get. The test for sequence 4 or 5 goes into a bool first: tested
-   in the if itself, cse carries the g_cellValue address of the test into the tour's block, where
+   in the if itself, cse carries the g_cellCopy address of the test into the tour's block, where
    retail has one of its own.
    Remaining difference (353 of 733 words, same size), nearly all register names from which
-   addresses loop.c moves out of the loops. Race loop: g_cellValue's moved address gets s7 here and
+   addresses loop.c moves out of the loops. Race loop: g_cellCopy's moved address gets s7 here and
    no register in retail (formed again at each copy), "QualifyCP" is moved out of tour types 3 and
    4 here and stays in s3 in retail, and the course table's address at the row lookup is moved here
    only. Course loop: `lw a2,16(sp)` comes before the table's high half, and the table and
-   g_cellValue have s3 and s4 swapped. Car loop: the table's address is copied to s3 before the two
+   g_cellCopy have s3 and s4 swapped. Car loop: the table's address is copied to s3 before the two
    high halves, after them in retail. */
 extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
 {
@@ -425,8 +425,8 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
             car.name = 0;
         char *cell = g_carDataBase.Get("SelectNum", car.name, 0, 0);
         int n = s_cellSize[1];
-        memcpy(g_cellValue, cell, n);
-        int k = g_cellValue[0];
+        memcpy(g_cellCopy, cell, n);
+        int k = g_cellCopy[0];
         s->carClass[k] = CellByte(g_carDataBase, "Class", car.name, n);
         s->carMaker[k] = CellByte(g_carDataBase, "SelectMaker", car.name, n);
         s->carGrade[k] = CellByte(g_carDataBase, "Grade", car.name, n);
@@ -481,8 +481,8 @@ extern "C" void LoadStartMenuRecord(StartMenuRecord *s)
         const char *key = "SequenceNumber";
         char *cell = g_raceDataBase.Get(key, race.name, 0, 0);
         int n = s_cellSize[1];
-        memcpy(g_cellValue, cell, n);
-        bool tourRace = g_cellValue[0] == 4 || CellByte(g_raceDataBase, key, race.name, n) == 5;
+        memcpy(g_cellCopy, cell, n);
+        bool tourRace = g_cellCopy[0] == 4 || CellByte(g_raceDataBase, key, race.name, n) == 5;
         if (tourRace) {
             int tour = CellByte(g_raceDataBase, "TourNum", race.name, n);
             s->tourRaces[tour]++;

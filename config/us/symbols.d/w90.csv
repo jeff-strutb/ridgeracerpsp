@@ -34,7 +34,7 @@ addr,name,evidence
 0x1ee1dc,g_chosenCarColour,"each player's chosen car colour, less one"
 0x1ee1e4,g_chosenCarOption,each player's car option
 0x1ee1ec,g_chosenUseMiles,"the option useMiles, copied to race setup +596"
-0x1ee1f0,g_raceSetup,the 652 byte race setup record BuildRaceSetup (0x015204) fills; saved and loaded byte for byte
+0x1ee1f0,g_setup,the 652 byte race setup record BuildRaceSetup (0x015204) fills; saved and loaded byte for byte
 0x1ee47c,g_raceSequence,"the CSequenceBase made by CreateSequence (0x0396b0) for the race, deleted by EndRace"
 0x1ee480,g_playerInputRecord,CPlayerInputProxy given to the race as the player inputs (setup +580) when the players are not swapped
 0x20f0cc,g_ghostInputRecord,CPlayerInputProxy given to the race as the ghost's inputs (setup +584) when the players are not swapped

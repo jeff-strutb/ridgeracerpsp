@@ -42,7 +42,7 @@ public:
 }
 
 extern DB::CDataBase g_menuBgmDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 
 class CMenuBgm {
@@ -317,7 +317,7 @@ struct ToneTableGuard {
 /* @implements 0x097cbc us LoadMenuToneTable
    WHAT IT DOES: Loads the tone table from the menu music database: for each mode and part
    row, each tone's on flag, fade time and volume (three columns per tone).
-   HOW: every cell is found by row number and column number and copied through g_cellValue; a
+   HOW: every cell is found by row number and column number and copied through g_cellCopy; a
    local with an empty destructor lives through the whole load.
    WAITS: no
    entry: this; exit: tone, fade and vol filled */
@@ -332,16 +332,16 @@ void CMenuBgm::LoadMenuToneTable()
                 char *f;
                 tone[m * 3 + p][i] = (
                     f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3, 0),
-                    memcpy(g_cellValue, f, s_cellSize[1]),
-                    g_cellValue[0]);
+                    memcpy(g_cellCopy, f, s_cellSize[1]),
+                    g_cellCopy[0]);
                 fade[m * 3 + p][i] = (
                     f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 1, 0),
-                    memcpy(g_cellValue, f, s_cellSize[2]),
-                    *(short *)g_cellValue);
+                    memcpy(g_cellCopy, f, s_cellSize[2]),
+                    *(short *)g_cellCopy);
                 vol[m * 3 + p][i] = (
                     f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 2, 0),
-                    memcpy(g_cellValue, f, s_cellSize[4]),
-                    *(float *)g_cellValue);
+                    memcpy(g_cellCopy, f, s_cellSize[4]),
+                    *(float *)g_cellCopy);
             }
         }
     }

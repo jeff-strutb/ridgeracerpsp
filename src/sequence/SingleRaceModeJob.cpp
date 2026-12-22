@@ -233,7 +233,7 @@ struct CTable {
 extern CTable g_carDataBase;
 extern CTable g_courseDataBase;
 extern CTable g_raceDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern const int s_cellSizeByte; /* s_cellSize[1] */
 extern "C" {
@@ -271,8 +271,8 @@ struct Row {
         int i_;                                                                        \
         for (i_ = 0; i_ < (table).count; i_++) {                                       \
             char *f_ = ((DB::CDataBase *)&(table))->Get("SelectNum", 0, 0, i_);                      \
-            memcpy(g_cellValue, f_, s_cellSize[1]);                                         \
-            if (key_ == g_cellValue[0])                                                   \
+            memcpy(g_cellCopy, f_, s_cellSize[1]);                                         \
+            if (key_ == g_cellCopy[0])                                                   \
                 break;                                                                 \
         }                                                                              \
         char *r_ = _ZN2DB9CDataBase6LookupEPKciPij(&(table), 0, i_, (int *)(table).index, (table).count);            \
@@ -566,38 +566,38 @@ void _ZN9ScreenMgr11RequestMenuEi(ScreenMgr *, int);
 inline int LoadingSequence(const Param &sel)
 {
     char *f = g_raceDataBase.Field("SequenceNumber", (char *)sel.a);
-    memcpy(g_cellValue, f, s_cellSize[1]);
-    return g_cellValue[0] == 2;
+    memcpy(g_cellCopy, f, s_cellSize[1]);
+    return g_cellCopy[0] == 2;
 }
 
 /* The cell last read is the given kind. */
 inline int CellIs(int kind)
 {
-    return g_cellValue[0] == kind;
+    return g_cellCopy[0] == kind;
 }
 
 /* The chosen sequence is of the given kind (the cell size already read). */
 inline int SequenceIs(const Param &sel, int kind, int size)
 {
     char *f = g_raceDataBase.Field("SequenceNumber", (char *)sel.a);
-    memcpy(g_cellValue, f, size);
-    return g_cellValue[0] == kind;
+    memcpy(g_cellCopy, f, size);
+    return g_cellCopy[0] == kind;
 }
 
 /* The place is good enough to qualify in the chosen race. */
 inline int Qualifies(const Param &sel, const int &place, int size)
 {
     char *f = g_raceDataBase.Field("QualifyPos", (char *)sel.a);
-    memcpy(g_cellValue, f, size);
-    return g_cellValue[0] >= place;
+    memcpy(g_cellCopy, f, size);
+    return g_cellCopy[0] >= place;
 }
 
 /* What qualifying in the chosen race of a tour opens. */
 inline int TourExtra(const Param &sel, int size)
 {
     char *f = g_raceDataBase.Field("TourExtra", (char *)sel.a);
-    memcpy(g_cellValue, f, size);
-    return g_cellValue[0];
+    memcpy(g_cellCopy, f, size);
+    return g_cellCopy[0];
 }
 
 /* The course's index in the course table. The table is reached through a pointer: its fields
@@ -1221,8 +1221,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     Row carRow;
     FIND_SELECT_INTO(&carRow, g_carDataBase, selectedCar);
     char *f = g_carDataBase.Field("Class", carRow.rec);
-    memcpy(g_cellValue, f, s_cellSize[1]);
-    int cls = g_cellValue[0] - 1;
+    memcpy(g_cellCopy, f, s_cellSize[1]);
+    int cls = g_cellCopy[0] - 1;
     int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
     int k = cls * 24 + index;
     if (nitroEndless)
@@ -1497,8 +1497,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
         char *f = g_carDataBase.Field("Class", carRow.rec);
-        memcpy(g_cellValue, f, s_cellSize[1]);
-        int cls = g_cellValue[0] - 1;
+        memcpy(g_cellCopy, f, s_cellSize[1]);
+        int cls = g_cellCopy[0] - 1;
         int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
         k = cls * 24 + index;
         if (nitroEndless)
@@ -1567,7 +1567,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         Param race = g_sequenceRaceRow;
         char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
         int size = s_cellSize[1];
-        memcpy(g_cellValue, kind, size);
+        memcpy(g_cellCopy, kind, size);
         Param again;
         bool tourSequence = CellIs(4) || (again = g_sequenceRaceRow, SequenceIs(again, 5, size));
         if (tourSequence) {
@@ -1599,12 +1599,12 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         Param race = g_sequenceRaceRow;
         char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
         int size = s_cellSize[1];
-        memcpy(g_cellValue, kind, size);
+        memcpy(g_cellCopy, kind, size);
         if (CellIs(4) || SequenceIs(Param(g_sequenceRaceRow), 5, size) || customTour) {
             Rec course = ChosenCourse(g_sequenceRaceRow);
             char *f = g_courseDataBase.Field("SelectLength", course.rec);
-            memcpy(g_cellValue, f, s_cellSize[2]);
-            distanceDriven += *(short *)g_cellValue * 3;
+            memcpy(g_cellCopy, f, s_cellSize[2]);
+            distanceDriven += *(short *)g_cellCopy * 3;
         }
     }
     m.customTourMinutes = customTourMinutes;
@@ -1698,8 +1698,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         Row carRow;
         FIND_SELECT(&carRow, g_carDataBase, selectedCar);
         char *f = g_carDataBase.Field("Class", carRow.rec);
-        memcpy(g_cellValue, f, s_cellSize[1]);
-        int cls = g_cellValue[0] - 1;
+        memcpy(g_cellCopy, f, s_cellSize[1]);
+        int cls = g_cellCopy[0] - 1;
         int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
         int k = cls * 24 + index;
         if (nitroEndless)
@@ -1777,8 +1777,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
     int s = secs % 60;
     char *p = g_carDataBase.Field("Class", carRow.rec);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, p, size);
-    if (g_cellValue[0] == 7) {
+    memcpy(g_cellCopy, p, size);
+    if (g_cellCopy[0] == 7) {
         const char **fmt = &g_ghostSaveTitleFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         sprintf(g_ghostSaveText, *fmt, name, g_carDataBase.Field("CarFullName", carRow.rec),
@@ -1786,8 +1786,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
     } else {
         const char **fmt = &g_ghostSaveClassFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
-        memcpy(g_cellValue, g_carDataBase.Field("Class", carRow.rec), size);
-        int cls = g_cellValue[0];
+        memcpy(g_cellCopy, g_carDataBase.Field("Class", carRow.rec), size);
+        int cls = g_cellCopy[0];
         sprintf(g_ghostSaveText, *fmt, name, cls,
                 g_carDataBase.Field("CarFullName", carRow.rec), minutes, s, ms);
     }
@@ -1827,18 +1827,18 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
     FIND_SELECT(&car, g_carDataBase, selectedCar);
     char *p = g_courseDataBase.Field("SelectNum", course.rec);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, p, size);
-    int c = g_cellValue[0] - 1;
-    memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
-    int k = g_cellValue[0] - 1;
+    memcpy(g_cellCopy, p, size);
+    int c = g_cellCopy[0] - 1;
+    memcpy(g_cellCopy, g_carDataBase.Field("Class", car.rec), size);
+    int k = g_cellCopy[0] - 1;
     int slot = c * 7 + k;
     int time = g_raceResult.time[0] / 3;
     int secs = time / 1000;
     int minutes = time / 60000;
     int ms = time % 1000;
     int s = secs % 60;
-    memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
-    if (g_cellValue[0] == 7) {
+    memcpy(g_cellCopy, g_carDataBase.Field("Class", car.rec), size);
+    if (g_cellCopy[0] == 7) {
         const char **fmt = &g_ghostSaveTitleFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
         sprintf(g_ghostSaveText, *fmt, name, g_carDataBase.Field("CarFullName", car.rec),
@@ -1846,8 +1846,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState32SaveGhostSlotStart()
     } else {
         const char **fmt = &g_ghostSaveClassFormat[GetLanguage()];
         char *name = g_courseDataBase.Field("CourseName", course.rec);
-        memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
-        int cls = g_cellValue[0];
+        memcpy(g_cellCopy, g_carDataBase.Field("Class", car.rec), size);
+        int cls = g_cellCopy[0];
         sprintf(g_ghostSaveText, *fmt, name, cls,
                 g_carDataBase.Field("CarFullName", car.rec), minutes, s, ms);
     }
@@ -1885,10 +1885,10 @@ void Sequence::CSingleRaceModeJob::SingleRaceState7ReadGhostStart()
     FIND_SELECT(&car, g_carDataBase, selectedCar);
     char *p = g_courseDataBase.Field("SelectNum", course.rec);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, p, size);
-    int c = g_cellValue[0] - 1;
-    memcpy(g_cellValue, g_carDataBase.Field("Class", car.rec), size);
-    int k = g_cellValue[0] - 1;
+    memcpy(g_cellCopy, p, size);
+    int c = g_cellCopy[0] - 1;
+    memcpy(g_cellCopy, g_carDataBase.Field("Class", car.rec), size);
+    int k = g_cellCopy[0] - 1;
     int n = c * 7 + k;
     g_ghostBuffer = new char[0x80000];
     g_memoryStick.replayData = g_ghostBuffer;

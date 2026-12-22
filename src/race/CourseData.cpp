@@ -88,7 +88,7 @@ public:
 };
 }
 
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 
 /* The course database. */
@@ -140,7 +140,7 @@ void LoadFreeTextures(void)
    the course's reverse flag from the course database.
    HOW: looks up every named file of the course scene, passes them to the course areas, the wall hits and the map manager, with the IsReverse cell of the course database
    WAITS: no
-   entry: none; exit: g_wallHit cleared, g_cellValue written */
+   entry: none; exit: g_wallHit cleared, g_cellCopy written */
 void LoadCourse(void)
 {
     char name[256];
@@ -177,11 +177,11 @@ void LoadCourse(void)
         Pair p = g_sequence.GetCourse();
         char *c = (char *)p.a;
         char *f = g_courseDataBase.Get("IsReverse", c, 0, 0);
-        memcpy(g_cellValue, f, s_cellSize[1]);
+        memcpy(g_cellCopy, f, s_cellSize[1]);
     }
     g_mapManager.Allocate(model, texMem, mapClip, event, envC, envD, motion, roadArea, danmen,
                       runOffArea, runOffPoly, roadPoly, wallHit, lightPoint, shadePoly,
-                      g_cellValue[0]);
+                      g_cellCopy[0]);
 }
 
 /* @implements 0x037938 us GetReplayData

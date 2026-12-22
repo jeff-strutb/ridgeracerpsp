@@ -115,7 +115,7 @@ typedef DB::CDataBase CTable;
 extern CTable g_raceDataBase; /* the race sequences */
 extern CTable g_courseDataBase; /* the courses */
 extern CTable g_carDataBase; /* the cars */
-extern unsigned char g_cellValue[]; /* a field read from a table */
+extern unsigned char g_cellCopy[]; /* a field read from a table */
 extern const int s_cellSize[];     /* the size of each field type */
 extern "C" void *memcpy(void *, const void *, unsigned int);
 
@@ -484,8 +484,8 @@ void CInfoRaceNet::Finish()
 static inline int SectorEndOf(int course, int sector)
 {
     void *rec = g_courseDataBase.Get("SectionRzp_0", (const char *)course, sector, 0);
-    memcpy(g_cellValue, rec, s_cellSize[2]);
-    return *(short *)g_cellValue;
+    memcpy(g_cellCopy, rec, s_cellSize[2]);
+    return *(short *)g_cellCopy;
 }
 
 /* @implements 0x0f0aa8 us _ZN7RacePSP12CInfoRaceNet9SetupRaceEP9InfoSetup
@@ -525,8 +525,8 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
         sequenceRow = 0;
     {
         void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)sequenceRow, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
-        sequenceNumber = g_cellValue[0];
+        memcpy(g_cellCopy, rec, s_cellSize[1]);
+        sequenceNumber = g_cellCopy[0];
     }
     seed = s->m8;
     frameCount = 0;
@@ -604,12 +604,12 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
     {
         void *rec = g_carDataBase.Get("RedRev", (const char *)carInfo->car.a, 0);
         int size = s_cellSize[2];
-        memcpy(g_cellValue, rec, size);
-        carInfo->redZone = *(short *)g_cellValue;
+        memcpy(g_cellCopy, rec, size);
+        carInfo->redZone = *(short *)g_cellCopy;
         RaceInfo *revInfo = g_raceInfoOwner;
         rec = g_carDataBase.Get("MaxRev", (const char *)revInfo->car.a, 0);
-        memcpy(g_cellValue, rec, size);
-        revInfo->topRevs = *(short *)g_cellValue;
+        memcpy(g_cellCopy, rec, size);
+        revInfo->topRevs = *(short *)g_cellCopy;
     }
     CopyCarState(0);
     RaceLaps *l = g_raceInfoOwner->lapTimes;
@@ -618,8 +618,8 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
     l->lap = 0;
     {
         void *rec = g_courseDataBase.Get("SectionNum", courseRow, 0);
-        memcpy(g_cellValue, rec, s_cellSize[1]);
-        l->sectorCount = g_cellValue[0];
+        memcpy(g_cellCopy, rec, s_cellSize[1]);
+        l->sectorCount = g_cellCopy[0];
     }
     for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++) {
         g_raceInfoOwner->lapTimes->sectorEnd[j] = SectorEndOf(g_raceInfoOwner->course.a, j);

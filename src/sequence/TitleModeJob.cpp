@@ -118,7 +118,7 @@ extern MemoryStick g_memoryStick;
 extern char g_msgDialog[];
 extern char g_rallyXCommonPackage[];
 extern char g_rallyXBgmPackage[];
-extern char g_engineSoundPackage[];
+extern char g_engineSound[];
 extern char g_sequence[];
 
 extern "C" void _ZN8CPackage4LoadEh(void *loader, unsigned char nowait);
@@ -339,7 +339,7 @@ void Sequence::CTitleModeJob::TitleState1StartTitle()
         g_screenManager.layer->v10(3);
         _ZN8CPackage4LoadEh(g_rallyXCommonPackage, 1);
         _ZN8CPackage4LoadEh(g_rallyXBgmPackage, 1);
-        _ZN8CPackage4LoadEh(g_engineSoundPackage, 1);
+        _ZN8CPackage4LoadEh(g_engineSound, 1);
         _ZN8CPackage4LoadEh(g_menuPackage, 1);
         _ZN9CSequence17SetSequenceNumberEi(g_sequence, 11);
         StartSequence((CSequence *)g_sequence, 1);

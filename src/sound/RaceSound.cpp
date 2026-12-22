@@ -195,9 +195,9 @@ struct CSampleList {
 
 extern CSequence g_sequence;
 extern CPackage g_soundCommonPackage;
-extern CPackage g_engineSoundPackage;
+extern CPackage g_engineSound;
 extern CTable g_carDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 /* The computer cars of the race (a field of a larger record). */
 extern struct ComCarCount {
@@ -268,18 +268,17 @@ static inline char *CarText(const char *field, int rec)
 static inline short CarNumber(const char *field, int rec, int type)
 {
     const char *cell = g_carDataBase.Get(field, (char *)rec, 0, 0);
-    memcpy(g_cellValue, cell, s_cellSize[type]);
-    return *(short *)g_cellValue;
+    memcpy(g_cellCopy, cell, s_cellSize[type]);
+    return *(short *)g_cellCopy;
 }
 
-/* @draft 0x01ca80 us _ZN10CRaceSound17PlanEngineSamplesEv
+/* @implements 0x01ca80 us _ZN10CRaceSound17PlanEngineSamplesEv
    WHAT IT DOES: Works out the engine samples the race needs. For the player's car and then
    each rival it looks up the car's name and maximum revs in the car table (reporting both),
    reads the car's engine sample list from the engine sound package and adds every sample not
    yet listed. It then sorts the list and reports it.
-   DRAFT: 25 words: retail keeps the engine package's address high half in a saved register over
-   the loop and forms the cell size table's in place, ours the other way, which shifts the three
-   text addresses by one register. The optimiser takes them in an order made from the symbols' names. */
+   NAMES: g_engineSound's name must be numbered between g_carDataBase and the first string by the compiler's hash (it was
+   chosen for it, the original name is not known). */
 void CRaceSound::PlanEngineSamples()
 {
     char name[48];
@@ -297,7 +296,7 @@ void CRaceSound::PlanEngineSamples()
             sprintf(name, "com_%s", CarText("CarName", p.a));
         }
         Printf(g_logBuffer, 128, "%s %.1f\n", name, (float)CarNumber("MaxRev", p.a, 2));
-        CSampleList *list = (CSampleList *)g_engineSoundPackage.FindFile(name);
+        CSampleList *list = (CSampleList *)g_engineSound.FindFile(name);
         for (j = 0; j < list->count; j++) {
             for (k = 0; k < nSample; k++)
                 if (sample[k] == list->e[j].id)
@@ -374,12 +373,12 @@ void CRaceSound::LoadBanks()
     }
     Pair p;
     p = g_sequence.GetPlayerCar(0);
-    g_carEmitters[0].BuildCurves(0, g_engineSoundPackage.FindFile(CarText("CarName", p.a)));
+    g_carEmitters[0].BuildCurves(0, g_engineSound.FindFile(CarText("CarName", p.a)));
     nEmitter++;
     for (i = 1; i < count; i++) {
         p = g_sequence.GetRival(i - 1);
         sprintf(name, "com_%s", CarText("CarName", p.a));
-        g_carEmitters[i].BuildCurves(0, g_engineSoundPackage.FindFile(name));
+        g_carEmitters[i].BuildCurves(0, g_engineSound.FindFile(name));
         nEmitter++;
     }
     g_mapEmitter.BuildCurves(1, g_soundCommonPackage.FindFile("MapDat"));

@@ -40,7 +40,7 @@ struct CTable {
     char *base;
 };
 extern CTable g_raceDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern char g_djEvent[];
 extern char g_envBank[];
@@ -370,8 +370,8 @@ void CSequenceBase::Initialize(SeqArgs *a)
     else
         courseRecord = 0;
     char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", courseRecord, 0, 0);
-    memcpy(g_cellValue, f, s_cellSize[1]);
-    sequenceNumber = g_cellValue[0];
+    memcpy(g_cellCopy, f, s_cellSize[1]);
+    sequenceNumber = g_cellCopy[0];
     seed = a->seed;
     mode = a->mode;
     _ZN7RacePSP9CInfoBase9ResetInfoEv();

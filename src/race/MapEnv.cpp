@@ -17,7 +17,7 @@ union Cell {
     float f;
     int i;
 };
-extern Cell g_cellValue;
+extern Cell g_cellCopy;
 
 /* The log line buffer. */
 extern char g_logBuffer[];
@@ -48,22 +48,22 @@ public:
     unsigned char Byte(const char *col, const char *row, int colAdd = 0, int rowAdd = 0)
     {
         char *cell = Get(col, row, colAdd, rowAdd);
-        memcpy(&g_cellValue, cell, s_cellSize[1]);
-        return g_cellValue.b;
+        memcpy(&g_cellCopy, cell, s_cellSize[1]);
+        return g_cellCopy.b;
     }
     /* A colour byte of the course row, as 0 to 1. */
     float Level(const char *col) { return (float)Byte(col, "Course") / 255.9f; }
     float Float(const char *col, const char *row, int colAdd = 0, int rowAdd = 0)
     {
         char *cell = Get(col, row, colAdd, rowAdd);
-        memcpy(&g_cellValue, cell, s_cellSize[4]);
-        return g_cellValue.f;
+        memcpy(&g_cellCopy, cell, s_cellSize[4]);
+        return g_cellCopy.f;
     }
     int Int(const char *col, const char *row, int colAdd = 0, int rowAdd = 0)
     {
         char *cell = Get(col, row, colAdd, rowAdd);
-        memcpy(&g_cellValue, cell, s_cellSize[3]);
-        return g_cellValue.i;
+        memcpy(&g_cellCopy, cell, s_cellSize[3]);
+        return g_cellCopy.i;
     }
 
     int Rows() const { return rows; }

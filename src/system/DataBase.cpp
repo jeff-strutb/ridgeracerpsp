@@ -10,7 +10,7 @@
 extern const int s_cellSize[];
 
 /* The value of the last text cell read (copied, as cells are not aligned). */
-int g_cellValue;
+int g_cellCopy;
 /* One field of a comma separated text cell. */
 char g_fieldBuffer[256];
 
@@ -153,16 +153,16 @@ int CDataBase::Find(const char *name, int *names, unsigned int n)
 
 /* @implements 0x036ad0 us _ZN2DB9CDataBase4CellEii
    WHAT IT DOES: Returns the address of a cell; for a text cell, the address of its string.
-   HOW: column type gives the stride and the base offset; a text cell's offset word is copied into g_cellValue and added to the table
+   HOW: column type gives the stride and the base offset; a text cell's offset word is copied into g_cellCopy and added to the table
    WAITS: no
-   entry: this, column index, row index; reads s_cellSize; exit: cell or string address, g_cellValue written for text cells */
+   entry: this, column index, row index; reads s_cellSize; exit: cell or string address, g_cellCopy written for text cells */
 char *CDataBase::Cell(int col, int row)
 {
     int t = ((int *)type)[col];
     char *p = (char *)(((int *)offset)[col] + table + s_cellSize[t] * row);
     if (t == 5 || t == 6) {
-        memcpy(&g_cellValue, p, s_cellSize[0]);
-        return (char *)(table + g_cellValue);
+        memcpy(&g_cellCopy, p, s_cellSize[0]);
+        return (char *)(table + g_cellCopy);
     }
     return p;
 }

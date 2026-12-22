@@ -53,7 +53,7 @@ extern CTableDB g_courseDataBase;   /* courses */
 extern CTableDB g_raceDataBase;   /* sequences */
 extern CTableDB g_carDataBase;   /* cars */
 
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern int g_comCarCount;        /* number of computer cars */
 
@@ -67,7 +67,7 @@ const char *g_voiceBankNames[20] = {
 /* Tells whether the sequence row read last has the given mode. */
 static inline bool IsSeq(int k)
 {
-    return g_cellValue[0] == k;
+    return g_cellCopy[0] == k;
 }
 
 /* Computer car i's settings row. */
@@ -263,7 +263,7 @@ int CTable::PickDjBank()
     int language = GetLanguage();
     char *f = g_raceDataBase.Get("SequenceNumber", (char *)r.a, 0, 0);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, f, size);
+    memcpy(g_cellCopy, f, size);
     if (IsSeq(5)) {
         if (g_comCarCount <= 0) {
             SoundDebugPrint("Radio CBank: ReadData Failed! Invalid ComCar Num:%d\n", g_comCarCount);
@@ -271,11 +271,11 @@ int CTable::PickDjBank()
         }
         Pair c = Car(0);
         char *fake = g_carDataBase.Get("DjFake", (char *)c.a, 0, 0);
-        memcpy(g_cellValue, fake, size);
-        if (g_cellValue[0] == 0) {
+        memcpy(g_cellCopy, fake, size);
+        if (g_cellCopy[0] == 0) {
             char *female = g_carDataBase.Get("DjFemale", (char *)c.a, 0, 0);
-            memcpy(g_cellValue, female, size);
-            bank = (g_cellValue[0] != 0) * 2;
+            memcpy(g_cellCopy, female, size);
+            bank = (g_cellCopy[0] != 0) * 2;
         } else {
             switch (language) {
             case 0:
@@ -323,12 +323,12 @@ int CTable::PickRaceBank()
     CTableDB *races = &g_raceDataBase;
     char *f = races->Get(col, (char *)r.a, 0, 0);
     int size = s_cellSize[1];
-    memcpy(g_cellValue, f, size);
+    memcpy(g_cellCopy, f, size);
     int res;
     int k;
     if (IsSeq(1))
         goto single;
-    memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
+    memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
     if (IsSeq(4)) {
 single:
         k = SoundRandom() % 3;
@@ -339,7 +339,7 @@ single:
         else
             res = 6;
     } else {
-        memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
+        memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
         if (IsSeq(2)) {
             k = SoundRandom() % 2;
             if (k == 0)
@@ -347,10 +347,10 @@ single:
             else
                 res = 7;
         } else {
-            memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
             if (IsSeq(5))
                 return -1;
-            memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellCopy, races->Get(col, (char *)r.a, 0, 0), size);
             if (IsSeq(3)) {
                 k = SoundRandom() % 3;
                 if (k == 0)

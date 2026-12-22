@@ -52,14 +52,14 @@ struct CTable {
     int *index;
 };
 extern CTable g_carDataBase;
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSizeByte;
 extern const int s_cellSize[];   /* the database's field sizes by type (s_cellSizeByte is [1]) */
 extern char g_resourceName[];
 extern char g_sequence[];
 
 /* The first byte of the record last read from the database. */
-static inline int rec_byte() { return g_cellValue[0]; }
+static inline int rec_byte() { return g_cellCopy[0]; }
 
 /* An angle in radians, kept in range by WrapAngleSplitTurn. */
 union Angle {
@@ -673,7 +673,7 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     m1964 = 0;
     const char *key = "EffectType";
     char *cell = ((DB::CDataBase *)&g_carDataBase)->Get(key, name.rec, 0, 0);
-    memcpy(g_cellValue, cell, s_cellSizeByte);
+    memcpy(g_cellCopy, cell, s_cellSizeByte);
     m2124 = rec_byte();
     hit = 0;
     ResetWheelEffects(this);
@@ -718,13 +718,13 @@ void CCarBufferPSP::LoadResources()
     }
     case 2:
     case 0x2002:
-        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), s_cellSizeByte);
-        sprintf(g_resourceName, "Mdl%d", g_cellValue[0]);
+        memcpy(g_cellCopy, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), s_cellSizeByte);
+        sprintf(g_resourceName, "Mdl%d", g_cellCopy[0]);
         mdl = FindNamedData((CSequence *)g_sequence, g_resourceName);
         sprintf(g_resourceName, "Clut%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
         clut = FindNamedData((CSequence *)g_sequence, g_resourceName);
-        memcpy(g_cellValue, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), s_cellSizeByte);
-        sprintf(g_resourceName, "Hit%d", g_cellValue[0]);
+        memcpy(g_cellCopy, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), s_cellSizeByte);
+        sprintf(g_resourceName, "Hit%d", g_cellCopy[0]);
         hit = FindNamedData((CSequence *)g_sequence, g_resourceName);
         sprintf(g_resourceName, "Dyn%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
         dyn = FindNamedData((CSequence *)g_sequence, g_resourceName);
@@ -748,7 +748,7 @@ void CCarBufferPSP::LoadResources()
 void CCarBufferPSP::BuildModel()
 {
     char *f = ((DB::CDataBase *)&g_carDataBase)->Get("Grade", name.rec, 0, 0);
-    memcpy(g_cellValue, f, s_cellSize[1]);
+    memcpy(g_cellCopy, f, s_cellSize[1]);
     model.SetupModel(mdl, 1, clut, rec_byte() % 3);
     if (colour >= 0 && light >= 0) {
         PaintCarPalette(model.res, colour & 0xff, (colour >> 8) & 0xff, (colour >> 16) & 0xff);

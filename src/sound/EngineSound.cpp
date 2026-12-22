@@ -136,7 +136,7 @@ struct CDataBase {
 };
 }
 extern DB::CDataBase g_carDataBase;
-extern int g_cellValue;
+extern int g_cellCopy;
 extern const int s_cellSize[];
 extern "C" {
 int SoundRandom();
@@ -840,8 +840,8 @@ static inline short CarNumber(const char *field, Pair car)
 {
     char *cell = g_carDataBase.Get(field, (char *)car.a, 0, 0);
 
-    memcpy(&g_cellValue, cell, s_cellSize[2]);
-    return *(short *)&g_cellValue;
+    memcpy(&g_cellCopy, cell, s_cellSize[2]);
+    return *(short *)&g_cellCopy;
 }
 
 /* @implements 0x0c8fec us _ZN12CEngineSound5SetupEi

@@ -272,7 +272,7 @@ extern char g_screenManager[];
 extern char g_carDataBase[];
 extern char g_carBlockName[];
 extern char g_sequenceDataBase[];
-extern unsigned char g_cellValue[];
+extern unsigned char g_cellCopy[];
 extern const int s_cellSize[]; /* the database's field sizes by type; [1] is a byte's */
 
 CSequence g_sequence;
@@ -379,8 +379,8 @@ void RequestCarAndSoundScenes()
     sprintf(g_courseSceneName, "Course%s", g_carBlockName);
     g_sequence.RequestScene(g_courseSceneName);
     void *cls = ((DB::CDataBase *)g_carDataBase)->Get("Class", (const char *)g_sequence.GetRival(0).a, 0, 0);
-    memcpy(g_cellValue, cls, s_cellSize[1]);
-    if (g_cellValue[0] == 7)
+    memcpy(g_cellCopy, cls, s_cellSize[1]);
+    if (g_cellCopy[0] == 7)
         g_sequence.RequestScene("SoundCarGetPlane");
     else
         g_sequence.RequestScene("SoundCarGetTruck");
@@ -481,7 +481,7 @@ void SequenceEmptyHook()
 
 static inline bool IsWireless()
 {
-    return g_cellValue[0] == 3;
+    return g_cellCopy[0] == 3;
 }
 
 /* Tells whether a remembered parameter names a car: the row's name, asked for as the string it is. */
@@ -501,7 +501,7 @@ void ShowPauseMenu()
 {
     Param p = g_sequence.course;
     void *rec = ((DB::CDataBase *)g_sequenceDataBase)->Get("SequenceNumber", (const char *)p.a, 0, 0);
-    memcpy(g_cellValue, rec, s_cellSize[1]);
+    memcpy(g_cellCopy, rec, s_cellSize[1]);
     if (IsWireless())
         g_sequence.RequestScene(AddLanguageSuffix("WirelessPauseMenu"));
     else
