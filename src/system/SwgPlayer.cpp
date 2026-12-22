@@ -12013,7 +12013,7 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after. In the first schedule our clear finds the store unit busy and goes in the free slot; retail has one more cheap instruction there that is gone later. An answer set up in its declaration ahead of the pointer gives 4 words. */
+   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after. In the first schedule our clear finds the store unit busy and goes in the free slot; retail has one more cheap instruction there that is gone later. An answer set up in its declaration ahead of the pointer gives 4 words; the number made from an integer 0 through the union, and the answer read as a float through its address, change nothing (folded before that schedule); a double in the union gives 908 bytes. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -12947,7 +12947,8 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
 /* @draft 0x04cb48 us SpriteGroupScaleRotate
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 4 of 185 words, all registers equal: retail multiplies and negates left before top. With left first in the source the order is retail's, but left (210000/218) then ranks below the height (195000/202) and f5 and f6 change places. One more instruction in every cosine call would turn that, but SpriteGroupRotate and SpriteGroupScaleRotateMove show the helper has none.
+   Remaining difference: 4 of 185 words, all registers equal: retail multiplies and negates left before top. With left first in the source the order is retail's, but left (210000/218) then ranks below the height (195000/202) and f5 and f6 change places (18 words). Left's life has to lose one instruction: the upper half of the address of 2 / pi stands inside it in the first schedule. Working the turn out before left does not move it, since left's product has one dependent more, the sum written back into cx; not tried: that sum in a variable of its own.
+   Also 18 to 20 words: the width and height first, the edges through reference helpers, the corners read back from the quad.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -14625,16 +14626,25 @@ struct swg08MovieAllocator {
     ~swg08MovieAllocator() {}
     struct swg08Movie *allocate(unsigned n) { return (swg08Movie *)SwgHeapAlloc(n); }
 };
-struct swg08MemoryAllocator { ~swg08MemoryAllocator() {} };
-struct swg08MovieMemory : VB4888 {
+struct swg08MemoryAllocator {
+    ~swg08MemoryAllocator() {}
+    void *allocate(unsigned n) { return SwgHeapAlloc(n); }
+    void deallocate(void *p) { SwgHeapFree(p); }
+};
+/* the base's destructor puts its own vtable back while an allocator made for it is alive */
+struct swg08MovieMemoryBase {
+    __vtbl_ptr_type *vt;
+    ~swg08MovieMemoryBase() { swg08MemoryAllocator(), vt = (__vtbl_ptr_type *)SwgMovieMemoryBaseVtable; }
+};
+struct swg08MovieMemory : swg08MovieMemoryBase {
     char *owner;                /* +4 */
     int count;                  /* +8 */
     char *slots, *values;       /* +12 */
     char *slotTop, *valueTop;   /* +20 */
     char *work;                 /* +28 */
     int used;                   /* +32 */
-    static void *operator new(unsigned n) { swg08MemoryAllocator g; return SwgHeapAlloc(n); }
-    static void operator delete(void *p) { swg08MemoryAllocator g; SwgHeapFree(p); }
+    static void *operator new(unsigned n) { return swg08MemoryAllocator().allocate(n); }
+    static void operator delete(void *p) { swg08MemoryAllocator().deallocate(p); }
     char *take(int size) { return (char *)((Vx *)owner)->s2(size); }
     swg08MovieMemory(char *s, int n) {
         vt = (__vtbl_ptr_type *)SwgMovieMemoryVtable;
@@ -14655,20 +14665,19 @@ struct swg08Movie {
     char data[344];
     static void *operator new(unsigned, void *p) throw() { return p; }
     static void operator delete(void *, void *) throw() {}
-    swg08Movie(swg08MovieMemory *memory, void *host, int id, int file, int *header, int slot) { MovieController_ctor(this, host, memory, id, file, header, slot); }
+    swg08Movie(swg08MovieMemory *memory, char *owner, int id, int file, int *header, int slot) { MovieController_ctor(this, *(void **)(owner + 4), memory, id, file, header, slot); }
 };
 struct swg08Host { int w0, w4, w8; struct swg08HostConfig { char pad[40]; unsigned flags; } *config; char pad16[216]; Vx *listener; };
 struct swg08MovieEntry { void *movie; char *owner; };
 
-/* @draft 0x05a01c us SwgMemoryNewMovieController
+/* @implements 0x05a01c us SwgMemoryNewMovieController
    WHAT IT DOES: makes a movie: allocates the 344-byte object and the 36-byte record of its memory blocks, constructs it, tells the host's listener (slot 5) when the host asks for that and the caller does not forbid it, and enters it in the list at +44 unless its slot is -1.
-   HOW: the object is built with a placement new on a block from the inline allocator; its placement delete takes the same argument, so the unwinding path holds a second allocation that runs into the first one's return.
+   HOW: the object is built with a placement new on a block from the inline allocator; its placement delete takes the same argument, so the unwinding path holds a second allocation that runs into the first one's return. The memory object is allocated, freed and unwound through allocators made for the one call; the movie's constructor gets the owner and reads the host from it.
    WAITS: no
-   entry: a0 = owner, a1, a2 = the constructor's id and file, a3 = movie header (first word: slot count), t0 = slot or -1, t1 = do not tell the listener; exit: v0 = movie, null without memory
-   STILL DIFFERS: (556 bytes against 572, 135 of 143 words) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack. Ours loses that copy in the global copy propagation (without that pass it stays), so in retail the copy does not reach the unwinding path on every way there. Classes with virtual destructors, a base of the base, a base constructor, an allocator base with one more allocator in every take() and an inline maker of the object do not change it; the call site table is retail's. */
+   entry: a0 = owner, a1, a2 = the constructor's id and file, a3 = movie header (first word: slot count), t0 = slot or -1, t1 = do not tell the listener; exit: v0 = movie, null without memory */
 void *SwgMemoryNewMovieController(char *s, int a1, int a2, int *n, int k, unsigned char fl) {
     swg08MovieAllocator allocator;
-    swg08Movie *movie = new (allocator.allocate(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), *(void **)(s + 4), a1, a2, n, k);
+    swg08Movie *movie = new (allocator.allocate(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), s, a1, a2, n, k);
     swg08Host *host = *(swg08Host **)(s + 4);
     if ((host->config->flags & 1) && !fl) host->listener->s5(movie);
     if (k != -1) {
