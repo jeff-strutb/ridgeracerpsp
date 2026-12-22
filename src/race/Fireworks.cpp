@@ -75,20 +75,22 @@ struct Shell {
     Body body;
 };
 
-struct Data4 {
+/* The event object's pack data (src/race/GeModelDisplayList.cpp has it in full): its material
+   groups, the first group, that group's first mesh and the mesh's texture. */
+struct MaterialGroup {
     char p0[16];
-    struct Tex16 *m16;
+    struct GroupMesh *mesh;
 };
-struct Tex16 {
-    int info;           /* +0: the texture's address, a word of the data file */
+struct GroupMesh {
+    int texture;        /* +0: the texture's address, a word of the data file */
 };
-struct Data8 {
+struct MaterialGroups {
     char p0[4];
-    Data4 *m4;
+    MaterialGroup *group;
 };
-struct Data {
+struct PackData {
     char p0[8];
-    Data8 *m8;
+    MaterialGroups *groups;
 };
 
 typedef float (*CurveFunc)(float);
@@ -107,20 +109,21 @@ struct Setup {
     int maxDelay;       /* +12: frames before a shell bursts, at most */
     int cols;           /* +16: sparks per ring */
     int rings;          /* +20 */
-    float m24;
+    float unused24;     /* +24: set to 400, read nowhere */
     float rangeY;       /* +28: bursts within this height about the middle */
     float rangeXZ;      /* +32: and within this distance across */
     int frozen;         /* +36: nonzero while a replay is held */
     int visible;        /* +40 */
-    float m44, m48;
+    float unused44;     /* +44: set to 4, read nowhere */
+    float unused48;     /* +48: set to 0.9, read nowhere */
     float lowest;       /* +52 */
     float bigChance;    /* +56: the chance a shell is 1.3 times the size */
     float fadeRate;     /* +60 */
     int useTable;       /* +64: look the curves up in the tables */
     char p68[12];
-    float m80;
-    int m84;
-    float m88;
+    float unused80;     /* +80: set to 1001, read nowhere */
+    int unused84;       /* +84: set to 0, read nowhere */
+    float unused88;     /* +88: set to 1250, read nowhere */
     char p92[4];
     int infoIndex;      /* +96 */
     char p100[12];
@@ -162,7 +165,7 @@ struct View {
 };
 
 extern "C" {
-void FireworksSetup(Fireworks *m, Data *data);
+void FireworksSetup(Fireworks *m, PackData *data);
 void FreeCurveTables(Fireworks *m, void *owner);
 void ReadyShell(Fireworks *m, Body *b);
 unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p);
@@ -300,23 +303,23 @@ void MakeCurveTables(Fireworks *m)
    the quad, all sixteen shells ready to burst, the curve tables and the quad again.
    HOW: the texture's address is an int in the data. The int settings then wait for its load,
    which puts it ahead of the load of lowest and keeps the 1 in a3. */
-void FireworksSetup(Fireworks *m, Data *data)
+void FireworksSetup(Fireworks *m, PackData *data)
 {
-    m->cfg.m80 = 1001.0f;
-    m->cfg.m88 = 1250.0f;
-    m->shell[0].info = (CInfo *)data->m8->m4->m16->info;
+    m->cfg.unused80 = 1001.0f;
+    m->cfg.unused88 = 1250.0f;
+    m->shell[0].info = (CInfo *)data->groups->group->mesh->texture;
     m->cfg.sphereScale = 1200.0f;
     m->cfg.tableLen = 130.0f;
     m->cfg.speed = 270.0f;
     m->cfg.maxDelay = 740;
     m->cfg.cols = 28;
     m->cfg.rings = 4;
-    m->cfg.m24 = 400.0f;
+    m->cfg.unused24 = 400.0f;
     m->cfg.rangeY = 25.0f;
     m->cfg.rangeXZ = 170.0f;
-    m->cfg.m48 = 0.9f;
-    m->cfg.m44 = 4.0f;
-    m->cfg.m84 = 0;
+    m->cfg.unused48 = 0.9f;
+    m->cfg.unused44 = 4.0f;
+    m->cfg.unused84 = 0;
     m->cfg.visible = 1;
     m->cfg.frozen = 0;
     m->cfg.lowest = -0.2f;
