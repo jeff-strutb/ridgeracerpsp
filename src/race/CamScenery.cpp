@@ -117,7 +117,10 @@ struct SView {
     char p500[72];
     int lapsDone;
     char p576[32];
-    V3 lookAngles;      /* the point looked at */
+    union {
+        V3 lookAngles;      /* the point looked at */
+        Angle look[3];      /* the angles looked along */
+    };
     char p620[40];
     int cameraMode;
     int cameraCut;
@@ -204,19 +207,10 @@ inline void SetEye(SView *v, const Vec4 &eye)
     v->pos.z = eye.z;
 }
 
-/* The value t of the way from a to b (read where they are, a first). */
+/* The value t of the way from a to b (read where they are). */
 inline float Lerp(const float &a, const float &b, float t)
 {
-    float from = a;
-    return (b - from) * t + from;
-}
-
-/* Puts the look angles of a on the three angles at to. */
-static inline void csn01_SetAngles(Angle *to, const Vec4 &a)
-{
-    to[0].f = a.x;
-    to[1].f = a.y;
-    to[2].f = a.z;
+    return (b - a) * t + a;
 }
 
 /* Takes x, y, z off v. */
@@ -326,7 +320,7 @@ void CCamScenery::Start(int *arg)
     t->m712 = cur->lensParam;
 }
 
-/* @draft 0x0f4c7c us _ZN7CamCtrl11CCamScenery11ApplyToViewEv
+/* @implements 0x0f4c7c us _ZN7CamCtrl11CCamScenery11ApplyToViewEv
    WHAT IT DOES: Steps the camera by 5 frames along the point's timed move: the share of the
    move done (eased in over the accel frames, linear while cruising, eased out over the decel
    frames) places the eye between the point's two positions, its target between the two
@@ -335,9 +329,8 @@ void CCamScenery::Start(int *arg)
    kept (or the point's base eye), the view's distance is the car's (or the point's), and the
    course area under the eye is updated.
    HOW: the not started move is an arm of its own, which puts the other four after the epilogue.
-   REMAINING DIFFERENCE: the share and the speed are zero at entry, as in retail, but the second arm
-   then comes in line, where retail has it after the epilogue. Also: the view's angles are stored through a pointer of their own, li a2,4 is one
-   place early, and the y of the eye is loaded later in the aim.
+   Lerp reads b before a. The angles are stored as angles, so the point's base is read after them,
+   and each arm of the kept eye takes the view itself.
    WAITS: no
    entry: this; exit: moveFrame, coursePos and the view set */
 void CCamScenery::ApplyToView()
@@ -398,11 +391,15 @@ void CCamScenery::ApplyToView()
     SView *w = View();
     Mat34ToEulerDup(&out, &m, 4);
     SPoint *g = cur;
-    csn01_SetAngles((Angle *)&w->lookAngles.x, out);
-    SView *t = View();
+    w->look[0].f = out.x;
+    w->look[1].f = out.y;
+    w->look[2].f = out.z;
+    SView *t;
     if (g->base.x == 0.0f) {
+        t = View();
         t->eyeKept = t->eye;
     } else {
+        t = View();
         t->posKept.x = g->base.x;
         t->posKept.y = g->base.y;
         t->posKept.z = g->base.z;

@@ -37,34 +37,37 @@ public:
        WHAT IT DOES: Stops the camera: nothing for the base camera. */
     virtual void Stop() {}
 
-    CamParam param;
+    View *view;
+    View *prev;
+    Car *car;
+    Car **cars;
+    int carCount;
+    int kind;
 };
 
-/* @draft 0x07f564 us _ZN7CamCtrl9CCamProto3SetEPKNS_8CamParamE
+/* @implements 0x07f564 us _ZN7CamCtrl9CCamProto3SetEPKNS_8CamParamE
    WHAT IT DOES: Copies a parameter block into the camera.
-   HOW: member by member in declaration order. The two views are of one pointer type, the
-   car and the car list of others, the count and the kind ints: only a store and a load of
-   one type are kept in order, which gives retail's loads 0, 4, 2 before the first store.
-   REMAINING DIFFERENCE: 12 of 13 words: with typed members all six loads come before the stores,
-   since fields of one struct type never conflict; retail's first two stores come before the last
-   three loads. */
+   HOW: the camera has the six words as members of its own, not as a CamParam: fields of one
+   struct type never conflict, so with a CamParam all six loads would come before the stores. The
+   two views are of one pointer type, the car and the car list of others, the count and the kind
+   ints: only a store and a load of one type are kept in order. */
 void CCamProto::Set(const CamParam *p)
 {
-    param.view = p->view;
-    param.prev = p->prev;
-    param.car = p->car;
-    param.cars = p->cars;
-    param.carCount = p->carCount;
-    param.kind = p->kind;
+    view = p->view;
+    prev = p->prev;
+    car = p->car;
+    cars = p->cars;
+    carCount = p->carCount;
+    kind = p->kind;
 }
 
 /* @implements 0x07f598 us _ZN7CamCtrl9CCamProto5ResetEv
    WHAT IT DOES: Clears the view, the car and the replay's kind. */
 void CCamProto::Reset()
 {
-    param.view = 0;
-    param.car = 0;
-    param.kind = 0;
+    view = 0;
+    car = 0;
+    kind = 0;
 }
 
 /* @implements 0x07f5a8 us _ZN7CamCtrl9CCamProtoD1Ev

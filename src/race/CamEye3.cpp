@@ -345,15 +345,14 @@ static inline void ce301_Look(E3View *v, const Rot4 &at, const Vec4 &eye)
     v->z = eye.z;
 }
 
-/* @draft 0x0c4c20 us _ZN7CamCtrl8CCamEye39PlaceEyesEv
+/* @implements 0x0c4c20 us _ZN7CamCtrl8CCamEye39PlaceEyesEv
    WHAT IT DOES: Sets the camera up behind the car: its offset from the car (raised by the
    car's two heights and pushed back), the eye at the car plus that offset, the offset's
    length and angle, the car's position, and the remaining state cleared, with a lens angle
    of a quarter turn.
    HOW: the push is cleared through a float pointer, x, y, z then w, so the offset is read again
-   from memory for its length; the eye's three sums are made before any is stored.
-   REMAINING DIFFERENCE: 25 words, same size: the car pointer is in t0 (retail v1, then a2), which
-   moves the registers after it, and the car's x is loaded after its y and z (retail first).
+   from memory for its length; the eye's three sums are made before any is stored. The car is
+   taken again in a variable of its own after the calls.
    WAITS: no
    entry: this; exit: the camera's state set from the car */
 void CCamEye3::PlaceEyes()
@@ -369,12 +368,12 @@ void CCamEye3::PlaceEyes()
     dist = ofs.Length();
     ang = Atan2Poly(ofs.y, ofs.z);
     m756 = Atan2Poly(ofs.y, ofs.z);
-    c = Car();
+    E3Car *now = Car();
     m680 = 0;
-    Vec4 *pp = (Vec4 *)&c->pos;
+    Vec4 *pp = (Vec4 *)&now->pos;
     carPos = *pp;
     eyePitch = 0;
-    motion.Set(c->m2128);
+    motion.Set(now->m2128);
     m740 = 1.0f;
     m720 = 0;
     m724 = 0;
@@ -609,7 +608,8 @@ void CCamEye3::Start(int *arg)
    HOW: the angles looked along are a local set to zero and then copied over (retail's zero
    rotation and the copy share one stack slot, and the third angle's store is dead).
    REMAINING DIFFERENCE: 5 words: t0 and t1 are swapped between the first and the last word of the
-   angles' copy. */
+   angles' copy: the last word ranks just above the first (302 against 293). No order of the
+   statements changes that. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;

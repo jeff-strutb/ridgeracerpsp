@@ -63,7 +63,9 @@ void CCamShake::Reset1()
    later, times the next two noise samples.
    REMAINING DIFFERENCE: 22 words: the same instructions, but retail stores the noise index late,
    between the last products, and takes a0, v1, a1 for the index, its mask and the second step;
-   here the store comes right after the second step. */
+   here the store comes right after the second step. The store is a byte's and so conflicts with
+   the table's loads; stepping a local copy and storing it last puts it late, but folds the two
+   steps into one (int, 22 words) or keeps a copy of the masked index (unsigned char, 200 bytes). */
 void CCamShake::Update1()
 {
     float t = -27.7777996f - car->speed;
@@ -142,22 +144,21 @@ void CCamShake::Reset2()
     Clear2();
 }
 
-/* @draft 0x082bfc us _ZN9CCamShake7Update2Ev
+/* @implements 0x082bfc us _ZN9CCamShake7Update2Ev
    WHAT IT DOES: The hit spring: a hit harder than 1.11 starts half a second of shake kicked
    sideways in proportion to its strength (the car's hit is cleared once read); while it runs
    the spring is integrated as for landings.
    HOW: x is the kick's fraction and then the damping; the kick is written in both arms, so the
    compiler joins their tails and keeps the 0.5 for the test that follows. The hit is read again
    as a float after it is cleared as an int, so the kick sees zero.
-   REMAINING DIFFERENCE: 15 words, float registers only: retail has the 1.111112 in f12 with x
-   (f2 here), which moves the hit, the second read and the 0.5 up by one register. */
+   x starts as the least hit, which it is first tested against. */
 void CCamShake::Update2()
 {
     ShakeCar *c = car;
     float v = c->hit.f;
     c->hit.i = 0;
-    float x;
-    if (1.111112f < v || v < -1.111112f) {
+    float x = 1.111112f;
+    if (x < v || v < -1.111112f) {
         float w = c->hit.f;
         if (hitTime <= w) {
             float a;
@@ -166,7 +167,7 @@ void CCamShake::Update2()
             a = v;
             if (v < w)
                 a = -v;
-            x = a - 1.111112f;
+            x = a - x;
             x = x / 5.55556011f;
             if (1.0f < x)
                 x = 1.0f;

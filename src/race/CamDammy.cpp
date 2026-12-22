@@ -251,13 +251,11 @@ void CCamDammyEye1::Start(int *arg)
    and the car's setting, speed and the eye position are copied. If a previous view exists,
    it is set up as the mirror of this one (turned half a turn, eye raised by the screen's
    offset) with the screen's lens, aspect, far distance and clip rectangle.
-   Remaining difference: three residues that CCamDammyEye3::ApplyToView below, now exact, once
-   shared (the offset vectors' store order: here the copy passed to the transform is stored first,
-   since only its address is taken and its stores lead to the call; rot.w's zero store
-   before the third angle's reload; the output copy into rot against the m608 store and
-   the lens loads), plus the car setting's load scheduled after the previous view's load
-   (retail loads the setting first; the store into the view is an int store, so the
-   previous view must be read before it in the source, which sched1 then issues first). */
+   REMAINING DIFFERENCE: 35 words, all order. Two causes: the offset's copy, the zero angles and the
+   output's copy need the forms of CCamDammyEye3::ApplyToView below, and the previous view must be
+   a load that does not wait for the store of the car's laps. With those forms and pointer
+   members in CamParam the instructions agree, but the test of a pointer is taken as likely and
+   the mirror's arm comes in line (1360 bytes); retail has it after the return, as here. */
 void CCamDammyEye1::ApplyToView()
 {
     Vec4 eye;

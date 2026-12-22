@@ -11,7 +11,7 @@ struct CourseAreas {
     int WrapIndex(int pos);
     float WrapDistance(float pos);
     int FindNearestPointBetween(int a, int b, float x, float z);
-    void GetRoadPosition(float *x, float *y, float *z, float fx, float fz);
+    void GetRoadPosition(float fx, float fz, float *x, float *y, float *z) __asm__("_ZN11CourseAreas15GetRoadPositionEPfS0_S0_ff");
     void ProjectOnRoad(int n, float *side, float *pos, float x, float z);
     int m0;
     int m4;
@@ -453,7 +453,7 @@ void CCamTV::Set(const CamParam *cp)
     period = (float)areas->length * 0.5f;
     if (s->fixed == 1) {
         float tmp;
-        areas->GetRoadPosition(&s->pos.x, &tmp, &s->pos.z, s->pos.x, s->pos.z);
+        areas->GetRoadPosition(s->pos.x, s->pos.z, &s->pos.x, &tmp, &s->pos.z);
         shot->fixed = 0;
     } else {
         shotPos.x = s->pos.x;
@@ -463,7 +463,7 @@ void CCamTV::Set(const CamParam *cp)
     TVGlide *g = &shot->glide;
     if (g->retarget != 0) {
         float tmp;
-        g_mapManager.Areas()->GetRoadPosition(&g->tgt.x, &tmp, &g->tgt.z, g->tgt.x, g->tgt.z);
+        g_mapManager.Areas()->GetRoadPosition(g->tgt.x, g->tgt.z, &g->tgt.x, &tmp, &g->tgt.z);
         g->retarget = 0;
     }
     ResetGlide();
@@ -657,14 +657,13 @@ void CCamTV::UpdateSway(Mat34 *out, float t, float ry, float rx)
     *out = m;
 }
 
-/* @draft 0x081944 us _ZN7CamCtrl6CCamTV8StepMoveEv
-   Remaining difference: FP registers only: retail's speed lands in f4 (the register the
-   cruise frames' float just freed), here f5, and the slow-down branch swaps f0 and f1.
+/* @implements 0x081944 us _ZN7CamCtrl6CCamTV8StepMoveEv
    WHAT IT DOES: Runs the shot's eased move once its start time comes round (time wrapped
    by twice the period at 736, or at once in the timed mode at 740): counts the move's
    frame up by 5 to its end, starts the value from the look's base, and adds this frame's
    share of the distance: ramping up over the speed-up frames, full while at speed, and
-   ramping down over the slow-down frames. */
+   ramping down over the slow-down frames.
+   HOW: the slow-down share is made in steps in one variable. */
 void CCamTV::StepMove()
 {
     TVMove *m = &shot->move;
@@ -690,8 +689,12 @@ void CCamTV::StepMove()
             lookAngle += sp * ((float)t / (float)m->accel);
         else if (t < m->accel + m->cruise)
             lookAngle += sp;
-        else
-            lookAngle += sp * (1.0f - (float)(t - m->accel - m->cruise) / (float)m->decel);
+        else {
+            float f = (float)(t - m->accel - m->cruise);
+            f /= (float)m->decel;
+            f = 1.0f - f;
+            lookAngle += sp * f;
+        }
     }
 }
 
@@ -815,7 +818,8 @@ static inline void ctv01_SetBack(Vec4 &v)
    HOW: the look direction is set as a point (straight back, w = 1), turned in place, and the
    carried one is assigned to the member itself.
    REMAINING DIFFERENCE: 9 words, same size: the look mode is loaded 2 instructions late and into
-   v0 (retail v1), and v0 and v1 are swapped in the last test of the shot's kind.
+   v0 (retail v1), and v0 and v1 are swapped in the last test of the shot's kind. Retail's order
+   needs the stores of z and w not to conflict with the load of the look's angle.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
@@ -836,16 +840,14 @@ void CCamTV::Aim()
     }
 }
 
-/* @draft 0x081610 us _ZN7CamCtrl6CCamTV10StepTimingEv
-   Remaining difference (12 words, same size; n updated in place in its callee-saved f20
-   fixed the size): local-alloc puts the eased x in f12 where retail keeps x, its division and
-   its eased value in f0 and moves it to f12 in the jal slot (writing x = f(x) * k in place did
-   not change that); the ternary's two addresses are built in a0 in retail, in v0 here.
+/* @implements 0x081610 us _ZN7CamCtrl6CCamTV10StepTimingEv
    WHAT IT DOES: Steps the shot's timing from the frame count at 448: the eased progress
    over 600 frames (kept at 712), the span left after the two offsets, the previous zoom
    saved; eases the value at 512 toward the distance ramp (near or far set by 40000) over
    the first 150 frames, and returns the zoom: easing in over the first 150 frames, out
-   until 750, scaled by the distance ramp (0 before the start and after 750). */
+   until 750, scaled by the distance ramp (0 before the start and after 750).
+   HOW: x and n are worked on in place, one operation a statement; each distance ramp has a call
+   of its own, which the compiler joins. */
 float CCamTV::StepTiming()
 {
     progress = (float)frames / 600.0f;
@@ -859,11 +861,17 @@ float CCamTV::StepTiming()
     shakeMix = 0;
     if (0 < frames) {
         float d = rampValue;
-        float a = _Z8ReadRampP4Rampf(40000.0f < d ? (Ramp *)&g_tvRampFar : (Ramp *)&g_tvRampNear, d);
-        float x = (float)frames / 150.0f;
+        float a;
+        if (40000.0f < d)
+            a = _Z8ReadRampP4Rampf((Ramp *)&g_tvRampFar, d);
+        else
+            a = _Z8ReadRampP4Rampf((Ramp *)&g_tvRampNear, d);
+        float x = (float)frames;
+        x /= 150.0f;
         if (1.0f < x)
             x = 1.0f;
-        x = HalfSineRamp(x) * k;
+        x = HalfSineRamp(x);
+        x *= k;
         fieldOfView = a * x + fieldOfView * (1.0f - x);
         int c = frames;
         float n = (float)c;
@@ -939,8 +947,8 @@ void CCamTV::StepLookBlend()
    share; once the blend is over the aim is the one at 640.
    HOW: the target's coordinates are passed by value to the sum and the difference, so they are
    read straight from this while the aim is read through its address.
-   REMAINING DIFFERENCE: 8 words, all order: retail loads the share before the first target
-   coordinate and subtracts in the other order; the size is now retail's. */
+   REMAINING DIFFERENCE: 8 words, all order: retail loads the 1.0 last, the share before the first
+   target coordinate, and subtracts in the other order; the 1.0 would need a single use. */
 void CCamTV::StepZoom()
 {
     TVZoom *z = &shot->zoom;
@@ -1021,9 +1029,9 @@ extern "C" void f_0ec724(Car::Mat43p *m, const void *car);
    frames and down over the slow-down frames. The shot position follows it.
    HOW: one point, one matrix and one speed serve both carries, and the speed's address is taken
    once, ahead of the first frame's test; the car's position is taken off one coordinate at a time.
-   REMAINING DIFFERENCE: 952 against 948 bytes: in the eased arms retail loads the glide position's
-   z before its x, and the slow-down arm shares one more add with the speed-up arm; and two
-   argument moves of the first carry are swapped. The frame and its registers match.
+   REMAINING DIFFERENCE: 2 words: the first carry sets a0 before a1, retail a1 before a0. Moves
+   straight after a void call keep their order; retail had an instruction between them (in Step
+   it is the address of the carried point, but here that is already in s3). No source found.
    WAITS: no
    entry: this; exit: glideFrame, glidePos and shotPos stepped */
 void CCamTV::StepGlide()
@@ -1078,7 +1086,9 @@ void CCamTV::StepGlide()
             } else if (t < g->accel + g->cruise) {
                 glidePos += v;
             } else {
-                float f = 1.0f - (float)(t - g->accel - g->cruise) / (float)g->decel;
+                float f = (float)(t - g->accel - g->cruise);
+                f /= (float)g->decel;
+                f = 1.0f - f;
                 glidePos.x += v.x * f;
                 glidePos.y += v.y * f;
                 glidePos.z += v.z * f;
@@ -1088,9 +1098,9 @@ void CCamTV::StepGlide()
     }
 }
 
-/* @draft 0x080f90 us _ZN7CamCtrl6CCamTV8StepTurnEv
-   Remaining difference: 5 words, same size, from +0x2f0 (the slow-down share); cause not known.
-   The turn frames value is divided in a statement of its own.
+/* @implements 0x080f90 us _ZN7CamCtrl6CCamTV8StepTurnEv
+   HOW: the turn frames value is divided in a statement of its own, and the slow-down share is
+   made in steps in one variable.
    WHAT IT DOES: Runs the shot's aim turn: while its start time has come round (time wrapped
    by twice the period at 736, or at once in the timed mode at 740) counts the turn frame
    at 700 up by 5 to its end. Takes the two angles' speeds (each angle's distance over the
@@ -1144,7 +1154,9 @@ void CCamTV::StepTurn()
         turnAngleB.f += sb;
         WrapAngleSplitTurn(&turnAngleB);
     } else if (turnFrame < total) {
-        float f = 1.0f - (float)(turnFrame - t->accel - t->cruise) / (float)t->decel;
+        float f = (float)(turnFrame - t->accel - t->cruise);
+        f /= (float)t->decel;
+        f = 1.0f - f;
         turnAngleA.f += sa * f;
         WrapAngleSplitTurn(&turnAngleA);
         turnAngleB.f += sb * f;
@@ -1308,7 +1320,7 @@ void CCamTV::Step()
         shot = s;
         if (s->fixed == 1) {
             float tmp;
-            g_mapManager.Areas()->GetRoadPosition(&s->pos.x, &tmp, &s->pos.z, s->pos.x, s->pos.z);
+            g_mapManager.Areas()->GetRoadPosition(s->pos.x, s->pos.z, &s->pos.x, &tmp, &s->pos.z);
             shot->fixed = 0;
         } else if (s->fixed == 2) {
             Vec4 p = ctv01_Point(s->pos.x, s->pos.y, s->pos.z);
@@ -1319,7 +1331,7 @@ void CCamTV::Step()
         TVGlide *g = &shot->glide;
         if (g->retarget != 0) {
             float tmp;
-            g_mapManager.Areas()->GetRoadPosition(&g->tgt.x, &tmp, &g->tgt.z, g->tgt.x, g->tgt.z);
+            g_mapManager.Areas()->GetRoadPosition(g->tgt.x, g->tgt.z, &g->tgt.x, &tmp, &g->tgt.z);
             g->retarget = 0;
         }
         m520 = shot->m272;
@@ -1440,16 +1452,11 @@ void CCamTV::Step()
     f_0817d8();
 }
 
-/* @draft 0x07f834 us _ZN7CamCtrl6CCamTV5StartEPi
-   REMAINING DIFFERENCE: only the FP registers of the far distance (retail f0 for the result and
-   the course value, f1 for 1000); an in-place multiply and a ternary were tried. Cause (lreg
-   dump): sched1 keeps lw g_courseViewDistance (65) before lw 1000 (68), so the course pseudo
-   lives one insn longer and local-alloc gives 1000 f0 first; d (global) then follows the mult's
-   first operand (set_preference) into f1. Retail needs the course load after the constant's (or
-   a tie in its favour); swapping the operands does not do it (expand_binop swaps the constant
-   back to op1). WHAT IT DOES: Starts the camera: puts lens setting 4 on the view, takes its far
-   distance (300, or the course value times 1000 when the course setting is on) and marks the
-   view and the previous camera's view. */
+/* @implements 0x07f834 us _ZN7CamCtrl6CCamTV5StartEPi
+   WHAT IT DOES: Starts the camera: puts lens setting 4 on the view, takes its far distance
+   (300, or the course value times 1000 when the course setting is on) and marks the view and
+   the previous camera's view.
+   HOW: each arm stores the distance itself; the compiler joins the two stores. */
 void CCamTV::Start(int *arg)
 {
     TVView *v = (TVView *)param.v[0];
@@ -1458,27 +1465,25 @@ void CCamTV::Start(int *arg)
     SetLensSetting(4, v);
     TVView *w = (TVView *)param.v[0];
     m732 = w->m712;
-    float d;
     if (g_tvLap == 0)
-        d = 300.0f;
+        w->nearDistance = 300.0f;
     else
-        d = g_courseViewDistance * 1000.0f;
+        w->nearDistance = g_courseViewDistance * 1000.0f;
     TVView *o = (TVView *)param.v[1];
-    w->nearDistance = d;
     w->cameraCut = 1;
     w->cameraMode = 4;
     if (o)
         o->cameraMode = -1;
 }
 
-/* @draft 0x081b10 us _ZN7CamCtrl6CCamTV14PlaceFixedShotEv
+/* @implements 0x081b10 us _ZN7CamCtrl6CCamTV14PlaceFixedShotEv
    WHAT IT DOES: Places the fixed shot of the current fixed mode on the course: in mode 1
    at the followed car (0.8 in from its side, height taken from the object, kind 3); in
    mode 2 five across at the race position with its height raised 4000, aimed at a point
    1.5 the other side raised 2200, with fixed spans of 450.
    HOW: each mode takes the course areas' address at its start, mode 1 after the car.
-   REMAINING DIFFERENCE: 2 words: in mode 2 the store of the target's x and the move of its
-   address into a1 are swapped; the copy before or after the 450s gives the same code.
+   GetRoadPosition is declared with its two floats ahead of the pointers (the registers are the
+   same, but the moves into them follow the order of the declaration).
    WAITS: no
    entry: this; exit: the mode's entry of g_tvFixedShots placed */
 void CCamTV::PlaceFixedShot()
@@ -1490,8 +1495,8 @@ void CCamTV::PlaceFixedShot()
         float side = *(float *)o->car.p20 - 0.8f;
         if (pos < 0.0f)
             pos = 0.0f;
-        areas->GetRoadPosition(&g_tvFixedShots[0].pos.x, &g_tvFixedShots[0].pos.y, &g_tvFixedShots[0].pos.z,
-                               side, pos);
+        areas->GetRoadPosition(side, pos, &g_tvFixedShots[0].pos.x, &g_tvFixedShots[0].pos.y,
+                               &g_tvFixedShots[0].pos.z);
         g_tvFixedShots[0].pos.y = ((TVOwner *)param.v[2])->m144.y;
         g_tvFixedShots[0].fixed = 3;
     } else if (fixedMode == 2) {
@@ -1499,7 +1504,8 @@ void CCamTV::PlaceFixedShot()
         float pos = g_raceInfo->coursePos;
         if (pos < 0.0f)
             pos = 0.0f;
-        areas->GetRoadPosition(&g_tvFixedShots[1].pos.x, &g_tvFixedShots[1].pos.y, &g_tvFixedShots[1].pos.z, 5.0f, pos);
+        areas->GetRoadPosition(5.0f, pos, &g_tvFixedShots[1].pos.x, &g_tvFixedShots[1].pos.y,
+                               &g_tvFixedShots[1].pos.z);
         g_tvFixedShots[1].pos.y = g_tvFixedShots[1].pos.y + 4000.0f;
         g_tvFixedShots[1].glide.start = g_raceInfo->coursePos - 10.0f;
         g_tvFixedShots[1].glide.tgt = g_tvFixedShots[1].pos;
@@ -1508,8 +1514,8 @@ void CCamTV::PlaceFixedShot()
         g_tvFixedShots[1].glide.cruise = 0;
         g_tvFixedShots[1].glide.retarget = 0;
         g_tvFixedShots[1].glide.keep = 0;
-        areas->GetRoadPosition(&g_tvFixedShots[1].glide.tgt.x, &g_tvFixedShots[1].glide.tgt.y, &g_tvFixedShots[1].glide.tgt.z,
-                        -1.5f, pos);
+        areas->GetRoadPosition(-1.5f, pos, &g_tvFixedShots[1].glide.tgt.x, &g_tvFixedShots[1].glide.tgt.y,
+                               &g_tvFixedShots[1].glide.tgt.z);
         g_tvFixedShots[1].glide.tgt.y = g_tvFixedShots[1].glide.tgt.y + 2200.0f;
     }
 }

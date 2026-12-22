@@ -83,9 +83,14 @@ struct OPoint {
     short sways;
 };
 
+/* A position as the view keeps it. */
+struct OPos {
+    float x, y, z, w;
+};
+
 /* The view the camera drives. */
 struct OView {
-    Vec4 eye;
+    OPos eye;
     char p16[464];
     float halfFov;   /* lens angle */
     char p484[4];
@@ -102,7 +107,7 @@ struct OView {
     int lens;
     int firstPerson;
     char p676[12];
-    Vec4 eyeKept;    /* the eye, kept */
+    OPos eyeKept;    /* the eye, kept */
     float coursePos;
     float fov;
     char p712[32];
@@ -241,7 +246,7 @@ void CCamOnBoard::Start(int *arg)
         o->cameraMode = -1;
 }
 
-/* @draft 0x0f4444 us _ZN7CamCtrl11CCamOnBoard11ApplyToViewEv
+/* @implements 0x0f4444 us _ZN7CamCtrl11CCamOnBoard11ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view each frame: the eye is the mount point turned
    with the car's orientation and added to the car's position; the view is turned by the
    point's angles (plus, for a swaying point, the sway scaled by the car's speed between the
@@ -250,8 +255,8 @@ void CCamOnBoard::Start(int *arg)
    kept copy), the car's distance and twice the lens angle.
    HOW: the car position is a float array: with named fields its loads move ahead of the stores to
    the eye. The lens angle is read through a reference, which holds it behind the look angles.
-   Remaining difference (21 of 222 words): the stores at the end: retail loads the eye's y and z
-   one after the other's store and the car is in a0 (a3 here). */
+   The view keeps its eye as a point type of its own, so the store of each coordinate holds back
+   the load of the next. */
 void CCamOnBoard::ApplyToView()
 {
     float b = 0.0f;
@@ -337,12 +342,9 @@ CamCtrl::OPoint g_onBoardMounts[10] = {
 
 /* @draft 0x0f47c4 us __static_initialization_and_destruction_0
    WHAT IT DOES: Converts the sway speeds and builds the mount point table at start up.
-   Remaining difference: same size and stores; the constant loads and stores are scheduled
-   in another order.
-   2026-11-16 (sched1/lreg): same insns; retail loads g_degToRad (f7) before the reload of the
-   table's first 0.0 (f6), here sched1 issues the table store + reload (insns 79, 91) first so
-   the two FP regs swap and every later product renames. No source change implied by the
-   dump (the reload is CSE's memory equivalent of 0.0 in both); not changed. */
+   REMAINING DIFFERENCE: 127 words, same size and stores: retail loads g_degToRad (f7) before the
+   reload of the table's first 0.0 (f6); here the reload, of equal priority but with more
+   dependents, goes first, so the two registers swap and every later product is renamed. */
 /* @implements 0x0f4a10 us _GLOBAL__I
    WHAT IT DOES: Runs the above. */
 
