@@ -662,8 +662,8 @@ struct StripVertex {
    matrices the routine uses are saved and restored around it.
    HOW: the three commands are read first; the count and the source address are taken out of them after
    the new base and address commands are written.
-   Still 23 of 219 words, registers and scheduling: retail has the count in a1 and the address word in
-   a2, here the other way round, and the constants of the loop are set in another order.
+   Still 3 of 219 words, the order of three steps in the last arm: retail steps the count, out and the
+   source, here out, the source and the count, whose step the loop test makes the last.
    WAITS: no
    entry: the mode, the new vertices, the new list, the source list, the two ends to write; exit: none */
 void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,
@@ -689,13 +689,15 @@ void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const un
         unsigned int lo = *cmds++;
         unsigned int prim = *cmds++;
 
-        *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
-        *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
         int n = prim & 0xff;
         StripVertex *src = (StripVertex *)(((c & 0xff0000) << 8) | (lo & 0xffffff));
+
+        *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
+        *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
         *dl++ = n | 0x04040000;
+        int left = n;
         do {
-            if (n > 3) {
+            if (left > 3) {
                 __asm__ volatile(
                     "lv.s S000.s, 12(%0)\n\tlv.s S001.s, 16(%0)\n\tlv.s S002.s, 20(%0)\n"
                     "\tlv.s S200.s, 36(%0)\n\tlv.s S201.s, 40(%0)\n\tlv.s S202.s, 44(%0)\n"
@@ -730,10 +732,10 @@ void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const un
                     "\tsv.s S300.s, 36(%1)\n\tsv.s S301.s, 40(%1)\n\tsv.s S302.s, 44(%1)\n"
                     "\tsv.s S500.s, 60(%1)\n\tsv.s S501.s, 64(%1)\n\tsv.s S502.s, 68(%1)"
                     : : "r"(src), "r"(out) : "$8", "$9", "$10", "memory");
-                n -= 3;
+                left -= 3;
                 out += 3;
                 src += 3;
-            } else if (n > 2) {
+            } else if (left > 2) {
                 __asm__ volatile(
                     "lv.s S000.s, 12(%0)\n\tlv.s S001.s, 16(%0)\n\tlv.s S002.s, 20(%0)\n"
                     "\tlv.s S200.s, 36(%0)\n\tlv.s S201.s, 40(%0)\n\tlv.s S202.s, 44(%0)\n"
@@ -756,7 +758,7 @@ void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const un
                     "\tsv.s S100.s, 12(%1)\n\tsv.s S101.s, 16(%1)\n\tsv.s S102.s, 20(%1)\n"
                     "\tsv.s S300.s, 36(%1)\n\tsv.s S301.s, 40(%1)\n\tsv.s S302.s, 44(%1)"
                     : : "r"(src), "r"(out) : "$8", "$9", "$10", "memory");
-                n -= 2;
+                left -= 2;
                 out += 2;
                 src += 2;
             } else {
@@ -772,11 +774,11 @@ void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const un
                     "\tvadd.t C100.t, C000.t, C100.t\n"
                     "\tsv.s S100.s, 12(%1)\n\tsv.s S101.s, 16(%1)\n\tsv.s S102.s, 20(%1)"
                     : : "r"(src), "r"(out) : "$8", "$9", "$10", "memory");
-                n--;
+                left--;
                 out++;
                 src++;
             }
-        } while (n != 0);
+        } while (left != 0);
     } while ((*cmds >> 24) != 11);
     *outEnd = out;
     *dlEnd = dl;

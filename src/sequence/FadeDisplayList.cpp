@@ -49,15 +49,15 @@ struct FlatVertex {
 #define GE_HIGH(a) ((((unsigned int)(a) >> 24) & 0xf) << 16)
 #define GE_LOW(a) ((unsigned int)(a) & 0xffffff)
 
-static inline void SetVertex(SpriteVertex *q, int x, int y, int u, int v)
-{
-    q->x = x;
-    q->y = y;
-    q->u = u;
-    q->v = v;
-}
+#define SET_VERTEX(q, vx, vy, vu, vv) \
+    do {                              \
+        (q)->x = (vx);                \
+        (q)->y = (vy);                \
+        (q)->u = (vu);                \
+        (q)->v = (vv);                \
+    } while (0)
 
-/* @draft 0x0e9f0c us WriteGlowList
+/* @implements 0x0e9f0c us WriteGlowList
    WHAT IT DOES: Writes the screen glow's GE command list at the cursor list and returns the cursor
    after it. Nothing is written unless the glow is on (g_glowSteps, also the number of spreading
    steps) and its level is set (g_glowPackedLevel). The depth buffer's memory serves as the scratch
@@ -70,15 +70,11 @@ static inline void SetVertex(SpriteVertex *q, int x, int y, int u, int v)
    the whole screen. Every sprite is two vertices from the frame's vertex memory: the BASE and
    VADDR commands, then the PRIM command.
    WAITS: no
-   entry: list = the display list cursor; exit: the new cursor.
-   Remaining difference: 2452 vs 2440 bytes, 340 of 613 words. In the spreading
-   loop retail keeps the step counter on the stack (0(sp), cleared at 0x0ea37c) and the clear
-   colour's 0xcb000000 word in s8; here the counter has s4 and the word is made again each time. */
+   entry: list = the display list cursor; exit: the new cursor. */
 int WriteGlowList(int list)
 {
     unsigned int *p = (unsigned int *)list;
-    unsigned int depth, half, draw;
-    int i;
+    unsigned int depth, half, draw, offset;
 
     if (g_glowSteps == 0 || g_glowPackedLevel == 0)
         return list;
@@ -112,7 +108,7 @@ int WriteGlowList(int list)
     p[22] = 0x12800102;
     p += 23;
 
-    for (i = 0; i < 4; i++) {
+    for (int i = 0; i < 4; i++) {
         SpriteVertex *q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         unsigned int a = (unsigned int)q;
         int x = i * 64;
@@ -120,9 +116,9 @@ int WriteGlowList(int list)
         int x2 = x + 64 < 241 ? x + 64 : 241;
         int u2 = u + 128 < 481 ? u + 128 : 481;
 
-        SetVertex(q, x, 0, u, 0);
+        SET_VERTEX(q, x, 0, u, 0);
         q++;
-        SetVertex(q, x2, 137, u2, 272);
+        SET_VERTEX(q, x2, 137, u2, 272);
         *p = GE_HIGH(a) | 0x10000000;
         p++;
         *p = GE_LOW(a) | 0x01000000;
@@ -140,7 +136,7 @@ int WriteGlowList(int list)
     p[5] = 0xb8000808;
     p += 6;
 
-    for (i = 0; i < 2; i++) {
+    for (int i = 0; i < 2; i++) {
         SpriteVertex *q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         unsigned int a = (unsigned int)q;
         int x = i * 64;
@@ -148,9 +144,9 @@ int WriteGlowList(int list)
         int x2 = x + 64 < 121 ? x + 64 : 121;
         int u2 = u + 128 < 241 ? u + 128 : 241;
 
-        SetVertex(q, x, 0, u, 0);
+        SET_VERTEX(q, x, 0, u, 0);
         q++;
-        SetVertex(q, x2, 68, u2, 136);
+        SET_VERTEX(q, x2, 68, u2, 136);
         *p = GE_HIGH(a) | 0x10000000;
         p++;
         *p = GE_LOW(a) | 0x01000000;
@@ -164,9 +160,9 @@ int WriteGlowList(int list)
         SpriteVertex *q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         unsigned int a = (unsigned int)q;
 
-        SetVertex(q, 0, 0, 0, 0);
+        SET_VERTEX(q, 0, 0, 0, 0);
         q++;
-        SetVertex(q, 60, 34, 120, 68);
+        SET_VERTEX(q, 60, 34, 120, 68);
         p[0] = GE_HIGH(a) | 0x10000000;
         p[1] = GE_LOW(a) | 0x01000000;
         p[2] = 0x04060002;
@@ -203,46 +199,43 @@ int WriteGlowList(int list)
     p += 22;
 
     /* spread it: the picture added to itself, one pixel right, down, left and up */
-    for (i = 0; i < g_glowSteps; i++) {
+    for (int i = 0; i < g_glowSteps; i++) {
         SpriteVertex *q;
         unsigned int a;
 
         p[0] = 0xcb000000;
         q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         a = (unsigned int)q;
-        SetVertex(q, 1, 0, 0, 0);
+        SET_VERTEX(q, 1, 0, 0, 0);
         q++;
-        SetVertex(q, 61, 34, 60, 34);
+        SET_VERTEX(q, 61, 34, 60, 34);
         p[1] = GE_HIGH(a) | 0x10000000;
         p[2] = GE_LOW(a) | 0x01000000;
         p[3] = 0x04060002;
-
         p[4] = 0xcb000000;
         q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         a = (unsigned int)q;
-        SetVertex(q, 0, 1, 0, 0);
+        SET_VERTEX(q, 0, 1, 0, 0);
         q++;
-        SetVertex(q, 61, 34, 60, 34);
+        SET_VERTEX(q, 61, 34, 60, 34);
         p[5] = GE_HIGH(a) | 0x10000000;
         p[6] = GE_LOW(a) | 0x01000000;
         p[7] = 0x04060002;
-
         p[8] = 0xcb000000;
         q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         a = (unsigned int)q;
-        SetVertex(q, -1, 0, 0, 0);
+        SET_VERTEX(q, -1, 0, 0, 0);
         q++;
-        SetVertex(q, 59, 34, 60, 34);
+        SET_VERTEX(q, 59, 34, 60, 34);
         p[9] = GE_HIGH(a) | 0x10000000;
         p[10] = GE_LOW(a) | 0x01000000;
         p[11] = 0x04060002;
-
         p[12] = 0xcb000000;
         q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         a = (unsigned int)q;
-        SetVertex(q, 0, -1, 0, 0);
+        SET_VERTEX(q, 0, -1, 0, 0);
         q++;
-        SetVertex(q, 60, 33, 60, 34);
+        SET_VERTEX(q, 60, 33, 60, 34);
         p[13] = GE_HIGH(a) | 0x10000000;
         p[14] = GE_LOW(a) | 0x01000000;
         p[15] = 0x04060002;
@@ -253,10 +246,10 @@ int WriteGlowList(int list)
     p = WriteDither(p);
     *p = 0x20000001;
     p++;
-    draw = GetDrawBufferOffset();
+    offset = GetDrawBufferOffset();
     p[0] = g_glowPixelFormat | 0xd2000000;
-    p[1] = GE_LOW(draw) | 0x9c000000;
-    p[2] = (draw >> 24) << 16 | 0x9d000200;
+    p[1] = GE_LOW(offset) | 0x9c000000;
+    p[2] = (offset >> 24) << 16 | 0x9d000200;
     p[3] = 0xc6000101;
     p[4] = 0xdf0000aa;
     p[5] = 0xe0ffffff;
@@ -270,9 +263,9 @@ int WriteGlowList(int list)
         SpriteVertex *q = (SpriteVertex *)AllocFrameData(2 * sizeof(SpriteVertex));
         unsigned int a = (unsigned int)q;
 
-        SetVertex(q, 0, 0, 1, 1);
+        SET_VERTEX(q, 0, 0, 1, 1);
         q++;
-        SetVertex(q, 480, 272, 59, 33);
+        SET_VERTEX(q, 480, 272, 59, 33);
         p[12] = GE_HIGH(a) | 0x10000000;
         p[13] = GE_LOW(a) | 0x01000000;
         p[14] = 0x04060002;

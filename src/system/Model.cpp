@@ -372,56 +372,53 @@ void CullBones(CModel *mm)
     *(unsigned short *)(m + 1704) = bits;
 }
 
-/* The bits of a float as the GE takes them: the top 24. */
-static inline unsigned int F24(const float *f)
+/* The bits of a float as the GE takes them: the top 24. Read as volatile, so that the word is really
+   fetched where it is written: most of these floats have just been stored by the vector unit. */
+#define F24(f) (*(const volatile unsigned int *)&(f) >> 8)
+
+/* Writes one command. */
+static inline void PutCommand(unsigned int *p, unsigned int c)
 {
-    return *(const unsigned int *)f >> 8;
+    *p = c;
 }
 
-/* Writes the 4x3 matrix of a bone (or the identity for bone 0) as a world or texture matrix
-   upload. */
-static inline unsigned int *PutTexMatrix(unsigned int *p, const float *e)
-{
-    *p = 0x40000000;
+/* Uploads a bone's environment map matrix (2x3) as the texture matrix. */
+#define PUT_TEX_MATRIX(p, t)                  \
+    *p = 0x40000000;                          \
+    p++;                                      \
+    *p = (F24(t[0]) & 0xffffff) | 0x41000000; \
+    p++;                                      \
+    *p = (F24(t[1]) & 0xffffff) | 0x41000000; \
+    p++;                                      \
+    *p = 0x41000000;                          \
+    p++;                                      \
+    *p = (F24(t[2]) & 0xffffff) | 0x41000000; \
+    p++;                                      \
+    *p = (F24(t[3]) & 0xffffff) | 0x41000000; \
+    p++;                                      \
+    *p = 0x41000000;                          \
+    p++;                                      \
+    *p = (F24(t[4]) & 0xffffff) | 0x41000000; \
+    p++;                                      \
+    *p = (F24(t[5]) & 0xffffff) | 0x41000000; \
+    p++;                                      \
+    *p = 0x41000000;                          \
+    p++;                                      \
+    *p = 0x413f0000;                          \
+    p++;                                      \
+    *p = 0x413f0000;                          \
+    p++;                                      \
+    *p = 0x413f8000;                          \
     p++;
-    *p = (F24(&e[0]) & 0xffffff) | 0x41000000;
-    p++;
-    *p = (F24(&e[1]) & 0xffffff) | 0x41000000;
-    p++;
-    *p = 0x41000000;
-    p++;
-    *p = (F24(&e[2]) & 0xffffff) | 0x41000000;
-    p++;
-    *p = (F24(&e[3]) & 0xffffff) | 0x41000000;
-    p++;
-    *p = 0x41000000;
-    p++;
-    *p = (F24(&e[4]) & 0xffffff) | 0x41000000;
-    p++;
-    *p = (F24(&e[5]) & 0xffffff) | 0x41000000;
-    p++;
-    *p = 0x41000000;
-    p++;
-    *p = 0x413f0000;
-    p++;
-    *p = 0x413f0000;
-    p++;
-    *p = 0x413f8000;
-    p++;
-    return p;
-}
 
-/* @draft 0x025590 us RenderPart
+/* @implements 0x025590 us RenderPart
    WHAT IT DOES: Draws one part of a model into the model's GE list: sets up the two lights
    (direction through the light space matrix, colours, on or off), uploads the view matrix
    (scaled from model units), culls the bones against the view, then for every mesh that is
    not culled uploads its bone's world matrix when the bone changes, sets the material alpha
    and colours, and calls its primitives' lists with the model's texture set; meshes of kind
    512 are drawn environment mapped through their bone's texture matrix, and meshes of kind
-   256 get a second, blended environment mapped pass with the model's environment texture.
-   Draft: the control flow and every command written follow retail; the code layout and
-   register use are not matched (retail keeps the light command bases in stack slots, and its
-   two texture matrix uploads are not merged). */
+   256 get a second, blended environment mapped pass with the model's environment texture. */
 void RenderPart(CModel *m, ModelPart *part)
 {
     unsigned int *p = m->list;
@@ -437,18 +434,18 @@ void RenderPart(CModel *m, ModelPart *part)
     for (i = 0; i < 2; i++) {
         if ((m->lights >> i) & 1) {
             Vec3TransformDirection(d, m->lightDir[i]);
-            *p = (0x63000000 + i * 0x03000000) | F24(&d[0]);
+            *p = ((0x63 + i * 3) << 24) | F24(d[0]);
             p++;
-            *p = (0x64000000 + i * 0x03000000) | F24(&d[1]);
+            *p = ((0x64 + i * 3) << 24) | F24(d[1]);
             p++;
-            *p = (0x65000000 + i * 0x03000000) | F24(&d[2]);
+            *p = ((0x65 + i * 3) << 24) | F24(d[2]);
             p++;
-            *p++ = (0x8f000000 + i * 0x03000000) | m->lightAmbient[i];
-            *p++ = (0x90000000 + i * 0x03000000) | m->lightDiffuse[i];
-            *p++ = (0x91000000 + i * 0x03000000) | m->lightSpecular[i];
-            *p = (0x18000000 + i * 0x01000000) | 1;
+            PutCommand(p++, ((0x8f + i * 3) << 24) | m->lightAmbient[i]);
+            PutCommand(p++, ((0x90 + i * 3) << 24) | m->lightDiffuse[i]);
+            PutCommand(p++, ((0x91 + i * 3) << 24) | m->lightSpecular[i]);
+            *p = ((0x18 + i) << 24) | 1;
         } else {
-            *p = 0x18000000 + i * 0x01000000;
+            *p = (0x18 + i) << 24;
         }
         p++;
     }
@@ -459,42 +456,42 @@ void RenderPart(CModel *m, ModelPart *part)
     StoreTransform((Matrix *)&v);
     *p = 0x3c000000;
     p++;
-    *p = 0x3d000000 | F24(&v.m[0]);
+    *p = 0x3d000000 | F24(v.m[0]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[1]);
+    *p = 0x3d000000 | F24(v.m[1]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[2]);
+    *p = 0x3d000000 | F24(v.m[2]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[4]);
+    *p = 0x3d000000 | F24(v.m[4]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[5]);
+    *p = 0x3d000000 | F24(v.m[5]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[6]);
+    *p = 0x3d000000 | F24(v.m[6]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[8]);
+    *p = 0x3d000000 | F24(v.m[8]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[9]);
+    *p = 0x3d000000 | F24(v.m[9]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[10]);
+    *p = 0x3d000000 | F24(v.m[10]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[12]);
+    *p = 0x3d000000 | F24(v.m[12]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[13]);
+    *p = 0x3d000000 | F24(v.m[13]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[14]);
+    *p = 0x3d000000 | F24(v.m[14]);
     p++;
     CullBones(m);
     for (k = 0; k < part->count; k++) {
         ModelPartEntry *e = &part->e[k];
-        unsigned int kind;
+        int texSet;
 
         if ((e->flags & 2) && ((m->culled >> e->bone) & 1))
             continue;
         if (e->bone != lastBone) {
             lastBone = e->bone;
-            *p = 0x3a000000;
-            p++;
             if (lastBone == 0) {
+                *p = 0x3a000000;
+                p++;
                 *p = 0x3b3f8000;
                 p++;
                 *p = 0x3b000000;
@@ -521,99 +518,110 @@ void RenderPart(CModel *m, ModelPart *part)
                 p++;
             } else {
                 const float *b = m->bone[lastBone].m;
-                *p = (F24(&b[0]) & 0xffffff) | 0x3b000000;
+
+                *p = 0x3a000000;
                 p++;
-                *p = (F24(&b[1]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[0]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[2]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[1]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[4]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[2]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[5]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[4]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[6]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[5]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[8]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[6]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[9]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[8]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[10]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[9]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[12]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[10]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[13]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[12]) & 0xffffff) | 0x3b000000;
                 p++;
-                *p = (F24(&b[14]) & 0xffffff) | 0x3b000000;
+                *p = (F24(b[13]) & 0xffffff) | 0x3b000000;
+                p++;
+                *p = (F24(b[14]) & 0xffffff) | 0x3b000000;
                 p++;
             }
         }
-        kind = e->kind;
-        if (kind == 11) {
-            *p = (m->alphaCmd >> 24) | 0x58000000;
+        if (e->kind == 11) {
+            unsigned int c = m->alphaCmd;
+
+            *p = (c >> 24) | 0x58000000;
             p++;
-            *p = (m->alphaCmd & 0xffffff) | 0x55000000;
+            *p = (c & 0xffffff) | 0x55000000;
             p++;
         } else {
-            *p++ = m->alpha[kind & 0xff] | 0x58000000;
+            PutCommand(p++, m->alpha[e->kind & 0xff] | 0x58000000);
             if (e->flags & 1) {
-                *p = m->colour[0] | 0x55000000;
-                p++;
-                *p++ = m->colour[1] | 0x56000000;
-                *p++ = m->colour[3] | 0x57000000;
+                PutCommand(p++, m->colour[0] | 0x55000000);
+                PutCommand(p++, m->colour[1] | 0x56000000);
+                PutCommand(p++, m->colour[3] | 0x57000000);
             }
         }
-        if (kind == 512) {
+        if (e->kind == 512) {
             *p = 0xc0000301;
             p++;
             if (e->bone != lastEnv) {
+                const float *t;
+
                 lastEnv = e->bone;
-                p = PutTexMatrix(p, m->envMat[lastEnv]);
+                t = m->envMat[lastEnv];
+                PUT_TEX_MATRIX(p, t)
             }
         } else {
             *p = 0xc0000000;
             p++;
         }
         if (lastBone - 15 < 2) {
-            *p++ = m->boneCmd;
+            PutCommand(p++, m->boneCmd);
         }
-        p = WritePrimListCalls(p, (PrimList *)e->mesh, m->texSet);
-        if (e->kind != 256)
-            continue;
-        if (m->envTex == 0 || m->envColour == 0)
-            continue;
-        if (e->flags & 1)
-            *p++ = m->envAlpha | 0x58000000;
-        else {
-            *p = e->alpha | 0x58000000;
-            p++;
+        texSet = m->texSet;
+        p = WritePrimListCalls(p, (PrimList *)e->mesh, texSet);
+        if (e->kind == 256) {
+            CInfo *tex = m->envTex;
+
+            if (tex != 0 && m->envColour != 0) {
+                if (e->flags & 1)
+                    PutCommand(p++, m->envAlpha | 0x58000000);
+                else {
+                    *p = e->alpha | 0x58000000;
+                    p++;
+                }
+                PutCommand(p++, m->envColour | 0x55000000);
+                p = WriteTextureSelectCached(tex, p);
+                *p = 0x1e000001;
+                p++;
+                *p = 0xc0000301;
+                p++;
+                if (e->bone != lastEnv) {
+                    const float *t;
+
+                    lastEnv = e->bone;
+                    t = m->envMat[lastEnv];
+                    PUT_TEX_MATRIX(p, t)
+                }
+                *p = 0x21000001;
+                p++;
+                *p = 0xdf0000a6;
+                p++;
+                *p = 0x17000000;
+                p++;
+                p = WritePrimListCallsUntextured(p, (PrimList *)e->mesh);
+            }
         }
-        *p++ = m->envColour | 0x55000000;
-        p = WriteTextureSelectCached(m->envTex, p);
-        *p = 0x1e000001;
-        p++;
-        *p = 0xc0000301;
-        p++;
-        if (e->bone != lastEnv) {
-            lastEnv = e->bone;
-            p = PutTexMatrix(p, m->envMat[lastEnv]);
-        }
-        *p = 0x21000001;
-        p++;
-        *p = 0xdf0000a6;
-        p++;
-        *p = 0x17000000;
-        p++;
-        p = WritePrimListCallsUntextured(p, (PrimList *)e->mesh);
     }
     m->list = p;
 }
 
-/* @draft 0x025eb8 us RenderPartFaded
+/* @implements 0x025eb8 us RenderPartFaded
    WHAT IT DOES: Draws one part of a model faded: like RenderPart, but in two passes. The first
    writes the meshes at full alpha into the stencil only (colour writes masked); the second
    draws them with every material alpha scaled by the fade level (0 to 255) where the stencil
-   was set, and only this pass adds the environment mapped layer of kind 256 meshes.
-   Draft: same state as RenderPart (behaviour follows retail, layout and registers do not). */
+   was set, and only this pass adds the environment mapped layer of kind 256 meshes. */
 void RenderPartFaded(CModel *m, ModelPart *part, int fade)
 {
     unsigned int *p = m->list;
@@ -629,18 +637,18 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
     for (i = 0; i < 2; i++) {
         if ((m->lights >> i) & 1) {
             Vec3TransformDirection(d, m->lightDir[i]);
-            *p = (0x63000000 + i * 0x03000000) | F24(&d[0]);
+            *p = ((0x63 + i * 3) << 24) | F24(d[0]);
             p++;
-            *p = (0x64000000 + i * 0x03000000) | F24(&d[1]);
+            *p = ((0x64 + i * 3) << 24) | F24(d[1]);
             p++;
-            *p = (0x65000000 + i * 0x03000000) | F24(&d[2]);
+            *p = ((0x65 + i * 3) << 24) | F24(d[2]);
             p++;
-            *p++ = (0x8f000000 + i * 0x03000000) | m->lightAmbient[i];
-            *p++ = (0x90000000 + i * 0x03000000) | m->lightDiffuse[i];
-            *p++ = (0x91000000 + i * 0x03000000) | m->lightSpecular[i];
-            *p = (0x18000000 + i * 0x01000000) | 1;
+            PutCommand(p++, ((0x8f + i * 3) << 24) | m->lightAmbient[i]);
+            PutCommand(p++, ((0x90 + i * 3) << 24) | m->lightDiffuse[i]);
+            PutCommand(p++, ((0x91 + i * 3) << 24) | m->lightSpecular[i]);
+            *p = ((0x18 + i) << 24) | 1;
         } else {
-            *p = 0x18000000 + i * 0x01000000;
+            *p = (0x18 + i) << 24;
         }
         p++;
     }
@@ -651,29 +659,29 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
     StoreTransform((Matrix *)&v);
     *p = 0x3c000000;
     p++;
-    *p = 0x3d000000 | F24(&v.m[0]);
+    *p = 0x3d000000 | F24(v.m[0]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[1]);
+    *p = 0x3d000000 | F24(v.m[1]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[2]);
+    *p = 0x3d000000 | F24(v.m[2]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[4]);
+    *p = 0x3d000000 | F24(v.m[4]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[5]);
+    *p = 0x3d000000 | F24(v.m[5]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[6]);
+    *p = 0x3d000000 | F24(v.m[6]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[8]);
+    *p = 0x3d000000 | F24(v.m[8]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[9]);
+    *p = 0x3d000000 | F24(v.m[9]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[10]);
+    *p = 0x3d000000 | F24(v.m[10]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[12]);
+    *p = 0x3d000000 | F24(v.m[12]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[13]);
+    *p = 0x3d000000 | F24(v.m[13]);
     p++;
-    *p = 0x3d000000 | F24(&v.m[14]);
+    *p = 0x3d000000 | F24(v.m[14]);
     p++;
     CullBones(m);
     for (pass = 0; pass < 2; pass++) {
@@ -686,21 +694,22 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
         } else {
             *p = 0xe8000000;
             p++;
-            *p = 0xdbfff806;
+            *p = 0xdbff0006;
             p++;
             level = fade;
         }
         for (k = 0; k < part->count; k++) {
             ModelPartEntry *e = &part->e[k];
-            unsigned int kind;
+            unsigned int a;
+            int texSet;
 
             if ((e->flags & 2) && ((m->culled >> e->bone) & 1))
                 continue;
             if (e->bone != lastBone) {
                 lastBone = e->bone;
-                *p = 0x3a000000;
-                p++;
                 if (lastBone == 0) {
+                    *p = 0x3a000000;
+                    p++;
                     *p = 0x3b3f8000;
                     p++;
                     *p = 0x3b000000;
@@ -727,88 +736,101 @@ void RenderPartFaded(CModel *m, ModelPart *part, int fade)
                     p++;
                 } else {
                     const float *b = m->bone[lastBone].m;
-                    *p = (F24(&b[0]) & 0xffffff) | 0x3b000000;
+
+                    *p = 0x3a000000;
                     p++;
-                    *p = (F24(&b[1]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[0]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[2]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[1]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[4]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[2]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[5]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[4]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[6]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[5]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[8]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[6]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[9]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[8]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[10]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[9]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[12]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[10]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[13]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[12]) & 0xffffff) | 0x3b000000;
                     p++;
-                    *p = (F24(&b[14]) & 0xffffff) | 0x3b000000;
+                    *p = (F24(b[13]) & 0xffffff) | 0x3b000000;
+                    p++;
+                    *p = (F24(b[14]) & 0xffffff) | 0x3b000000;
                     p++;
                 }
             }
-            kind = e->kind;
-            if (kind == 11) {
-                *p = (unsigned int)(level * (m->alphaCmd >> 24)) / 255 | 0x58000000;
+            if (e->kind == 11) {
+                unsigned int c = m->alphaCmd;
+
+                a = (unsigned int)(level * (c >> 24)) / 255;
+                *p = a | 0x58000000;
                 p++;
-                *p = (m->alphaCmd & 0xffffff) | 0x55000000;
+                *p = (c & 0xffffff) | 0x55000000;
                 p++;
             } else {
-                *p = (unsigned int)(level * m->alpha[kind & 0xff]) / 255 | 0x58000000;
+                a = (unsigned int)(level * m->alpha[e->kind & 0xff]) / 255;
+                *p = a | 0x58000000;
                 p++;
                 if (e->flags & 1) {
-                    *p = m->colour[0] | 0x55000000;
-                    p++;
-                    *p++ = m->colour[1] | 0x56000000;
-                    *p++ = m->colour[3] | 0x57000000;
+                    PutCommand(p++, m->colour[0] | 0x55000000);
+                    PutCommand(p++, m->colour[1] | 0x56000000);
+                    PutCommand(p++, m->colour[3] | 0x57000000);
                 }
             }
-            if (kind == 512) {
+            if (e->kind == 512) {
                 *p = 0xc0000301;
                 p++;
                 if (e->bone != lastEnv) {
+                    const float *t;
+
                     lastEnv = e->bone;
-                    p = PutTexMatrix(p, m->envMat[lastEnv]);
+                    t = m->envMat[lastEnv];
+                    PUT_TEX_MATRIX(p, t)
                 }
             } else {
                 *p = 0xc0000000;
                 p++;
             }
             if (lastBone - 15 < 2) {
-                *p++ = m->boneCmd;
+                PutCommand(p++, m->boneCmd);
             }
-            p = WritePrimListCalls(p, (PrimList *)e->mesh, m->texSet);
-            if (pass == 0)
-                continue;
-            if (e->kind != 256)
-                continue;
-            if (m->envTex == 0 || m->envColour == 0)
-                continue;
-            *p = (unsigned int)(level * ((e->flags & 1) ? m->envAlpha : e->alpha)) / 255 | 0x58000000;
-            p++;
-            *p++ = m->envColour | 0x55000000;
-            p = WriteTextureSelectCached(m->envTex, p);
-            *p = 0x1e000001;
-            p++;
-            *p = 0xc0000301;
-            p++;
-            if (e->bone != lastEnv) {
-                lastEnv = e->bone;
-                p = PutTexMatrix(p, m->envMat[lastEnv]);
+            texSet = m->texSet;
+            p = WritePrimListCalls(p, (PrimList *)e->mesh, texSet);
+            if (pass != 0 && e->kind == 256) {
+                CInfo *tex = m->envTex;
+
+                if (tex != 0 && m->envColour != 0) {
+                    a = (unsigned int)(level * ((e->flags & 1) ? m->envAlpha : e->alpha)) / 255;
+                    *p = a | 0x58000000;
+                    p++;
+                    PutCommand(p++, m->envColour | 0x55000000);
+                    p = WriteTextureSelectCached(tex, p);
+                    *p = 0x1e000001;
+                    p++;
+                    *p = 0xc0000301;
+                    p++;
+                    if (e->bone != lastEnv) {
+                        const float *t;
+
+                        lastEnv = e->bone;
+                        t = m->envMat[lastEnv];
+                        PUT_TEX_MATRIX(p, t)
+                    }
+                    *p = 0x21000001;
+                    p++;
+                    *p = 0xdf0000a6;
+                    p++;
+                    *p = 0x17000000;
+                    p++;
+                    p = WritePrimListCallsUntextured(p, (PrimList *)e->mesh);
+                }
             }
-            *p = 0x21000001;
-            p++;
-            *p = 0xdf0000a6;
-            p++;
-            *p = 0x17000000;
-            p++;
-            p = WritePrimListCallsUntextured(p, (PrimList *)e->mesh);
         }
     }
     m->list = p;

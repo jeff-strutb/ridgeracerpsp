@@ -6,14 +6,22 @@
 extern float g_discScale;          /* the disc scale, set by SetDiscScale */
 extern char g_discCommands[];         /* the 72-word command buffer the disc is drawn from */
 
+/* The bits of a float. */
 static inline unsigned int FloatBits(float f)
 {
-    union {
-        float f;
-        unsigned int u;
-    } v;
-    v.f = f;
-    return v.u;
+    return *(unsigned int *)&f;
+}
+
+/* The base command (0x10) for the high address bits of a pointer, and the call command (0x0a)
+   for the low ones. */
+static inline unsigned int BaseCommand(const void *p)
+{
+    return 0x10000000 | (((int)p >> 24) & 0xf) << 16;
+}
+
+static inline unsigned int CallCommand(const void *p)
+{
+    return ((unsigned int)p & 0x00ffffff) | 0x0a000000;
 }
 
 /* @draft 0x0e7114 us WriteDiscMask
@@ -22,32 +30,23 @@ static inline unsigned int FloatBits(float f)
    37 over 100, doubled, and that times 0.5667), then the base and texture address commands of
    the command buffer. Returns the next command slot, or the same slot when the disc is too
    small to draw.
-   Open (24 of 48 words): the order of the entry block. The scale's compare has priority 8 in sched1
+   Open (15 of 48 words): the order of the entry block. The scale's compare has priority 8 in sched1
    against 5 for the address, so it issues first; retail has the address first. */
 unsigned int *WriteDiscMask(unsigned int *p)
 {
-    unsigned int c4 = 0x3a000004;
-    unsigned int *q = p;
-    int a = (int)g_discCommands;
-    unsigned int base = 0x10000000 | ((a >> 24) & 0xf) << 16;
-    unsigned int tex = (a & 0x00ffffff) | 0x0a000000;
-    float f0;
-    float f2;
+    float w, h;
 
     if (g_discScale <= 0.01f)
-        return q;
+        return p;
+    w = g_discScale * 37.0f / 100.0f * 2.0f;
+    h = w * 0.56666666f;
     p[0] = 0x3a000000;
-    p[4] = base;
-    f0 = g_discScale * 37.0f;
-    p[2] = c4;
-    f0 = f0 / 100.0f;
-    p[5] = tex;
-    f0 = f0 + f0;
-    f2 = f0 * 0.56666666f;
-    p[1] = 0x3b000000 | (FloatBits(f2) >> 8);
-    p[3] = 0x3b000000 | (FloatBits(f0) >> 8);
-    q = p + 6;
-    return q;
+    p[1] = 0x3b000000 | (FloatBits(h) >> 8);
+    p[2] = 0x3a000004;
+    p[3] = 0x3b000000 | (FloatBits(w) >> 8);
+    p[4] = BaseCommand(g_discCommands);
+    p[5] = CallCommand(g_discCommands);
+    return p + 6;
 }
 
 /* @implements 0x0e71d4 us EndDiscMask

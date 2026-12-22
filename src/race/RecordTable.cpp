@@ -38,7 +38,7 @@ struct AnimHdr {
     unsigned short count;   /* +2: record count */
     unsigned short frames;  /* +4: frame count */
     unsigned short frameSize;
-    int p8;
+    float unread8;          /* a float: the divider's word is not independent of float stores */
     unsigned int low : 28;
     unsigned int format : 4; /* the frame divider */
 };
@@ -366,6 +366,11 @@ struct AngLerp {
     int copied24;
 };
 
+static inline float Square(float x)
+{
+    return x * x;
+}
+
 /* The difference of the two triples and its squared length. */
 static inline void Diff(AngLerp *l)
 {
@@ -375,37 +380,31 @@ static inline void Diff(AngLerp *l)
     unsigned short d0 = t0 - f0;
     unsigned short d1 = t1 - f1;
     unsigned short d2 = t2 - f2;
-    float x = (short)d0, y = (short)d1, z = (short)d2;
 
     l->delta[0] = d0;
     l->delta[1] = d1;
     l->delta[2] = d2;
-    l->dist = x * x + y * y + z * z;
+    l->dist = Square((short)d0) + Square((short)d1) + Square((short)d2);
 }
 
-/* @draft 0x0dbf04 us ChooseShorterAngleTriple
+/* @implements 0x0dbf04 us ChooseShorterAngleTriple
    WHAT IT DOES: Finds the shorter way from one angle triple to another: the target triple and its
    equivalent (x + half a turn, half a turn - y, z + half a turn) are both measured, and the block
    keeps the one with the smaller squared difference.
    HOW: two copies of the block, each with its difference taken; the half turn is a plain integer
    step for x and z (retail has it as an immediate there) and a 16-bit constant only for y.
    WAITS: no
-   entry: a = the block, from and to set; exit: to, delta and dist set.
-   Remaining difference: 66 words (size equal): retail reads the end of the second copy through a0
-   and frees it for the new y; here every read goes through the copy of a0 and one more temporary is
-   used. A second pointer for the final store changes nothing. Cause not found. */
+   entry: a = the block, from and to set; exit: to, delta and dist set. */
 extern "C" void ChooseShorterAngleTriple(AngLerp *a)
 {
-    AngLerp l0 = *a;
-    AngLerp l1 = *a;
+    AngLerp l0, l1;
 
+    l1 = *a;
+    l0 = *a;
     Diff(&l0);
-    int y = -0x8000 - l1.to[1];
-    int x = l1.to[0] - 0x8000;
-    int z = l1.to[2] - 0x8000;
-    l1.to[0] = x;
-    l1.to[1] = y;
-    l1.to[2] = z;
+    l1.to[0] += 0x8000;
+    l1.to[1] = 0x8000 - l1.to[1];
+    l1.to[2] += 0x8000;
     Diff(&l1);
     if (l0.dist < l1.dist)
         *a = l0;
@@ -731,8 +730,8 @@ extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, Anim
    entry: from, to, pos = the animations, out = matrix array, weights = one per node; exit: out
    filled.
    Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
-   Remaining difference: 6 words, one register: z0 is $f3 in retail and $f0 here (both blends).
-   $f0 is free again when z0 is given its register; retail leaves it out. Cause not found. */
+   Remaining difference: 6 words, one register: z0 is $f3 in retail and $f0 here (both blends). The
+   weight dies in z's product, so that product is scheduled first and frees $f0 for z0. */
 extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
                                        const float *weights)
 {
@@ -1198,13 +1197,6 @@ extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos,
     }
 }
 
-/* The upper 16 bytes of a pose key, which BuildKeysAtTime reads through a pointer of their own. */
-struct rec03KeyUpper {
-    float sy, sz;           /* +0: key +16 */
-    short rx, ry, rz;       /* +8: key +24 */
-    unsigned short pad;
-};
-
 /* The signed 16-bit value of an angle (a full turn is 65536) in radians. */
 static inline float rec03Radians(int a)
 {
@@ -1536,14 +1528,11 @@ struct SegTab {
     unsigned short n;           /* +128 */
 };
 
-/* @draft 0x0e01a8 us SplitTime
+/* @implements 0x0e01a8 us SplitTime
    WHAT IT DOES: Splits the animation's current time into the two frames to blend and the fraction
    between them, through the segment table (each passed segment adds its length to the frame base;
    the last frame of a segment does not blend forward) and the header's frame divider. Returns 0 when
-   the animation has no segment table or fewer than two segments.
-   Remaining difference: 9 words, registers only: retail keeps the first frame in t0, the register
-   of the 0/1 result; here it gets a0. One variable for both, set to 0 at the top, gives t0 but moves
-   the loop's registers. */
+   the animation has no segment table or fewer than two segments. */
 extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
 {
     int wrap = 0;
@@ -1577,8 +1566,8 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
         fr = 0.0f;
         b = a;
         if (wrap != 1) {
+            b++;
             fr = time - (float)a;
-            b = a + 1;
         }
     } else if (!wrap) {
         float q = time / (float)(int)k;
@@ -1602,15 +1591,12 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
    are found (segment table, or the frame divider), all keys are built at one frame when the
    fraction is 0 or 1 (or through 0x0de508 when the next frame is past the last), else the keys at
    both frames are built and each is blended by the fraction, the angles the shorter way round.
-   HOW: the second frame's keys go to a local array of 500; its upper half (scale y and z, the angles)
-   is read through a second pointer, as retail does.
+   HOW: the second frame's keys go to a local array of 500.
    WAITS: no
    entry: keys, pb, pos = the animation that supplies translations (may be null); exit: keys filled.
-   Remaining difference: 86 words, 12 bytes short. Retail keeps the first frame in two registers (v1
-   for the frame store, a2 for the join), so its two fraction-1 tails are not merged. Setting f1 before
-   f0 is further off, also with the second key read through its index. In the lerp the two
-   floats read through the upper-half pointer come too early: its type is not the key's, so they
-   wait for no store order. */
+   Remaining difference: 8 bytes short, 13 lines when aligned (238 words by position, as a copy is
+   missing near the top; the form before it had 86, but 48 lines and 12 bytes). Retail copies the first frame once more in each arm
+   (a2 for the frame store after the join, v1 and a3 for the arm itself); here one copy serves both. */
 extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
 {
     Key tmp[500];
@@ -1627,9 +1613,8 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
         unsigned int k = pb->hdr->format;
         float time = pb->time;
         if (k < 2) {
-            int whole = (int)time;
-            f0 = whole;
-            f1 = whole + 1;
+            f0 = (int)time;
+            f1 = f0 + 1;
             if (f1 < pb->hdr->frames) {
                 frac = time - (float)f0;
                 if (frac == 0.0f) {
@@ -1649,8 +1634,9 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
             }
         } else {
             int last = pb->hdr->frames - 1;
-            f0 = (int)(time / (float)(int)k);
-            f1 = f0 + 1;
+            int first = (int)(time / (float)(int)k);
+            f1 = first + 1;
+            f0 = first;
             if (time == (float)last && last % (int)k != 0) {
                 pb->frame = f1;
                 BuildKeysWithTranslationAnim(keys, pb, pos);
@@ -1659,9 +1645,9 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
             if (pb->hdr->frames / (int)k < f1)
                 frac = (float)((int)time % (int)k) / (float)(pb->hdr->frames % (int)k);
             else
-                frac = time / (float)(int)k - (float)f0;
+                frac = time / (float)(int)k - (float)first;
             if (frac == 0.0f) {
-                pb->frame = f0;
+                pb->frame = first;
                 BuildKeysWithTranslationAnim(keys, pb, pos);
                 return;
             }
@@ -1678,8 +1664,6 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
     BuildKeysWithTranslationAnim(tmp, pb, pos);
     for (i = 0; i < pb->hdr->count; i++) {
         Key *a = &keys[i];
-        Key *c = &tmp[i];
-        rec03KeyUpper *u = (rec03KeyUpper *)&c->sy;
         float x0, x1, x2, x3, x4, x5;
         float d0, d1, d2, d3, d4, d5;
 
@@ -1688,11 +1672,11 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
         l.from[2] = a->rz;
         x0 = a->tx; x1 = a->ty; x2 = a->tz;
         x3 = a->sx; x4 = a->sy; x5 = a->sz;
-        d0 = c->tx - x0; d1 = c->ty - x1; d2 = c->tz - x2;
-        d3 = c->sx - x3; d4 = u->sy - x4; d5 = u->sz - x5;
-        l.to[0] = u->rx;
-        l.to[1] = u->ry;
-        l.to[2] = u->rz;
+        d0 = tmp[i].tx - x0; d1 = tmp[i].ty - x1; d2 = tmp[i].tz - x2;
+        d3 = tmp[i].sx - x3; d4 = tmp[i].sy - x4; d5 = tmp[i].sz - x5;
+        l.to[0] = tmp[i].rx;
+        l.to[1] = tmp[i].ry;
+        l.to[2] = tmp[i].rz;
         d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
         a->tx = x0 + d0;
         a->ty = x1 + d1;
@@ -1803,16 +1787,12 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, AnimData *pos, int idx)
     out->rz = (int)((float)l.from[2] + frac * (float)l.delta[2]);
 }
 
-/* @draft 0x0e0b08 us BuildKeysAtTimeForKey
+/* @implements 0x0e0b08 us BuildKeysAtTimeForKey
    WHAT IT DOES: The 0x0e0778 blend for every record whose key byte equals the given key (through
    0x0dfa88): the key is reset to no translation, unit scale and zero angles, the two frames around
    the current time are found, the key is built at one frame when the fraction is 0 or 1, otherwise
    a second (reset) key is built at the second frame and blended into the first by the fraction, the
-   angles the shorter way round.
-   Remaining difference: 4 words: retail loads the frame divider's word right after the header
-   pointer, here three insns later. The divider is a 4-bit field; as a shift the zero store of r[2]
-   also came too early (11 words). The frac == 1 test is written in each arm, not once after both:
-   a shared test costs the 1.0 of the reset its register (f21). */
+   angles the shorter way round. */
 extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
 {
     int f0, f1;
@@ -1896,15 +1876,11 @@ extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
     out->rz = (int)((float)l.from[2] + frac * (float)l.delta[2]);
 }
 
-/* @draft 0x0e0efc us BuildMatricesFromKeys
+/* @implements 0x0e0efc us BuildMatricesFromKeys
    WHAT IT DOES: Walks the node stream of an animation and stores each node's transform, built from
    the pose key of the same index (the record kind says which parts of the key apply), into the matrix
    array; -1 restarts from the identity, or the given base matrix when the mode is 1, mirrored in x
-   when the mirror flag is 1.
-   Remaining difference: 10 words, global-alloc's choice between two pairs of parameters: retail
-   gives out s5 and keys s4, mode s7 and mirror s6; here they are swapped. Each pair has equal use
-   counts and live lengths one insn apart (from the order of the parameter copies), so the priority
-   tie goes the other way; the source shape that changes it is not found. */
+   when the mirror flag is 1. */
 extern "C" void BuildMatricesFromKeys(Matrix *out, Key *keys, AnimData *pb, int mirror, int mode, Matrix *base)
 {
     const unsigned char *p;
@@ -1918,7 +1894,7 @@ extern "C" void BuildMatricesFromKeys(Matrix *out, Key *keys, AnimData *pb, int 
     if (mirror == 1)
         Scale(-1.0f, 1.0f, 1.0f);
     p = pb->nodes;
-    while ((id = Read16(p)) != -2) {
+    while ((id = (short)rec03ReadNode(p)) != -2) {
         p += 2;
         if (id != -1) {
             AnimRec *rec = &pb->recs[id];
@@ -1937,19 +1913,19 @@ extern "C" void BuildMatricesFromKeys(Matrix *out, Key *keys, AnimData *pb, int 
                 Scale(k->sx, k->sy, k->sz);
                 break;
             case 4:
-                RotateX(k->rx * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(rec03Radians(k->rx));
                 break;
             case 5:
-                RotateY(k->ry * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(rec03Radians(k->ry));
                 break;
             case 6:
-                RotateZ(k->rz * 6.28318548f * (1.0f / 65536.0f));
+                RotateZ(rec03Radians(k->rz));
                 break;
             case 7:
                 Translate(k->tx, k->ty, k->tz);
-                RotateZ(k->rz * 6.28318548f * (1.0f / 65536.0f));
-                RotateY(k->ry * 6.28318548f * (1.0f / 65536.0f));
-                RotateX(k->rx * 6.28318548f * (1.0f / 65536.0f));
+                RotateZ(rec03Radians(k->rz));
+                RotateY(rec03Radians(k->ry));
+                RotateX(rec03Radians(k->rx));
                 break;
             case 8:
                 Translate(k->tx, 0.0f, 0.0f);
@@ -1970,14 +1946,14 @@ extern "C" void BuildMatricesFromKeys(Matrix *out, Key *keys, AnimData *pb, int 
                 break;
             }
             StoreTransformCall(&out[id]);
-        } else {
-            if (mode == 1)
-                LoadTransformCall(base);
-            else
-                SetIdentityTransform();
-            if (mirror == 1)
-                Scale(-1.0f, 1.0f, 1.0f);
+            continue;
         }
+        if (mode == 1)
+            LoadTransformCall(base);
+        else
+            SetIdentityTransform();
+        if (mirror == 1)
+            Scale(-1.0f, 1.0f, 1.0f);
     }
     PopTransformCall();
 }
