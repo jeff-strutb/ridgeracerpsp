@@ -486,7 +486,7 @@ extern "C" unsigned int PackColour4(Colour4 *c)
            (int)(c->w * 255.0f) << 24;
 }
 
-/* @draft 0x02d420 us LightCar
+/* @implements 0x02d420 us LightCar
    WHAT IT DOES: Works out the light on a car at the given position for this frame. It looks
    up the light colour 3000 units below the position, takes its brightness along the light
    direction, and from that the specular and shadow strengths (smooth steps between the
@@ -501,9 +501,8 @@ extern "C" unsigned int PackColour4(Colour4 *c)
    The point looked up is a three float position filled in ahead of the colour copies, and the
    direction is copied after the colours are tinted.
    The shadow colour is a type of its own (a colour with its alpha), so its copy and the
-   others are apart for the scheduler.
-   DIFFERS: 4 of 386 words, order only: retail loads and scales the shadow alpha one place ahead of
-   the specular colour's blue, though it stores them in the order written here. */
+   others are apart for the scheduler. The shadow alpha is worked out ahead of the specular
+   colour's blue and stored after it. */
 extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
 {
     MapMgr *mgr = &g_mapManager;
@@ -541,8 +540,9 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     l->diffDir = first;
     spc.x = spc.x * spec;
     spc.y = spc.y * spec;
+    float alpha = shd.w * shadow;
     spc.z = spc.z * spec;
-    shd.w = shd.w * shadow;
+    shd.w = alpha;
     l->upY = 1.0f;
     l->upX = 0;
     l->upZ = 0;

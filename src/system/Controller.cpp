@@ -286,7 +286,8 @@ void CController::UpdateDigitalInput(int mask, int i, short v)
    the test is hoisted above the store into v1 and the store fills the slot. The `slti` in v0
    after `sh` is an anti dependence on the dying address register, so in retail the compare
    came after the store when local-alloc ran; here sched1 hoists it first (priority 2 vs 1),
-   then it cannot share v0. What keeps sched1 from hoisting it in retail is open. */
+   then it cannot share v0. What keeps sched1 from hoisting it in retail is open. Storing in both
+   arms of the clamp to split the block is not it: the 255 arm is then sent past the test. */
 void CController::UpdateAnalogInput(int mask, int i, int v, int dir, int boost)
 {
     if (v >= 0) {

@@ -117,7 +117,9 @@ static __inline__ void Copy(Vec4 *d, const Vec4 *s)
    DIFFERS: 4 words, order only: retail loads and shifts the blue byte before the green one, with
    the same registers. Reading blue first in the source (as the first parameter, or in a colour
    packed at the call) gives the order but puts the blue chain in a0 (15 words), so the first
-   scheduling pass has green first, as here, and only the second one turns the two round. */
+   scheduling pass has green first, as here, and only the second one turns the two round.
+   With blue first its chain lives one insn longer (13, not 12), so its priority drops below the
+   1.0 of the address half of g_sunColor, which then takes v0. */
 void SunFlareStart(void)
 {
     MapMgr *mm;

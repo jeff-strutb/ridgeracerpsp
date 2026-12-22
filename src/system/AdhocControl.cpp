@@ -260,21 +260,17 @@ int CAdhocControl::StartScan()
     return r;
 }
 
-/* @draft 0x0886c0 us _ZN13CAdhocControl9JoinGroupEv
+/* @implements 0x0886c0 us _ZN13CAdhocControl9JoinGroupEv
    WHAT IT DOES: Joins the game's group, bringing networking up first when it is down.
    Returns 1 when the connect started, 0x80000021 while busy, or a library error.
-   Remaining difference: on a failed connect retail clears the joining flag before copying
-   the error into the result register (two words). sched1 decides it: the block's jump to the
-   return label has a true dependence on the result copy (priority 2) and only an anti one on
-   the store (priority 1). Ending the function with the fail path (separate busy returns)
-   removes that jump but bbro then lays the function out 16 bytes longer. */
+   HOW: a failed start and a failed connect share one return of the error. */
 int CAdhocControl::JoinGroup()
 {
-    int s, st, r, c;
+    int s, st, r;
     if (GetState() == 0) {
-        int e = BringUp();
-        if (e < 0)
-            return e;
+        r = BringUp();
+        if (r < 0)
+            goto fail;
     }
     s = GetState();
     if (s == 2)
@@ -292,11 +288,12 @@ int CAdhocControl::JoinGroup()
         return 0x80000021;
     SetState(4);
     joining = 1;
-    c = sceNetAdhocctlConnect(kAdhocGroupName);
-    if (c >= 0)
+    r = sceNetAdhocctlConnect(kAdhocGroupName);
+    if (r >= 0)
         return 1;
     joining = 0;
-    return c;
+fail:
+    return r;
 busy:
     return 0x80000021;
 }

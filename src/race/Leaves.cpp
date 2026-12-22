@@ -90,6 +90,12 @@ static inline float Rand()
 
 static const float kLeafRandomCentre = 1.5f;
 
+/* Looks a texture up and keeps its record in the caller's slot. */
+static inline void KeepTexture(CInfo **slot, unsigned int id)
+{
+    *slot = FindTextureInfo(id);
+}
+
 class CLeaves {
 public:
     int Start(int n);
@@ -113,11 +119,10 @@ public:
     int step;
 };
 
-/* @draft 0x035ef0 us _ZN7CLeaves5StartEi
+/* @implements 0x035ef0 us _ZN7CLeaves5StartEi
    WHAT IT DOES: Starts the leaves: room for n of them, the four corners of the leaf quad (a
    flat square on the ground plane, its far edge in front) and the leaf texture.
-   Open (5 of 55 words, 4 bytes short): retail sets the zero result before it stores the texture
-   record, which then needs a0; here the store issues first in sched1. Cause not found. */
+   HOW: the slot's address is an argument, so it is formed before the call. */
 int CLeaves::Start(int n)
 {
     Leaf *b = (Leaf *)memalign(64, n * sizeof(Leaf));
@@ -145,7 +150,7 @@ int CLeaves::Start(int n)
     g_leafQuad[2].v = 128;
     g_leafQuad[3].u = 128;
     g_leafQuad[3].v = 128;
-    g_leafTexture = FindTextureInfo(0xa000003);
+    KeepTexture(&g_leafTexture, 0xa000003);
     return 0;
 }
 

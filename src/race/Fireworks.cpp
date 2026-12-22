@@ -296,7 +296,9 @@ void MakeCurveTables(Fireworks *m)
    the quad, all sixteen shells ready to burst, the curve tables and the quad again.
    DIFFERS: 2 of 88 words, one store: bigChance is stored before lowest here, after it in retail.
    The 33rd pending memory insn is a barrier in sched1; with lowest first the barrier moves and the
-   1 is loaded late (39 words): retail has one more memory insn ahead of it, dropped later. */
+   1 is loaded late (39 words): retail has one more memory insn ahead of it, dropped later.
+   With lowest and fadeRate both loaded before the stores the barrier is right, but bigChance then
+   goes last: it ends no register's life, the three stores after it do. */
 void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;

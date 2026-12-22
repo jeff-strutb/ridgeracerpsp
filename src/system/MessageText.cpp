@@ -199,7 +199,11 @@ extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int
    message file is attached.
    REMAINING DIFFERENCE: 3 words at the loop's back edge. Retail tests the reloaded byte in
    v0 and copies it to t0 in the branch slot; this build tests t0 directly and fills the slot
-   from the loop head. Unsigned char, int and short variables and four loop shapes tried. */
+   from the loop head. Unsigned char, int and short variables and four loop shapes tried.
+   CAUSE: at the back edge retail has the widened byte in a value of its own that is tested and
+   then copied to c. `while (*s) { c = *s; ...` gives just that copy, but the lead byte then
+   comes from c, not from the raw byte again (55 words); a break on *s with c = *s behind it
+   gives the slot too, with one copy of the raw byte too many (57 words). */
 extern "C" void SetMessageArgSjis(CMessageText *m, int slot, const unsigned char *s, int font)
 {
     short *d;
