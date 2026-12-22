@@ -1251,7 +1251,7 @@ struct swg04Key {
     int id;
     void *set;
     const void *name;
-    bool equals(const swg04Key &o) const {
+    inline __attribute__((always_inline)) bool equals(const swg04Key &o) const {
         if (id != -1 && o.id != -1) return id == o.id;
         if (id != -1) {
             if (o.id == -1) return false;
@@ -1263,6 +1263,7 @@ struct swg04Key {
     }
 };
 bool swg04KeyLess(const swg04Key &a, const swg04Key &b) throw() __asm__("TaggedIteratorLess");
+struct swg04KeyOrder { bool operator()(const swg04Key &a, const swg04Key &b) const { return swg04KeyLess(a, b); } };
 struct swg04Machine { char pad0[152]; swg04Key keyProto; };
 /* a built-in method: its name, its kind (2 = called with arguments) */
 struct swg04HookName {
@@ -1293,7 +1294,7 @@ void swg04NextNode(swg04TreeNode **node) __asm__("RbTreeIteratorIncrement");
 struct swg04MemberNode : swg04TreeNode { swg04Key key; swg04Handle value; };
 struct swg04HookNode : swg04TreeNode { swg04Key key; const swg04HookName *hook; };
 struct swg04MemberPair {
-    swg04Key key;
+    const swg04Key key;
     swg04Handle value;
     swg04MemberPair(const swg04Key &k, const swg04Handle &v) : key(k), value(v) {}
 };
@@ -1301,7 +1302,6 @@ struct swg04MemberIter {
     swg04TreeNode *node;
     swg04MemberIter(swg04TreeNode *n) : node(n) {}
     swg04MemberIter(const swg04MemberIter &o) : node(o.node) {}
-    swg04MemberIter &operator=(const swg04MemberIter &o) { node = o.node; return *this; }
     swg04MemberNode *operator->() const { return (swg04MemberNode *)node; }
     bool operator==(const swg04MemberIter &o) const { return node == o.node; }
 };
@@ -1317,7 +1317,7 @@ struct swg04MemberMap {
     swg04MemberIter end() { return swg04MemberIter(header); }
     swg04Handle &operator[](const swg04Key &k) {
         swg04MemberIter i = lowerBound(k);
-        if (i == end() || swg04KeyLess(k, i->key)) i = insert(i, swg04MemberPair(k, swg04Handle(0)));
+        if (i == end() || swg04KeyOrder()(k, i->key)) i = insert(i, swg04MemberPair(k, swg04Handle(0)));
         return i->value;
     }
 };
@@ -1356,7 +1356,7 @@ swg04Handle swg04PrototypeCall(swg04Object *self, const swg04Key &key, const voi
 static inline void swg04FreeSized(void *p) { swg04Allocator g; swg04Free((char *)p - 4); }
 static inline void swg04FreeHeader(void *p) { swg04Free(p); }
 struct swg04ObjectPart { void *vt; int w4[5]; ~swg04ObjectPart() { swg04ObjectEnd(this); } };
-struct swg04HookStorage {
+struct swg04HookStorage : swg04Allocator {
     int alloc;
     swg04TreeNode *header;
     int count;
@@ -6413,37 +6413,37 @@ extern swg04Block *swg04UsedBlocks __asm__("D_291410");
 extern swg04Block *swg04LargeBlocks __asm__("D_29174c");
 extern swg04Block **swg04FreeBlocks __asm__("D_291690");
 extern swg04Block *swg04HeapTop __asm__("D_291748");
-static inline unsigned swg04RoundUp(unsigned n, unsigned mask) { return (n + ~mask) & mask; }
 
 /* @draft 0x04dfa0 us SwgHeapAlloc
    WHAT IT DOES: takes a block of n bytes from the movie player's heap: from the free list of its size class, else from the top of the heap, else out of a large block that was given back. The block goes on the list of blocks in use; the address after its 16-byte header is returned. Asking for 0 bytes, a free list that points outside the heap and a full heap are reported and give 0.
    HOW: a large block is taken whole when it has the exact size, or loses its tail when more than a header would be left.
    WAITS: no
-   entry: a0 = byte count; exit: v0 = block address or 0 */
+   entry: a0 = byte count; exit: v0 = block address or 0
+   STILL DIFFERS: (111 of 128 words, 4 bytes short) the block being looked at is in a0 (retail v1), its size in a1 (a0) and what is left of it in v1 (a1); and retail fills the slot of the test for an empty class list with `li v0,-16`, which it then has twice. The second read of the heap top goes through a volatile pointer only because retail loads it again. */
 void *SwgHeapAlloc(unsigned n) {
     if (n == 0) {
         puts(D_1a2d94);
         return 0;
     }
     int cls = SwgHeapSizeClass((n - 1) >> D_291744);
-    swg04Block **slot;
     swg04Block *b;
-    if (cls != -1 && (b = *(slot = swg04FreeBlocks + cls)) != 0) {
-        unsigned base = D_291680;
-        if ((unsigned)b < base || (unsigned)b >= base + D_291420) {
+    if (cls != -1 && (b = swg04FreeBlocks[cls]) != 0) {
+        if ((unsigned)b < D_291680 || (unsigned)b >= D_291680 + D_291420) {
             iprintf(D_1a2d30, b);
             return 0;
         }
-        *slot = b->next;
+        swg04FreeBlocks[cls] = b->next;
     } else {
-        unsigned size = swg04RoundUp(n, ~15u);
+        unsigned size = n + 15;
+        size &= ~15u;
         b = swg04HeapTop;
         if (cls != -1) size = 1u << (D_291744 + cls + 1);
         unsigned total = size + 16;
         if (D_29166c < total) {
             swg04Block *f;
             for (f = swg04LargeBlocks; f; f = f->next) {
-                unsigned spare = swg04RoundUp(f->size, ~15u) + 16 - total;
+                unsigned whole = ((f->size + 15) & ~15u) + 16;
+                unsigned spare = whole - total;
                 if (spare == 0) {
                     swg04Block *prev = f->prev;
                     if (prev) prev->next = f->next;
@@ -6465,7 +6465,7 @@ void *SwgHeapAlloc(unsigned n) {
             }
         } else {
             unsigned left = D_29166c - total;
-            swg04HeapTop = (swg04Block *)((char *)swg04HeapTop + total);
+            *(char *volatile *)&swg04HeapTop += total;
             D_29166c = left;
             if (left < D_291668) D_291668 = left;
         }
@@ -6481,7 +6481,7 @@ void *SwgHeapAlloc(unsigned n) {
     return b + 1;
 }
 
-/* @draft 0x04e4b4 us SwgHeapFree
+/* @implements 0x04e4b4 us SwgHeapFree
    WHAT IT DOES: gives a block back to the movie player's heap: takes it off the list of blocks in use, then lowers the heap's top when it was the last block, else puts it on the free list of its size class or, when it is too large for one, on the list of large blocks. An address that is not aligned, a wrong pool number and an address outside the heap are reported.
    WAITS: no
    entry: a0 = address from SwgHeapAlloc, or 0; exit: none */
@@ -6512,10 +6512,8 @@ void SwgHeapFree(void *pp) {
         b->next = swg04LargeBlocks;
         swg04LargeBlocks = b;
     } else {
-        swg04Block **table = swg04FreeBlocks;
-        swg04Block **slot = table + size;
-        b->next = *slot;
-        *slot = b;
+        b->next = swg04FreeBlocks[size];
+        swg04FreeBlocks[size] = b;
     }
 }
 
@@ -6553,7 +6551,6 @@ void ASPropertyHandler_dtor(Outer *o){
    WHAT IT DOES: deleting twin of the container destructor, also freeing the block header at -4.
    Deleting twin of ASPropertyHandler_dtor (frees the block header at -4 afterwards). The free may throw with
    only an empty-dtor local live: its landing pad is the _Unwind_Resume call (nop in its slot). */
-extern "C" void f_04e4b4_nt3b(void *) throw() __asm__("SwgHeapFree");
 void ASPropertyHandler_deleting_dtor(Outer *o) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE15PropertyHandlerD0Ev");
 void ASPropertyHandler_deleting_dtor(Outer *o){
   {
@@ -6580,6 +6577,7 @@ struct Pair { Ob *p; int *cnt; Pair(Ob *o){ p=o; cnt=0; if(o){ Em e; cnt=(int*)S
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
 void SwgHeapFreeNoThrow(void*, void*);
 /* a counted string: the characters, with their use count in the word before them and the block's start 12 bytes back */
+void swg04FreeChars(void *block, void *allocator) throw() __asm__("SwgHeapFreeNoThrow");
 struct swg04Chars {
     char *chars;
     ~swg04Chars() {
@@ -6591,12 +6589,12 @@ struct swg04Chars {
         int before = *count;
         *count += -1;
         sceKernelCpuResumeIntr(interrupts);
-        if (before <= 0) SwgHeapFreeNoThrow(block, &allocator);
+        if (before <= 0) swg04FreeChars(block, &allocator);
     }
 };
 struct swg04NameNode { int colour; swg04NameNode *parent, *left, *right; swg04Chars name; };
 
-/* @draft 0x04ec74 us f_04ec74
+/* @implements 0x04ec74 us f_04ec74
    WHAT IT DOES: frees a subtree of the script machine's set of names: each node's string is released and the node freed.
    HOW: calls itself for the right side and goes on with the left one.
    WAITS: no
@@ -6606,7 +6604,7 @@ void f_04ec74(void *set, swg04NameNode *n) {
         f_04ec74(set, n->right);
         swg04NameNode *left = n->left;
         n->name.~swg04Chars();
-        f_04e4b4_nt3b(n);
+        SwgHeapFree(n);
         n = left;
     }
 }
@@ -10165,7 +10163,7 @@ unsigned slen(const char*) __asm__("strlen");
 struct E { int a, b, c, d; };
 struct A5 { int v[5]; };
 struct B5 { const char *v[5]; };
-/* @draft 0x04f35c us f_04f35c
+/* @implements 0x04f35c us f_04f35c
    WHAT IT DOES: reads a member of a script object: what its prototype chain answers for the key (f_05dbf4), else its own member; an empty handle when there is none.
    HOW: each return copies the handle out and then releases the local one; the map's find cannot throw.
    WAITS: no
@@ -10174,11 +10172,11 @@ swgB::swg04Handle f_04f35c(swgB::swg04Object *self, const swgB::swg04Key &key) {
     swgB::swg04Handle found = swgB::swg04PrototypeMember(self, key);
     if (!found.isNull()) return found;
     swgB::swg04MemberIter i = self->members.find(key);
-    if (i == self->members.end()) return swgB::swg04Handle(0);
-    return i->value;
+    if (!(i == self->members.end())) return i->value;
+    return swgB::swg04Handle(0);
 }
 
-/* @draft 0x04f874 us f_04f874
+/* @implements 0x04f874 us f_04f874
    WHAT IT DOES: copies all members of another script object into this one, each through this object's own setter (slot 14). A value that is no script object, or none, is left alone.
    HOW: walks the other object's member map from the leftmost node to the header.
    WAITS: no
@@ -10189,9 +10187,10 @@ void f_04f874(swgB::swg04Object *self, swgB::swg04Variable *value) {
     if (!from) return;
     swgB::swg04TreeNode *end = from->members.header;
     swgB::swg04TreeNode *node = end->left;
-    while (node != end) {
-        swgB::swg04MemberNode *member = (swgB::swg04MemberNode *)node;
-        self->setMember(member->key, member->value);
+    swgB::swg04MemberNode *member;
+    while ((member = (swgB::swg04MemberNode *)node) != end) {
+        const swgB::swg04Key &key = member->key;
+        self->setMember(key, member->value);
         swgB::swg04NextNode(&node);
     }
 }
@@ -10199,14 +10198,13 @@ void f_04f874(swgB::swg04Object *self, swgB::swg04Variable *value) {
 /* a built-in function a script can call: its name, a kind (2 = called, 1 ends the table), the number of its
    arguments and its place in the table; all four are plain words, copied one by one */
 struct swg04FunctionName {
-    int name;
-    int kind, arguments, index;
-    swg04FunctionName(int n, int k, int a, int i) : name(n), kind(k), arguments(a), index(i) {}
+    int word[4];                        /* name, kind, argument count, index */
+    swg04FunctionName(int n, int k, int a, int i) { word[0] = n; word[1] = k; word[2] = a; word[3] = i; }
     swg04FunctionName &operator=(const swg04FunctionName &o) {
-        name = o.name;
-        kind = o.kind;
-        arguments = o.arguments;
-        index = o.index;
+        word[0] = o.word[0];
+        word[1] = o.word[1];
+        word[2] = o.word[2];
+        word[3] = o.word[3];
         return *this;
     }
 };
@@ -10215,7 +10213,7 @@ struct swg04TableGuard { ~swg04TableGuard() {} };
 struct swg04FunctionTable {
     char pad0[56];
     swg04FunctionName *names;           /* +56 */
-    int host;                           /* +60 */
+    void *host;                         /* +60 */
     static swg04FunctionName *allocate(unsigned bytes) {
         swg04TableGuard g;
         unsigned size = bytes + 4;
@@ -10225,17 +10223,17 @@ struct swg04FunctionTable {
     }
 };
 
-/* @draft 0x04e74c us f_04e74c
+/* @implements 0x04e74c us f_04e74c
    WHAT IT DOES: gives the handler of the game's own functions its host object and the table of the five functions scripts can call: each name with, as its argument count, the length of its argument type string; an entry of kind 1 ends the table.
    WAITS: no
    entry: a0 = handler, a1 = host object; exit: none */
 void f_04e74c(swg04FunctionTable *self, int host) {
-    self->host = host;
+    self->host = (void *)host;
     A5 names = *(A5 *)D_1a2be8;
     B5 types = *(B5 *)D_1a2c08;
     self->names = swg04FunctionTable::allocate(6 * sizeof(swg04FunctionName));
     for (int i = 0; i < 5; i++)
-        self->names[i] = swg04FunctionName(names.v[i], 2, types.v[i] ? slen(types.v[i]) : 0, i);
+        *(swg04FunctionName *)(i * sizeof(swg04FunctionName) + (unsigned)self->names) = swg04FunctionName(names.v[i], 2, types.v[i] ? slen(types.v[i]) : 0, i);
     self->names[5] = swg04FunctionName(0, 1, 0, 0);
 }
 
@@ -12025,7 +12023,8 @@ inline void *operator new(unsigned, void *p) throw() { return p; }
    WHAT IT DOES: constructs the script machine (swg::ASContext<>) in place: no names of its own, fifteen empty member keys, empty handles for the global, locals, root and "this" objects and the four registers, an empty operand stack and scope chain, no clips, an empty third list and empty handles for the clip and sound classes.
    HOW: the member constructors; when one runs out of memory the members built before it are taken down in reverse order.
    WAITS: no
-   entry: a0 = storage for the machine; exit: none */
+   entry: a0 = storage for the machine; exit: none
+   STILL DIFFERS: (16 of 197 words) registers only: retail keeps the address of the root handle in the stack slot and that of the locals handle in s8, ours the other way round (allocation order of the two). */
 void swg04RegisterReset(void *) throw() __asm__("SwgHandleReset");
 struct swg04NodeGuard { ~swg04NodeGuard() {} };
 struct swg04CountGuard { ~swg04CountGuard() {} };
@@ -12034,7 +12033,7 @@ struct swg04Less { char unused; };
 struct swg04Links { int colour; swg04Links *parent, *left, *right; };
 /* a map: the owner of the header node, and the map that empties itself before the header goes */
 static inline void swg04ReleaseHeader(void *p) { SwgHeapFree(p); }
-struct swg04NameSetHeader {
+struct swg04NameSetHeader : swg04NodeGuard {
     int alloc;
     swg04Links *header;
     swg04NameSetHeader() : header(0) { swg04NodeGuard g; header = (swg04Links *)SwgHeapAlloc(20); }
@@ -12050,7 +12049,7 @@ struct swg04NameSet : swg04NameSetHeader {
         header->left = header;
         header->right = header;
     }
-    ~swg04NameSet() {
+    inline __attribute__((always_inline)) ~swg04NameSet() {
         if (count) {
             f_04ec74(this, header->parent);
             count = 0;
@@ -12060,7 +12059,7 @@ struct swg04NameSet : swg04NameSetHeader {
         }
     }
 };
-struct swg04ClipMapHeader {
+struct swg04ClipMapHeader : swg04ClipGuard {
     int alloc;
     swg04Links *header;
     swg04ClipMapHeader() : header(0) { swg04ClipGuard g; header = (swg04Links *)SwgHeapAlloc(44); }
@@ -12069,14 +12068,14 @@ struct swg04ClipMapHeader {
 struct swg04ClipMap : swg04ClipMapHeader {
     int count;
     int compare;
-    swg04ClipMap(const swg04Less &c = swg04Less()) {
+    swg04ClipMap(const swg04Less &c = swg04Less(), const swg04ClipGuard &a = swg04ClipGuard()) {
         count = 0;
         header->colour = 0;
         header->parent = 0;
         header->left = header;
         header->right = header;
     }
-    ~swg04ClipMap() {
+    inline __attribute__((always_inline)) ~swg04ClipMap() {
         if (count) {
             f_04ee08(this, header->parent);
             count = 0;
@@ -12087,14 +12086,16 @@ struct swg04ClipMap : swg04ClipMapHeader {
     }
 };
 struct swg04ListLinks { swg04ListLinks *next, *prev; };
+struct swg04ListNode : swg04ListLinks { void *object; int *refs; };
 struct swg04HandleList {
     int alloc;
-    swg04ListLinks *head;
+    swg04ListNode *head;
     swg04HandleList() {
-        swg04ListLinks *n = (swg04ListLinks *)SwgHeapAlloc(16);
+        swg04NodeGuard g;
+        swg04ListNode *n = (swg04ListNode *)SwgHeapAlloc(16);
         head = n;
-        n->prev = n;
         n->next = n;
+        n->prev = n;
     }
     ~swg04HandleList() { f_04eda0(this); SwgHeapFree(head); }
 };
@@ -12161,23 +12162,26 @@ static inline bool eqk(int *a, int *b) {
 
 /* offers a new value to the object's prototype, which may have a built-in property of that name */
 static inline bool swg04OfferMember(swgB::swg04Object *self, const swgB::swg04Key &key, swgB::swg04Handle value) {
-    return self->prototype && self->prototype->takeMember(self, key, value);
-}
-static inline swgB::swg04Object *swg04CastHandler(swgB::swg04Variable *v) {
-    return v ? (swgB::swg04Object *)__dynamic_cast(v, ASVariableTypeInfo, ASPropertyHandlerTypeInfo, 0) : 0;
+    if (self->prototype) {
+        int taken = self->prototype->takeMember(self, key, value);
+        if (taken) return true;
+    }
+    return false;
 }
 
 /* @draft 0x04f428 us f_04f428
    WHAT IT DOES: sets a member of a script object. The prototype is offered the value first (slot 45) and may take it; else it is stored in the object's own members. When the member is __proto__, the value also becomes the object's prototype (slot 12): the value itself when it is a property handler, else what its slot 11 gives.
    WAITS: no
-   entry: a0 = object, a1 = key, a2 = value handle; exit: v0 = 1 */
+   entry: a0 = object, a1 = key, a2 = value handle; exit: v0 = 1
+   STILL DIFFERS: (67 of 189 words, 4 bytes too long, nearly all branch distances) at the null test of the value retail branches straight to the shared `lw v1,0(a0)`; ours takes a copy of that load into the delay slot. */
 int f_04f428(swgB::swg04Object *self, const swgB::swg04Key &key, const swgB::swg04Handle &value) {
     if (swg04OfferMember(self, key, value)) return 1;
     self->members[key] = value;
     swgB::swg04Machine *machine = value->machine();
     if (machine && machine->keyProto.equals(key)) {
-        swgB::swg04Object *prototype = swg04CastHandler(value.object);
-        if (!prototype) prototype = value->hookedPart();
+        swgB::swg04Object *prototype;
+        if (value.object == 0 || (prototype = (swgB::swg04Object *)__dynamic_cast(value.object, ASVariableTypeInfo, ASPropertyHandlerTypeInfo, 0)) == 0)
+            prototype = value->hookedPart();
         self->setPrototype(prototype);
     }
     return 1;
@@ -12194,7 +12198,8 @@ extern int **D_291690; extern int *D_291410; extern int *D_29174c;
    WHAT IT DOES: prints the state of the player's heap: for every size class the number of free blocks and the bytes they take, with their addresses; then the blocks in use, the large blocks given back ("leak") and the totals.
    HOW: a block costs its rounded size plus a 16-byte header; a size word below the number of classes is a class number and stands for 1 << (class + smallest shift + 1) bytes.
    WAITS: no
-   entry: none; exit: none */
+   entry: none; exit: none
+   STILL DIFFERS: (154 of 186 words, 4 bytes short) ours moves one symbol's high half more out of each loop (the format string's in the first, D_291744's in the others); that takes a saved register and puts the free byte count on the stack. */
 struct swg04HeapBlock { swg04HeapBlock *next, *prev; unsigned size; int pool; };
 static inline unsigned swg04BlockBytes(unsigned size) {
     unsigned bytes = (size + 15) & ~15u;
@@ -12204,31 +12209,31 @@ static inline unsigned swg04BlockBytes(unsigned size) {
 void f_04d8a4(void) {
     unsigned i = 0;
     int freeBytes = 0, leakBytes = 0, usedBytes = 0;
+    swg04HeapBlock *b;
     f_126f1c(D_1a2c28);
     f_126f1c(D_1a2c38);
     for (; i < D_291424; i++) {
         iprintf(D_1a2c48, i);
         int n = 0;
-        for (swg04HeapBlock *b = (swg04HeapBlock *)D_291690[i]; b; b = b->next) n++;
+        for (b = (swg04HeapBlock *)D_291690[i]; b; b = b->next) n++;
         int size = 1 << (i + D_291744 + 1);
-        int bytes = (size + 16) * n;
-        iprintf(D_1a2c54, size, 16, n, bytes);
-        freeBytes += bytes;
-        for (swg04HeapBlock *f = (swg04HeapBlock *)D_291690[i]; f; f = f->next) iprintf(D_1a2c64, f);
+        freeBytes += (size + 16) * n;
+        iprintf(D_1a2c54, size, 16, n, (size + 16) * n);
+        for (b = (swg04HeapBlock *)D_291690[i]; b; b = b->next) iprintf(D_1a2c64, b);
     }
     f_126f1c(D_1a2c40);
-    for (swg04HeapBlock *u = (swg04HeapBlock *)D_291410; u; u = u->next) {
-        iprintf(D_1a2c74, u, u->size);
-        unsigned bytes = swg04BlockBytes(u->size);
-        iprintf(D_1a2c80, bytes, 16);
+    for (b = (swg04HeapBlock *)D_291410; b; b = b->next) {
+        iprintf(D_1a2c74, b, b->size);
+        unsigned bytes = swg04BlockBytes(b->size);
         usedBytes = usedBytes + bytes + 16;
+        iprintf(D_1a2c80, bytes, 16);
     }
     f_126f1c(D_1a2c8c);
-    for (swg04HeapBlock *l = (swg04HeapBlock *)D_29174c; l; l = l->next) {
-        iprintf(D_1a2c74, l, l->size);
-        unsigned bytes = swg04BlockBytes(l->size);
-        iprintf(D_1a2c80, bytes, 16);
+    for (b = (swg04HeapBlock *)D_29174c; b; b = b->next) {
+        iprintf(D_1a2c74, b, b->size);
+        unsigned bytes = swg04BlockBytes(b->size);
         leakBytes = leakBytes + bytes + 16;
+        iprintf(D_1a2c80, bytes, 16);
     }
     f_126f1c(D_1a2c94);
     iprintf(D_1a2ca0, D_291420);
@@ -13445,7 +13450,8 @@ struct Rz {
 /* @draft 0x04f248 us f_04f248
    WHAT IT DOES: reads a member of an object with built-in methods: an own member first (slot 13); else, when the name is a built-in property, remembers who asks, with no arguments, and lets the object answer it (slot 43, how = 0). A name that is unknown or a method gives an empty handle.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0
+   STILL DIFFERS: (18 of 69 words) saved registers: retail has the result in s2, the object in s3, the key in s1 and the method map in s0. A result that is returned empty last in the source gives the right key and map registers but not the other two. */
 swgB::swg04Handle f_04f248(swgB::swg04Hooked *self, swgB::swg04Variable *caller, const swgB::swg04Key &key) {
     swgB::swg04Handle own = self->getMember(key);
     if (!own.isNull()) return own;
@@ -13467,22 +13473,11 @@ void f_050cc4(char *self) {
 }
 void f_04ee68(void *, void *); void ASSObject_base_dtor(void *);
 extern char ASPropertyHandlerVtable[]; extern char AnCASContextSWGHandlerVtable[];
-struct Node1 { Node1 *l; Node1 *p; Node1 *r; Node1 *q; };
-struct EmL1 { ~EmL1() {} };
-static inline void FreeL1(void *p) { SwgHeapFree(p); }
-struct Lst1 : EmL1 { int pad; Node1 *head; int size;
-  void clear() { if (size) { f_04ee68(this, head->p); size = 0; head->r = head; head->p = 0; head->q = head; } }
-  ~Lst1() { Node1 *h = head; FreeL1(h); } };
-struct BaseT { void *vt; int w[5]; ~BaseT() { ASSObject_base_dtor(this); } };
-struct Tr1 : BaseT { Lst1 m; ~Tr1() { vt = ASPropertyHandlerVtable; m.clear(); } };
-struct Tr3 : Tr1 { int pad3[5]; char *buf; static void operator delete(void *p) { SwgHeapFree((char *)p - 4); } ~Tr3() { vt = AnCASContextSWGHandlerVtable; if (buf) SwgHeapFree(buf - 4); } };
-/* @draft 0x04ef20 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev
-   WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor).
-   Remaining difference (4 of 86 words, 344 vs 336 bytes): the header owner Lst1 now has an empty-destructor base and frees its header through an inline function (the pattern of f_04e6d0: it gives retail's s2/s0-based header-free pads), and everything but the pad stubs matches; ours has one plain stub (`j L; move s0,a0`) more than retail's three, i.e. one region too many around the header free or the base-destructor call. */
-struct Tmp16 { int w[4]; ~Tmp16() {} };
-void AnCASContextSWGHandler_dtor(Tr3 *o) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev");
-void AnCASContextSWGHandler_dtor(Tr3 *o) { Tmp16 g; o->~Tr3(); }
-/* @draft 0x04f070 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD0Ev
+/* @implements 0x04ef20 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev
+   WHAT IT DOES: destructor of a tree container with an owned buffer at +56: sets the derived vtable, frees the buffer (pointer minus its 4-byte header) if present, then runs the tree container destructor (empty the tree at +24, free its header node, base destructor). */
+void AnCASContextSWGHandler_dtor(swgB::swg04SwgHandler *o) __asm__("_ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD1Ev");
+void AnCASContextSWGHandler_dtor(swgB::swg04SwgHandler *o) { o->~swg04SwgHandler(); }
+/* @implements 0x04f070 us _ZN2An10CASContextIN3stx11lwallocatorIcLi0EEEE10SWGHandlerD0Ev
    WHAT IT DOES: deleting destructor of the handler of the game's own functions: as the destructor before it, then frees the object, whose block starts at the size word 4 bytes before it.
    WAITS: no
    entry: a0 = handler; exit: none */
@@ -15861,7 +15856,8 @@ static inline void swg04DrawNumber(PictureTable *self, PictureTarget *target, co
    WHAT IT DOES: draws one picture item of a movie. When the table has a hook object it is told the item's blend and depth and offered the picture with its position and tinted colour (each byte over 255, times the state's tint); when there is none or it declines, a 24-byte draw record with the number the picture's name spells, its blend and colour goes to the target's slot 10.
    HOW: the record is written in both arms, with and without a hook; the compiler joins their tails.
    WAITS: no
-   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none */
+   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none
+   STILL DIFFERS: (17 of 96 words) saved registers only: retail has the item in s0, the state in s1, the target in s3 and the index times 4 in s4; ours swaps each pair (allocation order). */
 void f_04de10(PictureTable *self, PictureTarget *target, int unused, const PictureItem *item, int arg, DrawState *state) {
     PictureHook *hook = self->hook;
     int index = item->index;
@@ -16457,40 +16453,63 @@ static inline PropertyKey memberKey(ASContext *vm, Variable *object, const VarHa
 }
 extern "C" {
 
-/* @draft 0x0529a4 us f_0529a4
+/* the values the simplest pushes make: the word after the vtable is the object's prototype, a pointer */
+struct swg04ValueBase {
+    void *vt;
+    void *prototype;
+    swg04ValueBase(void *v) : vt(v), prototype(0) {}
+    ~swg04ValueBase() { VariableBaseDtor(this); }
+    static void *operator new(unsigned n) { CharAllocator g; unsigned *p = (unsigned *)HeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { CharAllocator g; HeapFree((char *)p - 4); }
+};
+struct swg04Null : swg04ValueBase { swg04Null() : swg04ValueBase(ASNullVtable) {} };
+struct swg04Undefined : swg04ValueBase { swg04Undefined() : swg04ValueBase(ASUndefinedVtable) {} };
+struct swg04Boolean : swg04ValueBase { bool value; swg04Boolean(bool v) : swg04ValueBase(ASBooleanVtable), value(v) {} };
+struct swg04Integer : swg04ValueBase { int value; swg04Integer(int v) : swg04ValueBase(ASIntegerVtable), value(v) {} };
+struct swg04Float : swg04ValueBase { double value; swg04Float(double v) : swg04ValueBase(ASFloatVtable), value(v) {} };
+/* a handle around a new object; the count is written through the handle's own pointer */
+struct swg04NewHandle {
+    Variable *object;
+    int *refs;
+    swg04NewHandle(void *p) {
+        CountAllocator g;
+        object = (Variable *)p;
+        refs = 0;
+        if (p) { refs = (int *)HeapAlloc(4); *refs = 1; }
+    }
+    ~swg04NewHandle() { HandleReset(this); }
+    const VarHandle &handle() const { return *(const VarHandle *)this; }
+};
+
+/* @implements 0x0529a4 us f_0529a4
    WHAT IT DOES: pushes a null value onto the machine's operand stack.
-   HOW: push_back of a temporary handle around a new ASNull; the handle, the object's operator new and the handle constructor each declare the allocator object retail declares.
-   entry: a0 = machine; exit: none
-   Remaining difference (6/46 words differ, first at +0x2c): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
-void f_0529a4(ASContext *vm) { vm->stack.push_back(VarHandle(new ASNull)); }
+   HOW: push_back of a temporary handle around a new null value. The word after the vtable has the vtable word's type, void *, so its store waits for that one; the handle writes the count through its own pointer.
+   entry: a0 = machine; exit: none */
+void f_0529a4(ASContext *vm) { vm->stack.push_back(swg04NewHandle(new swg04Null).handle()); }
 
-/* @draft 0x052a5c us f_052a5c
+/* @implements 0x052a5c us f_052a5c
    WHAT IT DOES: pushes an undefined value onto the machine's operand stack.
-   HOW: as f_0529a4 with ASUndefined.
-   entry: a0 = machine; exit: none
-   Remaining difference (6/46 words differ, first at +0x2c): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
-void f_052a5c(ASContext *vm) { vm->stack.push_back(VarHandle(new ASUndefined)); }
+   HOW: as f_0529a4 with a new undefined value.
+   entry: a0 = machine; exit: none */
+void f_052a5c(ASContext *vm) { vm->stack.push_back(swg04NewHandle(new swg04Undefined).handle()); }
 
-/* @draft 0x052b54 us f_052b54
+/* @implements 0x052b54 us f_052b54
    WHAT IT DOES: pushes a boolean value onto the machine's operand stack.
-   HOW: as f_0529a4 with ASBoolean.
-   entry: a0 = machine, a1 = value; exit: none
-   Remaining difference (4/50 words differ, first at +0x34): two pairs of stores: retail stores the vtable before the size word and the count before the handle's count pointer; ours the other way round (scheduler ties, cause not found). */
-void f_052b54(ASContext *vm, bool v) { vm->stack.push_back(VarHandle(new ASBoolean(v))); }
+   HOW: as f_0529a4 with a new boolean.
+   entry: a0 = machine, a1 = value; exit: none */
+void f_052b54(ASContext *vm, bool v) { vm->stack.push_back(swg04NewHandle(new swg04Boolean(v)).handle()); }
 
-/* @draft 0x052c1c us f_052c1c
+/* @implements 0x052c1c us f_052c1c
    WHAT IT DOES: pushes a number onto the machine's operand stack.
-   HOW: as f_0529a4 with ASFloat (a double).
-   entry: a0 = machine, a2/a3 = value; exit: none
-   Remaining difference (4/54 words differ, first at +0x3c): two pairs of stores: retail stores the vtable before the size word and the count before the handle's count pointer; ours the other way round (scheduler ties, cause not found). */
-void f_052c1c(ASContext *vm, double v) { vm->stack.push_back(VarHandle(new ASFloat(v))); }
+   HOW: as f_0529a4 with a new float (a double).
+   entry: a0 = machine, a2/a3 = value; exit: none */
+void f_052c1c(ASContext *vm, double v) { vm->stack.push_back(swg04NewHandle(new swg04Float(v)).handle()); }
 
-/* @draft 0x052cf4 us f_052cf4
+/* @implements 0x052cf4 us f_052cf4
    WHAT IT DOES: pushes an integer onto the machine's operand stack.
-   HOW: as f_0529a4 with ASInteger.
-   entry: a0 = machine, a1 = value; exit: none
-   Remaining difference (2/50 words differ, first at +0x5c): one pair of stores: retail stores the count before the handle's count pointer; ours the other way round (scheduler tie, cause not found). */
-void f_052cf4(ASContext *vm, int v) { vm->stack.push_back(VarHandle(new ASInteger(v))); }
+   HOW: as f_0529a4 with a new integer.
+   entry: a0 = machine, a1 = value; exit: none */
+void f_052cf4(ASContext *vm, int v) { vm->stack.push_back(swg04NewHandle(new swg04Integer(v)).handle()); }
 
 /* The values these actions push. The allocator's size word is set before the heap call and stored
    after it, so it lives across the call. */
@@ -16943,19 +16962,56 @@ void f_05e6cc(PropertyKey *key, ASContext *vm, const char *s) {
     new (key) Swg10KeyInit(vm, s);
 }
 
-/* @draft 0x04fddc us f_04fddc
+/* the counted string whose last release cannot throw */
+void swg04FreeText(void *block, const void *allocator) throw() __asm__("SwgHeapFreeNoThrow");
+static inline void swg04MakeText(void *text, const char *s, const CharAllocator *a) { StrFromChars((Str *)text, s, a); }
+struct swg04Text {
+    char *p;
+    swg04Text(const char *s, const CharAllocator &a = CharAllocator()) { swg04MakeText(this, s, &a); }
+    swg04Text(const swg04Text &o) { StrCopy((Str *)this, (const Str *)&o); }
+    ~swg04Text() {
+        CharAllocator g;
+        char *text = p;
+        char *block = text - 12;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(text - 4);
+        int before = *c;
+        *c += -1;
+        CpuResumeIntr(intr);
+        if (before <= 0) swg04FreeText(block, &g);
+    }
+    const Str &str() const { return *(const Str *)this; }
+};
+struct swg04TextSource {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5(); virtual void v6();
+    virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13();
+    virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
+    virtual swg04Text toString();       /* 21 */
+};
+/* a member key made from a plain name */
+struct swg04NameKey {
+    ASContext *owner;
+    int id;
+    NameRef name;
+    swg04NameKey(ASContext *o, const char *s) : owner(o) {
+        id = FindName(o->movie, 7, s);
+        if (id == -1) name = NameRef(&owner->names, swg04Text(s).str());
+    }
+    const PropertyKey &key() const { return *(const PropertyKey *)this; }
+};
+
+/* @implements 0x04fddc us f_04fddc
    WHAT IT DOES: the member key a value stands for: its text (slot 21) looked up as in f_05e6cc.
    HOW: the key is built in the result straight from the temporary text; a text the movie does not know is entered in the machine's own names.
    WAITS: no
    entry: a0 = result, a1 = value, a2 = machine; exit: v0 = result */
-PropertyKey f_04fddc(Variable *self, ASContext *vm) { return PropertyKey(vm, self->toString()); }
+PropertyKey f_04fddc(Variable *self, ASContext *vm) { return PropertyKey(vm, ((swg04TextSource *)self)->toString().str()); }
 
-/* @draft 0x04fc40 us f_04fc40
+/* @implements 0x04fc40 us f_04fc40
    WHAT IT DOES: enumerates an object's members onto the operand stack: pushes a null as end mark, then the handle at +32 of every node of the member map.
-   entry: a0 = object, a1 = operand stack; exit: none
-   Remaining difference (6/74 words differ, first at +0x38): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
+   entry: a0 = object, a1 = operand stack; exit: none */
 void f_04fc40(SObject *self, HandleList *out) {
-    out->push_back(VarHandle(new ASNull));
+    out->push_back(swg04NewHandle(new swg04Null).handle());
     for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(i->value);
 }
 
@@ -17612,11 +17668,36 @@ static inline void *swg04NewValue(unsigned n) {
     *block = size;
     return block + 1;
 }
-struct swg04Null : ASNull {
-    static void *operator new(unsigned n) { return swg04NewValue(n); }
+/* a string's release: one use less, and the block goes when it was the last */
+static inline void swg04DisposeText(char *text, CharAllocator *a) {
+    char *block = text - 12;
+    unsigned intr = CpuSuspendIntr();
+    volatile int *c = (volatile int *)(text - 4);
+    int before = *c;
+    *c += -1;
+    CpuResumeIntr(intr);
+    if (before <= 0) swg04FreeText(block, a);
+}
+struct swg04KeyText {
+    char *p;
+    swg04KeyText(const char *s, const CharAllocator &a = CharAllocator()) { swg04MakeText(this, s, &a); }
+    swg04KeyText(const Str &o) { StrCopy((Str *)this, &o); }
+    swg04KeyText(const swg04KeyText &o) { StrCopy((Str *)this, (const Str *)&o); }
+    ~swg04KeyText() {
+        CharAllocator g;
+        swg04DisposeText(p, &g);
+    }
 };
-struct swg04String : ASString {
-    swg04String(const Str &s) : ASString(s) {}
+static inline swg04KeyText swg04NodeText(MemberNode *n) {
+    if (n->key.id != -1) return swg04KeyText(MovieGetString(n->key.owner->movie, 7, n->key.id));
+    return swg04KeyText(*n->key.name.key);
+}
+struct swg04TextCopy { char *p; swg04TextCopy(const swg04KeyText &o) { StrCopy((Str *)this, (const Str *)&o); } };
+struct swg04String : ValueBase {
+    bool hasText;
+    PropertyKey key;
+    swg04TextCopy text;
+    swg04String(const swg04KeyText &s) : ValueBase(ASStringVtable), hasText(true), text(s) {}
     static void *operator new(unsigned n) { return swg04NewValue(n); }
 };
 
@@ -17624,12 +17705,22 @@ struct swg04String : ASString {
    WHAT IT DOES: enumerates an object's member names onto the operand stack: pushes a null as end mark, then each key's text as a string value.
    HOW: walks the member map in key order; a key the movie knows takes its text from the movie, any other from the machine's own names.
    WAITS: no
-   entry: a0 = object, a1 = operand stack; exit: none */
+   entry: a0 = object, a1 = operand stack; exit: none
+   STILL DIFFERS: (5 of 192 words) order only: the address of the text (`addiu s5,sp,112`) comes before the call for the movie's string, in retail after it. */
 void f_04f940(SObject *self, HandleList *out) {
-    out->push_back(VarHandle(new swg04Null));
-    for (MemberIter i = self->begin(), e = self->end(); i != e; ++i) out->push_back(VarHandle(new swg04String(i->key.text())));
+    out->push_back(swg04NewHandle(new swg04Null).handle());
+    for (MemberIter i = self->begin(), e = self->end(); i != e; ++i)
+        out->push_back(swg04NewHandle(new swg04String(swg04NodeText((MemberNode *)i.node))).handle());
 }
 
+/* the entry the hook map takes: its key is constant */
+struct swg04HookPair { const PropertyKey key; const HookName *hook; swg04HookPair(const PropertyKey &k, const HookName *const &h) : key(k), hook(h) {} };
+struct swg04HookOrder { bool operator()(const PropertyKey &a, const PropertyKey &b) const { return KeyLess(a, b); } };
+static inline const HookName *&swg04HookSlot(HookTable &t, const PropertyKey &k) {
+    HookIter i = t.lowerBound(k);
+    if (i == t.end() || swg04HookOrder()(k, i->key)) i.node = t.insert(i, (const HookPair &)swg04HookPair(k, 0)).node;
+    return i->hook;
+}
 static inline void swg04ClearHooks(HookTable &t) {
     if (t.count) {
         t.eraseSubtree(t.header->parent);
@@ -17644,13 +17735,14 @@ static inline void swg04ClearHooks(HookTable &t) {
    WHAT IT DOES: attaches an object with built-in methods to a machine: remembers the machine, empties the object's method map and enters each name of its table (slot 41, 16-byte entries ended by a null name) under the machine's key for it.
    HOW: the map's operator[] adds a missing key with a null entry, which is then set.
    WAITS: no
-   entry: a0 = object, a1 = machine; exit: none */
+   entry: a0 = object, a1 = machine; exit: none
+   STILL DIFFERS: (112 of 162 words, 4 bytes short, mostly branch distances) retail loads the new entry's node into v0, stores it and copies it to t2, ours loads it into t2; and in the key's copy retail reads the owner first, ours the name. */
 void f_050018(HookedObject *self, ASContext *vm) {
     self->owner = vm;
     swg04ClearHooks(self->hooks);
     for (const HookName *h = ((Variable *)self)->hooks(); h && h->name; ++h) {
-        PropertyKey key(vm, h->name);
-        self->hooks[key] = h;
+        swg04NameKey key(vm, h->name);
+        swg04HookSlot(self->hooks, key.key()) = h;
     }
 }
 
