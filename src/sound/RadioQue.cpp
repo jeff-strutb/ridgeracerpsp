@@ -225,15 +225,10 @@ int CQue::GetNodeScriptCount(int node)
     return r;
 }
 
-/* @draft 0x0f7da8 us _ZN5Radio4CQue8StageRunEPPNS_3EntEPNS_3RecEtPNS_3TabEi
+/* @implements 0x0f7da8 us _ZN5Radio4CQue8StageRunEPPNS_3EntEPNS_3RecEtPNS_3TabEi
    WHAT IT DOES: Stages a run of n scripts. A run already staged this frame is kept if it is
    more important, or on a coin toss if it is equally important. A run whose table says so
-   first drops the queued runs of lower priority. Returns -1 if the run was not staged.
-   DRAFT: 34 words, all from one cause: the loop optimiser steps a pointer through ents, where
-   retail forms ents + i * 4 again in each pass; the registers of the other arguments follow. With
-   staged.e[i] written out in every line it is formed again, but the copy loop then grows by 12 bytes.
-   An index in the copy loop, an inline copy or setter and a copy of the record as a whole step
-   both pointers. */
+   first drops the queued runs of lower priority. Returns -1 if the run was not staged. */
 int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
 {
     signed char pri = t->pri;
@@ -254,13 +249,10 @@ int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
     staged.wait = ents[0]->waitTime;
     staged.delay = ents[0]->startDelay;
     for (int i = 0; i < n; i++) {
-        Ent *e = ents[i];
-        Item *d = staged.e + i;
-        d->ent = e;
-        unsigned short *dp = d->rec.v;
-        const unsigned short *sp = recs[i].v;
+        Item *d = &staged.e[i];
+        d->ent = ents[i];
         for (int k = 0; k < 4; k++)
-            *dp++ = *sp++;
+            d->rec.v[k] = recs->v[i * 4 + k];
         d->tab = t;
         d->b = b;
     }
