@@ -685,13 +685,7 @@ void CState::StepWaitBlank()
         step = 10;
 }
 
-/* @draft 0x0f9444 us _ZN5Radio6CState11StepAdvanceEv
-   REMAINING DIFFERENCE: retail computes the next script index in place in v1 and hoists it
-   above the blank-time test; here it stays below the test in t0.
-   Cycle 2026-11-16: retail's addiu/seh sit in the blankLeft test's own block (after the lw), so the j++
-   is hoisted by the scheduler, not by source order; j++ written above `if (blankLeft > 0)` instead puts
-   it in the stopAfter branch's delay slot: 10 -> 30 words, reverted. The decider is j's copy: here the
-   increment goes v1 = t0 + 1; t0 = seh v1 (two pseudos), retail one register in place.
+/* @implements 0x0f9444 us _ZN5Radio6CState11StepAdvanceEv
    WHAT IT DOES: Step 10: goes on to the script's next file (step 4), stops when asked, waits
    out the blank time (step 9), goes on to the next script (step 11), or ends the node. */
 void CState::StepAdvance()
@@ -699,29 +693,32 @@ void CState::StepAdvance()
     Ent *e = items.e[scriptIndex].ent;
     short k = fileIndex;
     k = k + 1;
-    short script = scriptIndex;
+    short j = scriptIndex;
     if (k < e->nfile) {
         step = 4;
         fileIndex = k;
-    } else {
-        if (stopAfter) {
-            Clear();
-            SoundDebugPrint("RadioState: Reserve Stop\n\n");
-            return;
-        }
-        if (blankLeft > 0) {
-            step = 9;
-            return;
-        }
-        short j = script + 1;
-        if (j >= scriptCount) {
-            Clear();
-            SoundDebugPrint("RadioState: End\n\n");
-            return;
-        }
-        step = 11;
-        scriptIndex = j;
+        retries = 0;
+        readyWait = 0;
+        endWait = 0;
+        return;
     }
+    if (stopAfter) {
+        Clear();
+        SoundDebugPrint("RadioState: Reserve Stop\n\n");
+        return;
+    }
+    if (blankLeft > 0) {
+        step = 9;
+        return;
+    }
+    j = j + 1;
+    if (j >= scriptCount) {
+        Clear();
+        SoundDebugPrint("RadioState: End\n\n");
+        return;
+    }
+    step = 11;
+    scriptIndex = j;
     retries = 0;
     readyWait = 0;
     endWait = 0;
@@ -809,30 +806,28 @@ short CState::GetNextFile()
     return r;
 }
 
-/* @draft 0x0f966c us _ZN5Radio6CState14GetNextChannelEv
-   REMAINING DIFFERENCE: retail loads and steps the next script index above the file test (in
-   a0, this copied to a1); here the load fills the branch-likely slot.
-   Cycle 2026-11-16: j = scriptIndex + 1 written above the k test gives retail's block shape and size
-   (no branch-likely, 160 B) but 29 -> 31 words, reverted: j then lands in a1 with a copy
-   (addiu v1,a1,1; seh a1,v1) and this stays in a0, where retail steps j in place in a0 and moves
-   this to a1. Same in-place-increment register choice as StepAdvance; needs that cause first.
+/* @implements 0x0f966c us _ZN5Radio6CState14GetNextChannelEv
    WHAT IT DOES: The stream channel of the sound file after the current one; -1 if none. */
 int CState::GetNextChannel()
 {
     int r;
     Ent *e = items.e[scriptIndex].ent;
     if (e) {
-        short file = fileIndex;
-        short script = scriptIndex;
-        short k = file + 1;
-        short j = script + 1;
+        short j = scriptIndex;
+        short k = fileIndex;
+        k = k + 1;
         if (k < e->nfile) {
             r = channel;
         } else {
-            if (j < scriptCount && items.e[j].ent->nfile)
-                r = GetSpeakerChannel(items.e[j].ent->speaker);
-            else
+            j = j + 1;
+            if (j < scriptCount) {
+                if (items.e[j].ent->nfile)
+                    r = GetSpeakerChannel(items.e[j].ent->speaker);
+                else
+                    r = -1;
+            } else {
                 r = -1;
+            }
         }
     } else {
         r = -1;

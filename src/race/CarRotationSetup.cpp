@@ -89,16 +89,14 @@ extern "C" void CarRotationToAxes(Vec4 *forward, Vec4 *up, Vec4 rot)
     *up = TransposedProduct(m, u);
 }
 
-/* @draft 0x0bf3b4 us CarRotationFromAxes
+/* @implements 0x0bf3b4 us CarRotationFromAxes
    WHAT IT DOES: works the three rotation angles out of a forward and an up direction: pitch
    from the unit forward vector's height against its level part, heading from its x and z,
    and roll from the unit up vector turned back by the other two.
    HOW: both vectors are passed by value; the level part is sqrt(1 - y * y) of the forward
    vector as given, which its callers pass at unit length.
    WAITS: no
-   entry: forward, up, the angles to set; exit: rot set, its fourth word zero
-   Remaining difference: 17 of 148 words, size and saved registers as retail: float registers
-   only, the two reciprocal lengths are in f3 here and in f2 and f0 in retail. */
+   entry: forward, up, the angles to set; exit: rot set, its fourth word zero */
 extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
 {
     float one = 1.0f;
@@ -111,8 +109,8 @@ extern "C" void CarRotationFromAxes(Vec4 forward, Vec4 up, Vec4 *rot)
     rot->w = 0.0f;
     float k = one / sqrtf(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
     f.Set(k * forward.x, k * forward.y, k * forward.z, one);
-    k = one / sqrtf(up.x * up.x + up.y * up.y + up.z * up.z);
-    u.Set(k * up.x, k * up.y, k * up.z, one);
+    float ku = one / sqrtf(up.x * up.x + up.y * up.y + up.z * up.z);
+    u.Set(ku * up.x, ku * up.y, ku * up.z, one);
     float rise = f.y;
     rot->x = Atan2Poly(rise, sqrtf(one - forward.y * forward.y));
     rot->y = Atan2Poly(-f.x, f.z);

@@ -603,11 +603,7 @@ int CPlayer::f_0f7858()
     return 0;
 }
 
-/* @draft 0x0f7860 us _ZN5Radio7CPlayer10QueueChainEtsPNS_3OptEi
-   REMAINING DIFFERENCE: in retail the loop counter and the two record pointers are stepped in
-   the loop's last block, after the next entry's lookup; here sched1's interblock pass hoists
-   those increments into the loop's first block (seen in the -da sched dump), and the
-   table-pick branch's continue/break layout is inverted.
+/* @implements 0x0f7860 us _ZN5Radio7CPlayer10QueueChainEtsPNS_3OptEi
    WHAT IT DOES: Queues a script condition and the chain of conditions it leads to (up to 8):
    each entry names its next condition, or a table from which the tables pick one with the
    speaker options. The entries, their play records and the first entry's table go into the
@@ -624,36 +620,37 @@ int CPlayer::QueueChain(unsigned short voice, short cond, Opt *opt, int b)
         if (!e)
             return -1;
         void *t = RadioDataGetTableCondition(data, voice, e->cond);
-        if (t) {
-            conds[0] = cond;
-            for (int i = 0; i < 8; i++) {
-                RadioDataGetFileNumbers(data, e, &recs[i]);
-                short next = e->next;
-                ents[i] = e;
-                n++;
-                if (next < 0) {
-                    short tab = e->tabCond;
-                    if (tab < 0)
-                        break;
-                    int r = RadioDataSelectScript(data, voice, RadioConditionNumber(data->helper, tab), opt);
-                    if (r < 0)
-                        break;
-                    cond = r;
-                } else {
-                    cond = RadioDataGetSubIndex(data, e->table, next);
-                }
-                e = (Ent *)RadioDataGetScriptEntry(data, voice, cond);
-                conds[n] = cond;
-            }
-            if (((Radio::CQue *)que)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, b) >= 0)
-                return 0;
-        } else {
+        if (!t) {
             SoundDebugPrint("RadioManager: Add Que Failed! GetTabelCondition Failed \n");
+            return -1;
         }
+        conds[0] = cond;
+        for (int i = 0; i < 8; i++) {
+            RadioDataGetFileNumbers(data, e, &recs[i]);
+            short next = e->next;
+            ents[i] = e;
+            n++;
+            if (next >= 0) {
+                cond = RadioDataGetSubIndex(data, e->table, next);
+            } else {
+                short tab = e->tabCond;
+                if (tab < 0)
+                    break;
+                int r = RadioDataSelectScript(data, voice, RadioConditionNumber(data->helper, tab), opt);
+                if (r < 0)
+                    break;
+                cond = r;
+            }
+            e = (Ent *)RadioDataGetScriptEntry(data, voice, cond);
+            conds[n] = cond;
+        }
+        if (((Radio::CQue *)que)->StageRun((Radio::Ent * *)ents, (Radio::Rec *)recs, n, (Radio::Tab *)t, b) < 0)
+            return -1;
     } else {
         SoundDebugPrint("RadioManager: AddQue Failed! Now Cannot AddQue\n");
+        return -1;
     }
-    return -1;
+    return 0;
 }
 
 /* @implements 0x0f7a1c us _ZN5Radio7CPlayer18FindSelectOnStreamEi

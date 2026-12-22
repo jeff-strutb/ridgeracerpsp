@@ -56,27 +56,10 @@ void RallyXStart(void *arg)
     g_rallyXRandomSeed = FrameMicroseconds(g_mainLoopJob);
 }
 
-/* @draft 0x0e7858 us RallyXFrame
+/* @implements 0x0e7858 us RallyXFrame
    WHAT IT DOES: Sets up the screen. The flag word's bits are mapped to nine state bits (1 to
    0x200) which RallyXStep takes; the display is set up, the first display list commands are
-   written through the list cursor, and the result is 1 when both sound flags are set.
-   DRAFT: 8 words differ (was 14), part (1) below only. (1) Retail copies the GetSpriteListCursor result into a0 first
-   and does both stores and both 4-byte steps on a0 (the last in the CloseCallList delay slot);
-   here the cursor stays in v0 and is moved to a0 at the call. Cycle 2026-11-16 tried the
-   in-place step 'p++; CloseCallList(p);' instead of p + 1: identical output (no effect).
-   (2) The result: retail keeps it in a0 (move a0,zero in the first branch's delay slot, li a0,1
-   as a bnezl likely slot, move v0,a0 at the end), i.e. one result variable set 0 then 1;
-   here two returns give v0 constants. Second pass 2026-11-16 applied 'int r = 0; if (g_rallyXDemo
-   && g_rallyXGameEnded) r = 1; return r;': (2) now matches exactly (14 -> 8 words). Part (1) remains.
-   2026-11-16 third cycle, diagnosed (no change made): local-alloc. The cursor p (pseudo 197) is
-   copied from v0 at the call (copy suggestion v0) and dies in `p + 4` (pseudo 200, tied to p,
-   copy suggestion a0). block_alloc's first pass gives suggested qtys their first free suggested
-   reg in register order, and v0 is free over p's life, so p gets v0. Retail's p in a0 needs v0
-   busy over p's life or no v0 suggestion on p (e.g. p not a plain copy of the call result, or
-   p left to global-alloc); no source shape for that found. The RTL itself (store, p += 4,
-   store, a0 = p + 4) already has retail's shape.
-   REMAINING DIFFERENCE: 8 words: retail moves the list cursor to a second register before the
-   two command words; here the same register is stepped. */
+   written through the list cursor, and the result is 1 when both sound flags are set. */
 int RallyXFrame(void)
 {
     int v = g_padReader;
@@ -108,16 +91,13 @@ int RallyXFrame(void)
     GuTexFilter(0, 0);
     GuEnable(4);
     EndCallList();
-    SetSpriteListCursor(NextCallListStart());
+    unsigned int *p = NextCallListStart();
+    SetSpriteListCursor(p);
     RallyXDraw();
-    {
-        unsigned int *p = GetSpriteListCursor();
-
-        *p = 0xd4000000;
-        p++;
-        *p = 0xd5043ddf;
-        CloseCallList(p + 1);
-    }
+    p = GetSpriteListCursor();
+    *p++ = 0xd4000000;
+    *p++ = 0xd5043ddf;
+    CloseCallList(p);
     {
         int r = 0;
 

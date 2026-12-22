@@ -125,16 +125,11 @@ int CManagerBase::FindPolygonsAndAddedWalls(void **found, Vec4 *pos, int max, in
     return n;
 }
 
-/* @draft 0x0c5b04 us _ZN3Map7WallHit12CManagerBase7AddWallEffff
-   DRAFT: two words differ, the register holding the wall size 84 for the multiply (v0 in
-   retail, a1 here); every ordering of the count and slot statements tried keeps it.
-   Named cause (lreg dump): local-alloc's combine_regs ties the constant 84 (r199, dies in
-   the multiply insn 78) into the product's quantity (r198), which is also tied to the wall
-   address (r200), so all three get a1. Retail has the product and address tied (a1) but not
-   the constant (v0), so in retail the multiply's dying input was not tieable (or the
-   product's quantity was taken first). No source shape identified; no change made.
+/* @implements 0x0c5b04 us _ZN3Map7WallHit12CManagerBase7AddWallEffff
    WHAT IT DOES: Adds a wall in the first free slot: an 8 point outline and its bounding box
-   grown by 15000 on every side. Returns the slot. */
+   grown by 15000 on every side. Returns the slot.
+   HOW: one variable holds the wall size and then the point count; set twice, it keeps a
+   register of its own, as in retail. The outline copied is the uninitialised t, not p. */
 int CManagerBase::AddWall(float a, float b, float w, float d)
 {
     int id = -1;
@@ -147,7 +142,8 @@ int CManagerBase::AddWall(float a, float b, float w, float d)
         }
     }
     int n = count;
-    Wall *e = wall + n;
+    int size = sizeof(Wall);
+    Wall *e = (Wall *)((char *)wall + n * size);
     slot[id] = n;
     n++;
     count = n;
@@ -156,7 +152,8 @@ int CManagerBase::AddWall(float a, float b, float w, float d)
         { w, 0, d, 1.0f }, { w, 0, -d, 1.0f }, { -w, 0, -d, 1.0f }, { -w, 0, d, 1.0f },
     };
     Vec4 t;
-    e->count = 8;
+    size = 8;
+    e->count = size;
     for (i = 0; i < e->count; i++) {
         e->pt[i].x = t.x;
         e->pt[i].z = t.z;

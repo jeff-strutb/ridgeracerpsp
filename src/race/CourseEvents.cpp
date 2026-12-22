@@ -35,13 +35,14 @@ struct EventHeader {
     int originZ;
 };
 
-/* One object: its name, its pack data and a pointer into the file. */
+/* One object: its name, its pack data, a pointer into the file and
+   the flag that marks it loaded. */
 struct EventObject {
     char *name;
     int m4[3];
     void *data;
     int m20;
-    int m24;
+    char *m24;
     int m28[7];
     int loaded;
     int m60;
@@ -69,9 +70,9 @@ struct EventGroup {
     int m4;
     int m8;
     int m12;
-    int p0;
-    int p4;
-    int p8;
+    char *p0;
+    char *p4;
+    char *p8;
     int *list;
 };
 
@@ -103,19 +104,14 @@ public:
     int reverseLength;
 };
 
-/* @draft 0x0d5d80 us _ZN12CourseEvents5Setup
+/* @implements 0x0d5d80 us _ZN12CourseEvents5Setup
    WHAT IT DOES: Takes a loaded event file: points every table at its place in the file,
    names each object (the names are packed one after another), attaches each object's pack
    entry (none without a pack), marks it loaded and fixes up its file pointer; then fixes up
    every group's pointers and offset list.
-   DIFFERS: `this` and the loop counter take each other's saved registers (s4/s5), and the
-   object loop's field fix-up load is scheduled ahead of the loaded flag store.
-   2026-11-16 cycle: ours allocates `this` before i (this s4, i s5), retail i first; the
-   header stores also issue in a different order (retail +8, +28, +12; here +8, +12, +28).
-   Splitting i into one counter per loop would lower its priority (fewer refs over the same
-   live length), so it is not the lever. The sections are set before m12: the header's load
-   for them reuses the header's own argument register and so waits for the other loads.
-   That settles the store order's cause only in part: 83 words still differ. */
+   HOW: the names are walked once, from one object to the next.
+   WAITS: no
+   entry: the event file, its pack (or none); exit: the tables set, the file fixed up */
 void CourseEvents::Setup(EventHeader *h, void *pack)
 {
     int i;
@@ -129,9 +125,9 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
     m16 = (char *)h + h->m64;
     m20 = (char *)h + h->m32;
     m24 = (char *)h + h->m40;
-    s = (char *)h + h->names;
-    names = s;
+    names = (char *)h + h->names;
     groups = (EventGroup *)((char *)h + h->groups);
+    s = names;
     for (i = 0; i < header->nObjects; i++) {
         objects[i].name = s;
         while (*s)
@@ -142,14 +138,14 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
         else
             objects[i].data = 0;
         objects[i].loaded = 1;
-        objects[i].m24 = (int)((char *)h + objects[i].m24);
+        objects[i].m24 = (char *)h + (int)objects[i].m24;
     }
     for (i = 0; i < header->nGroups; i++) {
         EventGroup *g = &groups[i];
         int j;
-        g->p0 = (int)((char *)h + g->m0);
-        g->p4 = (int)((char *)h + g->m4);
-        g->p8 = (int)((char *)h + g->m8);
+        g->p0 = (char *)h + g->m0;
+        g->p4 = (char *)h + g->m4;
+        g->p8 = (char *)h + g->m8;
         g->list = (int *)((char *)h + g->m12);
         for (j = 0; j < header->nEntries; j++)
             g->list[j] = (int)((char *)h + g->list[j]);

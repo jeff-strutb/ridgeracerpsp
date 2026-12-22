@@ -36,7 +36,7 @@ public:
 };
 }
 
-/* @draft 0x099948 us _ZN8Sequence8CModeJob8f_099948Eii
+/* @implements 0x099948 us _ZN8Sequence8CModeJob8f_099948Eii
    WHAT IT DOES: Delivers one event to the script of the job's given state: finds the state's
    handler for the event and runs its commands. The commands (0xF0 to 0xF7) are: go to a state,
    call a state (remembering the current one), return to the remembered state, push a byte,
@@ -47,12 +47,6 @@ public:
    HOW: scans the state's byte range for the event marker, skipping each handler's commands
    up to the next marker; then runs commands until a byte that is not a command.
    WAITS: no
-   Remaining difference (about 19 words, all register allocation; structure and size are
-   exact, 592 bytes): retail keeps the script position in a3 and the command byte in a0, here
-   the position takes a0 and the command byte a1. Retail's command byte (a0) is allocated
-   before the position (a3), which then cannot share a0; here global-alloc ranks the
-   position first (pseudo 319/320 before the byte). Both are one pseudo set twice each, so the
-   ranking comes from reference counts and live lengths; no source shape found that changes it.
    entry: state, event; the job's script fields. exit: 1 or 0; may change the job's state,
    stack and frame count. */
 int Sequence::CModeJob::f_099948(int s, int event)
@@ -63,10 +57,8 @@ int Sequence::CModeJob::f_099948(int s, int event)
         marker -= 192;
         if (marker == event) {
             do {
-                int op = code[pc++];
-                op -= 240;
-                switch (op) {
-                case 0: {
+                switch (code[pc++]) {
+                case 0xf0: {
                     int n = code[pc++];
                     f_4();
                     entered = 1;
@@ -74,7 +66,7 @@ int Sequence::CModeJob::f_099948(int s, int event)
                     frames = 0;
                     break;
                 }
-                case 1: {
+                case 0xf1: {
                     int n = code[pc++];
                     stack[sp++] = state;
                     f_4();
@@ -83,7 +75,7 @@ int Sequence::CModeJob::f_099948(int s, int event)
                     frames = 0;
                     break;
                 }
-                case 2: {
+                case 0xf2: {
                     int n = stack[--sp];
                     f_4();
                     entered = 1;
@@ -91,18 +83,18 @@ int Sequence::CModeJob::f_099948(int s, int event)
                     frames = 0;
                     break;
                 }
-                case 3:
+                case 0xf3:
                     stack[sp++] = code[pc++];
                     break;
-                case 4:
+                case 0xf4:
                     sp--;
                     break;
-                case 5:
+                case 0xf5:
                     sp = 0;
                     break;
-                case 6:
+                case 0xf6:
                     return 1;
-                case 7:
+                case 0xf7:
                     f_3(code[pc++]);
                     break;
                 }

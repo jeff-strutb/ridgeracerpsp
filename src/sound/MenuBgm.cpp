@@ -309,29 +309,39 @@ int CMenuBgm::MenuPartToTablePart(int part)
     return part;
 }
 
-/* @draft 0x097cbc us LoadMenuToneTable
+/* Lives while the tone table is read; its destructor has nothing to do. */
+struct ToneTableGuard {
+    ~ToneTableGuard() {}
+};
+
+/* @implements 0x097cbc us LoadMenuToneTable
    WHAT IT DOES: Loads the tone table from the menu music database: for each mode and part
    row, each tone's on flag, fade time and volume (three columns per tone).
-   DRAFT: retail rebuilds the addresses of g_cellValue and s_cellSize before each copy and keeps the
-   tone counter in a stack slot, counting up; here loop.c hoists both addresses, reverses the
-   counter and spills the mode and part. The copy in an inline helper grades 508 bytes for 480. */
+   HOW: every cell is found by row number and column number and copied through g_cellValue; a
+   local with an empty destructor lives through the whole load.
+   WAITS: no
+   entry: this; exit: tone, fade and vol filled */
 void CMenuBgm::LoadMenuToneTable()
 {
+    ToneTableGuard guard;
     int m, p, i;
     DB::CDataBase *db = &g_menuBgmDataBase;
     for (m = 0; m < 9; m++) {
         for (p = 0; p < 3; p++) {
             for (i = 0; i < 24; i++) {
                 char *f;
-                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3, 0);
-                memcpy(g_cellValue, f, s_cellSize[1]);
-                tone[m * 3 + p][i] = g_cellValue[0];
-                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 1, 0);
-                memcpy(g_cellValue, f, s_cellSize[2]);
-                fade[m * 3 + p][i] = *(short *)g_cellValue;
-                f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 2, 0);
-                memcpy(g_cellValue, f, s_cellSize[4]);
-                vol[m * 3 + p][i] = *(float *)g_cellValue;
+                tone[m * 3 + p][i] = (
+                    f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3, 0),
+                    memcpy(g_cellValue, f, s_cellSize[1]),
+                    g_cellValue[0]);
+                fade[m * 3 + p][i] = (
+                    f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 1, 0),
+                    memcpy(g_cellValue, f, s_cellSize[2]),
+                    *(short *)g_cellValue);
+                vol[m * 3 + p][i] = (
+                    f = db->Get(0, db->Lookup(0, m * 3 + p, (int *)db->rowName, db->rows), i * 3 + 2, 0),
+                    memcpy(g_cellValue, f, s_cellSize[4]),
+                    *(float *)g_cellValue);
             }
         }
     }

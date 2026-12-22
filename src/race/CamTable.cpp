@@ -156,7 +156,6 @@ void Rotate2D(Angle, float *, float *);
 /* An angle wrapped into range. */
 struct Rad {
     Angle a;
-    Rad() { a.f = 0; }
     Rad(float f)
     {
         a.f = f;
@@ -166,7 +165,7 @@ struct Rad {
 
 /* Rotation angles and their order. */
 struct Rot {
-    Rad r[3];
+    Angle r[3];
     int order;
 };
 
@@ -174,23 +173,35 @@ struct Vec4 {
     float x, y, z, w;
 };
 
-/* @draft 0x0825dc us DirectionToEuler
+/* Turns the point (a, b) by an angle. */
+static inline void Turn(float angle, float *a, float *b)
+{
+    Rotate2D(Rad(angle).a, a, b);
+}
+
+/* @implements 0x0825dc us DirectionToEuler
    WHAT IT DOES: The rotation (order 4) that turns the forward axis to the direction v: the
    yaw from its x and z, then the pitch from its height after undoing the yaw.
-   REMAINING DIFFERENCE: 4 words: the axis order's 4 and the third angle swap v0 and v1. */
+   HOW: one variable counts the clearing loop and then holds the order, as in retail. */
 extern "C" Rot DirectionToEuler(Vec4 v)
 {
     Vec4 *p = &v;
     Rot r;
-    r.r[0] = Rad(0);
-    r.r[1] = Rad(0);
-    r.r[2] = Rad(0);
-    r.order = 4;
-    float *z = &p->z;
-    r.r[1] = Rad(Atan2Poly(-p->x, -p->z));
-    Rotate2D(Rad(-r.r[1].a.f).a, z, &p->x);
-    r.r[0] = Rad(Atan2Poly(p->y, -p->z));
-    r.r[2] = Rad(0);
+    Angle *a = r.r;
+    int n = 2;
+    for (; n != -1; --n) {
+        a->f = 0;
+        a++;
+    }
+    r.r[0] = Rad(0).a;
+    r.r[1] = Rad(0).a;
+    r.r[2] = Rad(0).a;
+    n = 4;
+    r.order = n;
+    r.r[1] = Rad(Atan2Poly(-p->x, -p->z)).a;
+    Turn(-r.r[1].f, &p->z, &p->x);
+    r.r[0] = Rad(Atan2Poly(p->y, -p->z)).a;
+    r.r[2] = Rad(0).a;
     return r;
 }
 

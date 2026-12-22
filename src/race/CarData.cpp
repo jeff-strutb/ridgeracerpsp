@@ -159,18 +159,13 @@ void RequestEachRivalSceneTwice(void)
     }
 }
 
-/* @draft 0x037108 us _Z15LoadCarTexturesv
+/* @implements 0x037108 us _Z15LoadCarTexturesv
    WHAT IT DOES: Loads the textures of the two player cars' free scenes, then those of the
    computer cars by their row in the car database; stops the game when a texture file is not
    valid.
-   Remaining difference (4 words): in the second loop retail stores the settings pair to its
-   two stack copies in the first loop's order (high words, then the low word of the copy, the
-   variable's low word in the branch slot); here the two copies come out the other way
-   (retail sw 4, 20, 16, slot 0; here 20, 4, 0, slot 16). Confirmed from the lreg MEM attrs:
-   loop 1 has p at sp+0, r (GetM's local) at sp+16, as retail; loop 2 here reuses them swapped
-   (p at 16, r at 0) because temp-slot reuse hands the newest freed slot (r's) to the first
-   decl (p). Retail keeps p at 0 in loop 2, so its loop 2 allocates r's slot before p's (or
-   differs in nesting). One p at function scope for both loops grows the function to 412 B. */
+   HOW: the second loop takes the settings into a local first, then copies them.
+   WAITS: no
+   entry: none; exit: none */
 void LoadCarTextures(void)
 {
     int i;
@@ -185,7 +180,8 @@ void LoadCarTextures(void)
         }
     }
     for (i = 0; i < 14; i++) {
-        Pair p = GetS(i);
+        Pair r = g_sequence.GetRival(i);
+        Pair p = r;
         if (p.a) {
             sprintf(g_sceneName, "Tex%d",
                     g_carDataBase.Find(p.a, (int *)g_carDataBase.rowName, g_carDataBase.rows));
