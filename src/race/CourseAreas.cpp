@@ -223,7 +223,7 @@ float CourseAreas::GetPointHeading(int i)
    ground. The square root is the compiler's own sqrt.s builtin: it has no NaN test, while the
    sqrtf of PlaceAlongWalls in this same file has one.
    Open (2 of 38 words): the square of the x side is issued one place early, before the load of
-   the first height. Squaring each side in its own variable gives the same code.
+   the first height. The order of the three differences and naming them make no difference.
    WAITS: no
    entry: the distance; exit: the angle */
 float CourseAreas::GetRoadSlope(float d)
@@ -469,8 +469,9 @@ float CourseAreas::GetHeightBelow(float x, float y, float z)
    HOW: the road set is asked first, then the run-off set; one id is tested after both. The
    found arm comes first and the return of 0 last, so the run-off query falls into the store and
    retail's branch to the epilogue with the 0 in its slot follows.
-   Open (7 of 39 words): registers of the id and 0xffff, and the target of the last jump. Two
-   separate tests with a return each are further off, written out or through an inline helper.
+   Open (7 of 39 words): registers of out and 0xffff, and the sense of the last branch. With the
+   id an int, the search declared to return int and a return in each arm, the last branch and the
+   compares are retail's, but the 1 is then loaded ahead of the first branch (9 words).
    WAITS: no
    entry: the height's address, the point; exit: 1 and the height, or 0 */
 int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
@@ -936,8 +937,10 @@ void RotatePairPtr(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS
    point's distance in *head.
    HOW: the points are set by one helper that works out x, y and z before it stores them, w = 1
    last. r is cleared x, y, z, w; the point index at the end is a variable of its own.
-   Open: one instruction too many (the word at sp+276 goes through f2 into f22, retail loads f22
-   itself), the order of r's clearing against the copy of c into q, and f22 for f5 in d's z.
+   p is set in place: through the helper its 0.0 costs a register more.
+   Open (38 of 322 words, same size): c.z is loaded too early and the 1.0 too late in the first
+   block, and all of r is cleared before c is copied into q; retail clears y and z behind the
+   copy, so f22 is still in use there and d.y / n takes f5.
    WAITS: no
    entry: the road point, the position wanted, the ten results' addresses; exit: the results */
 void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx,
@@ -962,7 +965,10 @@ void CourseAreas::PlaceAlongWalls(int i, float x, float z, float *px, float *py,
 
     GetCenterPoint((float)i, &c.x, &c.y, &c.z);
     c.y = 0.0f;
-    cra01SetPoint(&p, x, 0.0f, z);
+    p.x = x;
+    p.y = 0.0f;
+    p.z = z;
+    p.w = 1.0f;
     float dx = p.x - c.x;
     float dz = p.z - c.z;
     d.x = dx;

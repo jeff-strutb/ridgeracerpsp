@@ -735,7 +735,7 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
     }
 }
 
-/* @draft 0x0b1084 us CrossQuadAtPoint
+/* @implements 0x0b1084 us CrossQuadAtPoint
    WHAT IT DOES: Draws a line through a point across a quad, running with the sides q[0] q[1] and
    q[2] q[3], and gives where it cuts the other two sides.
    HOW: the line goes through the point where the two sides, made longer, meet; when they are near
@@ -743,8 +743,7 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
    The three intersections are worked out in the same variables: (ex, ez) the side that is cut,
    (wx, wz) the way to it from the line, num the numerator, t first the denominator and then the
    share of the side.
-   Open (4 of 123 words): the first operands of the second cut's (ex, ez) have f0 and f1 the
-   other way round.
+   The second cut's (ex, ez) are taken before b is turned round.
    WAITS: no
    entry: the point and the quad's corners; exit: out[0] on q[2] q[1], out[1] on q[3] q[0]; a cut
    that does not exist (parallel lines) is left as it was, and so are those after it */
@@ -777,10 +776,10 @@ void CrossQuadAtPoint(const PolySet *, const Vec4 *v, const Vec4 *q, Vec4 *out)
         dx = v->x - px;
         dz = v->z - pz;
     }
-    b = -dx;
 
     ex = x1 - x2;
     ez = z1 - z2;
+    b = -dx;
     t = dz * ex + b * ez;
     if (t == 0.0f)
         return;

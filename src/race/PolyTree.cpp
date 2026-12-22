@@ -106,18 +106,38 @@ extern "C" void PolyTreeFree(PolyTree *t)
    ids plus the cell value and the node's child offset, times the header's scale.
    One variable holds the block code, then each cell value and the child index (retail keeps
    all of them in t2).
-   Open (64 of 148 words, same size): with the special cases in the else arms of != tests the
-   sixteen cells' loop keeps out stepping as in retail and 59 words are off, but the entry's
-   moves are then further from retail's order. Retail clamps the cell indices against a fresh
-   zero (t1); here cse2 reuses ret, known to be 0, in every shape. */
+   HOW: the special codes are the else arms of != tests, which keeps out stepping in the sixteen
+   cells' loop. The rectangle's height is read before the first index is clamped and scaled after.
+   Open (33 of 148 words, same size): retail copies x and z before root and r at the entry; from
+   there the two id loops have a0 to a3 in another order. */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
     short *cell = t->block + (h & 0x3ff) * 16;
-    int ret = 0;
     int k = h & 0xfc00;
     if (k != 0xf400) {
-        if (k == 0xfc00) {
+        int ret = 0;
+        if (k != 0xfc00) {
+            if (k != 0xf800) {
+                int lv = (short)h >> 10;
+                if (lv > 0) {
+                    int i;
+                    for (i = 0; i < lv; i++) {
+                        k = cell[i];
+                        k += n->child;
+                        *out++ = t->ids + k * t->hdr->scale;
+                        ret++;
+                    }
+                }
+                return ret;
+            } else {
+                k = cell[root];
+                if (k < 0)
+                    return 0;
+                k += n->child;
+                return PolyTreeGatherNode(t, out, root, r, x, z, &t->node[k], depth);
+            }
+        } else {
             int i;
             for (i = 0; i < 16; i++) {
                 k = cell[i];
@@ -128,34 +148,17 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
             n++;
             return PolyTreeGatherNode(t, out, root, r, x, z, n, depth) + 16;
         }
-        if (k == 0xf800) {
-            k = cell[root];
-            if (k < 0)
-                return 0;
-            k += n->child;
-            return PolyTreeGatherNode(t, out, root, r, x, z, &t->node[k], depth);
-        }
-        int lv = (short)h >> 10;
-        if (lv > 0) {
-            int i;
-            for (i = 0; i < lv; i++) {
-                k = cell[i];
-                k += n->child;
-                *out++ = t->ids + k * t->hdr->scale;
-                ret++;
-            }
-        }
-        return ret;
     }
     Rect c;
     int i, j;
     c.w = r->w * 0.25f;
-    c.h = r->h * 0.25f;
+    float high = r->h;
     i = (x - r->x) * (1.0f / c.w);
     if (i < 0)
         i = 0;
     if (i > 3)
         i = 3;
+    c.h = high * 0.25f;
     j = (z - r->z) * (1.0f / c.h);
     if (j < 0)
         j = 0;
@@ -177,6 +180,7 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
    returns the depth reached.
    HOW: the level and the block index are the two parts of the node's first halfword. The clamps'
    zero has a register of its own beside the result's in retail.
+   The height is read before the first index is clamped, as in PolyTreeGatherNode.
    Open: 4 bytes short, as cse2 clamps against the level, known to be 0 there, and not against a
    fresh zero (t5); the level and the masked block index are one load and one copy in retail.
    WAITS: no
@@ -192,12 +196,13 @@ extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, f
         int i, j, k;
 
         c.w = r->w * 0.25f;
-        c.h = r->h * 0.25f;
+        float high = r->h;
         i = (x - r->x) * (1.0f / c.w);
         if (i < 0)
             i = 0;
         if (i > 3)
             i = 3;
+        c.h = high * 0.25f;
         j = (z - r->z) * (1.0f / c.h);
         if (j < 0)
             j = 0;

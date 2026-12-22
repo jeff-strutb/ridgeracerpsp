@@ -109,6 +109,14 @@ struct Mat12 {
     float f[12];
 };
 
+/* The map manager (src/race/MapManager.cpp) as far as the draw reads it. */
+struct MapMgr {
+    char m0[12820];
+    int fog;            /* +12820 */
+    char m12824[180];
+    int frame;          /* +13004 */
+};
+
 typedef u32 *(*DrawFn)(DrawObj *, u32 *);
 
 extern "C" {
@@ -119,7 +127,7 @@ extern int D_254380;
 extern int D_254384;
 extern char *D_254388;
 extern int D_23ff04;
-extern char g_mapManager[];
+extern MapMgr g_mapManager;
 extern ModelTable D_23f790;
 extern Mat12 D_1d4c9c;
 extern Mat12 D_1d4ccc;
@@ -141,13 +149,7 @@ void *EnterTextureFile(void *file, int id);
 void *LoadTexturesIntoArea(int area, void *file, int id);
 void FreeTexGroups(void *self);
 void ReleaseTextureFile(void *self);
-u32 *f_0d71f8(DrawGroups *group, DView *view, u32 **dl, u32 **cyl, char **scis);
-}
-
-/* The fog word of the map manager at g_mapManager. */
-static inline int MapFog(char *m)
-{
-    return *(int *)(m + 12820);
+void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, u32 **cyl, char **scis);
 }
 
 /* The third row of a projection matrix from the far and near planes. */
@@ -158,6 +160,12 @@ static inline float DepthOffset(const float zFar, const float zNear)
 static inline float DepthScale(const float zFar, const float zNear)
 {
     return -(zFar + zNear) / (zFar - zNear);
+}
+
+/* The command word at p. */
+static inline int CommandWord(const unsigned short *p)
+{
+    return *p;
 }
 
 /* @draft 0x0d6280 us DrawClipList
@@ -179,11 +187,11 @@ static inline float DepthScale(const float zFar, const float zNear)
    The two end tests are kept apart because one range test would fold them.
    HOW: the model table is reached through one pointer set at the start; retail forms its address
    again at every use, which is that pointer without a register.
-   DRAFT: 3744 bytes against 3724. Retail keeps the view in s8 and the draw mode at sp+72; here
+   DRAFT: 3756 bytes against 3724. Retail keeps the view in s8 and the draw mode at sp+72; here
    the mode has the register (s7) and the view is loaded from the stack at each use, which moves
    the stack places by one word and the scratch registers with them. The two priorities are
-   close. Also open: retail reads the command word into one register for the loop's tests and
-   copies it to a second one for the arms, and does not fold the map manager's address. */
+   close. Also open: in the near and the far draw retail works out the two projection words in
+   another order. */
 extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int cullA, int resume)
 {
     char *scis;
@@ -255,11 +263,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     D_1d4c9c.f[11] = p.z;
     PushTransform();
 
-    if (*cmd == 0x8007)
-        goto done;
-    if (*cmd == 0x8008)
-        goto done;
-    do {
+    while (CommandWord(cmd) != 0x8007 && CommandWord(cmd) != 0x8008) {
         step = 1;
         if ((short)*cmd < 0) {
             if (pend) {
@@ -284,8 +288,8 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = 0x24000001;
                 dl = WriteDither2(dl);
                 D_25437c = 1;
-                int fog = MapFog(g_mapManager);
-                D_254380 = fog;
+                MapMgr *mm = &g_mapManager;
+                D_254380 = mm->fog;
             } else if (!cull) {
                 *dl++ = 0x24000000;
             } else {
@@ -382,20 +386,23 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
         } else {
             if (kind == 1) {
                 DrawObj *o = self->shade->bands[(short)*cmd].tag;
+                DrawFn draw = g_eventRunHandlers[o->info->kind];
                 cmd++;
-                dl = g_eventRunHandlers[o->info->kind](o, dl);
-                goto next;
+                dl = draw(o, dl);
+                continue;
             }
             int mode = 0;
             D_254388 = models->Get(idx)->name;
             Holder *holder = models->Get(idx)->holder;
-            if (cull) {
-                if (!f_0cc9b8(v, &models->Get(idx)->spheres[*cmd], models->Get(idx)->spheres[*cmd].w)) {
-                    int blend = models->Get(idx)->flags & 4;
-                    mode = blend != 0;
-                    if (models->Get(idx)->type == 1)
-                        mode = 2;
-                }
+            bool nearPlane = cull && !f_0cc9b8(v, &models->Get(idx)->spheres[*cmd],
+                                               models->Get(idx)->spheres[*cmd].w);
+            if (nearPlane) {
+                if (models->Get(idx)->flags & 4)
+                    mode = 1;
+                else
+                    mode = 0;
+                if (models->Get(idx)->type == 1)
+                    mode = 2;
             }
             if (v->f480 + v->f480 < 0.17453279f) {
                 if (models->Get(idx)->type == 5) {
@@ -427,13 +434,9 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
             }
         }
         cmd += step;
-    next:
-        if (*cmd == 0x8007)
-            break;
-    } while (*cmd != 0x8008);
+    }
     if (pend)
         f_0d71f8(pend, v, &dl, &cyl, &scis);
-done:
     *dl++ = 0xc9000100;
     *dl++ = 0x9b000001;
     *dl++ = 0x4a000000;
@@ -562,17 +565,11 @@ struct DrawGroups {
     int cap;
 };
 
-/* The course length word of the map manager at g_mapManager. */
-static inline int MapLen(char *m)
-{
-    return *(int *)(m + 13004);
-}
-
 extern "C" {
 u32 *WriteTextureSelect(void *info, u32 *p);
 void SetReflectionTurn(float angle);
 float floorf(float x);
-u32 *f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 **cyl,
+void f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 **cyl,
               char **scis);
 }
 
@@ -584,12 +581,11 @@ u32 *f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 **cyl,
    for each bucket the texture select (the texture info's own call list, then a 0x1e command)
    and hands every queued draw to 0x0d7568 with the view and the three output cursors. The
    cursors are copied in and written back at the end.
-   DRAFT: 884 bytes against 880. The closing loads and stores now come in retail's order (the
-   second cursor is a u32 pointer), but the returned value costs a `move v0,v1` and shifts the
-   registers by one: retail's registers are those of a function that returns nothing. Reading
-   the course length twice moved the shift words; read once into a local they matched, and only
-   the map manager's address (v0 in retail, a2 here) differed there. */
-extern "C" u32 *f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
+   DRAFT: retail's size, 22 words differ, all of registers and order: the map manager's address
+   (v0 in retail, a2 here) and the closing stores, whose three addresses take a2, v1, a0 in
+   retail and a0, a2, v1 here: the same turn of the reload registers, begun one place earlier.
+   A pointer to the map manager made at the function's start changes nothing. */
+extern "C" void f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
 {
     u32 *dl = *pdl;
     u32 *cyl = *pcyl;
@@ -616,8 +612,9 @@ extern "C" u32 *f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, cha
                     } else {
                         switch ((unsigned)pos->type) {
                         case 1: {
-                            int across = MapLen(g_mapManager) / (int)pos->f12;
-                            int along = MapLen(g_mapManager) / (int)pos->f16;
+                            int frame = g_mapManager.frame;
+                            int across = frame / (int)pos->f12;
+                            int along = frame / (int)pos->f16;
                             float u = pos->f4 * (float)across;
                             float v = pos->f8 * (float)along;
                             u = u - floorf(u);
@@ -661,7 +658,6 @@ extern "C" u32 *f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, cha
     *pdl = dl;
     *pscis = scis;
     *pcyl = cyl;
-    return cyl;
 }
 
 /* A queued sub object: the draw state at the start, its bounding sphere and box axes and,
@@ -774,12 +770,10 @@ static inline int Round(float f)
    back at the end.
    HOW: the end of a sound strip's copy with 0x19f vertices adds the count it has already run
    down to nothing, as the retail code does.
-   DRAFT: 2436 bytes against 2428, the same shape throughout. Three causes: the returned value's
-   `move v0,v1` at the end (retail returns nothing); in the second list call the new end is stored
-   before the three words, retail computes it first and stores it last, so that store is shared
-   with the first call; the strip's vertex type and count have s3 and s4 swapped (near equal
-   priorities; the count ranks first in retail). */
-extern "C" u32 *f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **pdl, u32 **pcyl,
+   DRAFT: retail's size, 6 words differ. Only the place of the new end's addition among the last
+   three stores of the two list calls is left: retail has it after the first store in the first
+   call and before it in the second. */
+extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **pdl, u32 **pcyl,
                          char **pscis)
 {
     u32 *dl = *pdl;
@@ -810,10 +804,11 @@ extern "C" u32 *f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
             p[1] = ((u32)list & 0xffffff) | 0x0a000000;
             dl = p + 2;
             if (obj->flags & 1) {
+                u32 *end = p + 5;
                 p[2] = 0xe7000001;
                 p[3] = 0xdbfffe05;
                 p[4] = ((u32)(list + 3) & 0xffffff) | 0x0a000000;
-                dl += 3;
+                dl = end;
             }
         }
     } else {
@@ -858,15 +853,16 @@ extern "C" u32 *f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                 dl += 2;
                 if (obj->flags & 1) {
                     u32 *p = dl;
-                    dl += 3;
                     p[0] = 0xe7000001;
                     p[1] = 0xdbfffe05;
                     p[2] = ((u32)(list + 3) & 0xffffff) | 0x0a000000;
+                    dl += 3;
                 }
             }
         } else {
             u32 *start;
             u32 *c;
+            int n;
             u32 vt;
             int sk = 0;
 
@@ -881,7 +877,6 @@ extern "C" u32 *f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
             u32 low = 0xffffff;
             do {
                 u32 a;
-                int n;
                 int m;
                 if ((*c & 0xff000000) == 0x12000000) {
                     vt = *c;
@@ -905,15 +900,15 @@ extern "C" u32 *f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                                 dl[2] = n | 0x04040000;
                                 dl += 3;
                                 __asm__ volatile(".set push\n\t.set noreorder\n1:\t"
-                                                 "lw $8, 0(%1)\n\tlw $9, 4(%1)\n\t"
-                                                 "sw $8, 0(%0)\n\tsw $9, 4(%0)\n\t"
-                                                 "lw $8, 8(%1)\n\tlw $9, 12(%1)\n\t"
-                                                 "sw $8, 8(%0)\n\tsw $9, 12(%0)\n\t"
-                                                 "lw $8, 16(%1)\n\tlw $9, 20(%1)\n\t"
-                                                 "sw $8, 16(%0)\n\tsw $9, 20(%0)\n\t"
-                                                 "addiu %2, %2, -1\n\taddiu %1, %1, 24\n\t"
-                                                 "bnez %2, 1b\n\taddiu %0, %0, 24\n\t.set pop"
-                                                 : : "r"(out), "r"(in), "r"(n) : "$8", "$9", "memory");
+                                                 "lw $8, 0(%2)\n\tlw $9, 4(%2)\n\t"
+                                                 "sw $8, 0(%1)\n\tsw $9, 4(%1)\n\t"
+                                                 "lw $8, 8(%2)\n\tlw $9, 12(%2)\n\t"
+                                                 "sw $8, 8(%1)\n\tsw $9, 12(%1)\n\t"
+                                                 "lw $8, 16(%2)\n\tlw $9, 20(%2)\n\t"
+                                                 "sw $8, 16(%1)\n\tsw $9, 20(%1)\n\t"
+                                                 "addiu %0, %0, -1\n\taddiu %2, %2, 24\n\t"
+                                                 "bnez %0, 1b\n\taddiu %1, %1, 24\n\t.set pop"
+                                                 : "+r"(n) : "r"(out), "r"(in) : "$8", "$9", "memory");
                                 scis = (char *)(out + n);
                             }
                         } else if (D_254378 & 1) {
@@ -990,5 +985,4 @@ extern "C" u32 *f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
     *pdl = dl;
     *pscis = scis;
     *pcyl = cyl;
-    return cyl;
 }
