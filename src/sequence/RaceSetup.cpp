@@ -825,7 +825,10 @@ static inline bool IsMode(int mode)
    the rivals' level of the sequence, and fills in each player's car (from its selection
    number), colour and options. Then it resets the sequence manager.
    Remaining difference: 12 of 308 words, same size: the race's name (a2 of the "Laps" lookup) is loaded
-   before the stores of the chosen options, retail after the fourth of them. */
+   before the stores of the chosen options, retail after the fourth of them. The load heads the
+   longest chain of its block here and nothing holds it back; retail's waits for the stores. The
+   name kept as an int (so that int stores could hold it) does not: the compiler knows the local
+   and the setup apart. */
 void BuildRaceSetup()
 {
     Name seq = g_raceDataBase.Find((const char *)g_setup.seq.a);

@@ -589,20 +589,16 @@ static inline bool r2p01IsWireless(Race *race)
     return false;
 }
 
-/* @draft 0x101f7c us C2DCourseMap10WorldToMap
+/* @implements 0x101f7c us C2DCourseMap10WorldToMap
    WHAT IT DOES: Turns a world position into a position on the course map: scales it to map
    pixels around the course's centre, turns it by the course's map rotation (mirrored when the
    course runs reversed) and offsets it to the map's centre on the sprite.
-   HOW: the map's place on the screen (375, 2) is a pair of constants, written ahead of the
-   scale (retail's constant order) and used only after the rotation; the offset between the
-   two centres is added to the scaled position, and the results go through the same two
-   variables (f12, f13).
+   HOW: the turned position, the map's place on the screen (375, 2) and half the marker's size
+   are summed after the mirror test. The compiler starts such sums in the block before the test
+   when it has room, which is why retail loads 375 and 2 so early. The scaled position is a pair
+   of its own, used again for the result.
    WAITS: no
-   entry: a0 this, f12 x, f13 z, a1 outX, a2 outY; exit: *outX, *outY
-   REMAINING DIFFERENCE: 30 words: after the cosine retail adds 375 and 2 and forms the sine's
-   products before it loads the cosine; here the cosine is loaded first, which moves the
-   registers after it. Before that the scaled z has a register of its own here (f5), in retail it
-   stays in f13 (scaled in place, the other registers there turn: 37 words). */
+   entry: a0 this, f12 x, f13 z, a1 outX, a2 outY; exit: *outX, *outY */
 void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 {
     const float left = 375.0f, top = 2.0f;
@@ -611,38 +607,34 @@ void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
     float cx = m->cx, mx = m->mx;
     float cy = m->cy, my = m->my;
     float a = m->rot * 0.017453292f * 0.63661975f;
-    float s, c, u, v, px, py, half;
+    float s, c, u, v, sx, sy;
 
-    x = x * k + (cx - mx);
-    z = z * k + (cy - my);
+    sx = x * k + (cx - mx);
+    sy = z * k + (cy - my);
     s = VSin(a);
     c = VCos(a);
-    px = mx + left;
-    py = my + top;
-    v = x * s + z * c;
-    u = x * c - z * s;
-    half = 8.0f;
+    u = sx * c - sy * s;
+    v = sx * s + sy * c;
     if (flip)
         u = -u;
-    x = px + u - half;
-    z = py + v - half;
-    *outX = x;
-    *outY = z;
+    sx = mx + left + u - 8.0f;
+    sy = my + top + v - 8.0f;
+    *outX = sx;
+    *outY = sy;
 }
 
-/* @draft 0x10207c us _ZN2Fj12C2DCourseMap14PlaceMapSpriteEv
+/* @implements 0x10207c us _ZN2Fj12C2DCourseMap14PlaceMapSpriteEv
    WHAT IT DOES: Places the map sprite: 104 pixels square at the course's map centre, its left
    and right edges swapped over when the course runs reversed.
-   HOW: the square's edges around the centre are worked out first, then the map's place on the
-   screen (a pair of constants, as in WorldToMap); the corners are written in pairs (x, y,
-   right, bottom, then the texture rectangle), which is the order retail's stores give.
+   HOW: the square's edges around the centre are worked out first, then, after the mirror test,
+   the map's place on the screen (a pair of constants, as in WorldToMap); the corners are written
+   in pairs (x, y, right, bottom, then the texture rectangle), which is the order retail's stores
+   give.
    WAITS: no
-   entry: a0 this; exit: none
-   REMAINING DIFFERENCE: 10 words, one block's order: retail loads 375 and 2 ahead of 104, here 104 comes
-   first. The corners are sums of their own (px + x0), not stored back into x0. */
+   entry: a0 this; exit: none */
 void C2DCourseMap::PlaceMapSprite()
 {
-    float left = 375.0f, top = 2.0f;
+    const float left = 375.0f, top = 2.0f;
     const MapInfo *m = &g_courseMaps[course];
     float mx = m->mx;
     float my = m->my;
@@ -654,12 +646,12 @@ void C2DCourseMap::PlaceMapSprite()
     x1 = 104.0f - mx;
     y0 = -my;
     y1 = 104.0f - my;
-    px = mx + left;
-    py = my + top;
     if (flip) {
         x1 = -x1;
         x0 = mx;
     }
+    px = mx + left;
+    py = my + top;
     c[0].x = c[2].x = px + x0;
     c[0].y = c[1].y = py + y0;
     c[1].x = c[3].x = px + x1;
@@ -989,7 +981,9 @@ int C2DNitro::Draw()
    the race (the second value when a boost began, else the first). Returns 0.
    HOW: hi is read before lo, so the +12 load uses the clock record last and is issued first.
    REMAINING DIFFERENCE: 2 words: ahead of the bar loop retail stores the last zero of b before it
-   copies this for the loop, here after. */
+   copies this for the loop, here after. The divisor of rand() % 6 is lifted out of the loop
+   after that copy here, before it in retail: the loop holds 54 instructions when the compiler
+   weighs that, one more than its limit. */
 int C2DNitro::StepPiece()
 {
     int i;

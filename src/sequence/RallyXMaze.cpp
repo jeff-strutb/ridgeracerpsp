@@ -158,22 +158,20 @@ static inline int Random()
 static inline int Col(int c, int w) { return c % w; }
 static inline int Row(int c, int w) { return c / w; }
 
-/* @draft 0x0e84fc us PlaceMazeMarks
+/* Whether a flag or rock cell is still free. */
+static inline int IsFree(const int *used, int r) { return used[r]; }
+
+/* @implements 0x0e84fc us PlaceMazeMarks
    WHAT IT DOES: Builds a new maze's cell marks: clears the kinds of the sixteen flag cells (bit 7,
    an enemy's mark, is kept), then places the round's flags on random free ones (each flag's cell,
    column and row; the first two get states 2 and 3, the rest 1) and marks their cells, then clears
    the twelve rock cells and places the stage's rocks on random free ones.
-   HOW: the divisor 32 is a pseudo at expansion (Col and Row take the width), the column is formed
-   before the row, cells are addressed through `cell + c` pointers, and the flag states are set
-   through g_rallyXFlags[0], [1] and [k].
+   HOW: the divisor 32 is a pseudo at expansion (Col and Row take the width). The free table is read
+   through an inline test: its address is then not known to be the stack's, so the seed is stored
+   ahead of the first test. A flag's column is stored before its row is worked out, and the row after
+   the cell's address; the flag states are set through g_rallyXFlags[0], [1] and [k].
    WAITS: no
-   entry: none (the maze is read through g_rallyMap); exit: none
-   The search for a free cell goes through a pointer to the cell's entry.
-   REMAINING DIFFERENCE: 87 words, same size: registers, from one cause. Retail reads the free table at
-   used[r] in both tests (address v0, value v1, each local to its block) and still stores the seed ahead
-   of the first test. Plain `used[r]`, in a while, for or do loop or an inline search, gives retail's v0,
-   v1, a2, a3 but lets the seed's store sink into the branch's delay slot (4 bytes short); the pointer
-   u holds the store back, but it is one register over both blocks and shifts all the others. */
+   entry: none (the maze is read through g_rallyMap); exit: none */
 void PlaceMazeMarks(void)
 {
     int used[16];
@@ -192,16 +190,15 @@ void PlaceMazeMarks(void)
             g_rallyXFlags[k].state = 1;
         }
         int r = Random() % 16;
-        int *u = &used[r];
-        while (*u == 0) {
+        while (!IsFree(used, r))
             r = (r + 1) % 16;
-            u = &used[r];
-        }
         short c = g_rallyMap->markCells[r];
         g_rallyXFlags[k].cell = c;
-        g_rallyXFlags[k].cx = Col(c, 32);
-        g_rallyXFlags[k].cy = Row(c, 32);
-        unsigned char *q = g_rallyMap->cell + (Row(c, 32) * 32 + Col(c, 32));
+        int cx = Col(c, 32);
+        g_rallyXFlags[k].cx = cx;
+        int cy = Row(c, 32);
+        unsigned char *q = g_rallyMap->cell + (cy * 32 + cx);
+        g_rallyXFlags[k].cy = cy;
         *q = (*q & 0x80) | 0x14;
         used[r] = 0;
     }
@@ -213,11 +210,8 @@ void PlaceMazeMarks(void)
     }
     for (int k = 0; k < g_rallyXStageList[g_rallyXStage].rocks; k++) {
         int r = Random() % 12;
-        int *u = &used[r];
-        while (*u == 0) {
+        while (!IsFree(used, r))
             r = (r + 1) % 12;
-            u = &used[r];
-        }
         short c = g_rallyMap->markCells[16 + r];
         int cx = Col(c, 32);
         int cy = Row(c, 32);

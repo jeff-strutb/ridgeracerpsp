@@ -269,35 +269,34 @@ void SetupSpotLight(Light *l, int idx, int cls);
    near and far planes). */
 static inline void SetScreen(RcoViewer *v, float half)
 {
-    int h = 272, w = 480;
+    int w = 480, h = 272;
 
-    v->w = v->widthSign * w;
-    v->h = h;
+    v->halfW = w * half;
+    v->halfH = h * half;
     v->clipHalfWidth = 1400.0f;
     v->clipHalfHeight = 1400.0f;
     v->x = 2048;
     v->y = 2048;
-    v->halfW = w * half;
-    v->halfH = h * half;
+    v->w = v->widthSign * w;
+    v->h = h;
 }
 
-/* @draft 0x0e5460 us _ZN9RcoViewerC2Ev
+/* @implements 0x0e5460 us _ZN9RcoViewerC2Ev
    WHAT IT DOES: The viewer at the start: a lens of 60 degrees with its scale, an aspect of
    1.7647, the near and far planes, a 480 by 272 picture and the camera at the origin; and the
    screen switched to the 32 bit format.
-   DRAFT (both copies): see the complete-object copy. */
-/* @draft 0x0e55c0 us _ZN9RcoViewerC1Ev
+   HOW: see the complete-object copy. */
+/* @implements 0x0e55c0 us _ZN9RcoViewerC1Ev
    WHAT IT DOES: The complete-object copy of the constructor.
    HOW: the lens (half the angle and the scale that goes with it) is set three times, after the
    origin, after the screen and after the second pair of planes. The angle and the zero are
    variables: the zero keeps a saved float register for the two groups of stores (without it
    the function is 12 bytes short); the other constants are literals where they are used,
    which gives retail's constant order. The aspect is a const
-   declared ahead of the planes and stored after them.
+   declared ahead of the planes and stored after them. The picture's size is stored last,
+   after its halves, the clip and the centre.
    WAITS: no
-   entry: a0 this; exit: none
-   REMAINING DIFFERENCE: 6 words: 272 and 2048 in a2, a3 in retail, a3, a2 here: both have three
-   uses, and 2048 lives shorter here (36 insns against 54), so it is given its register first. */
+   entry: a0 this; exit: none */
 RcoViewer::RcoViewer()
 {
     float angle = 1.0471967f;

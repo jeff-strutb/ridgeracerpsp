@@ -526,8 +526,11 @@ static inline int rcm01ManagerKind(const RaceCar *car)
     int type = car->carType;
     int kind = 0;
     if (type != 1) {
+        bool ordinary = true;
+        if (type == 0x8001)
+            ordinary = false;
         if (type != 0x1001)
-            kind = type == 0x8001 ? 2 : 1;
+            kind = !ordinary ? 2 : 1;
     }
     return kind;
 }
@@ -539,9 +542,9 @@ static inline int rcm01ManagerKind(const RaceCar *car)
    cars with the car manager (each with its kind: 0 for the player kinds 1 and 0x1001, 2 for
    0x8001, else 1), and clears the blink flags.
    The copy in the try block leaves no code but keeps the instructions in their blocks.
-   REMAINING DIFFERENCE: 7 of 119 words: retail lifts the xor of the kind 0x8001 into the block before it, so the
-   scheduler did move between blocks there. Without the try block it does so here too, but then
-   also lifts the arguments after the join, which retail leaves in place. */
+   REMAINING DIFFERENCE: 2 of 119 words: the constants 0x1001 and 0x8001 are lifted out of the car
+   loop in the order they are met; retail meets 0x1001 first, here the test against 0x8001 has to
+   be worked out ahead of the one against 0x1001. */
 void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     g_raceMirroredCopy = number;
@@ -619,7 +622,7 @@ static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int
     v->height = h;
 }
 
-/* @draft 0x0eaeb0 us _Z12DrawRaceCarsiP4ViewP11CCarJobCtrlP7RaceCar
+/* @implements 0x0eaeb0 us _Z12DrawRaceCarsiP4ViewP11CCarJobCtrlP7RaceCar
    WHAT IT DOES: Sets the cars up for the view's draw: every car's model is stepped from the
    car (a hidden car without its matrices); a shown car is lit by the course light at its
    position, its light colour's alpha faded by its damage level, its light colours,
@@ -628,12 +631,10 @@ static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int
    Then the car manager and the race effects are set up and the cars' display list is recorded
    after the six fixed state commands, with the flags 7 or 2 (0 for a replay view from
    outside) and a second pass when the race shows the rivals' names.
-   HOW: the light is reached through one pointer up to the colour word and a second one for
-   the copy onto the model; the four colours are fetched as whole words, by index, from the
+   HOW: the light is reached through one pointer up to the colour word and a second one taken
+   inside the loop that copies it onto the model: the compiler then lifts the light's address
+   out of both loops, as retail has it. The four colours are fetched as whole words, by index, from the
    light's colour block and summed byte by byte.
-   Remaining difference (119 of 317 words, same size): the high half of the light's address is
-   shared by its two uses inside the lit car's arm, so it stays there; retail forms it once before
-   the car loop. That shifts one word and swaps s6 and s7.
    WAITS: no
    entry: unused, the view, the car controller, unused; exit: nothing */
 void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
@@ -664,21 +665,21 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             ModelLight *ml = &model->light;
             ml->col = col.w;
             model->SetTexture(GetRaceTexture());
-            MapLight *l = &g_mapLight;
             for (int k = 0; k < 2; k++) {
-                ml->c1[k] = l->c1[k].w;
-                ml->c0[k] = l->c0[k].w;
-                ml->c2[k] = l->c2[k].w;
+                const MapLight *l = &g_mapLight;
+                ml->c1[k] = (l->c1 + k)->w;
+                ml->c0[k] = (l->c0 + k)->w;
+                ml->c2[k] = (l->c2 + k)->w;
                 (ml->dir + k)->x = (l->m80 + k)->x;
                 (ml->dir + k)->y = (l->m80 + k)->y;
                 (ml->dir + k)->z = (l->m80 + k)->z;
             }
-            ml->SetShadow(l->m128);
+            ml->SetShadow(g_mapLight.m128);
             if (g_viewsStepped) {
                 const rcm01LightColours *lc = (const rcm01LightColours *)&g_mapLight.hasShadow;
                 rcm01Colour first, second, third, fourth;
-                second.w = lc->C0(1);
                 first.w = lc->C0(0);
+                second.w = lc->C0(1);
                 third.w = lc->C1(0);
                 fourth.w = lc->C1(1);
                 int red = first.Red() + second.Red() + third.Red() + fourth.Red();

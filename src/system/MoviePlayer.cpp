@@ -211,9 +211,9 @@ public:
 /* The streams the movie thread decodes. */
 struct MovieStreams {
     void *video;
-    void *videoAu;
+    char *videoAu;
     void *audio;
-    void *audioAu;
+    char *audioAu;
 };
 
 class CMoviePlayer {
@@ -661,9 +661,9 @@ static inline void mvp01WaitForPackets()
    WAITS: on the feeder's and the display ring's semaphores
    entry: rb is the ring buffer, s the registered streams; exit: the other threads are told to
    quit, unless the decoder failed.
-   DRAFT: 23 words, size equal: this and the high half of g_movieDisplay have each other's register
-   (s4, s5): their priorities are 62.6 and 61.9, retail's the other way round. In the last
-   sceMpegAvcDecode call the load of s->videoAu comes before the address of g_movieDecodeBuffer. */
+   DRAFT: 21 words, size equal: this and the high half of g_movieDisplay have each other's register
+   (s4, s5): their priorities are 62.6 and 61.9, retail's the other way round. Early returns, helpers
+   and one exit for the errors leave both as they are. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;

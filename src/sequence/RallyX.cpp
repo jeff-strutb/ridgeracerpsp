@@ -372,7 +372,7 @@ void RallyXNewGame(void)
     RallyXStartRound();
 }
 
-/* @draft 0x02e400 us RallyXStartRound
+/* @implements 0x02e400 us RallyXStartRound
    WHAT IT DOES: Starts a round of the current stage: loads its maze, puts the player's car at
    the maze start and each enemy car at its start cell with its driver (enemies 5 and 6 start
    facing down), then resets the round (RallyXResetRound).
@@ -380,23 +380,19 @@ void RallyXNewGame(void)
    out of the loop, which is where retail's second copies of both pointers come from. The start
    cell is split by a width held in a variable (retail divides).
    PlaceMazeMarks takes no argument: a0 only holds the maze on its way to g_rallyMap.
-   REMAINING DIFFERENCE: 30 of 153 words: the player's pointer and x swap v1 and a0 (x's four step
-   sum is served first, 1374 against 1314; the pointer lives two instructions too long), and the
-   cell's column and row are stored after the speed and the moved flag in retail (storing the tile before
-   the position does that, but it also swaps the start row and the stage list).
    WAITS: no
    entry: g_rallyXStage and g_rallyXStageList chosen; exit: phase 1 (the count in) */
 void RallyXStartRound(void)
 {
     g_rallyMap = g_rallyXMaps[g_rallyXStageList[g_rallyXStage].map];
     PlaceMazeMarks();
-    short sy = g_rallyMap->startY;
     short sx = g_rallyMap->startX;
+    short sy = g_rallyMap->startY;
+    g_rallyXPlayer.cx = sx;
+    g_rallyXPlayer.cy = sy;
     int startCell = sy * 32 + sx;
     g_rallyXPlayer.y = sy * 384 + 192;
     g_rallyXPlayer.x = sx * 384 + 192;
-    g_rallyXPlayer.cx = sx;
-    g_rallyXPlayer.cy = sy;
     g_rallyXPlayer.thought = g_rallyXPlayer.cell;
     g_rallyXPlayer.trail[0] = startCell;
     g_rallyXPlayer.trail[1] = startCell;

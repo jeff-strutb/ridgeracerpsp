@@ -67,7 +67,7 @@ static inline bool HasGlyph(const unsigned char *text, int len)
     return open & !done;
 }
 
-/* @draft 0x0e7db0 us DrawGlyphMessage
+/* @implements 0x0e7db0 us DrawGlyphMessage
    WHAT IT DOES: Draws up to len glyphs of a message: '<' takes a colour from its three
    following bytes, '=' the pen position from two, '?' drops its following byte's count from
    len, '>' ends the text; codes 64 to 70 are the 24 x 24 icons (the first one drawn as the
@@ -76,10 +76,7 @@ static inline bool HasGlyph(const unsigned char *text, int len)
    HOW: the loop's test works out "count used up" itself and joins it, inverted, with the end mark's
    test by and; the compiler keeps the count's own test over the arms that leave the count alone.
    WAITS: no
-   entry: a0 text, a1 len, a2 flag; exit: v0 1 when the count was reached
-   REMAINING DIFFERENCE: the addresses of the two icon tables have each other's saved register (s7,
-   s8). Their priorities are equal (one use each), so the lower number goes first; retail's loop is
-   two instructions shorter when the registers are given out, which puts the second table ahead. */
+   entry: a0 text, a1 len, a2 flag; exit: v0 1 when the count was reached */
 int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 {
     int penX = 0, penY = 0;
@@ -107,9 +104,7 @@ int DrawGlyphMessage(const unsigned char *text, int len, int flag)
                 DrawSprite(penX, penY, 0, 168);
             else
                 DrawSprite(penX, penY, g_rallyXIconU[k], g_rallyXIconV[k]);
-            text++;
             SetSpriteSize(8, 8);
-            continue;
         } else if (*text >= 71 && *text <= 75) {
             int k = c - 71;
 

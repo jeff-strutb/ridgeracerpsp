@@ -425,7 +425,7 @@ unsigned int *CCarManager::CarManagerDrawSubScreenCars(View *view, unsigned int 
     return WriteStencilEnd(dl);
 }
 
-/* @implements 0x0cb2ac us CarManagerDrawNames
+/* @implements 0x0cb2ac us _ZN11CCarManager19CarManagerDrawNamesEiP4ViewPj
    WHAT IT DOES: Draws the rivals' names: for every entry that is not a player kind and whose
    car is visible, adds the name row standing over the car's position. Returns the end of the
    list. */

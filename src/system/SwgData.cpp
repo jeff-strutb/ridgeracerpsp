@@ -117,6 +117,12 @@ struct Span {
         for (T *p = first; p != end; ++p) {
         }
     }
+    void Take(T *p, int cnt)
+    {
+        first = p;
+        last = p;
+        n = cnt;
+    }
     void Attach(T *p, int cnt)
     {
         Release();
@@ -154,22 +160,25 @@ struct SwgIndex {
     int Find(int key);
 };
 
-/* @draft 0x15acf8 us _ZN8SwgIndexC1EP8SwgOwnerP14SwgIndexHeader
+/* @implements 0x15acf8 us _ZN8SwgIndexC1EP8SwgOwnerP14SwgIndexHeader
    WHAT IT DOES: The complete object copy of the constructor below (the same bytes). */
-/* @draft 0x15ac30 us _ZN8SwgIndexC2EP8SwgOwnerP14SwgIndexHeader
+/* @implements 0x15ac30 us _ZN8SwgIndexC2EP8SwgOwnerP14SwgIndexHeader
    WHAT IT DOES: Builds an index over a data block: a table of 8-byte pairs and a sorted table
    of key/value entries, both located by the header's offsets and counts.
    HOW: each range is pointed at owner->data + offset with its count; the key range releases
    (empty loop) its old entries first. The twin at 0x15acf8 has the same bytes.
-   Not exact (204 against 200 bytes): the pairs table's start is copied (move a1,v1) before the
-   test of the new end against it, and retail compares with the one register; the word shifts
-   the rest. Everything else matches, registers of that start aside. Storing start, end and
-   count in one member function, as ItemSelector does, was not inlined here: not kept.
+   The pairs are released before they take their entries, in two steps: the compiler then keeps
+   their start in one register. The keys take both steps at once (SWG_TABLE), and theirs is copied.
    WAITS: no
    entry: a0 this, a1 owner, a2 header; exit: none */
 SwgIndex::SwgIndex(SwgOwner *o, SwgIndexHeader *h) : owner(o), hdr(h)
 {
-    SWG_TABLE(pairs, Pair8, owner->data + hdr->pairsOffset, hdr->pairsCount);
+    Pair8 *p = (Pair8 *)(owner->data + hdr->pairsOffset);
+    int count = hdr->pairsCount;
+
+    pairs.Release();
+    pairs.Take(p, count);
+    pairs.Resize(count);
     SWG_TABLE(keys, KeyValue, owner->data + hdr->keysOffset, hdr->keysCount);
 }
 

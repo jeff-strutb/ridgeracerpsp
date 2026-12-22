@@ -103,8 +103,8 @@ struct UnpackQueue {
     Request req[32];
     int head;
     int tail;
-    unsigned char timed;
-    UnpackQueue() { head = 0; tail = 0; timed = 0; }
+    bool timed;
+    UnpackQueue() { head = 0; tail = 0; timed = false; }
     bool Empty() { return tail == head; }
 };
 
@@ -118,7 +118,7 @@ public:
     void *FindFile(const char *name);
     int package;
     void *raw;
-    unsigned char *buf;
+    void *buf;
     void *files[64];
     void *heap;
     Mark mark;
@@ -463,7 +463,7 @@ void StepUnpack(UnpackQueue *q)
         budget = 15800 - FrameMicroseconds(g_mainLoopJob);
         if (budget < 0)
             budget = 15800;
-        if (q->timed == 0)
+        if (!q->timed)
             budget = 0x7fffffff;
         if (UnpackSteps(&q->work[q->head], budget)) {
             r = &q->req[q->head];
@@ -483,16 +483,14 @@ void System::CLoadJob::Begin()
     busy = 0;
 }
 
-/* @draft 0x001c24 us CLoadJob4Step
+/* @implements 0x001c24 us CLoadJob4Step
    WHAT IT DOES: Runs once per frame. It services system callbacks and the unpack queue; when a
    read has finished it records the result (a single file is ready, a package's files are
    placed, or a compressed package is queued for unpacking) and then starts the next queued
    read, from RRP.DAT or from a loose file. Never reports itself finished.
    HOW: the ring's TakeFront tests for an empty ring itself and says whether it took an entry; busy
-   is a bool.
-   Remaining difference: 34 words, same size: the package loop's counter is in s2 here, in s3 in
-   retail (the register that held busy); the delay slots after it follow. busy and the counter as
-   one variable: it takes s1, not kept. */
+   is a bool. The loose file is the first arm and the package's loop the last: the loop's exit
+   then has a block of its own, which decides the counter's register. */
 int System::CLoadJob::Step()
 {
     sceKernelCheckCallback();
@@ -505,15 +503,13 @@ int System::CLoadJob::Step()
         if (cur.type == 1) {
             FileLoaderPlace((FileLoader *)cur.owner);
         } else if (cur.type == 2) {
-            if (g_loadMode == 2) {
-                if (cur.packedSize) {
-                    QueueUnpack(&g_startupFlags, cur);
-                } else {
-                    for (int i = cur.first; i < cur.last; i++)
-                        ((CPackage *)cur.owner)->PlaceFile(i);
-                }
-            } else {
+            if (g_loadMode != 2) {
                 ((CPackage *)cur.owner)->PlaceFile(cur.file);
+            } else if (cur.packedSize) {
+                QueueUnpack(&g_startupFlags, cur);
+            } else {
+                for (int i = cur.first; i < cur.last; i++)
+                    ((CPackage *)cur.owner)->PlaceFile(i);
             }
         }
     }
@@ -776,7 +772,7 @@ void CPackage::Allocate(const char *name, void *heap, int fromTop)
     } else {
         l->raw = malloc(size + 127);
     }
-    l->buf = (unsigned char *)(((int)l->raw + 127) & -128);
+    l->buf = (void *)(((int)l->raw + 127) & -128);
     for (i = 0; i < 64; i++)
         l->files[i] = 0;
 }
@@ -796,15 +792,13 @@ void CPackage::Release()
     l->raw = 0;
 }
 
-/* @draft 0x002734 us _ZN8CPackage4LoadEh
+/* @implements 0x002734 us _ZN8CPackage4LoadEh
    WHAT IT DOES: Queues the read of a package from RRP.DAT unless all its files are already
    placed. A compressed package is read to the end of its buffer, to be unpacked to the start.
    Unless asked not to, it waits for the loading to finish.
    HOW: the package's first and last file are read through int accessors (retail's lh loads).
-   Remaining difference: 26 words, in the two request fills: the registers of the package's pointer
-   and base (a0 against v1) and the order in which the packed request's fields are loaded. Also
-   tried: a Request filled by an inline member with int parameters, and int locals for the packed
-   request: both lose one of retail's two copies of the request, not kept. */
+   The buffer is a void pointer, as the request's is, which orders its load before the package's
+   last and first; the packed data's address is worked out before the request is filled. */
 void CPackage::Load(unsigned char nowait)
 {
     CPackage *l = this;
@@ -818,14 +812,16 @@ void CPackage::Load(unsigned char nowait)
     if (i >= n)
         return;
     if (g_loadMode == 2) {
-        Package *p = &g_packageTable[l->package];
+        Package *table = g_packageTable;
+        Package *p = &table[l->package];
         if (p->packed == 0) {
             Request r = { g_loadMode, l, l->buf, 0, 0, 0, p->sector, p->sectors, p->First(), p->Last() };
             g_loadJob.Add(r);
         } else {
-            unsigned char *at = (unsigned char *)(((int)(l->buf + p->size + p->extra - (p->sectors << 11)) + 127) & -128);
+            unsigned char *at = (unsigned char *)(((int)((unsigned char *)l->buf + p->size + p->extra - (p->sectors << 11)) + 127) & -128);
+            unsigned char *packed = at + (p->sectors << 11) - p->packedSize;
             Request r = { g_loadMode, l, at, 0, 0, 0, p->sector, p->sectors, p->First(), p->Last(),
-                          p->packedSize, at + (p->sectors << 11) - p->packedSize, l->buf };
+                          p->packedSize, packed, (unsigned char *)l->buf };
             g_loadJob.Add(r);
         }
     }
@@ -839,7 +835,7 @@ void CPackage::PlaceFile(int file)
 {
     CPackage *l = this;
     int off = g_fileTable[file].offset;
-    l->files[file - g_packageTable[l->package].first] = l->buf + off;
+    l->files[file - g_packageTable[l->package].first] = (unsigned char *)l->buf + off;
 }
 
 /* @implements 0x002acc us _ZN8CPackage8FindFileEPKc
@@ -933,13 +929,10 @@ void *FileLoaderData(FileLoader *l)
 
 }
 
-/* @draft 0x002e64 us __static_initialization_and_destruction_0
+/* @implements 0x002e64 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs the unpack queue and the load job, both empty.
-   Remaining difference: the seven stores are scheduled in another order (retail: ring tail,
-   queue flag, queue head, queue tail, vptr, busy, ring head; here the vptr comes first).
-   Constructor spellings, member init lists and declaration orders were tried.
-   Cause (5 words): the vtable's address is worked out above the guard's branch here, so the vptr
-   store is ready first; retail works it out in the block of the stores. */
+   HOW: the queue's timed flag is a bool like the job's busy, so its store is ordered against
+   that one and not against the int stores. */
 
 /* @implements 0x002ebc us _GLOBAL__I
    WHAT IT DOES: Runs the constructors of this object file's globals at startup. */

@@ -43,7 +43,7 @@ addr,name,evidence
 0x23c130,g_flareCircleOutline,"13 outline points of the large flare, a circle, computed at startup"
 0x1d17a0,g_flareLook,"flare constants: sharpness 1.5, gain 1.5, then the small and large strengths DrawHeadLightFlares stores"
 0x0fe2a8,CarBrakeStep,"brake input, brake force on the car, brake heat and brake light levels of a frame"
-0x0cb2ac,CarManagerDrawNames,CCarManager: draws the name row over every visible car that is not the player's
+0x0cb2ac,_ZN11CCarManager19CarManagerDrawNamesEiP4ViewPj,CCarManager: draws the name row over every visible car that is not the player's
 0x0bc138,CarEngineStepBackfire,"off the gas near the limit it adds up the rpm lost and raises engine +164 every eighth step; that word reaches car +2120, which Flames turns into CarEffectsBackfire"
 0x1d1a80,kReflectMapConstants,"(0, 0.5, 1, 2) loaded in C720 by WriteReflectedMesh for the sphere map coordinates"
 0x2466e0,g_carMovedFrames,SyncRemoteCars: per car count set to 60 when the position changed and run down to 0
