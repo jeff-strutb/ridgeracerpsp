@@ -1640,8 +1640,8 @@ From matching the last tenth of the game, in the order found (the addresses are 
      (0x00e334, 6,452 bytes from 2 words). Look for it where the last block's order is off.
 390. Local copy propagation forgets registers at a label, so swapping if/else arms can lose a shared
      address register. An arm that returns first keeps the label.
-391. `-fsched-verbose=6` prints the lists of dependents
-     (it uses 3 by default).
+391. `-fsched-verbose=6` prints the lists of dependents; 3
+     gives only the ready lists.
 392. The return type a callee is declared with matters in both directions: a call that sets v0 cuts
      the chain of output dependences and changes ties in the second scheduling pass (0x0ecc4c). Vec4
      as float v[4] moved the y/z loads ahead of the flag stores (0x084cf4). sched1 adds the
