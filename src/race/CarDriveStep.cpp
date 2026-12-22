@@ -340,56 +340,30 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    The boost charge rises with the speed, up to 300.
    WAITS: no
    entry: the car and its drive bits; exit: nothing
-   Remaining difference (40 of 379 words, registers only; instructions, their order and the
-   constants are retail's): in the first arm of the turn's share retail has the limited push and
-   1 / 60 in f0, the push and 1.5708 in f1, the turn's share in f2; here push and 1.5708 are in f0,
-   the others in f1 and f3. The limit, the zero and the turn follow from that.
-   Cause: the arm's last block is served in order of uses over life. 0.2 lives one instruction and
-   takes f0 ahead of the product that starts with 1 / 60, which is one instruction too long to go
-   first. A model of that pass, checked against our own registers, never gives retail's while all
-   values are local to the block. It does once the turn's share, alone or with 1.5708, is a value of
-   the whole function: a block boundary after the division that is gone after the allocation.
-   A source that does this: the first arm written out for each sign of the push (push < 0: push = -push,
-   then the limit, the share, the turn and the grip; else the same without the sign change), with the
-   variables declared ahead of both. The copies merge after the allocation, at retail's size, and what
-   is named in both is a value of the whole function: with nothing or the turn's share and rate named
-   40 words, with 1.5708 named as well 39 (the limited push in f0 and 1.5708 in f1 as in retail, but
-   the push in f0 and the limit in f1, so one branch tests the other way). Still open: which values
-   are named, and an order in which the product from 1 / 60 lives one instruction less.
-   The turn's share is not one variable of both arms: retail has it in f2 in the first and in f1 in the
-   other (set in each arm: 46 words with a two step limit, else 4 to 8 bytes longer; read above them:
-   4 bytes shorter). The quarter turn in a local: 8 to 16 bytes longer.
-   Tried: the angles and the turn's share as objects of a one float class, passed to and returned from
-   inline helpers for the size, the limit, the blend and the turn (40, the same words); the turn's share and
-   the grip's steps in one variable (44, 45); one variable for the share and the blend (40 words; grip
-   stored first 47); the turn's share
-   and the grip in one variable, 1.5708 in the push's (41, 42); one variable for the limits, here or
-   in the whole function (41 to 57); the product in the limit's variable (4 bytes longer); a ratio
-   helper with a test for a zero divisor, a division in each arm of the limit, the whole tail in both
-   arms (all longer). The tail after the division written alike in both arms of a second test on the
-   drive state gives a boundary there that flow2 removes, at retail's size, but 63 words differ, with
-   the turn's share read ahead of the test or not; with only the grip in both arms 52. So a boundary
-   alone is not enough. The tail written out for each arm of the limit is 72 bytes longer, for each sign
-   of the turn 4 bytes longer. The turn's share in the variable of the later push, speed or yaw
-   correction gets its f2, but 40 other words differ; in the low boost share's 49. No record can be behind it: retail's frame holds saved registers only.
-   The allocation model gives retail's registers in that block exactly when the quarter turn, the turn's share
-   and the turn's rate are function-wide and 1 - share is worked out before 1 / 60 is loaded in the first
-   schedule. The arm written out for each sign, tried with that in mind: twelve statement orders (38 to 40
-   words; the order alone changes nothing) and every sensible set of named values (38 to 45). Best, 38: those
-   three and the turn's step for the frame named, the blend after them.
-   Nearest probe, 33 words, not kept because its test means nothing: after the limit (written in two steps)
-   1.5708, the turn's share, the turn's rate and 1 are read into locals, then the rest of the arm stands alike
-   in both arms of a test on the turn's sign, with share * turnShare worked out ahead of 1 - turnShare and
-   the share and the blend in one variable. flow2 removes that test without a word. The limit, 1.5708, the
-   share, 1 - share, the product from 1 / 60, 0.5 and 0.2 then have retail's registers. In the arm only
-   share * turnShare is wrong at the root (f1, retail f4): retail has it alive at the same time as 0.2. The
-   rate, the blend and the turn (f5, f6, f7) sit one too low because of it. The push and the zero before
-   the limit are wrong too: the turn's sign test keeps the zero alive too long.
-   Why the order turns: 1 - share is worked out before the turn's product once the turn's share dies there,
-   so the other product with it has to come first in the source.
-   Uses that combine removes do not explain it: in the model, more weight for the product from 1 / 60, 1.5708
-   or the share gives retail's registers only with a function-wide share, never with all values local. A
-   second boundary between the grip and the turn: 46 words or more. */
+   Remaining difference (10 of 379 words, registers only), all in the first arm of the turn's share: retail has
+   1 / 60 and the turn's product in f0, 1 and 1 - turnShare in f3, 0.2 in f1; here f1, f0 and f0.
+   Cause: local-alloc serves by uses over life. 0.2 (2 uses, life 2 half instructions) ranks 2500 and takes f0 ahead of
+   the product that starts with 1 / 60 (8 uses, life 26: 2307). The copy of the share lies inside the product's life and
+   is what makes it that long; without the copy share * turnShare does not get its f4.
+   HOW the rest was found: variables that serve again later in the function are values of the whole function. The push
+   is one with the push of the stick part and holds 1.5708 for the division; the zero, the turn's share and the boost's
+   low share are one; the share becomes the blend while its old value is kept for the grip, and that copy lasts to
+   local-alloc and gives share * turnShare its f4. The push shared with the stick part alone is 20 to 10 words.
+   MEASURED: the push not shared, 1.5708 in it or not: 20; shared, 1.5708 not in it: 14 to 26; without the copy of the
+   share: 32; turnShare * share worked out after 1 - turnShare: 53; a variable for the limit used in the pull part too: 36.
+   From here: the product in a local of its own 10, in one of the whole function 52; 1 shared by both arms 17; the grip
+   stored first 31, worked out in the push's variable 41, in the low share's 4 bytes longer; the old share kept in the push 37.
+   The arm written out for each sign of the push with every value named: 39 to 50. A model of the first schedule and
+   local-alloc, checked against our dumps, tried every split of the arm's values into local and function-wide
+   variables with the order their reuse forces: none gives retail's registers while share * turnShare is
+   local to the block. With it, the turn's share and rate, 1 and 1 - turnShare all function-wide and no copy of the
+   share the local values are right (seen in a dump), but the function-wide ones then come out permuted, 41 words.
+   One more copy inside the product (10 uses, life 28) would do it in the model; combine or cse removes every one that
+   ordinary code makes, as nothing changes the copied variable while the copy is in use.
+   No boundary explains it: one after the share's copy and the three loads leaves the copy in the code (4 bytes longer).
+   Tried before: a one float class with inline helpers, a second test on the drive state, the tail in both arms of the
+   limit or of the turn's sign, the turn's share in the grip's, push's, speed's or yaw correction's variable: 33 to 63 words
+   or longer; the 33 needed a test that means nothing. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -412,7 +386,7 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
         }
     }
 
-    float turn;
+    float turn, push, low;
     if (body->driveState > 1) {
         turn = body->yawCorrection * 0.0166666675f * tuning->pullBack;
         turn = turn * drive->pedal;
@@ -433,21 +407,26 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
 
     turn = AngleDifference(CarAngleToRoadAhead(car, 2), body->turnAngle);
     if (body->driveState != 0) {
-        float share, blend;
+        float share;
         if (0.0f < tuning->pullBack) {
-            float push = body->pushAngle;
-            if (push < 0.0f)
+            low = 0.0f;
+            push = body->pushAngle;
+            if (push < low)
                 push = -push;
             float bent = push < 0.785398185f ? push : 0.785398185f;
-            share = bent / 1.57079637f;
-            blend = (1.0f - tuning->turnShare) + share * tuning->turnShare;
-            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * blend;
-            drive->grip = (0.5f - share) + 0.2f;
+            push = 1.57079637f;
+            share = bent / push;
+            float bentShare = share;
+            low = tuning->turnShare;
+            float part = share * low;
+            share = (1.0f - low) + part;
+            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
+            drive->grip = (0.5f - bentShare) + 0.2f;
         } else {
             share = body->sideShare + 1.0f;
             share = share * 0.5f;
-            blend = (1.0f - tuning->turnShare) + share * tuning->turnShare;
-            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * blend;
+            share = (1.0f - tuning->turnShare) + share * tuning->turnShare;
+            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
             drive->grip = 1.0f;
         }
     } else {
@@ -468,7 +447,7 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
         if (stick < 0.0f)
             stick = -stick;
         if (stick <= 100.0f) {
-            float push = body->pushAngle;
+            push = body->pushAngle;
             if (push < 0.0f)
                 push = -push;
             if (push < steer->straightAngle) {
@@ -516,9 +495,10 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
             share = 1.0f;
         } else {
             share = speed - car->boostLowSpeed;
-            if (!(0.0f < share))
-                share = 0.0f;
-            float low = car->boostLowShare;
+            low = 0.0f;
+            if (!(low < share))
+                share = low;
+            low = car->boostLowShare;
             float room = 1.0f - low;
             share = share * car->boostSpeedScale;
             share = low + room * share;
