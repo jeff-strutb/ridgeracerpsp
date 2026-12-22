@@ -21,6 +21,7 @@
 
 enum { CAR_AREA = 2, REFLECTION = 1911 };       /* the car's textures; the picture its paint reflects */
 enum { PRESS_START = 24 };                      /* the slot of the title's picture with these words */
+enum { WIRELESS_ENTRY = 73, WIRELESS_TITLE = 184 };       /* WIRELESS BATTLE, in the menu and at the head of its page */
 enum { VIDEO_ENDING = 8 };
 #define WON_CAR_START (-2.0f)                   /* two black frames before a won car is shown */
 
@@ -114,6 +115,7 @@ void CMainMenu_Setup(CMainMenu *self, const SwgData *movie, const TexPack *textu
     self->sub.owner = self;
     MenuOpenMovie(&self->base, &self->sub.base, movie, textures, self->textures, MAIN_MENU_TEXTURES);
     SetStartPicture(self->textures[PRESS_START]);
+    SetNetworkPictures(self->textures[WIRELESS_ENTRY], self->textures[WIRELESS_TITLE]);
     self->carLevel = 0;
     self->carPageEntered = false;
     self->musicChanged = false;
@@ -178,6 +180,7 @@ void CMainMenu_SetTextures(CMainMenu *self, const TexPack *textures)
     memset(self->textures, 0, sizeof self->textures);
     MenuFillTextures(self->textures, MAIN_MENU_TEXTURES, textures);
     SetStartPicture(self->textures[PRESS_START]);
+    SetNetworkPictures(self->textures[WIRELESS_ENTRY], self->textures[WIRELESS_TITLE]);
 }
 
 /* @from 0x07354c */
@@ -185,6 +188,7 @@ void CMainMenu_AddTextures(CMainMenu *self, const TexPack *textures)
 {
     MenuFillTextures(self->textures, MAIN_MENU_TEXTURES, textures);
     SetStartPicture(self->textures[PRESS_START]);
+    SetNetworkPictures(self->textures[WIRELESS_ENTRY], self->textures[WIRELESS_TITLE]);
 }
 
 /* @from 0x07363c
@@ -197,6 +201,7 @@ void CMainMenu_RemoveTextures(CMainMenu *self, const TexPack *textures)
             self->textures[slot] = NULL;
     }
     SetStartPicture(self->textures[PRESS_START]);
+    SetNetworkPictures(self->textures[WIRELESS_ENTRY], self->textures[WIRELESS_TITLE]);
 }
 
 /* @from 0x073fa8 */
@@ -210,6 +215,7 @@ void CMainMenu_Close(CMainMenu *self)
     if (self->base.moviePlaying)
         StopMovie();
     SetStartPicture(NULL);
+    SetNetworkPictures(NULL, NULL);
     MenuDropTextures(self->textures, MAIN_MENU_TEXTURES);
     SwgMovieRelease(menu_player(&self->base));
     if (self->reflectionLoaded)

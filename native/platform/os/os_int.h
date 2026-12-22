@@ -132,7 +132,7 @@ void  os_ui_page(GfxList *l, float k, float mid_y);
 void  os_ui_on_page(float k, float mid_y, float *x, float *y);
 
 /* ---- net.c ---- */
-int  os_net_busy(void);                 /* connected to a group: the game must not stand still */
+int  os_net_busy(void);                 /* others play with this one: the game must not stand still */
 
 /* ---- png.c ---- */
 int  os_png_write(const char *path, const uint32_t *rgba, int w, int h);

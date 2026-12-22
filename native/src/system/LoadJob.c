@@ -5,10 +5,11 @@
    the tick a load ends on are kept, because screens wait for them. */
 #include <stdlib.h>
 #include <string.h>
+
+#include "net/NetSession.h"
 #include "rr/rr_pack.h"
 #include "system/FileIo.h"
 #include "system/LoadJob.h"
-#include "system/NetSession.h"
 
 enum { MODE_LOOSE = 0, MODE_ARCHIVE = 2 };
 
@@ -157,7 +158,7 @@ void WaitLoadJob(CLoadJob *job)
 {
     while (job->busy || job->head != job->tail) {
         CLoadJob_Step(job);
-        CNetSession_NetSessionFrame(&g_netSession);
+        NetSession_Step();
     }
 }
 

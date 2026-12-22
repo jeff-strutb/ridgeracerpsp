@@ -255,9 +255,12 @@ struct host_sock { int fd; };
 #ifdef __ANDROID__
 void host_android_multicast(int on);    /* host_android.c: Wi-Fi hands on what is sent to everybody, or not */
 static int s_group_fd = -1;             /* the socket that wants it */
+#endif
 
-/* A phone is on several networks, and its default one can be the mobile one: what is meant for everybody goes out on
-   each that has neighbours, and a group is joined on each (p NULL). -1: there is none. */
+#if !(HOST_MOBILE && defined(__APPLE__))
+/* A machine is on several networks, and its default one can be the mobile one, a VPN, or that of its virtual machines:
+   what is meant for everybody goes out on each that has neighbours, and a group is joined on each (p NULL). -1: there
+   is none. */
 static int each_network(int fd, uint32_t group, uint16_t port, const void *p, int n)
 {
     struct ifaddrs *list, *i;
@@ -328,7 +331,7 @@ host_sock *host_udp_open(uint16_t port, uint32_t group)
         struct ip_mreq m;
         m.imr_multiaddr.s_addr = htonl(group);
         m.imr_interface.s_addr = htonl(INADDR_ANY);
-#ifdef __ANDROID__
+#if !(HOST_MOBILE && defined(__APPLE__))
         if (each_network(fd, group, 0, NULL, 0) < 0)
 #endif
         setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &m, sizeof m);
@@ -400,7 +403,7 @@ int host_udp_send(host_sock *s, const host_addr *to, const void *p, int n)
         return send_to_each(s, to->port, p, n);
     if (to->ip >> 28 == 0xE)
         return -1;                      /* a multicast group: the same packet goes out as above */
-#elif defined(__ANDROID__)
+#else
     if (to->ip == 0xFFFFFFFFu || to->ip >> 28 == 0xE) {
         int k = each_network(s->fd, to->ip, to->port, p, n);
         if (k >= 0)

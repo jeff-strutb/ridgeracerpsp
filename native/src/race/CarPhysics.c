@@ -39,6 +39,32 @@ static inline const RoadPoint *Points(void)
     return g_mapManager.areas.road;
 }
 
+/* A cell of the ground as a number, which means the same on every machine that has the course loaded; and back. */
+enum { CELL_FIRST = -1, CELL_NONE = -2, CELL_ROAD = 1 << 20 };
+
+int32_t CarPhysCellNumber(const PolySetCell *cell)
+{
+    const PolySet *road = Road(), *off = RunOff();
+
+    if (cell == &s_noCell)
+        return CELL_NONE;
+    if (off->cells && cell >= off->cells && cell < off->cells + off->cellCount)
+        return (int32_t)(cell - off->cells);
+    if (road->cells && cell >= road->cells && cell < road->cells + road->cellCount)
+        return CELL_ROAD + (int32_t)(cell - road->cells);
+    return CELL_FIRST;
+}
+
+const PolySetCell *CarPhysCell(int32_t number)
+{
+    const PolySet *set = number >= CELL_ROAD ? Road() : RunOff();
+    int32_t i = number >= CELL_ROAD ? number - CELL_ROAD : number;
+
+    if (number == CELL_NONE)
+        return &s_noCell;
+    return i >= 0 && i < set->cellCount ? &set->cells[i] : NULL;
+}
+
 /* ---- small vectors on the ground, x and z ---- */
 static inline Vec2 V2(float x, float y)
 {

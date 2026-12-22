@@ -5,11 +5,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "net/NetSession.h"
 #include "race/CarModel.h"
 #include "race/MapManager.h"
-#include "race/NetRacePacket.h"
 #include "race/PlayerInputProxy.h"
-#include "race/StartingGrid.h"
 #include "sequence/InfoBase.h"
 #include "sequence/MenuData.h"
 #include "sequence/RacePace.h"
@@ -19,7 +18,6 @@
 #include "sequence/SwgOverlay.h"
 #include "sound/Bgm.h"
 #include "system/Huffman.h"
-#include "system/NetSession.h"
 
 /* The menus' choices. */
 int32_t g_chosenMusicMenu;
@@ -45,11 +43,6 @@ CSequenceBase *g_raceSequence;
 CPlayerInputProxy g_playerInputRecord;
 CPlayerInputProxy g_ghostInputRecord;
 int32_t g_playersSwapped;
-
-CStartingGridManager g_startingGrid;
-int32_t g_startingGridCount;
-int32_t g_startingGridDue = 1;
-uint8_t g_startingGridSteps;
 
 char g_tourRaceName[32];
 char g_singleRaceName[32];
@@ -289,22 +282,6 @@ void BuildRaceSetup(void)
     CSequence_SetSequenceNumber(&g_sequence, SEQUENCE_TITLE);
 }
 
-/* The colours of a player as the session sends them: the body's as 5, 6 and 5 bits in the upper half
-   of the word, the lights' as 5, 5 and 5 in the lower, where bit 15 says that there are none. */
-static int body_colour(uint32_t c)
-{
-    if (c & 0x8000)
-        return -1;
-    return (int)(((c >> 27) * 255 / 31 << 16) + ((c >> 21 & 63) * 255 / 63 << 8) + (c >> 16 & 31) * 255 / 31);
-}
-
-static int light_colour(uint32_t c)
-{
-    if (c & 0x8000)
-        return -1;
-    return (int)(((c >> 10 & 31) * 255 / 31 << 16) + ((c >> 5 & 31) * 255 / 31 << 8) + (c & 31) * 255 / 31);
-}
-
 /* Tells the sequence manager to load the race of the setup. */
 static void request_race(const char *race)
 {
@@ -315,92 +292,93 @@ static void request_race(const char *race)
     CSequence_SetPlayerCar(&g_sequence, 0, g_setup.cars.my[0]);
 }
 
-/* @from 0x0156d4
-   The other cars of any race, not only a wireless one: from the tables, or in a wireless battle the
-   players of the session. The names are read one place on from where RaceCars_MakeFromLink puts them,
-   as in the original. */
-void BuildWirelessRaceSetup(void)
+/* The computer's cars, from the tables. */
+static void choose_computer_cars(DbRow race)
 {
     CarList *c = &g_setup.cars;
     RaceCars *r = &g_rivalCars;
-    DbRow race = race_by_name(g_setup.sequence.name);
-    bool wireless = race_byte("SequenceNumber", race.name) == 3;
-    int n;
 
-    if (wireless)
-        RaceCars_MakeFromLink(r, &g_startingGrid);
-    else
-        RaceCars_MakeFromTable(r, (uint32_t)g_setup.rivalSeed, &race, c->bodyColour[0], c->lightColour[0]);
-    n = r->rivalCount;
-    if (CNetSession_IsUp(&g_netSession))
-        n = CNetSession_CountMembers(&g_netSession) - 1;
-    for (int i = 0; i < n; i++) {
-        if (r->rivalCount > 0)
-            c->other[i] = r->cars[i % r->rivalCount];
-        else
-            c->other[i] = DbFindRow(&g_carDataBase, "fiera_0_s", 0);
+    RaceCars_MakeFromTable(r, (uint32_t)g_setup.rivalSeed, &race, c->bodyColour[0], c->lightColour[0]);
+    for (int i = 0; i < r->rivalCount; i++) {
+        c->other[i] = r->cars[i];
         c->otherGridSlot[i] = r->nameIndex[i];
         c->otherLinkId[i] = r->linkId[i];
-        if (wireless)
-            strcpy(c->name[i + 1], r->names[i + 1]);
         c->otherBodyColour[i] = r->colour565[i];
         c->otherLightColour[i] = r->colour555[i];
-        CSequence_SetRival(&g_sequence, i, c->other[i]);
     }
     c->gridSlot[0] = r->hostNameIndex;
     c->myLinkId[0] = r->hostLinkId;
-    if (wireless) {
-        strcpy(c->name[0], r->names[0]);
-        c->bodyColour[0] = body_colour(g_netSession.ent[0].colours);
-        c->lightColour[0] = light_colour(g_netSession.ent[0].colours);
-    }
-    request_race(race.name);
-    g_sequence.clearedForRace = 0;
 }
 
-/* @from 0x015ce4
-   The host deals the places on the grid once and sends them every 16 steps until every other player
-   is ready, and then closes the session for the race. A client waits for the places, and says that it
-   is ready when it has them. */
-int WaitLinkPlayers(void)
+/* The players of a race between machines (net/NetSession.h), each on a place of the grid that the race's seed deals
+   out: the same everywhere. The original has its places for such a race from the fourteenth on. */
+static void take_players(void)
 {
-    CNetSession *net = &g_netSession;
-    bool host = net->mode == 0;
+    enum { FIRST_PLACE = 13 };
+    CarList *c = &g_setup.cars;
+    const NetLobby *l = &g_net.lobby;
+    int place[NET_PLAYERS] = { 0 };
+    uint32_t seed = l->seed;
+    int n = 0, others = 0;
 
-    if (host && g_startingGridDue) {
-        CStartingGridManager_BeginEntry(&g_startingGrid, NET_MEMBERS);
-        for (int i = 0; i < NET_MEMBERS; i++)
-            if (net->ent[i].present)
-                CStartingGridManager_TakeEntry(&g_startingGrid, net->ent[i].number);
-        CStartingGridManager_DealPositions(&g_startingGrid);
-        g_startingGridDue = 0;
+    for (int i = 0; i < NET_PLAYERS; i++) {
+        int k;
+
+        if (!NetSession_IsRacer(i))
+            continue;
+        /* the next place, or an earlier player's, who then takes the next */
+        seed = seed * 0x19660du + 0x3c6ef35fu;
+        k = (int)((seed >> 16) % (uint32_t)(n + 1));
+        for (int j = 0; j < i; j++)
+            if (NetSession_IsRacer(j) && place[j] == k)
+                place[j] = n;
+        place[i] = k;
+        n++;
     }
-    if (net->self.sessionStatus != MEMBER_IN_RACE && host) {
-        bool ready = true;
+    for (int i = 0; i < NET_PLAYERS; i++) {
+        const NetPlayer *p = &l->player[i];
+        int body = -1, light = -1;
 
-        for (int i = 1; i < NET_MEMBERS; i++)
-            if (net->ent[i].present && net->ent[i].status != MEMBER_IN_RACE) {
-                ready = false;
-                break;
-            }
-        if (ready) {
-            net->self.sessionStatus = MEMBER_IN_RACE;
-            CNetSession_AnnounceSessionStatus(net);
-        } else {
-            if ((g_startingGridSteps & 0xf) == 0)
-                CNetRacePacket_SendStartingGrid(&g_netRacePacket, &g_startingGrid);
-            g_startingGridSteps++;
+        if (!NetSession_IsRacer(i))
+            continue;
+        if (p->colour) {
+            body = (int)GetBodyColourPacked(p->colour - 1);
+            light = (int)GetLightColourPacked(p->colour - 1);
         }
-        return 0;
+        if (i == g_net.me) {
+            c->my[0] = row_by_select_number(&g_carDataBase, p->car);
+            c->gridSlot[0] = place[i] + FIRST_PLACE;
+            c->myLinkId[0] = i;
+            c->myTransmission[0] = p->manual;
+            c->myNitroSupply[0] = 0;
+            c->bodyColour[0] = body;
+            c->lightColour[0] = light;
+        } else {
+            c->other[others] = row_by_select_number(&g_carDataBase, p->car);
+            c->otherGridSlot[others] = place[i] + FIRST_PLACE;
+            c->otherLinkId[others] = i;
+            c->otherBodyColour[others] = body;
+            c->otherLightColour[others] = light;
+            others++;
+        }
     }
-    if (net->self.sessionStatus != MEMBER_IN_RACE && net->self.sessionStatus != MEMBER_LEFT && net->mode == 1) {
-        if (CNetRacePacket_TakeStartingGrid(&g_netRacePacket, &g_startingGrid) != -1)
-            net->ent[0].status = MEMBER_IN_RACE;
-        CNetSession_AnnounceMemberState(net);
-        return 0;
-    }
-    g_startingGridDue = 1;
-    return 1;
+}
+
+/* @from 0x0156d4
+   The other cars of any race: the computer's, or the other players'. */
+void BuildOtherCars(void)
+{
+    CarList *c = &g_setup.cars;
+    DbRow race = race_by_name(g_setup.sequence.name);
+
+    if (race_byte("SequenceNumber", race.name) == 3)
+        take_players();
+    else
+        choose_computer_cars(race);
+    for (int i = 0; i < 13 && c->other[i].name; i++)
+        CSequence_SetRival(&g_sequence, i, c->other[i]);
+    request_race(race.name);
+    g_sequence.clearedForRace = 0;
 }
 
 /* @from 0x015ec0 */
@@ -972,6 +950,4 @@ void RaceSetup_InitStatics(void)
     memset(&g_setup, 0, sizeof g_setup);
     CPlayerInputProxy_Init(&g_playerInputRecord);
     CPlayerInputProxy_Init(&g_ghostInputRecord);
-    CStartingGridManager_Init(&g_startingGrid);
-    g_startingGridCount = 0;
 }

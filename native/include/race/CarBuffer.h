@@ -6,7 +6,6 @@
  *     CRidgeCar              race/RidgeCarBase.h   a car that is driven
  *       CRidgeMycar          race/RidgeMycar.h     by the player (or a ghost's recording)
  *       CRidgeComcar         race/RidgeComcar.h    by the computer
- *         CRidgeNetcar       race/RidgeNetcar.h    by another console
  *
  * Positions here are in the course's units (1000 to a metre), with y up; "world" values.
  */
@@ -25,12 +24,12 @@
 
 typedef struct CCarBufferPSP CCarBufferPSP;
 
-/* What kind of car it is. An odd number: its place comes from a recording or another race. */
+/* What kind of car it is. An odd number: a player's own, or a recording of one. */
 enum {
     CAR_PLAYER = 1,
     CAR_COMPUTER = 2,
-    CAR_NET_PLAYER = 0x1001,    /* the player's own car in a wireless race */
-    CAR_NET_OTHER = 0x2002,     /* another console's */
+    CAR_NET_PLAYER = 0x1001,    /* the player's own car in a race between machines */
+    CAR_NET_OTHER = 0x2002,     /* another player's there */
     CAR_PANEL = 0x4001,         /* the stand-in shown where a car is won */
     CAR_GHOST = 0x8001
 };
@@ -81,8 +80,8 @@ struct CCarBufferPSP {
     int32_t ownCar;             /* the player's car, by number (0 for others) */
     int32_t randomValue;        /* seeds the car's own random numbers */
     DbRow name;                 /* its row in the car table, and its number */
-    int32_t linkId;             /* the net member who drives it, -1 none */
-    uint8_t linkAddress[6];     /* that member's address */
+    int32_t linkId;             /* the player of a race between machines, -1 none */
+    uint8_t linkAddress[6];     /* the original's: a console's address */
     char playerName[14];
     int32_t finishRecorded;     /* its finish is in the ranking */
     int32_t hidden;             /* on the grid before the start: not drawn, not hit */

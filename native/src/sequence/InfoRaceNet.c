@@ -1,40 +1,20 @@
-/* The information of a wireless race: as against the computer's cars, with one clock for all consoles and
- * everybody's result told to everybody. */
+/* The information of a race between machines. What the cars have done is worked out by race/NetSim.h, the same on
+ * every machine, and may be taken back for a moment when a guess was wrong; this makes the race's display of it anew
+ * in every tick. Only what cannot be shown twice goes one way: the start, the finish, the end. */
 #include "sequence/InfoRaceNet.h"
 
-#include <float.h>
 #include <stdlib.h>
+#include <string.h>
 
+#include "net/NetSession.h"
 #include "race/CarJobCtrl.h"
-#include "race/MapManager.h"
-#include "race/NetRacePacket.h"
+#include "race/NetSim.h"
 #include "race/PlayerInputProxy.h"
-#include "rr/rr_math.h"
-#include "rr/rr_os.h"
-#include "system/AdhocControl.h"
-#include "system/GamePacketProc.h"
-#include "system/NetSession.h"
+#include "sound/RadioInterface.h"
 
-enum {
-    TICK = 50,
-    TIME_AFTER_FIRST = 10 * 3000,       /* ten seconds once the first car is home */
-    START_DELAY = 2 * 3000,             /* from the last console's being ready to the start */
-    NO_TIME = -2,                       /* NetEntry.time and gap: not over the line yet */
-    NOT_FINISHED = -1,
-    /* NetEntry.status and NetRecord.sessionStatus */
-    NET_RACE_ENDED = 3,
-    NET_LOADED = 5,
-    NET_CLOCK_SET = 7,                  /* the clocks agree: the start time is given */
-    NET_RACE_DONE = 8
-};
+enum { TICK = 50, NOT_TIMED = -1 };
 
-/* CNetSession.mode */
-static bool IsHost(void) { return g_netSession.mode == 0; }
-static NetEntry *Me(void) { return &g_netSession.ent[0]; }
-
-uint32_t g_raceNetLastFrameTime;
-int32_t g_raceNetTimingRequestTick;
-int32_t g_raceNetHostRepeatTick;
+_Static_assert((int)SIM_SECTORS == (int)LAP_SECTORS, "the display has as many sectors as the race");
 
 /* The slots of the table, which take the base. */
 static void Fini(CInfoBase *self) { CInfoRaceNet_Fini((CInfoRaceNet *)self); }
@@ -51,9 +31,6 @@ const CInfoBaseVtbl g_CInfoRaceNetVtbl = {
     .Finish = Finish,
     .StepInputProxy = StepInputProxy,
 };
-
-/* @from 0x0f088c */
-int CompareInts(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
 
 /* @from 0x0f089c 0x0f08f0 */
 void CInfoRaceNet_Init(CInfoRaceNet *self)
@@ -77,40 +54,19 @@ void CInfoRaceNet_Delete(CInfoRaceNet *self)
     free(self);
 }
 
-/* @from 0x0f0a54 */
-void CInfoRaceNet_Setup(CInfoRaceNet *self, InfoSetup *s) { CInfoRaceNet_SetupRace(self, s); }
-
-/* @from 0x0f0a70 */
-int CInfoRaceNet_Step(CInfoRaceNet *self) { return CInfoRaceNet_RaceNetStep(self); }
-
-/* @from 0x0f0a8c */
-void CInfoRaceNet_Finish(CInfoRaceNet *self) { CInfoRaceNet_RaceNetFinish(self); }
-
-/* @from 0x0f0aa8 */
-void CInfoRaceNet_SetupRace(CInfoRaceNet *self, InfoSetup *s)
+/* @from 0x0f0a54 0x0f0aa8 */
+void CInfoRaceNet_Setup(CInfoRaceNet *self, InfoSetup *s)
 {
     CInfoRace *race = &self->base;
     RaceInfo *ri = g_raceInfoOwner;
 
-    GamePacketProc_Clear(&g_gamePacketProc);
-    for (int i = 0; i < NET_MEMBERS; i++) {
-        g_netSession.ent[i].time = NO_TIME;
-        g_netSession.ent[i].gap = NO_TIME;
-        g_netSession.ent[i].distance = FLT_MIN;
-    }
     InfoLaps_SetupObject(race, &self->laps, s);
-    g_gamePacketProc.time = 0;
-    self->clockSampleCount = 0;
-    if (s->replay) {
-        CPlayerInputProxy_Open(race->playerInput, INPUT_PLAY, s->mirrored);
-    } else {
-        CPlayerInputProxy_Open(race->playerInput, INPUT_RECORD, s->mirrored);
-        CPlayerInputProxy_ResetChannels(race->ghostInput);
-    }
+    CPlayerInputProxy_Open(race->playerInput, INPUT_RECORD, s->mirrored);
+    CPlayerInputProxy_ResetChannels(race->ghostInput);
     InfoLaps_SetupRecord(race, s, 0);
     ri->timeTrial = 0;
     ri->qualifyPlace = 0;
-    ri->rubberBandLevel = g_netSession.self.raceSettings & 3;
+    ri->rubberBandLevel = g_net.lobby.catchUp;
     ri->showGhost = 0;
     ri->customTourMinutes = 0;
     ri->customTourRace = 0;
@@ -118,298 +74,215 @@ void CInfoRaceNet_SetupRace(CInfoRaceNet *self, InfoSetup *s)
     InfoLaps_SetupRanking(&self->laps, s, 0);
     ri->position = CCheckRanking_GetPlayerPlace(&self->laps.director);
     ri->cameraShot = CCheckRanking_GetPlayerCar(&self->laps.director);
-    self->firstStep = 1;
     InfoLaps_SetupOtherCars(s);
+    NetSim_SetRace(ri->clock, ri->laps, ri->lapTimes->sectorCount, ri->lapTimes->sectorEnd);
 }
 
-/* Takes the cars whose consoles have gone out of the race. */
-static void DropLostCars(CInfoRaceNet *self)
+/* ---- the display of what the cars have done ---- */
+
+static const SimLaps *LapsOf(const CRidgeCar *c) { return NetSim_Laps(c->base.linkId); }
+static const SimLaps *Mine(const CInfoRaceNet *self) { return LapsOf(self->base.car); }
+
+/* A car's sector times, and the sector it is in. */
+static void ShowSectors(int32_t times[][LAP_SECTORS], int32_t *lap, int32_t *sector, const SimLaps *l)
 {
-    CRidgeCar **cars = g_raceInfoOwner->lapTimes->cars;
+    const RaceInfo *ri = g_raceInfoOwner;
 
-    for (int i = 0; i < RACE_CARS && cars[i]; i++) {
-        CCarBufferPSP *car = &cars[i]->base;
+    for (int i = 0; i < ri->laps && i < SIM_LAPS; i++)
+        for (int k = 0; k < LAP_SECTORS; k++)
+            times[i][k] = l->sectors[i][k];
+    *lap = l->laps > 0 ? l->laps : 0;
+    *sector = l->sector;
+}
 
-        if (!CNetSession_FindMemberByMac(&g_netSession, car->linkAddress, 1) && car->active) {
-            g_raceInfoOwner->cars--;
-            CCheckRanking_SortFirstOrder(&self->laps.director, 0);
-            car->active = 0;
+/* The first of the other cars' times at each sector's end, as far as one has come. */
+static void ShowLeader(void)
+{
+    const RaceInfo *ri = g_raceInfoOwner;
+    RaceLapTimes *t = ri->lapTimes;
+
+    for (int lap = 0; lap < ri->laps && lap < SIM_LAPS; lap++)
+        for (int k = 0; k < t->sectorCount; k++) {
+            int32_t best = NOT_TIMED;
+
+            for (int i = 0; i < RACE_CARS && t->cars[i]; i++) {
+                int32_t at = t->carSectorTimes[i][lap][k];
+                if (at != NOT_TIMED && (best == NOT_TIMED || at < best))
+                    best = at;
+            }
+            t->leaderLap = lap;
+            t->leaderSector = k;
+            if (best == NOT_TIMED)
+                return;
+            t->bestTimes[lap][k] = best;
+        }
+    t->leaderLap = ri->laps;
+    t->leaderSector = 0;
+}
+
+/* The order of the race: who is home by the time, the others by the way. */
+static void ShowOrder(CInfoRaceNet *self)
+{
+    RaceInfo *ri = g_raceInfoOwner;
+    CCheckRanking *r = &self->laps.director;
+
+    ri->cars = 0;
+    for (int i = 0; i < r->count; i++) {
+        CheckRankingEntry *e = &r->m_pSortBuffers[i];
+        const SimLaps *l = LapsOf(e->car);
+
+        ri->cars += e->car->base.active != 0;
+        e->done = l->finish == FINISH_DONE;
+        CheckRankingEntry_Refresh(e);
+        if (e->done) {
+            r->carFinished = 1;
+            e->time = e->time2 = l->line[l->laps];
+            e->lap = ri->laps;
+            e->dist = 0.0f;
         }
     }
+    CCheckRanking_SortFirstOrder(r, 0);
+    ri->position = CCheckRanking_GetPlayerPlace(r);
+    ri->cameraShot = CCheckRanking_GetPlayerCar(r);
 }
 
-/* The clock the consoles share goes by the system's, not by the ticks: whole ticks, rounded. */
-static void StepSharedClock(CInfoRaceNet *self)
+/* The clocks and times of all cars, as the race has them now. */
+static void ShowTimes(CInfoRaceNet *self)
 {
-    uint32_t now = os_time_low() - 0x10000000u;
+    RaceInfo *ri = g_raceInfoOwner;
+    RaceLapTimes *t = ri->lapTimes;
+    const SimLaps *l = Mine(self);
+    int done = l->laps;
 
-    if (self->firstStep) {
-        g_gamePacketProc.time += TICK;
-        self->firstStep = 0;
-    } else {
-        uint32_t passed = now - g_raceNetLastFrameTime;
-        uint32_t ticks = passed / 16666;
+    ri->clock = NetSim_Clock();
+    ri->timeLeft = NetSim_TimeLeft();
+    if (done >= 0) {
+        bool home = done >= ri->laps;
+        int32_t until = home ? l->line[done] : ri->clock;
 
-        if (passed % 16666 >= 8334)
-            ticks++;
-        g_gamePacketProc.time += (int32_t)(ticks * TICK);
+        ri->raceTime = until - l->line[0];
+        ri->lapClock = until - l->line[home ? done - 1 : done];
+        if (home)
+            ri->finishTime = until;
     }
-    g_raceNetLastFrameTime = now;
+    ri->bestLapTime = ri->recordLapTime;
+    ri->bestLap = -1;
+    for (int i = 0; i < done; i++) {
+        ri->lastLapTime = l->line[i + 1] - l->line[i];
+        if (ri->lastLapTime < ri->bestLapTime) {
+            ri->bestLapTime = ri->lastLapTime;
+            ri->bestLap = i;
+        }
+    }
+    ShowSectors(t->sectorTimes, &t->lap, &t->sector, l);
+    t->sectorTimes[ri->laps][0] = l->line[0];
+    for (int i = 0; i < RACE_CARS && t->cars[i]; i++)
+        ShowSectors(t->carSectorTimes[i], &t->carLap[i], &t->carSector[i], LapsOf(t->cars[i]));
+    ShowLeader();
 }
 
-/* Tells the others when this console knows everybody's result; when all do, the host ends the race. */
-static void AgreeOnEnd(void)
+/* ---- the race's course ---- */
+
+static void SetPhase(int phase) { g_raceInfoOwner->phase = g_racePhase = phase; }
+
+/* The player is home; the others drive on. */
+static void GoHome(CInfoRaceNet *self)
 {
-    const NetEntry *m = g_netSession.ent;
-    bool ok = true;
+    CInfoRace *race = &self->base;
 
-    if (g_netSession.self.sessionStatus == NET_RACE_DONE)
-        return;
-    for (int i = 0; i < NET_MEMBERS; i++)
-        if (m[i].present && m[i].time == NO_TIME && m[i].gap == NO_TIME)
-            ok = false;
-    if (ok)
-        Me()->status = NET_RACE_DONE;
-    CNetSession_AnnounceMemberEntry(&g_netSession);
-    if (!IsHost())
-        return;
-    for (int i = 0; i < NET_MEMBERS; i++)
-        if (m[i].present && m[i].status != NET_RACE_DONE)
-            return;
-    g_netSession.self.sessionStatus = NET_RACE_DONE;
-    CNetSession_AnnounceSessionRecord(&g_netSession);
+    race->state = INFO_FINISHED;
+    race->raceRunning = 0;
+    race->finishFrame = race->base.frameCount + 120;
+    SetPhase(RACE_FINAL_LAP);
 }
 
-/* @from 0x0f10bc
-   A wireless race does not pause. 1 at the race's end, 2 when the session is over, 3 when the link broke. */
-int CInfoRaceNet_RaceNetStep(CInfoRaceNet *self)
+static void StepState(CInfoRaceNet *self)
+{
+    CInfoRace *race = &self->base;
+    RaceInfo *ri = g_raceInfoOwner;
+    const SimLaps *l = Mine(self);
+    bool out = NetSim_CertainLaps(race->car->base.linkId)->finish == FINISH_TIME_UP;
+
+    self->laps.lapKind = LAP_NONE;
+    switch (race->state) {
+    case INFO_COUNTDOWN:
+        if (ri->clock >= 0) {
+            ri->clock -= TICK;              /* it counts the tick itself */
+            InfoLaps_StepCountdown(race);
+            ri->clock = NetSim_Clock();
+        }
+        break;
+    case INFO_TO_LINE:
+        race->raceRunning = 1;
+        if (l->laps >= 0) {
+            self->laps.lapKind = LAP_LINE;
+            ri->lap = 0;
+            race->state = INFO_LAPS;
+            SetPhase(RACE_LAPS_LEFT);
+        } else if (out) {
+            InfoLaps_TimeUp(race, &self->laps, INFO_TIME_UP_TO_LINE);
+        }
+        break;
+    case INFO_LAPS:
+        race->raceRunning = 1;
+        if (l->laps > ri->lap) {
+            ri->lap = l->laps;
+            self->laps.lapKind = ri->lap >= ri->laps ? LAP_LAST : LAP_LINE;
+            if (self->laps.lapKind == LAP_LAST)
+                GoHome(self);
+        } else if (out) {
+            InfoLaps_TimeUp(race, &self->laps, INFO_TIME_UP);
+        }
+        break;
+    case INFO_FINISHED:
+        /* everybody is home, and nothing can change that any more */
+        if (NetSim_Over())
+            InfoLaps_ScheduleEndAfterSpeech(race, &self->laps);
+        break;
+    case INFO_TIME_UP:
+    case INFO_TIME_UP_TO_LINE:
+        if (--self->laps.finishWait <= 0 && NetSim_Over()) {
+            ri->phase = RACE_RESULT;
+            InfoLaps_ShowResult(race, &self->laps);
+        }
+        break;
+    }
+}
+
+/* @from 0x0f0a70 0x0f10bc
+   A race between machines does not pause. 1 at its end, 2 when the others are gone. */
+int CInfoRaceNet_Step(CInfoRaceNet *self)
 {
     CInfoRace *race = &self->base;
 
     if (race->resultPulse == 1)
         race->resultPulse = 2;
-    int answer = g_raceNetInfoStates[race->state].run(self);
-    int frame = ++race->base.frameCount;
-    if (CAdhocControl_GetState(&g_adhocControl) != ADHOC_CONNECTED || !CNetSession_IsUp(&g_netSession))
-        return CAdhocControl_GetState(&g_adhocControl) == ADHOC_FAILED_DISCONNECTED ? 3 : 2;
-    if (!CNetSession_HasJoinedHost(&g_netSession) || !CNetSession_FindMemberByNumber(&g_netSession, 0) ||
-        !CNetSession_FindMemberByMac(&g_netSession, race->car->base.linkAddress, 1))
+    CInfoBase_CopyCarState();
+    ShowTimes(self);
+    StepState(self);
+    ShowOrder(self);
+    g_raceInfoOwner->playerFinishKind = race->car->base.finishRecorded;
+    if (NetSim_Over())
+        NetSession_SetDone();
+    /* The host does not wait for ever for one that has not seen the end. */
+    if (g_net.state != NET_IN_GAME)
         return 2;
-    DropLostCars(self);
-    StepSharedClock(self);
-    if (self->laps.endFrame != -1)
-        AgreeOnEnd();
-    if (frame >= self->laps.endFrame && g_netSession.self.sessionStatus == NET_RACE_DONE)
-        answer = 1;
-    if (frame == race->startEventFrame)
-        race->startEvent = 1;
-    if (frame == race->fadeOutFrame)
-        race->fadeOut = 1;
-    return answer;
+    return InfoLaps_EndFrame(race, &self->laps, !NetSim_Over() && g_net.lobby.phase == NET_PHASE_LOBBY);
 }
 
-/* @from 0x0f1474
-   The result, and the session is told that this console has left the race. */
-void CInfoRaceNet_RaceNetFinish(CInfoRaceNet *self)
+/* @from 0x0f0a8c 0x0f1474
+   The result. */
+void CInfoRaceNet_Finish(CInfoRaceNet *self)
 {
     CInfoRace *race = &self->base;
 
-    if (!race->replay)
-        CCheckRanking_WriteResult(&self->laps.director);
+    CCheckRanking_WriteResult(&self->laps.director);
     CCheckRanking_FreeRecords(&self->laps.director);
     if (race->playerInput)
         CPlayerInputProxy_FinishRecording(race->playerInput);
-    if (!race->replay) {
-        InfoLaps_KeepResult(race, true);
-        g_raceResult.me = g_raceInfoOwner->position;
-    }
-    GamePacketProc_Clear(&g_gamePacketProc);
-    Me()->status = NET_RACE_ENDED;
-    Me()->name[9] = 0;
-    CNetSession_AnnounceMemberEntry(&g_netSession);
-    if (IsHost()) {
-        g_netSession.self.sessionStatus = NET_RACE_ENDED;
-        CNetSession_AnnounceSessionRecord(&g_netSession);
-    }
+    InfoLaps_KeepResult(race, true);
+    g_raceResult.me = g_raceInfoOwner->position;
 }
 
 /* @from 0x0f1770 */
 void CInfoRaceNet_StepInputProxy(CInfoRaceNet *self) { CPlayerInputProxy_Do(self->base.playerInput); }
-
-/* ---- the states ---- */
-
-/* Once every client's clock is set, the host names the time of the start. */
-static void NameStartTime(void)
-{
-    for (int i = 1; i < NET_MEMBERS; i++)
-        if (g_netSession.ent[i].present && g_netSession.ent[i].status != NET_CLOCK_SET)
-            return;
-    Me()->status = NET_CLOCK_SET;
-    g_netSession.self.sessionStatus = NET_CLOCK_SET;
-    g_netSession.self.startTime = g_gamePacketProc.time + START_DELAY;
-    CNetSession_AnnounceSessionRecord(&g_netSession);
-}
-
-/* A client asks the host for its clock every sixteenth tick. An answer has the time it was asked at, the
-   host's then and the time it came back; half the way's time is taken as gone by since. The middle one of
-   three goes into the clock. */
-static void SetClockByHost(CInfoRaceNet *self)
-{
-    int sent, host, back;
-
-    if ((g_raceNetTimingRequestTick & 15) == 0 && g_netSession.self.sessionStatus == NET_LOADED)
-        CNetRacePacket_SendTimingRequest(&g_netRacePacket, g_gamePacketProc.time);
-    g_raceNetTimingRequestTick++;
-    while (CNetRacePacket_TakeTimingReply(&g_netRacePacket, &sent, &host, &back) != -1 && host) {
-        self->clockSamples[self->clockSampleCount++] =
-            rr_f2i((float)host + (float)(back - sent) * 0.5f) - g_gamePacketProc.time;
-        if (self->clockSampleCount >= 3) {
-            qsort(self->clockSamples, 3, sizeof self->clockSamples[0], CompareInts);
-            g_gamePacketProc.time += self->clockSamples[1];
-            Me()->status = NET_CLOCK_SET;
-            CNetSession_AnnounceMemberState(&g_netSession);
-            break;
-        }
-    }
-}
-
-/* @from 0x0f178c
-   The consoles agree on a clock and on the time of the start. Until then the host repeats that time every
-   eighth tick; from then on the countdown runs, set right once by how late this tick is. */
-int CInfoRaceNet_RaceNetCountdownState(CInfoRaceNet *self)
-{
-    CInfoBase_CopyCarState();
-    if (g_netSession.self.sessionStatus != NET_CLOCK_SET) {
-        self->startTimePending = 1;
-        if (IsHost())
-            NameStartTime();
-        else if (Me()->status == NET_CLOCK_SET)
-            CNetSession_AnnounceMemberState(&g_netSession);
-        else
-            SetClockByHost(self);
-    } else if (g_gamePacketProc.time < g_netSession.self.startTime) {
-        if (IsHost() && (++g_raceNetHostRepeatTick & 7) == 0)
-            CNetSession_BroadcastSessionRecord(&g_netSession);
-    } else {
-        if (self->startTimePending) {
-            g_raceInfoOwner->clock += g_gamePacketProc.time - g_netSession.self.startTime;
-            self->startTimePending = 0;
-        }
-        InfoLaps_StepCountdown(&self->base);
-    }
-    g_raceInfoOwner->playerFinishKind = self->base.car->base.finishRecorded;
-    return 0;
-}
-
-/* @from 0x0f1aa0
-   From the grid to the line. */
-int CInfoRaceNet_RaceNetRaceState(CInfoRaceNet *self)
-{
-    if (!self->base.replay)
-        self->base.raceRunning = 1;
-    CInfoRaceNet_RaceNetEarlyLapsStep(self);
-    if (g_raceInfoOwner->timeLeft <= 0)
-        InfoLaps_TimeUp(&self->base, &self->laps, INFO_TIME_UP_TO_LINE);
-    InfoLaps_StepClock(&self->base);
-    return 0;
-}
-
-/* @from 0x0f1b34
-   The laps. */
-int CInfoRaceNet_RaceNetFinalLapState(CInfoRaceNet *self)
-{
-    if (!self->base.replay)
-        self->base.raceRunning = 1;
-    CInfoRaceNet_RaceNetFinalLapsStep(self);
-    if (g_raceInfoOwner->timeLeft <= 0 && self->laps.lapKind != LAP_LAST)
-        InfoLaps_TimeUp(&self->base, &self->laps, INFO_TIME_UP);
-    InfoLaps_StepClock(&self->base);
-    return 0;
-}
-
-/* Gives this console's result to the session, once, and announces the entry in every tick. */
-static void TellResult(int time, int gap, float distance)
-{
-    NetEntry *me = Me();
-
-    if (me->time == NO_TIME && me->gap == NO_TIME) {
-        me->time = time;
-        me->gap = gap;
-        me->distance = distance;
-        CNetSession_AnnounceMemberEntry(&g_netSession);
-    }
-    CNetSession_AnnounceMemberEntry(&g_netSession);
-}
-
-/* How far the player has come, in course points. */
-static float Driven(void)
-{
-    return (float)(g_raceInfo->lap * g_courseAreas.n) + g_raceInfo->courseDistance;
-}
-
-/* @from 0x0f1bd8
-   The player is home; the others drive on. */
-int CInfoRaceNet_RaceNetResultState(CInfoRaceNet *self)
-{
-    TellResult(g_raceInfo->raceTime, g_raceInfo->finishTime, Driven());
-    CCheckRanking_UpdateTimeAttack(&self->laps.director);
-    g_raceInfoOwner->cameraShot = CCheckRanking_GetPlayerCar(&self->laps.director);
-    CInfoBase_CopyCarState();
-    InfoLaps_StepClock(&self->base);
-    self->laps.lapKind = LAP_NONE;
-    InfoLaps_ScheduleEndAfterSpeech(&self->base, &self->laps);
-    return 0;
-}
-
-/* @from 0x0f1d44 */
-int CInfoRaceNet_RaceNetFinishAfterFinalLap(CInfoRaceNet *self)
-{
-    TellResult(NOT_FINISHED, NOT_FINISHED, Driven());
-    CInfoRaceNet_RaceNetFinalLapsStep(self);
-    if (--self->laps.finishWait <= 0 && self->laps.lapKind != LAP_LAST) {
-        g_raceInfoOwner->phase = RACE_RESULT;
-        InfoLaps_ShowResult(&self->base, &self->laps);
-    }
-    InfoLaps_StepClock(&self->base);
-    return 0;
-}
-
-/* @from 0x0f1e64
-   Before the line a lap is missing. */
-int CInfoRaceNet_RaceNetFinishAfterRace(CInfoRaceNet *self)
-{
-    TellResult(NOT_FINISHED, NOT_FINISHED, (float)-g_courseAreas.n + g_raceInfo->courseDistance);
-    CInfoRaceNet_RaceNetEarlyLapsStep(self);
-    if (--self->laps.finishWait == 0 && self->laps.lapKind != LAP_LAST) {
-        g_raceInfoOwner->phase = RACE_RESULT;
-        InfoLaps_ShowResult(&self->base, &self->laps);
-    }
-    InfoLaps_StepClock(&self->base);
-    return 0;
-}
-
-/* @from 0x0f1f78
-   Behind the result nothing moves on. */
-int CInfoRaceNet_RaceNetReplayState(CInfoRaceNet *self)
-{
-    g_raceInfoOwner->cameraShot = CCheckRanking_GetPlayerCar(&self->laps.director);
-    g_raceInfoOwner->playerFinishKind = self->base.car->base.finishRecorded;
-    CInfoBase_CopyCarState();
-    return 0;
-}
-
-/* @from 0x0f1fdc */
-void CInfoRaceNet_RaceNetFinalLapsStep(CInfoRaceNet *self)
-{
-    InfoLaps_StepLaps(&self->base, &self->laps, false);
-    g_raceInfoOwner->cameraShot = CCheckRanking_GetPlayerCar(&self->laps.director);
-    InfoLaps_StepTimeLeft(&self->laps, TIME_AFTER_FIRST);
-}
-
-/* @from 0x0f24ec */
-void CInfoRaceNet_RaceNetEarlyLapsStep(CInfoRaceNet *self)
-{
-    InfoLaps_StepToLine(&self->base, &self->laps, false);
-    g_raceInfoOwner->cameraShot = CCheckRanking_GetPlayerCar(&self->laps.director);
-    InfoLaps_StepTimeLeft(&self->laps, TIME_AFTER_FIRST);
-}

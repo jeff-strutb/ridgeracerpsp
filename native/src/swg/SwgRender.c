@@ -334,7 +334,9 @@ static void draw_fitted(const SwgRenderer *r, void *texture, float x[4], float y
     }
     swg_name(l, texture_look(texture));
     if (DrawStartWords(l, texture, x[0], y[0], (x[2] - x[0]) / (float)w, (y[2] - y[0]) / (float)h,
-                       swg_color(c->rm, c->gm, c->bm, c->am))) {
+                       swg_color(c->rm, c->gm, c->bm, c->am))
+        || DrawNetworkWords(l, texture, x[0], y[0], (x[2] - x[0]) / (float)w, (y[2] - y[0]) / (float)h,
+                            swg_color(c->rm, c->gm, c->bm, c->am))) {
         swg_name_end(l);
         return;
     }

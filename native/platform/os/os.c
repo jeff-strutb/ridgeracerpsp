@@ -16,7 +16,8 @@
  * Then the clock paces the pictures at the same rate, and the ticks stay the same.
  *
  * A display of 60 Hz, or 59.94, takes each tick once and as it is. There a tick lasts one refresh,
- * since any other length would sooner or later show one twice or not at all. */
+ * since any other length would sooner or later show one twice or not at all. Only a machine that keeps
+ * step with another over the network (os_frame_follow) has to have the other's length. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -44,6 +45,8 @@ static double   s_hz;                   /* what the host says of the display */
 static int      s_hz_age, s_submitted;
 static int      s_focus = 1, s_paused, s_quit;
 static uint64_t s_quit_at;
+static int      s_follow;               /* the ticks keep step with another machine's */
+static double   s_slew;                 /* what the next one lasts longer, in ticks */
 
 /* ns of the game's time */
 static uint64_t now_ns(void)
@@ -274,6 +277,12 @@ void os_present(void)
     s_submitted = 1;
 }
 
+void os_frame_follow(int on, double part)
+{
+    s_follow = on;
+    s_slew = on ? fmin(fmax(part, -0.9), 0.9) : 0;
+}
+
 /* The pictures until the next tick. fresh: the game has drawn since the last time; otherwise the same
    two ticks are not run through again. */
 static void pictures(int fresh)
@@ -281,9 +290,11 @@ static void pictures(int fresh)
     double tick = TICK_NS;
     int once;
     read_display();
-    once = fabs(1e9 / s_refresh - 60.0) < 0.36;
+    once = !s_follow && fabs(1e9 / s_refresh - 60.0) < 0.36;
     if (once)
         tick = s_refresh;
+    tick += s_slew * tick;
+    s_slew = 0;
     s_due += tick;
     if ((double)now_ns() > s_show + 0.25 * s_refresh)   /* the tick took longer than a picture lasts */
         s_show += ceil(((double)now_ns() - s_show) / s_refresh) * s_refresh;

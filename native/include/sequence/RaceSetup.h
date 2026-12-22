@@ -6,17 +6,16 @@
 #include "system/DataBase.h"            /* DbRow */
 
 typedef struct CPlayerInputProxy CPlayerInputProxy;         /* race/PlayerInputProxy.h */
-typedef struct CStartingGridManager CStartingGridManager;   /* race/StartingGrid.h */
 typedef struct CSequenceBase CSequenceBase;                 /* sequence/SequenceBase.h */
 
 /* The cars of a race, as the car controller takes them (race/CarJobCtrl.h). The two cars of this
-   console come first; other holds the computer cars, or the players of a wireless race.
+   console come first; other holds the computer cars, or the other players of a race between machines.
    RaceSetup.cpp calls these fields car, playerId, playerNameIndex, carColour, carOption, rival,
    rivalId, rivalNameIndex, rivalBodyColour and rivalLightColour. */
 typedef struct CarList {
     DbRow my[2];                /* rows of the car table */
     int32_t gridSlot[2];        /* the place on the starting grid; -1 none */
-    int32_t myLinkId[2];        /* the player's number in the wireless session */
+    int32_t myLinkId[2];        /* the player's number in a race between machines */
     int32_t myTransmission[2];  /* what the menus call the car's colour */
     int32_t myNitroSupply[2];   /* what the menus call the car's option */
     DbRow other[13];
@@ -26,7 +25,7 @@ typedef struct CarList {
     int32_t lightColour[2];
     int32_t otherBodyColour[13];
     int32_t otherLightColour[13];
-    char name[8][20];           /* the players of a wireless race */
+    char name[8][20];           /* the original's: the players of a wireless race */
 } CarList;
 RR_SIZE32(CarList, 0x218);
 RR_OFF32(CarList, other, 0x30);
@@ -112,11 +111,6 @@ extern CPlayerInputProxy g_playerInputRecord;
 extern CPlayerInputProxy g_ghostInputRecord;
 extern int32_t g_playersSwapped;            /* the two records have changed places */
 
-extern CStartingGridManager g_startingGrid; /* of a wireless race */
-extern int32_t g_startingGridCount;
-extern int32_t g_startingGridDue;           /* starts as 1: the grid is still to be sent */
-extern uint8_t g_startingGridSteps;
-
 extern char g_tourRaceName[32];             /* the race table's names: "wt_<tour>_<race>" ... */
 extern char g_singleRaceName[32];
 extern char g_timeAttackName[32];
@@ -152,9 +146,7 @@ bool IsReverseCourse(void);
 
 /* Fill g_setup from the choices, and give the sequence manager what to load. */
 void BuildRaceSetup(void);
-void BuildWirelessRaceSetup(void);
-/* One step of waiting for the players of a wireless race; returns whether the wait is over. */
-int  WaitLinkPlayers(void);
+void BuildOtherCars(void);
 void MarkSetupFromReplay(void);
 void RaceSetupEmptyHook(void);
 

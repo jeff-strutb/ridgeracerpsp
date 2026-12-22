@@ -13,7 +13,7 @@ typedef struct CRidgeComcar {
     CRidgeCar base;
     float catchUpTime;          /* what is left of its nitro, and the wait after it */
     int32_t catchUp;            /* it is the one that may use nitro now (g_comcarCatchUp) */
-    int32_t lastStateTime;      /* CRidgeNetcar: the time of the last state received */
+    int32_t lastStateTime;      /* both were for the cars of a wireless race, which race/NetSim.h drives now */
     int32_t waitingFirstState;
 } CRidgeComcar;
 RR_SIZE32(CRidgeComcar, 0x27a0);

@@ -1,12 +1,9 @@
-/* RacePace.c: the other cars of a race, picked from the car table or taken from the wireless session,
-   and the pace of the computer's cars, read from the tables "ComCarPace" and "Pace_<race>". */
+/* RacePace.c: the other cars of a race, picked from the car table, and the pace of the computer's cars, read from the tables "ComCarPace" and "Pace_<race>". */
 #include <stdio.h>
 
 #include "race/CarModel.h"
-#include "race/StartingGrid.h"
 #include "sequence/RacePace.h"
 #include "sequence/SequenceManager.h"
-#include "system/NetSession.h"
 
 RaceCars g_rivalCars;
 ComcarPace g_comcarPace;
@@ -190,40 +187,6 @@ void RaceCars_MakeFromTable(RaceCars *self, uint32_t seed, const DbRow *sequence
             self->colour555[k] = (int)GetLightColourPacked(s);
             used[s]++;
         }
-    }
-}
-
-/* @from 0x0408b8
-   As the original has it, the first other player's name takes the place of this console's own in names,
-   and the last loop empties the session number of one place only, the one after the last player. */
-void RaceCars_MakeFromLink(RaceCars *self, const CStartingGridManager *grid)
-{
-    const NetEntry *member = g_netSession.ent;
-    int j = 0;
-
-    self->rivalCount = CNetSession_CountMembers(&g_netSession) - 1;
-    self->hostLinkId = member[0].number;
-    self->hostNameIndex = grid->pos[(int)member[0].number] + 13;
-    strcpy(self->names[0], member[0].name);
-    for (int i = 1; i < NET_MEMBERS; i++) {
-        const NetEntry *e = &member[i];
-
-        if (!e->present)
-            continue;
-        self->cars[j] = car_by_select_number(e->car);
-        self->colour565[j] = body_colour(e->colours);
-        self->colour555[j] = light_colour(e->colours);
-        self->linkId[j] = e->number;
-        self->nameIndex[j] = grid->pos[(int)e->number] + 13;
-        strcpy(self->names[j], e->name);
-        j++;
-    }
-    for (int k = self->rivalCount; k < 13; k++) {
-        self->cars[k] = (DbRow){ NULL, 0 };
-        self->colour565[k] = -1;
-        self->colour555[k] = -1;
-        self->nameIndex[k] = -1;
-        self->linkId[j] = -1;
     }
 }
 

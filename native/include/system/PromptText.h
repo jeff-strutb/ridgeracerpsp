@@ -12,6 +12,7 @@ typedef struct PromptRoom {
 
 /* The message s, its first code the font, with the name of each button (START, SELECT, L, R, and the four signs)
    replaced by the key or the controller's button assigned to it. s itself when it names none.
+   What it says of the wireless battle it says of the network battle, which has its place.
    On a touch screen it says to tap and to swipe where the disc's says to press, and names no button. */
 const int16_t *PromptText(const CMessageText *m, const int16_t *s, PromptRoom *room);
 

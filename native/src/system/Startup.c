@@ -14,16 +14,12 @@
 #include "sequence/SequenceManager.h"
 #include "sequence/SingleRaceModeJob.h"
 #include "sequence/SwgOverlay.h"
-#include "sequence/WirelessBattleModeJob.h"
 #include "sound/Sound.h"
 #include "swg/SwgPlayer.h"
-#include "system/AdhocControl.h"
 #include "system/DataBase.h"
 #include "system/GameModeJob.h"
-#include "system/GamePacketProc.h"
 #include "system/LoadJob.h"
 #include "system/MainLoopJob.h"
-#include "system/NetSession.h"
 #include "system/Pad.h"
 #include "system/SaveData.h"
 #include "system/Startup.h"
@@ -38,9 +34,6 @@ void InitStatics(void)
     RunDiscInit();
     BodyRecordConstruct(&g_bodyRecordStorage);
     CDebugText_Init(&g_debugText);
-    CAdhocControl_Init(&g_adhocControl);
-    CNetSession_Init(&g_netSession);
-    GamePacketProc_Init(&g_gamePacketProc);
     SwgPlayerStaticConstruct();
     RacePace_InitStatics();
     InfoBase_InitStatics();
@@ -50,7 +43,6 @@ void InitStatics(void)
     ScreenManager_InitStatics();
     SwgOverlay_InitStatics();
     RaceSetup_InitStatics();
-    WirelessBattleModeJob_InitStatics();
     SingleRaceModeJob_InitStatics();
     GameModeJob_InitStatics();
     CSaveData_Init(&g_saveData);
@@ -66,7 +58,4 @@ void FiniStatics(void)
     CSaveData_Fini(&g_saveData);
     CDataBase_Fini(&g_raceDataBase);
     SwgPlayerStaticDestroy();
-    GamePacketProc_Fini(&g_gamePacketProc);
-    CNetSession_Fini(&g_netSession);
-    CAdhocControl_Fini(&g_adhocControl);
 }

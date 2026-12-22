@@ -100,6 +100,9 @@ extern int32_t g_probeWheel;    /* the wheel whose road height is being worked o
 void CarPhysConstruct(CarPhys *p);      /* 0x0a6f6c, 0x0a6f88 */
 void CarPhysDestruct(CarPhys *p);       /* 0x0a6fa4, 0x0a6fac: nothing */
 void CarPhysClear(CarPhys *p);
+/* What polyRec and probeRec hold as a number that means the same on another machine, and back. */
+int32_t CarPhysCellNumber(const PolySetCell *cell);
+const PolySetCell *CarPhysCell(int32_t number);
 
 /* ---- placing ---- */
 /* Puts the body and its wheels down. v: the position; xs, zs: the wheels' offsets; lap: the lap it is

@@ -50,6 +50,11 @@ On a phone it is played with the thumbs, held either way:
   back have a back button in the corner. The controls are drawn like the game's own displays: the boost
   is a nitrous bottle that shows what is in it. Portrait and landscape both work, each with menus and a race
   display arranged for it, and the phone can be turned at any time.
+- **Network races.** NETWORK BATTLE takes the place of the PSP's wireless battle: two to four players on one local
+  network, any of the five systems together, each with the whole screen. Host a race or search for one, and meet in a lobby
+  where each player picks a car by its maker's emblem, and the host the course, the class allowed and a handicap. After the race
+  everybody is back in the lobby. Every machine drives the whole race itself and goes back to correct it when another
+  player's controls arrive late, so your own car answers as it does alone.
 - **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**
   from one source.
 
@@ -60,7 +65,8 @@ On a phone it is played with the thumbs, held either way:
 - **Controllers** are written but have not been tried with a real one. There is no rumble: the PSP has no motor and the
   game no signal for one.
 - **Sound** has not yet been listened to through speakers.
-- **Races against other players** run over the local network in place of the PSP's wireless, and are untried.
+- **Network races** have run between copies of the game on one Mac only, with a slow and lossy network imitated: not yet
+  between two machines, nor over real Wi-Fi.
 - **Saves from a PSP** have not been tried.
 - **Linux** builds, but has not yet run on a Linux machine.
 - **Phones.** The game has run in the iPhone simulator and an Android emulator only, not on a real phone, and its speed
@@ -124,7 +130,7 @@ The keys are the usual ones with the game's first button layout. Yours are kept 
 
 ### Checks
 
-- **Nothing left out.** Each of the 5,963 functions of the game's parts is accounted for: 5,494 are ported, and 469 are
+- **Nothing left out.** Each of the 5,963 functions of the game's parts is accounted for: 5,200 are ported, and 763 are
   replaced by the port's own graphics, sound, files and network or are not needed. `native/dropped/` says why, one by
   one, and `native/tools/coverage.py` counts them.
 - **Same layout.** The records' sizes and field places are checked against the PSP's own by
@@ -133,6 +139,10 @@ The keys are the usual ones with the game's first button layout. Yours are kept 
 - **On Windows.** Direct3D 12 and Direct3D 11 each ran 8,001 ticks in a window on a Radeon RX 6950 XT in a virtual
   machine: menus, movies and the start of a race.
 
+- **Network races.** Two and three copies raced each other with 60 to 120 ms of delay each way and 2 to 5 % of the packets
+  lost, one of them an Intel build against an ARM one: every comparison of the race's state between them agreed. A player who
+  left in the middle, and the way from the menu to the lobby, the race, the results and back, by keys and by touch, upright
+  and sideways, were looked at.
 - **On phones.** In the iPhone 17 simulator and an Android 16 emulator, by touch alone: from first start through the
   name, the save and the menus into a race.
 

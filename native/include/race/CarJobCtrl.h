@@ -23,7 +23,7 @@ typedef struct CCarJobCtrlPSP {
     int32_t myCarCount;         /* 2 with a ghost */
     int32_t otherCarCount;
     CRidgeMycar *myCars;
-    CRidgeComcar *otherCars;    /* in a wireless race CRidgeNetcar, the same record */
+    CRidgeComcar *otherCars;
     CRidgeCar **allCars;        /* the player's first */
     CRidgeCar **sortedCars;     /* in the order of the race */
     int32_t startSeed;
@@ -32,8 +32,6 @@ typedef struct CCarJobCtrlPSP {
     int32_t carEach;            /* CCar_Each of the race table */
 } CCarJobCtrlPSP;
 RR_SIZE32(CCarJobCtrlPSP, 0x34);
-
-extern int32_t g_stateSendTick;         /* the player's state is sent every third tick */
 
 /* The constructor (0x03a2fc, 0x03a31c); the class's own Init (0x03a51c) is Setup. */
 void CCarJobCtrlPSP_Init(CCarJobCtrlPSP *self);
@@ -46,7 +44,7 @@ CRidgeComcar *CCarJobCtrlPSP_GetOtherCar(CCarJobCtrlPSP *self, int i);
 CRidgeCar *CCarJobCtrlPSP_GetCarBySlot(CCarJobCtrlPSP *self, int i);
 int CCarJobCtrlPSP_GetSlotOfMyCar(CCarJobCtrlPSP *self, int n);
 void CCarJobCtrlPSP_Clear(CCarJobCtrlPSP *self);
-void CCarJobCtrlPSP_BuildCars(CCarJobCtrlPSP *self, const CarList *l, int rival);
+void CCarJobCtrlPSP_BuildCars(CCarJobCtrlPSP *self, const CarList *l);
 void CCarJobCtrlPSP_FreeCars(CCarJobCtrlPSP *self);
 void CCarJobCtrlPSP_SortCars(CCarJobCtrlPSP *self);
 void CCarJobCtrlPSP_BuildCarModels(CCarJobCtrlPSP *self);

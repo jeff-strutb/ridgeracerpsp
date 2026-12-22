@@ -283,6 +283,43 @@ static int net_init(void)
 #define SIO_UDP_CONNRESET _WSAIOW(IOC_VENDOR, 12)
 #endif
 
+/* As in host_posix.c: on each network with neighbours, since the default one can be a VPN's or a virtual machine's.
+   Joins the group there (p NULL), or sends to everybody there. -1: there is none. */
+static int each_network(SOCKET s, uint32_t group, uint16_t port, const void *p, int n)
+{
+    INTERFACE_INFO list[32];
+    DWORD got = 0;
+    int done = -1;
+    if (WSAIoctl(s, SIO_GET_INTERFACE_LIST, NULL, 0, list, sizeof list, &got, NULL, NULL) != 0)
+        return -1;
+    for (DWORD i = 0; i < got / sizeof list[0]; i++) {
+        const u_long want = IFF_UP | IFF_BROADCAST;
+        struct in_addr at = list[i].iiAddress.AddressIn.sin_addr;
+        struct sockaddr_in a;
+        if ((list[i].iiFlags & want) != want || (list[i].iiFlags & (IFF_LOOPBACK | IFF_POINTTOPOINT)))
+            continue;
+        if (!p) {
+            struct ip_mreq m;
+            m.imr_multiaddr.s_addr = htonl(group);
+            m.imr_interface = at;
+            if (setsockopt(s, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char *)&m, sizeof m) == 0)
+                done = 0;
+            continue;
+        }
+        memset(&a, 0, sizeof a);
+        a.sin_family = AF_INET;
+        a.sin_port = htons(port);
+        a.sin_addr.s_addr = htonl(group);
+        if (group != 0xFFFFFFFFu)
+            setsockopt(s, IPPROTO_IP, IP_MULTICAST_IF, (const char *)&at, sizeof at);
+        else
+            a.sin_addr.s_addr = at.s_addr | ~list[i].iiNetmask.AddressIn.sin_addr.s_addr;
+        if (sendto(s, (const char *)p, n, 0, (struct sockaddr *)&a, sizeof a) == n)
+            done = n;
+    }
+    return done;
+}
+
 host_sock *host_udp_open(uint16_t port, uint32_t group)
 {
     struct sockaddr_in a;
@@ -318,7 +355,8 @@ host_sock *host_udp_open(uint16_t port, uint32_t group)
         struct ip_mreq m;
         m.imr_multiaddr.s_addr = htonl(group);
         m.imr_interface.s_addr = htonl(INADDR_ANY);
-        setsockopt(s, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char *)&m, sizeof m);
+        if (each_network(s, group, 0, NULL, 0) < 0)
+            setsockopt(s, IPPROTO_IP, IP_ADD_MEMBERSHIP, (const char *)&m, sizeof m);
     }
     if (!(h = calloc(1, sizeof *h))) {
         closesocket(s);
@@ -340,6 +378,11 @@ uint16_t host_udp_port(host_sock *h)
 int host_udp_send(host_sock *h, const host_addr *to, const void *p, int n)
 {
     struct sockaddr_in a;
+    if (to->ip == 0xFFFFFFFFu || to->ip >> 28 == 0xE) {
+        int k = each_network(h->s, to->ip, to->port, p, n);
+        if (k >= 0)
+            return k;
+    }
     memset(&a, 0, sizeof a);
     a.sin_family = AF_INET;
     a.sin_port = htons(to->port);

@@ -19,7 +19,7 @@ void os_shutdown(void)
     s_shut = 1;
     os_stats_print();
     os_view_save();
-    os_net_term();
+    os_net_close();
     aud_shutdown();
     gfx_close();
     rr_pack_close();

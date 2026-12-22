@@ -5,6 +5,8 @@
    console was late; here os_frame_wait decides how many ticks are due and returns at once while the
    game is behind, so every tick is a whole one, drawn and shown or not. */
 #include <string.h>
+
+#include "net/NetSession.h"
 #include "race/MapReflect.h"
 #include "rr/rr_math.h"
 #include "rr/rr_os.h"
@@ -26,7 +28,6 @@
 #include "system/LoadJob.h"
 #include "system/MainLoopJob.h"
 #include "system/MoviePlayer.h"
-#include "system/NetSession.h"
 #include "system/Pad.h"
 #include "system/TextureManager.h"
 
@@ -258,7 +259,7 @@ int CMainLoopJob_Step(CMainLoopJob *self)
 }
 
 /* @from 0x001154
-   A tick: clears the picture, reads the pad, then steps the movie, the job, the loading and the
+   A tick: clears the picture, reads the pad, then steps the movie, the network, the job, the loading and the
    sound. first: false for one without drawing. */
 int CMainLoopJob_RunFrame(CMainLoopJob *self, bool first)
 {
@@ -276,6 +277,7 @@ int CMainLoopJob_RunFrame(CMainLoopJob *self, bool first)
     g_pad[0].base.vt->Update(&g_pad[0].base);
     if (!self->catchUp)
         StepMovie();
+    NetSession_Step();
     CJob_Step(self->job);
     CSequence_StepSequence(&g_sequence);
     CSound_Update(&g_sound);
@@ -285,7 +287,7 @@ int CMainLoopJob_RunFrame(CMainLoopJob *self, bool first)
 }
 
 /* @from 0x00127c
-   Takes the game down as far as it had come up: the job, the wireless session, the loading, the
+   Takes the game down as far as it had come up: the job, the network game, the loading, the
    streams and the sound. */
 void CMainLoopJob_End(CMainLoopJob *self)
 {
@@ -295,7 +297,7 @@ void CMainLoopJob_End(CMainLoopJob *self)
     }
     RemoveDiscMapping();
     if (g_startupStage > 0)
-        CNetSession_End(&g_netSession);
+        NetSession_Leave();
     if (g_startupStage >= 2)
         CSequence_ShutdownLoader(&g_sequence);
     if (g_startupStage >= 4) {

@@ -1,31 +1,26 @@
-/* The cars of a race: making them for each kind of race and putting them on the grid, their frame, the pace
- * of the computer's cars against the player's, and the state sent to the other consoles. */
+/* The cars of a race: making them for each kind of race and putting them on the grid, their frame, and the
+ * pace of the computer's cars against the player's. */
 #include "race/CarJobCtrl.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "net/NetSession.h"
 #include "race/CarCollision.h"
-#include "race/CarCopy.h"
 #include "race/CarGroupUpdate.h"
 #include "race/CourseData.h"
-#include "race/NetRacePacket.h"
+#include "race/NetSim.h"
 #include "race/RaceRandom.h"
-#include "race/RidgeNetcar.h"
 #include "race/SlotResetChain.h"
 #include "rr/rr_os.h"
 #include "sequence/RacePace.h"
 #include "system/DataBase.h"
-#include "system/GamePacketProc.h"
-#include "system/NetSession.h"
 
 /* CCarJobCtrlPSP.stepFlags */
 enum { STEP_CARS = 1, STEP_RACE = 2 };
 enum { MOST_MY_CARS = 2, MOST_OTHER_CARS = 13 };
 
 #define METRES_PER_COUNT 0.009765f      /* of CCarDyn.distance, for the pace */
-
-int32_t g_stateSendTick;
 
 /* ---- the controller ---- */
 
@@ -75,30 +70,6 @@ void CCarJobCtrlPSP_Setup(CCarJobCtrlPSP *self, const CarSetup *s, int seed, con
 
 /* The slots of a car of any kind. */
 static inline const CCarBufferPSPVtbl *Vt(const CRidgeCar *c) { return c->base.vt; }
-
-/* Every third tick: steps a copy of the player's car one tick ahead and sends the state it comes to. The
-   copy's parts are the car's, so there is nothing to take down. */
-static void SendOwnState(const CRidgeMycar *car)
-{
-    CRidgeMycar ahead;
-    CRidgeCar *list[1] = { &ahead.base };
-    CarState state = { .maxSpeed = 2000.0f, .catchUpFast = true };
-
-    if (++g_stateSendTick % 3 != 0)
-        return;
-    CRidgeCar_InitCopy(&ahead.base, &car->base);
-    ahead.base.base.vt = &g_CRidgeMycarVtbl.base;
-    ahead.eyeOffset = car->eyeOffset;
-    StepCarGroupPhysics(1, list);
-    if (ahead.base.base.active && CRidgeMycar_BuildDirections(&ahead))
-        RidgeCarTrackPeakSpeed(&ahead.base);
-    FinishCarGroupStep(1, list);
-    RidgeCarPlaceWheelsUnlessType1(&ahead.base);
-    CarState_FromCar(&state, &ahead.base);
-    if (g_netRacePacketReady == 7)      /* the sender's id is the packet processor's first bytes */
-        CNetRacePacket_SendCarState(&g_netRacePacket, (unsigned int)car->base.base.linkId, &state,
-                                    (const char *)&g_gamePacketProc);
-}
 
 /* Notes the cars up to two places ahead of and behind each, and how far they are. The order goes round: the
    last car is ahead of the first. */
@@ -239,8 +210,9 @@ static void PlaceWheels(CRidgeCar *c)
 }
 
 /* @from 0x03a70c
-   A tick of all the cars: the player's own steps, the computer cars' or the states received, the order, the
-   pace, then the steps all cars share, slot by slot, with the hits between cars in a race. */
+   A tick of all the cars: the player's own steps, the computer cars', the order, the pace, then the steps all cars
+   share, slot by slot, with the hits between cars in a race. In a race between machines the cars here only show
+   those of race/NetSim.h. */
 void CCarJobCtrlPSP_Step(CCarJobCtrlPSP *self)
 {
     int all = self->myCarCount + self->otherCarCount;
@@ -250,6 +222,15 @@ void CCarJobCtrlPSP_Step(CCarJobCtrlPSP *self)
     if (self->stepFlags == 0)
         return;
     start = os_time_low();
+    if (NetSim_Running()) {
+        CRidgeMycar *car = self->myCars;
+
+        CRidgeMycar_ReadInput(car);
+        NetSim_Step(car->base.input.word & (NET_INPUT & ~NET_GONE), true);
+        CCarJobCtrlPSP_SortCars(self);
+        self->stepTime = (int32_t)(os_time_low() - start);
+        return;
+    }
     for (i = 0; i < self->myCarCount; i++) {
         CRidgeMycar *car = &self->myCars[i];
 
@@ -259,19 +240,15 @@ void CCarJobCtrlPSP_Step(CCarJobCtrlPSP *self)
         CRidgeMycar_ReadInput(car);
         RidgeCarSetReplayState(&car->base, self->myCars->base.base.finishRecorded, 0);
         Vt(&car->base)->Step(&car->base.base);
-        if (car->base.base.carType == CAR_NET_PLAYER)
-            SendOwnState(car);
     }
     if (self->otherCars) {
         for (i = 0; i < self->otherCarCount; i++)
             if (self->otherCars[i].base.base.active)
                 RidgeCarSetReplayState(&self->otherCars[i].base, self->myCars->base.base.finishRecorded, 0);
-        if (self->otherCars->base.base.carType == CAR_NET_OTHER)
-            SyncRemoteCars(self->otherCarCount, self->otherCars, 0);
         StepAndLevelCarGroup(self->otherCarCount, self->myCars, self->otherCars);
     }
     CCarJobCtrlPSP_SortCars(self);
-    if (self->otherCarCount > 0 && self->myCars->base.base.carType == CAR_PLAYER) {
+    if (self->otherCarCount > 0) {
         LinkNeighbours(self);
         PaceOtherCars(self);
     }
@@ -292,8 +269,6 @@ void CCarJobCtrlPSP_Step(CCarJobCtrlPSP *self)
         PlaceWheels(&self->myCars[i].base);
     for (i = 0; i < self->otherCarCount; i++)
         PlaceWheels(&self->otherCars[i].base);
-    if (self->myCars->base.base.carType == CAR_NET_PLAYER)
-        SyncRemoteCars(self->otherCarCount, self->otherCars, 1);
     self->stepTime = (int32_t)(os_time_low() - start);
 }
 
@@ -302,6 +277,7 @@ void CCarJobCtrlPSP_Shutdown(CCarJobCtrlPSP *self)
 {
     int i;
 
+    NetSim_End();
     for (i = 0; i < self->myCarCount; i++)
         Vt(&self->myCars[i].base)->Stop(&self->myCars[i].base.base);
     for (i = 0; i < self->otherCarCount; i++)
@@ -391,9 +367,8 @@ static void ListCars(CCarJobCtrlPSP *self)
 }
 
 /* @from 0x03b640
-   Makes the cars of the list, up to its first empty entry: the player's, and the others, which another
-   console drives (rival) or the computer. */
-void CCarJobCtrlPSP_BuildCars(CCarJobCtrlPSP *self, const CarList *l, int rival)
+   Makes the cars of the list, up to its first empty entry: the player's, and the others. */
+void CCarJobCtrlPSP_BuildCars(CCarJobCtrlPSP *self, const CarList *l)
 {
     int n, i;
 
@@ -407,12 +382,8 @@ void CCarJobCtrlPSP_BuildCars(CCarJobCtrlPSP *self, const CarList *l, int rival)
         ;
     self->otherCarCount = n;
     self->otherCars = n > 0 ? calloc((size_t)n, sizeof *self->otherCars) : NULL;
-    for (i = 0; i < n; i++) {
-        if (rival)
-            CRidgeNetcar_Init((CRidgeNetcar *)&self->otherCars[i]);
-        else
-            CRidgeComcar_Init(&self->otherCars[i]);
-    }
+    for (i = 0; i < n; i++)
+        CRidgeComcar_Init(&self->otherCars[i]);
     ListCars(self);
 }
 
@@ -592,7 +563,7 @@ void CCarJobCtrlPSP_BuildCircuitCars(CCarJobCtrlPSP *self, const CarList *l)
     const ComCarLinePoint *line;
     int i, j;
 
-    CCarJobCtrlPSP_BuildCars(self, l, 0);
+    CCarJobCtrlPSP_BuildCars(self, l);
     SetupMyCar(self, l, 0, CAR_PLAYER);
     for (i = 0; i < self->otherCarCount; i++) {
         SetupOtherCar(self, l, i, CAR_COMPUTER);
@@ -647,44 +618,34 @@ void CCarJobCtrlPSP_BuildTimeAttackCars(CCarJobCtrlPSP *self, const CarList *l)
     SettleCars(self);
 }
 
-static void CopyName(CRidgeCar *c, const char *name)
+/* A car of a race between machines: whose it is, and the name shown with it. */
+static void SetPlayer(CCarBufferPSP *c, int player, SimCar *sim)
 {
-    snprintf(c->base.playerName, sizeof c->base.playerName, "%s", name);
+    c->linkId = player;
+    snprintf(c->playerName, sizeof c->playerName, "%s", g_net.lobby.player[player].name);
+    sim->present = true;
+    sim->shown = (CRidgeCar *)c;
+    sim->manual = g_net.lobby.player[player].manual;
+    sim->along = sim->shown->startDist;
+    sim->side = sim->shown->startSide;
 }
 
 /* @from 0x03c8c8
-   The cars of a wireless race: each has its member's number, address and name. */
+   The cars of a race between machines: these are only shown. Those that count are race/NetSim.h's, made after them;
+   the players' numbers are the same everywhere, and so is what every machine makes of them. */
 void CCarJobCtrlPSP_BuildNetRaceCars(CCarJobCtrlPSP *self, const CarList *l)
 {
-    const ComCarLinePoint *line;
-    CRidgeCar *mine;
+    SimCar sim[SIM_CARS] = { { 0 } };
+    int me = l->myLinkId[0];
     int i;
 
-    CCarJobCtrlPSP_BuildCars(self, l, 1);
-    mine = &self->myCars->base;
+    CCarJobCtrlPSP_BuildCars(self, l);
     SetupMyCar(self, l, 0, CAR_NET_PLAYER);
-    mine->base.linkId = l->myLinkId[0];
-    CCarBufferPSP_SetColourBytes(&mine->base, g_netSession.ent[0].mac);
-    CopyName(mine, l->name[0]);
+    SetPlayer(&self->myCars->base.base, me, &sim[me]);
     for (i = 0; i < self->otherCarCount; i++) {
-        CRidgeCar *c = &self->otherCars[i].base;
-        const NetEntry *member;
-
         SetupOtherCar(self, l, i, CAR_NET_OTHER);
-        c->base.linkId = l->otherLinkId[i];
-        member = CNetSession_FindMemberByNumber(&g_netSession, l->otherLinkId[i]);
-        CCarBufferPSP_SetColourBytes(&c->base, member ? member->mac : g_noMemberAddress);
-        if (i < (int)(sizeof l->name / sizeof l->name[0]))
-            CopyName(c, l->name[i]);
+        SetPlayer(&self->otherCars[i].base.base, l->otherLinkId[i], &sim[l->otherLinkId[i]]);
     }
     CCarJobCtrlPSP_BuildCarModels(self);
-    StartMyCar(self, l, 0);
-    line = GetComCarLine();
-    for (i = 0; i < self->otherCarCount; i++) {
-        CRidgeCar *c = &self->otherCars[i].base;
-
-        PlaceOtherCar(self, i, line);
-        Vt(c)->Start(&c->base);
-    }
-    SettleCars(self);
+    NetSim_Begin(sim, me, g_net.lobby.seed, CourseRow(self), g_net.lobby.catchUp);
 }

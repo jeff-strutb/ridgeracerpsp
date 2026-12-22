@@ -562,7 +562,7 @@ void CSingleRaceModeJob_SingleRaceState9MenuScreen(CSingleRaceModeJob *self)
 void CSingleRaceModeJob_SingleRaceState10ScreenAndMusic(CSingleRaceModeJob *self)
 {
     if (self->base.frames == 1) {
-        BuildWirelessRaceSetup();
+        BuildOtherCars();
         CSequence_StartSequence(&g_sequence, true);
         ScreenMgr_ShowLoadingScreen(&g_screenManager);
     } else if (!CSequence_IsSequenceBusy(&g_sequence)) {

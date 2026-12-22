@@ -129,7 +129,8 @@ static int write_name(int16_t *out, int cap, uint32_t button, int font)
 /* What the disc's texts say, and what they say on a touch screen; the longer of two that begin alike comes first.
    (o) and (x) stand for the signs. The wheel, which holds the gas, and the brake are those of
    platform/os/touch.c. */
-static const struct { const char *from, *to; int named; } kTouch[] = {
+typedef struct Rewording { const char *from, *to; int named; } Rewording;
+static const Rewording kTouch[] = {
     /* English */
     { "PRESS START BUTTON", "TAP TO START", OS_PAD_START | PROMPT_TAP },
     { "SELECT BUTTON : CHANGE COLOR", "TAP TO CHANGE COLOR", OS_PAD_SELECT | PROMPT_TAP },
@@ -256,6 +257,24 @@ static const struct { const char *from, *to; int named; } kTouch[] = {
     { "Tasto L - Freno", "BRAKE - Freno", 0 },
     { "Tasto analogico -", "Trascina -", 0 },
 };
+/* What the disc's texts say of the wireless battle, and what they say of the network battle that has its place. */
+static const Rewording kNetwork[] = {
+    { "A wireless multiplayer mode. Compete with other drivers on the wireless network.",
+      "A network multiplayer mode. Compete with other drivers on the local network.", 0 },
+    { "in wireless battles", "in network battles", 0 },
+    { "Un mode multijoueur sans fil qui vous permet d'affronter d'autres pilotes sur le réseau sans fil.",
+      "Un mode multijoueur en réseau qui vous permet d'affronter d'autres pilotes sur le réseau local.", 0 },
+    { "dans les batailles sans fil", "dans les batailles en réseau", 0 },
+    { "Ein Wireless-Mehrspieler-Modus. Tritt über das Wireless-Netzwerk gegen andere Fahrer an.",
+      "Ein Netzwerk-Mehrspieler-Modus. Tritt über das lokale Netzwerk gegen andere Fahrer an.", 0 },
+    { "in Wireless-Kämpfen", "in Netzwerk-Kämpfen", 0 },
+    { "Una modalità multigiocatore wireless per gareggiare in rete con altri piloti.",
+      "Una modalità multigiocatore per gareggiare in rete locale con altri piloti.", 0 },
+    { "nelle battaglie wireless", "nelle battaglie in rete", 0 },
+    { "Un modo inalámbrico multijugador. Compite con otros pilotos en red.",
+      "Un modo multijugador en red. Compite con otros pilotos en la red local.", 0 },
+    { "en batallas inalámbricas", "en batallas en red", 0 },
+};
 /* Texts that are a sign by itself, beside the word for what it does; with fingers the word is all there is. */
 static const int32_t kSignTexts[] = { 4012010, 4012011, 4012012, 4012013, 5008004, 5008005, 10001008, 10001009 };
 
@@ -275,13 +294,14 @@ static int16_t next_glyph(const char **text, int font)
     return s_code.glyph[font][c];
 }
 
-/* What stands at s in the words for fingers; returns how many codes it takes the place of, 0 for none. */
-static int write_touch(int16_t *out, int cap, const int16_t *s, int font, int *wrote, int *named)
+/* What stands at s in the new words, if it is one of the n; returns how many codes it takes the place of, 0 for none. */
+static int write_new(const Rewording *word, int count, int16_t *out, int cap, const int16_t *s, int font, int *wrote,
+                     int *named)
 {
     const int16_t *glyph = s_code.glyph[font];
 
-    for (int i = 0; i < RR_COUNT(kTouch); i++) {
-        const char *p = kTouch[i].from;
+    for (int i = 0; i < count; i++) {
+        const char *p = word[i].from;
         int len = 0, n = 0;
 
         while (*p && s[len] > 0) {
@@ -294,13 +314,13 @@ static int write_touch(int16_t *out, int cap, const int16_t *s, int font, int *w
         }
         if (*p || !len || (s[len] > 0 && is_letter(s[len - 1], glyph) && is_letter(s[len], glyph)))
             continue;
-        for (p = kTouch[i].to; *p && n < cap; n++)
+        for (p = word[i].to; *p && n < cap; n++)
             if (!(out[n] = next_glyph(&p, font)))
                 break;
         if (*p)
             return 0;                   /* the font cannot write it */
         *wrote = n;
-        *named = kTouch[i].named;
+        *named = word[i].named;
         return len;
     }
     return 0;
@@ -363,7 +383,8 @@ const int16_t *PromptText(const CMessageText *m, const int16_t *s, PromptRoom *r
             p += 3;
             continue;
         }
-        if (touch && *p > 0 && (len = write_touch(&out[n], 160, p, font, &got, &named)) != 0) {
+        if (*p > 0 && ((len = write_new(kNetwork, RR_COUNT(kNetwork), &out[n], 160, p, font, &got, &named)) != 0
+                       || (touch && (len = write_new(kTouch, RR_COUNT(kTouch), &out[n], 160, p, font, &got, &named)) != 0))) {
             s_named |= named;
             found = 1;
             n += got;

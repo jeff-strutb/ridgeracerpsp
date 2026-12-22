@@ -1,19 +1,11 @@
 /* CarGroupUpdate.c: a race's cars stepped as a group: every car takes one step before any takes the next. */
 #include "race/CarGroupUpdate.h"
 
-#include <stdio.h>
-
 #include "race/CarPhysics.h"
-#include "race/CarStateFollow.h"
-#include "race/NetRacePacket.h"
 #include "sequence/RacePace.h"
 #include "system/DataBase.h"
-#include "system/GamePacketProc.h"
 
-enum { GROUP_MAX = 16, NET_CARS_MAX = 8 };
-
-int32_t g_carMovedFrames[8];
-int32_t g_remoteStatesReceived;
+enum { GROUP_MAX = 16 };
 
 /* The cars of a group: those with physics, and those that are moved along the course without. */
 typedef struct ComcarGroup {
@@ -156,8 +148,7 @@ int StepAndLevelCarGroup(int n, CRidgeMycar *player, CRidgeComcar *c)
 
 /* @from 0x0c3e34
    Finds the place on the course of every car in use: the ten parts of the step one after another for the
-   cars with physics, and one simple step for the rest: over flat ground, or for another console's car the
-   body alone. */
+   cars with physics, and one simple step over flat ground for the rest. */
 void StepCarGroupPhysics(int n, CRidgeCar **cars)
 {
     static void (*const parts[])(CarPhys *) = {
@@ -174,7 +165,7 @@ void StepCarGroupPhysics(int n, CRidgeCar **cars)
         CRidgeCar *p = cars[i];
         if (!p->base.active)
             continue;
-        if (p->base.carType != CAR_NET_OTHER && ((p->base.carType & 1) || !p->base.hidden))
+        if ((p->base.carType & 1) || !p->base.hidden)
             full[nFull++] = p;
         else
             rest[nRest++] = p;
@@ -183,12 +174,8 @@ void StepCarGroupPhysics(int n, CRidgeCar **cars)
         for (int i = 0; i < nFull; i++)
             parts[k](&full[i]->base.course);
     }
-    for (int i = 0; i < nRest; i++) {
-        if (rest[i]->base.carType == CAR_NET_OTHER)
-            StepBodyOnly(&rest[i]->base.course);
-        else
-            StepOnFlatGround(&rest[i]->base.course);
-    }
+    for (int i = 0; i < nRest; i++)
+        StepOnFlatGround(&rest[i]->base.course);
 }
 
 #define EACH_CAR(list, count, slot) \
@@ -252,72 +239,4 @@ void SettleCarGroup(int n1, CRidgeCar **list1, int n2, CRidgeMycar *arr2, int n3
         }
     }
     LevelGroupedCars(n3, arr2, arr3);
-}
-
-/* A state as the original's constructor leaves it. */
-#define NEW_STATE { .maxSpeed = 2000.0f, .catchUpFast = true }
-
-/* @from 0x0c38f8
-   The cars of a wireless race. Taking (send 0): the newest state received of each other console's car is
-   brought forward by the time since it was sent, and the car follows it. Sending (1): the state of each
-   car is taken, and a car that moved counts as moving for a second. */
-void SyncRemoteCars(int n, CRidgeComcar *cars, int send)
-{
-    /* The newest state of each car brought up to date, as it was received, and as the car shows it. */
-    static CarState newest[NET_CARS_MAX] = { [0 ... NET_CARS_MAX - 1] = NEW_STATE };
-    static CarState received[NET_CARS_MAX] = { [0 ... NET_CARS_MAX - 1] = NEW_STATE };
-    static CarState shown[NET_CARS_MAX] = { [0 ... NET_CARS_MAX - 1] = NEW_STATE };
-
-    if (n > NET_CARS_MAX) {
-        puts("ERROR : iBufNum>MAX_NET_CAR_NUM");
-        return;
-    }
-    if (!send) {
-        for (int i = 0; i < n; i++) {
-            CRidgeComcar *car = &cars[i];
-            CarState got = NEW_STATE;
-            int32_t time = 0;
-            int r;
-
-            if (car->base.base.carType != CAR_NET_OTHER)
-                continue;
-            r = CNetRacePacket_ReceiveCarState(&g_netRacePacket, car->base.base.linkId, &got, (char *)&time);
-            if (r != -1 && car->lastStateTime < time) {
-                g_remoteStatesReceived++;
-                newest[i] = got;
-                received[i] = newest[i];
-                car->lastStateTime = time;
-                if (car->waitingFirstState) {
-                    shown[i] = newest[i];
-                    shown[i].speed = 0.0f;
-                    shown[i].rate = 0.0f;
-                    shown[i].maxSpeed = 2000.0f;
-                    shown[i].minSpeed = 0.0f;
-                    shown[i].clearedAtRestart10 = 0;
-                    shown[i].clearedAtRestart14 = 0;
-                    car->waitingFirstState = 0;
-                }
-                CarState_Extrapolate(&newest[i], g_gamePacketProc.time - time);
-                CarState_UpdateFollowRate(&shown[i], &newest[i]);
-            } else if (!car->waitingFirstState) {
-                newest[i] = received[i];
-                CarState_Extrapolate(&newest[i], g_gamePacketProc.time - car->lastStateTime);
-            }
-            if (!car->waitingFirstState) {
-                CarState_StepTowardsState(&shown[i], &newest[i]);
-                CarState_ApplyToCar(&shown[i], &car->base);
-            }
-        }
-    } else {
-        CarState now = NEW_STATE;
-        for (int i = 0; i < n; i++) {
-            CarState_FromCar(&now, &cars[i].base);
-            if (now.pos.x != shown[i].pos.x || now.pos.y != shown[i].pos.y || now.pos.z != shown[i].pos.z)
-                g_carMovedFrames[i] = 60;
-            g_carMovedFrames[i]--;
-            if (g_carMovedFrames[i] < 0)
-                g_carMovedFrames[i] = 0;
-            CarState_FromCar(&shown[i], &cars[i].base);
-        }
-    }
 }

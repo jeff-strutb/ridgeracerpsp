@@ -269,89 +269,35 @@ float os_ui_width(const char *text, float size);
 void  os_ui_text(GfxList *l, float x, float y, float size, GfxColor c, const char *text);
 
 /* ============================================================================================
-   Play with other machines nearby (the PSP's ad hoc mode, over the local network)
+   Other machines on the local network
    ============================================================================================ */
 
-/* Every running game has a 6-byte id of its own, two on one machine too. Events are kept until
-   os_net_poll and handed to the game from there: os_frame_wait and os_sleep_us call it. */
-typedef struct OsNetId { uint8_t b[6]; } OsNetId;
-extern const OsNetId os_net_everyone;       /* ff:ff:ff:ff:ff:ff */
-
-enum { OS_NET_EV_ERROR, OS_NET_EV_CONNECTED, OS_NET_EV_DISCONNECTED, OS_NET_EV_SCANNED };
-enum { OS_NET_DISCONNECTED, OS_NET_CONNECTED, OS_NET_SCANNING };
-enum {
-    OS_NET_ERR_BUSY = (int)0x80410b10,          /* not in this state */
-    OS_NET_ERR_NO_NETWORK = (int)0x80410b03,    /* there is no network to use */
-    OS_NET_ERR_NOT_CONNECTED = (int)0x8041070a,
-    OS_NET_ERR_NO_DATA = (int)0x80410709,       /* no datagram is waiting */
-    OS_NET_ERR_ARG = (int)0x80410704,
-    OS_NET_ERR_NO_ENTRY = (int)0x80410816,      /* no such peer */
-    OS_NET_ERR_ID = (int)0x80410807             /* no such matching or socket */
-};
-
-/* Up: sceNetInit, sceNetAdhocInit, sceNetAdhocctlInit and AddHandler. product keeps different games
-   apart; channel (0: automatic, 11) is the one the groups found are on. 0 or an error. */
-int  os_net_init(const char *product, int channel, void (*handler)(int event, int error, void *arg), void *arg);
-void os_net_term(void);
-void os_net_poll(void);
-int  os_net_channel(void);
-void os_net_local_id(uint8_t id[6]);        /* works without os_net_init */
-int  os_net_state(void);                    /* OS_NET_DISCONNECTED .. */
-
-/* Looks for groups; OS_NET_EV_SCANNED follows in half a second, then os_net_groups has them. */
-int  os_net_scan(void);
-typedef struct OsNetGroup {
-    char name[8];
-    int32_t channel;
-    OsNetId id;                 /* one of its members */
-    uint8_t pad[2];
-} OsNetGroup;
-int  os_net_groups(OsNetGroup *out, int max);   /* how many were found; fills up to max */
-
-/* Joins the group of this name, or makes it; CONNECTED follows. */
-int  os_net_connect(const char *name);
-int  os_net_disconnect(void);               /* DISCONNECTED follows */
-
-/* ---- datagrams: unordered, may be lost, at most OS_NET_MAX_DATA bytes ---- */
+/* Datagrams, which may be lost, come twice or in another order. What is said with them is in net/NetSession.h. */
+typedef struct OsNetAddr {
+    uint32_t ip;                /* 192.168.0.1 is 0xC0A80001 */
+    uint16_t port;
+} OsNetAddr;
 enum { OS_NET_MAX_DATA = 1400 };
-int  os_net_open(uint16_t port);            /* a socket number, or an error */
-int  os_net_close(int s);
-int  os_net_send(int s, const uint8_t to[6], uint16_t port, const void *data, int len);     /* 0 or an error */
-int  os_net_recv(int s, uint8_t from[6], uint16_t *port, void *data, int *len);
-                                            /* *len: the room, then the size. 0, or OS_NET_ERR_NO_DATA */
 
-/* ---- matching: a host shows itself, clients ask to join, the host accepts or refuses ---- */
-enum { OS_MATCH_HOST = 1, OS_MATCH_CLIENT = 2 };
-enum {
-    OS_MATCH_EV_HELLO = 1,      /* a host shows itself, with its hello data (len 0: it shows none
-                                   any more, or has gone) */
-    OS_MATCH_EV_REQUEST,        /* a client asks to join, with its data */
-    OS_MATCH_EV_LEAVE,          /* a member has left; to a client: the host has put it out */
-    OS_MATCH_EV_DENY,           /* the host refuses */
-    OS_MATCH_EV_CANCEL,         /* a client takes its request back */
-    OS_MATCH_EV_ACCEPT,         /* the host accepts, with its data */
-    OS_MATCH_EV_ESTABLISHED,    /* both sides know it */
-    OS_MATCH_EV_TIMEOUT,        /* nothing heard for too long */
-    OS_MATCH_EV_ERROR,
-    OS_MATCH_EV_BYE             /* the other side has stopped its matching */
-};
-enum { OS_MATCH_MAX_DATA = 512 };
-typedef void (*OsMatchHandler)(int id, int event, uint8_t *mac, int len, void *data);
+int  os_net_open(void);                     /* 0, or -1: there is no network to use */
+void os_net_close(void);
+int  os_net_send(const OsNetAddr *to, const void *data, int len);   /* 0, or -1 */
+/* To every machine nearby, and to the other programs on this one. An iPhone may not, and sends to each of the
+   nearest 254 addresses instead: at most about once a second. */
+void os_net_send_all(const void *data, int len);
+int  os_net_recv(OsNetAddr *from, void *data, int cap);     /* the size of the next one, or -1: none waits */
+void os_net_poll(void);                     /* os_frame_wait and os_sleep_us call it */
+/* A number of this program's own, never 0: two on one machine have different ones. */
+uint64_t os_net_id(void);
+/* Milliseconds of a clock that never stands still, not even while the game is paused. */
+double os_net_ms(void);
+/* 1: others are in a game with this one. It then does not stand still without the focus, nor for the page of the
+   controls. */
+void os_net_playing(int on);
 
-/* Times in microseconds, as sceNetAdhocMatchingCreate has them: how often a host shows itself, how
-   often members tell they are there, how many missed ones end it, and how often a message without an
-   answer is sent again. Returns the matching's number or an error. */
-int  os_match_create(int mode, int max_peers, uint32_t hello, uint32_t ping, int retries,
-                     uint32_t resend, OsMatchHandler handler);
-int  os_match_start(int id, int len, const void *data);     /* data: the hello data */
-int  os_match_stop(int id);                 /* tells everyone goodbye */
-int  os_match_delete(int id);
-int  os_match_set_hello(int id, int len, const void *data);
-int  os_match_select(int id, const uint8_t mac[6], int len, const void *data);
-                                            /* client: asks to join; host: accepts */
-int  os_match_cancel(int id, const uint8_t mac[6]);
-                                            /* takes back, leaves, refuses or puts out */
-/* The members, this machine and the host among them: how many; fills up to max. */
-int  os_match_members(int id, OsNetId *out, int max);
+/* The ticks of machines that play together have to stay in step. on: a tick lasts a sixtieth of a second to the
+   microsecond, whatever the display's refresh rate is, and lasts part of a tick longer (part above 0) or shorter,
+   once. on 0: as always. */
+void os_frame_follow(int on, double part);
 
 #endif

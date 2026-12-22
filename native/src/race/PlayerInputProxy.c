@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include "race/NetSim.h"
 #include "race/RidgeCarBase.h"
 #include "rr/rr_os.h"
 #include "sequence/InfoBase.h"
@@ -118,7 +119,7 @@ static void SayDriving(void)
 {
     const RaceInfo *r = g_raceInfoOwner;
 
-    if (r && r->playerCar && !r->replay && r->phase != RACE_FINISHED && r->phase != RACE_RESULT) {
+    if (r && r->playerCar && !r->replay && !NetSim_HandsOff() && r->phase != RACE_FINISHED && r->phase != RACE_RESULT) {
         os_touch_driving(r->playerCar->engine.manual == TRANSMISSION_MANUAL);
         os_touch_nitrous(r->boostGauge);
     }

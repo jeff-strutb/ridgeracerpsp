@@ -20,6 +20,7 @@ static void usage(FILE *f)
                "  --nopause             play on when the window loses the focus (RR_NOPAUSE=1)\n"
                "In the game: F1, or both sticks pressed in, opens the page of the controls.\n"
                "Also: RR_SAVEDIR, RR_LANG (en, fr, es, de, it), RR_NICKNAME, RR_VSYNC=0, RR_NETPORT,\n"
+               "      RR_NETLAG=\"60 10 2\" (a slow network: milliseconds, how much they vary, percent lost),\n"
                "      RR_PRESS=\"120:START 300-420:CROSS+RIGHT\" (buttons at those frames), RR_WAV=FILE (the sound,\n"
                "      in place of the speakers), RR_STATS=1 (how evenly the pictures came).\n");
 }

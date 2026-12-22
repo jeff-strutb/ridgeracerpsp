@@ -5,9 +5,7 @@
 #include "rr/rr_types.h"
 #include "system/DataBase.h"            /* CDataBase, DbRow */
 
-typedef struct CStartingGridManager CStartingGridManager;   /* race/StartingGrid.h */
-
-/* The race's other cars: computer cars picked from the tables, or the players of a wireless race. */
+/* The race's other cars: computer cars picked from the tables. */
 typedef struct RaceCars {
     DbRow sequence;             /* the race they were made for */
     uint32_t seed;
@@ -20,7 +18,7 @@ typedef struct RaceCars {
     int32_t linkId[13];
     int32_t hostNameIndex;      /* the same of the player on this console */
     int32_t hostLinkId;
-    char names[8][20];          /* the players of a wireless race, in the order of cars */
+    char names[8][20];          /* the original's: the players of a wireless race */
 } RaceCars;
 RR_SIZE32(RaceCars, 0x1f4);
 RR_OFF32(RaceCars, cars, 0x14);
@@ -35,8 +33,6 @@ void RaceCars_Clear(RaceCars *self);
 /* Picks the computer cars of a race of the race table: at random among the best candidates of its
    class, not too many alike, in colours other than the player's own. */
 void RaceCars_MakeFromTable(RaceCars *self, uint32_t seed, const DbRow *sequence, int bodyColour, int lightColour);
-/* The players of the wireless session, in the starting grid's order. */
-void RaceCars_MakeFromLink(RaceCars *self, const CStartingGridManager *grid);
 
 /* The pace of the computer's cars, read from the race's package "Pace_<race>". */
 typedef struct ComcarPace {

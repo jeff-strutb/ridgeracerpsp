@@ -186,6 +186,41 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 - `rrdata.bin` lies in the app, uncompressed in the APK, and is mapped from there: nothing is unpacked.
 - iPhones find other players by asking the nearest 254 addresses, since broadcast needs Apple's entitlement.
 
+## Network races
+
+The mode for several players is the port's own; it has the place of the original's wireless battle, whose functions are listed in
+`dropped/netplay.csv`. Up to four machines on one local network, and one of them is the host.
+
+| | |
+|---|---|
+| `platform/os/net.c` | datagrams over UDP, to one address or to everybody; delay and loss can be imitated: `RR_NETLAG="60 10 2"` (ms, ms of jitter, % lost) |
+| `src/net/NetSession.c` | finding games, the lobby, who is there, start and end |
+| `src/net/NetInput.c` | the controls of every player for every tick, and the race's common clock |
+| `src/race/NetSim.c` | the race itself: prediction, going back, smoothing, comparing |
+| `src/sequence/NetBattleModeJob.c`, `NetScreens.c`, `NetTexts.c` | the mode's steps, its screens, its words |
+
+- **Only controls are sent,** never cars. Each machine drives all cars by the same rules from the same random seed, so
+  everything a race depends on must come out the same on every processor: `rr_math.h`, no host libm, no clock, no random
+  numbers but the race's own.
+- **Prediction and rollback.** A player whose controls have not come yet is taken to hold what was held last. When they
+  come and differ, the race goes back to that tick and is driven again up to now, within the same tick. The cars' jumps
+  that this makes are spread over the next pictures, in the display only.
+- **The host has the last word** on the order and the content of the controls. Each packet repeats those not yet
+  confirmed, so a lost one costs nothing. A guest's clock follows the host's by making its ticks a little longer or shorter
+  (`os_frame_follow`).
+- **The state is compared** at regular ticks by a hash. If a guest's differs, it asks for the host's whole state.
+- What a rollback drives again must be in `State` of `NetSim.c`. Sounds, sparks and the race's display are made once, from
+  the tick that is shown.
+- A pause menu does not stop the race: the player's hands are off the controls meanwhile. A player who leaves or is silent for
+  five seconds is out; when the host leaves, the session ends.
+- Only the same version with the same data can join. All cars and courses are open in this mode.
+- The lobby is the host's: a guest sends wishes, the host sends the whole lobby again and again. The class is part of it, and
+  a car of another class is changed for one that fits.
+- The screens are drawn by `NetScreens.c` from the window's own edges, not by a movie; `lay_out` has their one arrangement for
+  upright and one for wide windows.
+- The menu's pictures and texts still say WIRELESS BATTLE in the data. `DrawNetworkWords` (`system/DialogFont.c`) and
+  `kNetwork` (`system/PromptText.c`) put the new name in their place, in five languages.
+
 ## Arithmetic
 
 - `-ffp-contract=off`, no fast-math. Float code stays float, in the original's order.

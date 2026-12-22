@@ -192,6 +192,59 @@ int DrawStartWords(GfxList *l, const void *picture, float x0, float y0, float kx
     return 1;
 }
 
+/* ---- the network battle's name ---- */
+static const TexFile *s_entry, *s_title;
+
+const char *NetworkBattleName(void)
+{
+    switch (GetLanguage()) {
+    case LANG_FRENCH:  return "Bataille en Réseau";
+    case LANG_SPANISH: return "Batalla en Red";
+    case LANG_GERMAN:  return "Netzwerk-Kampf";
+    case LANG_ITALIAN: return "Battaglia in Rete";
+    default:           return "NETWORK BATTLE";
+    }
+}
+
+void SetNetworkPictures(const TexFile *entry, const TexFile *title)
+{
+    s_entry = entry;
+    s_title = title;
+}
+
+/* The color with its opacity times k. */
+static GfxColor thinner(GfxColor color, float k)
+{
+    return (color & 0xffffffu) | (GfxColor)((float)(color >> 24) * k + 0.5f) << 24;
+}
+
+int DrawNetworkWords(GfxList *l, const void *picture, float x0, float y0, float kx, float ky, GfxColor color)
+{
+    static const float around[8][2] = { { 1, 0 }, { 0.7f, 0.7f }, { 0, 1 }, { -0.7f, 0.7f },
+                                        { -1, 0 }, { -0.7f, -0.7f }, { 0, -1 }, { 0.7f, -0.7f } };
+    const char *text = NetworkBattleName();
+    const int entry = picture == s_entry, capitals = text[1] == 'E';
+    /* where the old name stands in its picture, in the disc's pixels: its right end, line and capitals */
+    const float right = entry ? 354.0f : 300.0f, line = entry ? 28.0f : 19.5f;
+    float high = entry ? capitals ? 20.0f : 18.5f : capitals ? 17.0f : 15.5f, size, x, y;
+
+    if (!picture || (!entry && picture != s_title) || !s_dialog.page[MENU_FONT] || !s_dialog.page[WIDE_FONT])
+        return 0;
+    size = ky * high * (12.0f / 7.0f);
+    x = x0 + kx * right - text_width(text, WIDE_FONT, size);
+    y = y0 + ky * (line - high) - size * (2.0f / 12.0f);
+    if (!entry) {
+        draw_text(l, x, y, WIDE_FONT, size, thinner(color, 0.2f), text);
+        return 1;
+    }
+    for (int ring = 1; ring <= 2; ring++)       /* dark letters on a white glow */
+        for (int i = 0; i < 8; i++)
+            draw_text(l, x + kx * around[i][0] * 1.5f * (float)ring, y + ky * around[i][1] * 1.5f * (float)ring,
+                      WIDE_FONT, size, thinner(color, ring == 1 ? 0.22f : 0.1f), text);
+    draw_text(l, x, y, WIDE_FONT, size, (color & 0xff000000u) | (capitals ? 0x202020u : 0), text);
+    return 1;
+}
+
 void SetDialogFont(const DiscMessageFile *text, const TexPack *textures)
 {
     static const OsFont font = { dialog_width, dialog_draw, NULL };

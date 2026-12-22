@@ -27,5 +27,8 @@ float FloatAbs(float x);
 
 /* Sets the time scale of the player's car from how far it is behind the leader of the n others. */
 void ApplyRubberBand(int n, CRidgeMycar *me, CRidgeComcar *cars);
+/* The same for any car, at a strength of 0 (none) to 3, against one that has come as far as best: laps * g_fullTurn
+   and the place on the course. */
+void RubberBandCar(CRidgeCar *me, int strength, float best);
 
 #endif

@@ -3,11 +3,11 @@
 #include "rr/rr_os.h"
 #include "sequence/GameSaveData.h"
 #include "sequence/MainMenuModeJob.h"
+#include "sequence/NetBattleModeJob.h"
 #include "sequence/OptionModeJob.h"
 #include "sequence/SaveLoadModeJob.h"
 #include "sequence/SingleRaceModeJob.h"
 #include "sequence/TitleModeJob.h"
-#include "sequence/WirelessBattleModeJob.h"
 #include "system/GameModeJob.h"
 #include "system/MainLoopJob.h"
 
@@ -15,7 +15,7 @@ CGameModeJob g_gameModeJob;
 CTitleModeJob g_titleModeJob;
 CMainMenuModeJob g_mainMenuModeJob;
 CSingleRaceModeJob g_singleRaceModeJob;
-CWirelessBattleModeJob g_wirelessBattleModeJob;
+NetBattleModeJob g_netBattleModeJob;
 COptionModeJob g_optionModeJob;
 CSaveLoadModeJob g_saveLoadModeJob;
 
@@ -32,7 +32,7 @@ void GameModeJob_InitStatics(void)
     CTitleModeJob_Init(&g_titleModeJob);
     CMainMenuModeJob_Init(&g_mainMenuModeJob);
     CSingleRaceModeJob_Init(&g_singleRaceModeJob);
-    CWirelessBattleModeJob_Init(&g_wirelessBattleModeJob);
+    NetBattleModeJob_Init(&g_netBattleModeJob);
     COptionModeJob_Init(&g_optionModeJob);
     CSaveLoadModeJob_Init(&g_saveLoadModeJob);
 }
@@ -94,7 +94,7 @@ CModeJob *CGameModeJob_SelectJob(CGameModeJob *self, int mode)
         return &g_mainMenuModeJob.base;
     case 5:
     case 6:
-        return &g_wirelessBattleModeJob.base;
+        return &g_netBattleModeJob.base;
     case 7:
         return &g_saveLoadModeJob.base;
     case 8:
