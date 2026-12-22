@@ -12026,7 +12026,10 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    as an inline that returns the block 652. Same 2 words: the block as `void *`, `if` for the closing switch. Tables as local arrays with braces give the same code too.
    Worse: a conditional expression for the return (984), an inline that names the answer's kind (940), the number as a union (924), the answer cleared as a float (924).
    In the first schedule cycles 16, 17, 19 and 20 are free between the stores; retail has number, X, pointer, answer in them. X is not among the tests' 70 and 73:
-   gcse does not move constants, and the loop's own go to its preheader, not to this block. */
+   gcse does not move constants, and the loop's own go to its preheader, not to this block.
+   The pointer cleared in an else arm instead (three ways): the clear is lifted above the branch before the first schedule, so the answer's takes the free cycle and
+   s6 and s7 change places (17 words). An empty allocator object built ahead of the pointer: 936 bytes. A search of vanish/index.tsv by source
+   context found no function that copies a table and keeps a constant from that block for a later one; those it found are stored or compared close by. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -12972,6 +12975,9 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
    turned to quarter turns (first in the block, ahead of the block: 18). A fourth instruction of priority 153 there would settle it.
    A corner's x read into a temporary vanishes only if all its uses come before the first label (the cse after reload forgets at labels): that is the second corner's alone.
    Worse: the sine and cosine not volatile (656 bytes, equal ones merge, 0x04c4c8 and 0x04ce2c lost), number and result in one struct (756, both lost), `if/else` for the first of the four (760).
+   Left first, the angle turned at each use or in radian helpers around the sine and cosine: 18, the same words. Also 18: the
+   smallest y worked out and not used. Worse: the angle turned in its own argument (68), left and top negated in a second step (21), the point negated first (20), radian
+   helpers with width and height ahead of left (20). vanish/index.tsv: nothing but argument copies and the sine's and cosine's loads vanishes in this function and 0x04ce2c.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
