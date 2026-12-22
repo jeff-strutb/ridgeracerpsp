@@ -37,10 +37,6 @@ inline T &at(void *p, unsigned int off)
 extern "C" {
 
 extern char _ZTVN6Select9CBaseMenuE[];
-extern char kPartWirelessMenu[];
-extern char kLabelWirelessLanError[];
-extern char kLabelWirelessSwitchOFFType2[];
-extern char kLabelWirelessCError[];
 extern bool g_resumedFromSleep;
 
 void SwgMovieConstruct(void *);
@@ -209,33 +205,6 @@ void _ZN10CMenuLayer7SetTextEiii(void *self, int a1, int a2, int a3)
 void _ZN10CMenuLayer14CountTextLinesEii(void *self, int a1, int a2)
 {
     SwgCountTextLines(SwgMovieGetTextDrawer((char *)self + 4), a1, a2);
-}
-
-/* @implements 0x073ea0 us _ZN6Select9CMainMenu20ShowWirelessLanErrorEv
-   WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessLanError text, then clears
-   its second entry through the routine at 0x04b664. */
-void _ZN6Select9CMainMenu20ShowWirelessLanErrorEv(void *self)
-{
-    SwgMovieGotoLabel((char *)self + 4, kPartWirelessMenu, kLabelWirelessLanError, 0);
-    SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
-}
-
-/* @implements 0x073ef8 us _ZN6Select9CMainMenu26ShowWirelessSwitchOffType2Ev
-   WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessSwitchOFFType2 text, then
-   clears its second entry through the routine at 0x04b664. */
-void _ZN6Select9CMainMenu26ShowWirelessSwitchOffType2Ev(void *self)
-{
-    SwgMovieGotoLabel((char *)self + 4, kPartWirelessMenu, kLabelWirelessSwitchOFFType2, 0);
-    SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
-}
-
-/* @implements 0x073f50 us _ZN6Select9CMainMenu18ShowWirelessCErrorEv
-   WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessCError text, then clears its
-   second entry through the routine at 0x04b664. */
-void _ZN6Select9CMainMenu18ShowWirelessCErrorEv(void *self)
-{
-    SwgMovieGotoLabel((char *)self + 4, kPartWirelessMenu, kLabelWirelessCError, 0);
-    SwgMoviePlay((char *)self + 4, kPartWirelessMenu, 0);
 }
 
 /* @implements 0x075b74 us _ZN6Select11CResultMenu10TakeResultEi
@@ -1508,14 +1477,12 @@ void _ZN6Select9CMainMenuD1Ev(PBase *self) { self->~PBase(); }
    WHAT IT DOES: destroys the menu object (as _ZN6Select9CMainMenuD2Ev) and then frees its memory with operator delete. */
 void _ZN6Select9CMainMenuD0Ev(PBase *self) { self->~PBase(); _ZdlPv(self); }
 
-/* @draft 0x07659c us f_07659c
+/* @implements 0x07659c us f_07659c
    WHAT IT DOES: draws the start menu's line of text about the mini game, once the game is loaded or offered;
    until then the item stays blank. The line scrolls sideways when it is wider than 480 pixels. Returns 1, or 0
    for an item that is not a scrolling line and is left to the movie.
    HOW: the item's name ends in its text id; ids above 99999999 are scrolling lines. The text shown depends on the
    loaded flag, which is read a second time to pick it. The line waits 120 frames before it starts to move.
-   LEFT: 2 words. Retail forms the textures' address (+44) before the scroll's (+444), we the other way round.
-   The same call in 0x075c74 is exact; here the owner is also a typed pointer and has only one way to scroll.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 struct Menu04StartMenu {
@@ -1530,6 +1497,9 @@ struct Menu04StartMenu {
     bool miniGameLoaded;
     bool miniGameOffered;
 };
+/* SwgDrawTextScrollingLine returns 1 when it drew the line */
+int Menu04DrawScrollingLine(void *, int, int, float, float, float, float, int, int, int, int, void *, void *)
+    __asm__("SwgDrawTextScrollingLine");
 #undef OWNER
 /* the menu that owns this sub-object */
 #define OWNER at<Menu04StartMenu *>(self, 12)
@@ -1551,8 +1521,7 @@ int f_07659c(void *self, char *name, float x, float y, float xa, float xb, float
                 menu->scroll -= g_menuScrollStep;
             else
                 menu->scrollWait = wait + 1;
-            SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150,
-                                     (char *)menu + 44, (char *)menu + 444); /* textures, scroll */
+            Menu04DrawScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150, menu->textures, &menu->scroll);
         } else {
             int top = (int)y;
             SwgDrawText(text, (int)x - 3, top, xa, xb, xc, xd, id, 480, OWNER->textures);
@@ -1621,7 +1590,10 @@ void _ZN6Select9CMainMenu9StepMovieEv(char *self)
    (14 words): retail's k is not tied to a. Folding only v into t (k separate) gives the in-place
    remainder but t lands in a1 and o in a0 (13 words): t still conflicts with a's register.
    A rewrite with a row structure and the two sums written out per case graded 340 bytes, 44
-   words off, so this body was put back. */
+   words off, so this body was put back.
+   Case 21 as t = a - 21; r = t * 28; t = field; with case 12 as here: 33 words, r and t change places (a0, a1).
+   Both sums written out per case, with a local k: case 12 is then exact, but case 21 forms its own sum, 4 bytes
+   too long, which also spoils the table check of 0x074150 before it. */
 int f_074240(void *self, int a)
 {
     int r, t, k, off;
@@ -1701,9 +1673,9 @@ int f_074240(void *self, int a)
    it does not know give 0.
    HOW: a switch over the question number (34 to 83); each arm reads the menu's own tables at the entry given.
    Questions 40 and 44 answer 0 only for an entry that is open and has been shown as new already.
-   LEFT: 12 bytes too short, 87 words. One i for 34 and 36, 34 as if (entry >= 1 && entry <= 7) {...} break; and
-   36 ending in break; matched retail up to question 40. There if (open && shown) return 0; return 1; gave retail's
-   branches in 40 and 44, but the two together were 4 bytes too long and moved entry out of a2.
+   LEFT: 4 bytes too long, 71 words; exact up to question 36. There retail has i in a3, as in 34, and no copy of
+   the car count: with one i for both loops that matched, but then entry moved out of a2 and the answer took its
+   place. In 40 and 44 the branches are retail's; it keeps menu plus entry in a0 for both flags, we in v0.
    WAITS: no
    entry: self, the question, the entry; exit: the answer */
 struct Menu01Tables {
@@ -1738,12 +1710,13 @@ int f_06dac0(void *self, int query, int entry)
 {
     switch (query) {
     case 34: /* no newly opened car of this class has been shown yet */
-        if (entry < 1 || entry > 7)
-            return 0;
-        for (int i = 1; i < OWNER->carCount; i++)
-            if (OWNER->carUnlocked[i] && OWNER->carUnlockShown[i] && OWNER->carClass[i] == entry)
-                return 0;
-        return 1;
+        if (entry >= 1 && entry <= 7) {
+            for (int i = 1; i < OWNER->carCount; i++)
+                if (OWNER->carUnlocked[i] && OWNER->carUnlockShown[i] && OWNER->carClass[i] == entry)
+                    return 0;
+            return 1;
+        }
+        break;
     case 35: /* a tour's progress, 11 while its points are not reached */
         if (entry < 0)
             return 0;
@@ -1758,19 +1731,15 @@ int f_06dac0(void *self, int query, int entry)
     case 40:
         if (entry < 0)
             return 0;
-        if (!OWNER->courseUnlocked[entry])
+        if (!OWNER->courseUnlocked[entry] || !OWNER->courseUnlockShown[entry])
             return 1;
-        if (OWNER->courseUnlockShown[entry])
-            return 0;
-        return 1;
+        return 0;
     case 44:
         if (entry < 0)
             return 0;
-        if (!OWNER->carUnlocked[entry])
+        if (!OWNER->carUnlocked[entry] || !OWNER->carUnlockShown[entry])
             return 1;
-        if (OWNER->carUnlockShown[entry])
-            return 0;
-        return 1;
+        return 0;
     case 64:
         if (entry >= 0)
             return OWNER->carMaker[entry] + 1;
@@ -2032,8 +2001,35 @@ int f_073c88(menu03MainMenu *self)
     }
     return 0;
 }
-/* the names whose strings follow the switch's jump table in retail's .rodata (0x1a6078) */
-const char *menu03WirelessNames[3] = { "WirelessMenu", "WirelessLanError", "WirelessSwitchOFFType2" };
+
+void SwgMovieGotoLabel(void *, const char *, const char *, int);
+void SwgMoviePlay(void *, const char *, int);
+/* @implements 0x073ea0 us _ZN6Select9CMainMenu20ShowWirelessLanErrorEv
+   WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessLanError text, then clears
+   its second entry through the routine at 0x04b664. */
+void _ZN6Select9CMainMenu20ShowWirelessLanErrorEv(void *self)
+{
+    SwgMovieGotoLabel((char *)self + 4, "WirelessMenu", "WirelessLanError", 0);
+    SwgMoviePlay((char *)self + 4, "WirelessMenu", 0);
+}
+
+/* @implements 0x073ef8 us _ZN6Select9CMainMenu26ShowWirelessSwitchOffType2Ev
+   WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessSwitchOFFType2 text, then
+   clears its second entry through the routine at 0x04b664. */
+void _ZN6Select9CMainMenu26ShowWirelessSwitchOffType2Ev(void *self)
+{
+    SwgMovieGotoLabel((char *)self + 4, "WirelessMenu", "WirelessSwitchOFFType2", 0);
+    SwgMoviePlay((char *)self + 4, "WirelessMenu", 0);
+}
+
+/* @implements 0x073f50 us _ZN6Select9CMainMenu18ShowWirelessCErrorEv
+   WHAT IT DOES: Sets up the WirelessMenu entry with the WirelessCError text, then clears its
+   second entry through the routine at 0x04b664. */
+void _ZN6Select9CMainMenu18ShowWirelessCErrorEv(void *self)
+{
+    SwgMovieGotoLabel((char *)self + 4, "WirelessMenu", "WirelessCError", 0);
+    SwgMoviePlay((char *)self + 4, "WirelessMenu", 0);
+}
 
 
 /* RallyXFrame called with no argument (a0 left as it is): declared int, as a void prototype frees v0
@@ -2041,8 +2037,6 @@ const char *menu03WirelessNames[3] = { "WirelessMenu", "WirelessLanError", "Wire
 int RallyXFrameNoArg(void) __asm__("RallyXFrame");
 void RallyXStop(void);
 void SwgMovieSetVisible(void *, const char *, int);
-void SwgMovieGotoLabel(void *, const char *, const char *, int);
-void SwgMoviePlay(void *, const char *, int);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 extern char g_menuBgm[];
 extern char kPartRrm307[]; /* "rrm_307" */
@@ -2462,7 +2456,7 @@ void PlayMenuMovieSound(const char *name)
     }
     { void *r = _ZN10CMenuVoice3GetEv(); _ZN10CMenuVoice9PlayEventEi(r, 1); }
 }
-/* @draft 0x074430 us f_074430
+/* @implements 0x074430 us f_074430
    WHAT IT DOES: draws one text item of the result menu's movie: the course's and tour's names, the race number, lap
    times and speeds, the best lap and record marks, and the wireless race's table of names and times. Returns 1
    when it drew the item itself or the item is to stay blank, 0 when the movie is to draw it.
@@ -2470,8 +2464,6 @@ void PlayMenuMovieSound(const char *name)
    are wider than 480 pixels, moved faster or backwards with the pad; the others go through a switch. One t holds
    the value each case works on, and the owner pointer is read again at every use. Texts with numbers in
    them have the numbers set first, then the text is drawn here or left to the movie.
-   LEFT: 2 words. For the scrolling line retail forms the textures' address (+44) before the scroll's (+444),
-   we the other way round.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 
@@ -2490,7 +2482,7 @@ void SwgSetText(void *, int, char *, int);
 int SwgMeasureText(void *, int, int);
 void *SwgDrawText(void *, int, int, float, float, float, float, int, int, void *);
 void *SwgDrawTextCentred(void *, int, int, float, float, float, float, int, int, void *);
-void SwgDrawTextScrollingLine(void *, int, int, float, float, float, float, int, int, int, int, void *, void *);
+int SwgDrawTextScrollingLine(void *, int, int, float, float, float, float, int, int, int, int, void *, void *);
 void DrawKanaProportionalNoAlign(void *, int, int, float, float, float, float, int, void *);
 int TourSecondLineTextId(int);
 int TourFirstLineTextId(int);
@@ -2592,8 +2584,7 @@ int f_074430(void *self, char *name, float x, float y, float xa, float xb, float
                 OWNER->scroll -= g_menuScrollStep;
         } else
             OWNER->scrollWait = OWNER->scrollWait + 1;
-        SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150,
-                                 (char *)OWNER + 44, (char *)OWNER + 444); /* textures, scroll */
+        SwgDrawTextScrollingLine(text, (int)x, (int)y, xa, xb, xc, xd, id, 0, 480, 150, OWNER->textures, &OWNER->scroll);
         return 1;
     }
     switch (id) {
@@ -2915,7 +2906,10 @@ struct MenuOwner {
    again at each use, except in questions 7 and 30.
    LEFT: question 7: retail walks tourProgress with a stepped pointer (owner + 2177, set after the count is
    copied), we add i to the base each time, one instruction more, which shifts the code up to question 30.
-   Question 30: retail loads the owner into a3, reads the miles, then copies it to s0; we load s0 at once.
+   Question 30: retail loads the owner into a3, reads the miles, then copies it to s0; we load s0 at once. With
+   OWNER read at each use instead of the local menu the copy appears as in retail, but two places later; the same
+   change in question 7 adds one instruction there, so the two together were 4 bytes too long. Next: OWNER at each
+   use in question 30 only, once question 7 is right.
    WAITS: no
    entry: self, the question; exit: the answer */
 struct Menu01List {
@@ -3338,6 +3332,9 @@ void SoundSetVolumePercent(void *, int, int);
 extern "C" void _Z19FinishStreamChanneli(int);
 /* FinishStreamChannel returns a value, which this file leaves unused */
 int FinishStreamChannel(int) __asm__("_Z19FinishStreamChanneli");
+/* RunSequenceUntilIdle is void in SequenceManager.cpp. 0x06dcb0 matches only when the call returns a
+   value (unused); as void 4 of its words differ. */
+int Menu01RunSequence(CSequence *) __asm__("_Z20RunSequenceUntilIdleP9CSequence");
 void f_08a71c(int, int);
 void *_Znwj(unsigned);
 void f_088b58(void *, void *);
@@ -3370,7 +3367,7 @@ extern char kPartNavi7[], kPartNavi0[];
 #define PTR ((void *)at<int>(self, 12))
 struct B324 { int w[81]; };
 
-/* @draft 0x06dcb0 us f_06dcb0
+/* @implements 0x06dcb0 us f_06dcb0
    WHAT IT DOES: carries out a command of the main menu's movie on the menu: stores the mode, tour, race, course, car
    or volume chosen, gives the player a name, plays a movie, asks for another car model, enters a menu screen (99),
    and moves the wireless screens on.
@@ -3378,9 +3375,6 @@ struct B324 { int w[81]; };
    race also asks the music menu which list goes with it. Command 99 has a second switch over the screen's number,
    and screen 900 starts Rally X and hides the menu's own parts behind it. The player's name with command
    1 is picked by the menu's random generator, which takes its seed on first use.
-   LEFT: in command 81 retail clears D_1d46f4 first and g_movieFramesPlayed after g_sequence's address is
-   formed; we clear g_movieFramesPlayed first, whichever comes first in the source. The table of the movie
-   switch is followed in retail by the text "%d.%03d", here by another table (reference notes only).
    WAITS: no
    entry: self, the command, its value; exit: none */
 struct Menu01Options {
@@ -3542,10 +3536,10 @@ void f_06dcb0(void *self, unsigned command, int value)
     case 81: /* play a movie, once the last one has ended */
         if (D_1d46f4 == 1) {
             Menu01Choices *menu = OWNER;
-            g_movieFramesPlayed = 0;
             D_1d46f4 = 0;
+            g_movieFramesPlayed = 0;
             menu->moviePlayed = value;
-            RunSequenceUntilIdle((CSequence *)g_sequence);
+            Menu01RunSequence((CSequence *)g_sequence);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             FinishStreamChannel(0);
             switch (value) {
@@ -3595,7 +3589,7 @@ void f_06dcb0(void *self, unsigned command, int value)
         break;
     case 95: { /* show another car; the model shown is let go when there is none */
         Menu01Choices *menu = OWNER;
-        MODEL_ANGLE = 1.5707964f;
+        MODEL_ANGLE = 1.570796f;
         int selected = menu->carSelected;
         menu->m505 = false;
         menu->carWanted = value;
@@ -3875,6 +3869,741 @@ void f_06dcb0(void *self, unsigned command, int value)
     }
 }
 #undef PTR
+}
+}
+
+/* ---- menuI ---- */
+#undef W
+#undef B
+#undef FLD
+#undef DBL
+/* menuI fragment: TU 119 large menu movie function f_06e8c8. */
+namespace menuI {
+template <class T> inline T &at(void *p, unsigned int off) { return *(T *)((char *)p + off); }
+struct Win { int w[4]; };
+extern "C" {
+int atoi(const char *);
+int sprintf(char *, const char *, ...);
+void ResetStyle(void *);
+void SetTextures(void *, void *);
+int SwgMovieGetTextDrawer(void *);
+int SwgMeasureText(int, int, int);
+int SwgDrawTextScrollingLine(int, int, int, float, float, float, float, int, int, int, int, void *, void *);
+void SwgSetTextRef(int, int, int);
+void SwgSetText(int, int, const char *, int);
+void f_046910(int, int, const char *, int);
+void SwgDrawTextCentred(int, int, int, float, float, float, float, int, int, void *);
+void SwgDrawText(int, int, int, float, float, float, float, int, int, void *);
+void SwgDrawTextScaled(int, int, int, float, float, float, float, float, float, int, int, void *);
+int f_077de4(void *, int, int, int);
+int f_06b748(int);
+int GetSpeedUnitMph(void);
+int ConvertSpeed(int);
+int TourFirstLineTextId(int);
+int TourSecondLineTextId(int);
+int TourScrollingLineTextId(int);
+void DrawKanaProportionalNoAlign(void *, int, int, float, float, float, float, int, char *);
+extern unsigned g_padReader[];
+extern char D_2400c5;
+extern float g_menuScrollStep, D_1a51d8, D_1a51dc, D_1a51e0, D_1a51e4, D_1a51e8;
+extern char D_1a5d8c[]; /* "999+" */
+extern char D_1a5d9c[]; /* "9999K+/9999M" */
+extern char D_1a5dac[]; /* "9999K+/%04dM" */
+extern char D_1a5dbc[]; /* "WT%02d.CS%02d.CR/%d/%d/%d/%d/%d/%d.SP.%d.PC%c." */
+extern char D_1a5dec[]; /* "WF%s.D%s.C%c." */
+extern char D_1a5dfc[]; /* "%04dK/%04dM" */
+extern char kFmt03d[]; /* "%03d" */
+extern char D_1a5e10[]; /* "%s   %d%%(%d)" */
+extern char D_1a5e20[]; /* "%d %s" */
+extern char kFmt02d[]; /* "%02d" */
+struct SA { unsigned w; unsigned char b; char z[11]; };
+struct SB { unsigned w0, w1, w2; unsigned char b; char z[3]; };
+struct T8 { int v[8]; };
+extern T8 D_1a52d4;
+
+/* Three of the functions below come earlier in the object than this one and write nothing, so the
+   compiler keeps the owner pointer across their calls. */
+int f_06b748(int) __attribute__((const));
+int GetSpeedUnitMph(void) __attribute__((pure));
+int ConvertSpeed(int) __attribute__((pure));
+int MusicTrackTextId(void *, int, int, int);
+extern signed char g_rallyXAttract;
+
+/* @draft 0x06e8c8 us f_06e8c8
+   WHAT IT DOES: draws one text item of the main menu's movie. The item's name ends in its text id. Ids above
+   99999999 are single lines that scroll sideways when they are wider than 480 pixels, moved faster or backwards
+   with the pad; the others show menu text, a tour's name, a speed, a count, or the win record (5001006).
+   Returns 1 when it drew the item itself or the item is to stay blank, 0 when the movie is to draw it.
+   HOW: atoi on the name past its four letter prefix, then a switch over the ids. One t holds the value being
+   shown and one i the loop indexes and row numbers through the whole function; the win record counts in its own
+   variables. The owner pointer is read again at every use, and each case makes its own SwgSetTextRef call.
+   The ids are decimal in groups of thousands. A label whose arm only returns 0 leaves no compare when it sits
+   at a leaf of the compare tree, but it counts in the tree's balance, which gives how many there are and
+   between which ids. Those whose value is not fixed by that are marked "leaf label". With them GCC's
+   balancing gives retail's tree node for node.
+   STILL DIFFERS: mostly one register. Retail keeps the return value in t2, ours in a1, where it merges with the
+   a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: 12 bytes short); 5002019's kind and 6035007's
+   lists take other registers with it. 5001006: the second line's y is in s2 for s0, and a few argument moves are
+   in another order. 6035007: early returns, not one test of three, give retail's plain beqz. 6035018: the name's
+   address is formed before the test, in retail after it, with either form of the test.
+   WAITS: no
+   entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
+struct ItemSlots {
+    unsigned char slot[10];
+};
+struct PlayerName {
+    char c[8];
+};
+struct Menu02List {
+    int count;
+    int item[6];
+};
+struct Menu02PrizeList {
+    int count;
+    int item[10];
+};
+struct Menu02Owner {
+    char pad0[4];
+    char movie[40];
+    char textures[444 - 44];
+    float scrollX;
+    int scrollWait;
+    bool scrollLineShown;
+    char pad453[505 - 453];
+    bool m505;
+    char pad506[868 - 506];
+    int wonTour;
+    Menu02List newCourses;
+    Menu02List newTours;
+    char pad928[1204 - 928];
+    int shownCar;
+    char pad1208[1228 - 1208];
+    int car;
+    int course;
+    int carColor;
+    int tour;
+    char pad1244[1344 - 1244];
+    int m1344;
+    int customTourMinutes;
+    char pad1352[1400 - 1352];
+    bool carUnlockShown[60];
+    bool courseUnlockShown[26];
+    char pad1486[1500 - 1486];
+    int bgmMenuNo;
+    char pad1504[1539 - 1504];
+    char m1539[8];
+    char m1547[18];
+    char m1565[1863 - 1565];
+    char m1863[2228 - 1863];
+    float distanceMiles;
+    unsigned points;
+    bool carUnlocked[60];
+    bool courseUnlocked[26];
+    char pad2322[2336 - 2322];
+    int cp;
+    char pad2340[2352 - 2340];
+    int track;
+    char pad2356[2364 - 2356];
+    int raceRank;
+    char pad2368[2376 - 2368];
+    int raceRow;
+    char pad2380[2389 - 2380];
+    bool m2389;
+    char pad2390[3652 - 2390];
+    int newPlayer;
+    unsigned char tourRaces[48];
+    unsigned char tourQualifyCP[48];
+    unsigned char tourCarLevel[48];
+    ItemSlots tourCourse[48];
+    unsigned char tourPrize[48];
+    unsigned char tourPrizeType[48];
+    unsigned char tourCount;
+    unsigned char tourType[48];
+    char pad4425[4620 - 4425];
+    unsigned courseLength[26];
+    char pad4724[5660 - 4724];
+    unsigned char courseCount;
+    unsigned char carClass[60];
+    unsigned char carMaker[60];
+    unsigned char carGrade[60];
+    unsigned char carDriftType[60];
+    int carTextId[60];
+    int carSpeed[60];
+    int carNumber[60];
+    unsigned char carCount;
+    char pad6625[6732 - 6625];
+    unsigned char minQualifyCP[3];
+    char pad6735[1];
+    char music[7236 - 6736];
+    int screenGroup;
+    char pad7240[7244 - 7240];
+    int musicTrack;
+    int m7248;
+    Menu02PrizeList distancePrizes;
+    char pad7296[7308 - 7296];
+    PlayerName playerName[8];
+    int playerPoints[8];
+    int playerRank[8];
+    int playerCar[8];
+    char pad7468[7480 - 7468];
+    char **rowName;
+    int *rowPlayers;
+    int *rowPercent;
+    int *rowPoints;
+    int *rowCar;
+    int *rowCarLevel;
+    int *rowCourse;
+    char pad7508[7520 - 7508];
+    int carNameRow;
+    bool miniGameRunning;
+};
+#undef OWNER
+/* the menu that owns this sub-object */
+#define OWNER at<Menu02Owner *>(self, 12)
+#define DRAW_SPRITE(id) SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
+#define DRAW_CENTRED(id) SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
+/* selects text t for the scrolling line and starts the scroll again when it changed */
+#define SELECT_LINE_TEXT { \
+    SwgSetTextRef(h, 0, t); \
+    if (t != at<int>(self, 44)) { \
+        at<int>(self, 44) = t; \
+        OWNER->scrollWait = 0; \
+        OWNER->scrollX = 0.0f; \
+    } }
+#define PRINT_COURSE_MILES { \
+    float miles = (float)OWNER->courseLength[t] / 1609.344f; \
+    int whole = (int)miles; \
+    int thousandths = (int)((miles - (float)whole) * 1000.0f) % 1000; \
+    sprintf(buf, "%d.%03d", whole, thousandths); \
+    SwgSetText(h, 0, buf, 0); }
+int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f3, float f4, float f5)
+{
+    char buf[256];
+    Win w;
+    int t, i;
+    int mode = 3;
+    ResetStyle(&w);
+    if (at<int>(self, 4) == 0)
+        mode = 1;
+    else if (at<int>(self, 4) == 20)
+        mode = 2;
+    SetTextures(&w, OWNER->textures);
+    int h = SwgMovieGetTextDrawer(OWNER->movie);
+    int n = atoi(name + 4);
+    if (n > 99999999) {
+        OWNER->scrollLineShown = true;
+        switch (n) {
+        case 103001009:
+            t = OWNER->course + 113003000;
+            SELECT_LINE_TEXT
+            break;
+        case 103002009:
+            t = OWNER->carClass[OWNER->car] + 114005000;
+            SELECT_LINE_TEXT
+            break;
+        case 103003012:
+            if (OWNER->screenGroup == 6) {
+                if ((OWNER->shownCar - 1) % 9 >= 3 || OWNER->shownCar == 57) {
+                    if (!OWNER->carUnlocked[OWNER->shownCar])
+                        return 1;
+                    if (!OWNER->carUnlockShown[OWNER->shownCar])
+                        return 1;
+                }
+            }
+            t = OWNER->carTextId[OWNER->carNameRow];
+            SELECT_LINE_TEXT
+            break;
+        case 103004007:
+            t = OWNER->musicTrack + 117005000;
+            if (t == 117005006)
+                t = 117005008;
+            else if (t == 117005007)
+                t = 117005009;
+            SELECT_LINE_TEXT
+            break;
+        case 103004008:
+            t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 2);
+            SELECT_LINE_TEXT
+            break;
+        case 104010011:
+            t = f_06b748(OWNER->track);
+            if (t == 255)
+                t = 104010005;
+            else if (t == 0)
+                t = 104010003;
+            else
+                t += 113003000;
+            SELECT_LINE_TEXT
+            break;
+        case 104016001:
+            if (g_rallyXAttract) {
+                DRAW_SPRITE(104016004);
+                return 1;
+            }
+            break;
+        case 105005007:
+            t = TourScrollingLineTextId(OWNER->tour);
+            SELECT_LINE_TEXT
+            break;
+        case 105006007: /* leaf label, above 105005007 */
+            break;
+        }
+        int width = SwgMeasureText(h, n, 480);
+        if (n != at<int>(self, 40)) {
+            at<int>(self, 40) = n;
+            OWNER->scrollWait = 0;
+            OWNER->scrollX = 0.0f;
+        }
+        if (width < 480)
+            return 0;
+        if (g_padReader[3] & 0x100)
+            OWNER->scrollWait = 121;
+        if (OWNER->scrollWait > 120) {
+            if (g_padReader[0] & 0x200)
+                OWNER->scrollX += g_menuScrollStep;
+            else if (g_padReader[0] & 0x100)
+                OWNER->scrollX -= g_menuScrollStep + g_menuScrollStep;
+            else
+                OWNER->scrollX -= g_menuScrollStep;
+        } else
+            OWNER->scrollWait = OWNER->scrollWait + 1;
+        SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, OWNER->textures, &OWNER->scrollX);
+        return 1;
+    }
+    if (OWNER->m505) {
+        switch (n) {
+        case 3001007 ... 3001008:
+        case 3002010 ... 3002016:
+        case 3003007 ... 3003009:
+        case 3003013:
+        case 3005009:
+        case 3005015:
+        case 5015007:
+            return 1;
+        }
+    }
+    if (OWNER->m2389) {
+        switch (n) {
+        case 5005005 ... 5005006:
+        case 5005009:
+        case 5005013 ... 5005017:
+        case 5006001 ... 5006003:
+        case 5020001:
+        case 15002001:
+            return 1;
+        }
+    }
+    if (OWNER->miniGameRunning)
+        return 1;
+    switch (n) {
+    case 2007001:
+        f_046910(h, 0, OWNER->newPlayer == 1 ? OWNER->m1863 : OWNER->m1539, 0);
+        return 0;
+    case 3001007:
+        t = OWNER->course;
+        if (t >= 25)
+            t -= 24;
+        if (GetSpeedUnitMph()) {
+            PRINT_COURSE_MILES
+            return 0;
+        }
+        sprintf(buf, "%d", ConvertSpeed(OWNER->courseLength[t]));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 3001008:
+    case 6034003:
+        t = OWNER->course;
+        if (t >= 25)
+            t -= 24;
+        t += 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3003003:
+        if (OWNER->shownCar == 58) {
+            DRAW_CENTRED(3003015);
+            return 1;
+        }
+        SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->carNumber[OWNER->shownCar]));
+        SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->carNumber[OWNER->shownCar]));
+        return 0;
+    case 3003007:
+        t = OWNER->carClass[OWNER->carNameRow] + 14004004;
+        SwgSetTextRef(h, 0, t);
+        t = OWNER->carNameRow + 14002000;
+        SwgSetTextRef(h, 1, t);
+        return 0;
+    case 3003008:
+        t = OWNER->carDriftType[OWNER->carNameRow] + 14004001;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3003009:
+        sprintf(buf, "%d", ConvertSpeed(OWNER->carSpeed[OWNER->carNameRow]));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 3003013: /* leaf label, between 3003009 and 3004003; this id is in the first list above */
+    case 3004003 ... 3004004:
+    case 5005007:
+    case 5006015: /* leaf label, between 5006014 and 5007005 */
+    case 5007005:
+    case 6004008 ... 6004009:
+    case 6006001: /* leaf label, between 6004009 and 6013003 */
+    case 6013003:
+    case 6015001: /* four leaf labels between 6013003 and 6024001 */
+    case 6016001:
+    case 6017001:
+    case 6018001:
+    case 6024001:
+        return 0;
+    case 3004005:
+        t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 1);
+        if (t == 0)
+            return 1;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3004006:
+        t = OWNER->musicTrack + 17002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3005008:
+        t = TourSecondLineTextId(OWNER->tour);
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3005009:
+        t = OWNER->carColor + n;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 3005015:
+        if (OWNER->bgmMenuNo == 0)
+            t = 17003044;
+        else if (OWNER->bgmMenuNo == 255)
+            t = 17007006;
+        else
+            t = OWNER->bgmMenuNo + 17003007;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 4003009:
+        return 1;
+    case 4003010:
+        return 1;
+    case 4003011:
+        return 1;
+    case 4008004:
+        t = OWNER->musicTrack + 17001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 4010009:
+        t = f_06b748(OWNER->track);
+        if (t == 0)
+            t = 4010002;
+        else if (t == 255)
+            t = 4010004;
+        else
+            t += 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 4010010:
+        t = f_06b748(OWNER->track);
+        if (t == 0 || t == 255)
+            return 1;
+        if (GetSpeedUnitMph()) {
+            PRINT_COURSE_MILES
+            return 0;
+        }
+        sprintf(buf, "%d", ConvertSpeed(OWNER->courseLength[t]));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5001003:
+    case 5002002:
+        f_046910(h, 0, OWNER->m1539, 0);
+        return 0;
+    case 5002001:
+        f_046910(h, 0, OWNER->m1539, 0);
+        return 0;
+    case 5001004:
+        SwgSetText(h, 0, OWNER->m1547, 0);
+        return 0;
+    case 5001005:
+        SwgSetText(h, 0, OWNER->m1565, 0);
+        return 0;
+    case 5001006: {
+        int won[7] = {0, 0, 0, 0, 0, 0, 0};
+        char points[16] = "999+";
+        char distance[16] = "9999K+/9999M";
+        int tours = 0, courses = 0;
+        int complete = '-', all = '-';
+        for (i = 1; i < OWNER->tourCount; i++)
+            if (OWNER->cp >= OWNER->tourQualifyCP[i])
+                tours++;
+        for (i = 1; i < OWNER->courseCount; i++)
+            if (OWNER->courseUnlocked[i] && OWNER->courseUnlockShown[i])
+                courses++;
+        int group = 0;
+        for (i = 1; i < OWNER->carCount; i++) {
+            if ((i - 1) % 9 == 0 && i != 1)
+                group++;
+            if (OWNER->carUnlocked[i] && OWNER->carUnlockShown[i])
+                won[group]++;
+        }
+        if (OWNER->carUnlocked[57] && OWNER->carUnlockShown[57])
+            complete = '+';
+        char *pointsText = points;
+        if (OWNER->points < 1000)
+            sprintf(pointsText, kFmt03d, OWNER->points);
+        if (OWNER->distanceMiles < 10000.0f) {
+            int km = (int)(OWNER->distanceMiles * 1.609344f);
+            if (km >= 10000)
+                sprintf(distance, D_1a5dac, (int)OWNER->distanceMiles);
+            else
+                sprintf(distance, D_1a5dfc, km, (int)OWNER->distanceMiles);
+        }
+        int allTours = OWNER->tourCount - 1;
+        if (tours == allTours && courses == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
+            won[3] == 9 && won[4] == 9 && won[5] == 9 && won[6] == 4)
+            all = '+';
+        int x = (int)fx, y = (int)fy;
+        int secondLine = y + 10;
+        sprintf(buf, D_1a5dbc, tours, courses, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
+        DrawKanaProportionalNoAlign(&w, x, y, f2, f3, f4, f5, mode, buf);
+        sprintf(buf, D_1a5dec, pointsText, distance, all);
+        DrawKanaProportionalNoAlign(&w, x, secondLine, f2, f3, f4, f5, mode, buf);
+        return 1;
+    }
+    case 5002003:
+        if (OWNER->wonTour == 0)
+            return 1;
+        SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->wonTour));
+        SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->wonTour));
+        return 0;
+    case 5002004:
+        if (OWNER->tourType[OWNER->wonTour] >= 4)
+            t = 5002027;
+        else
+            t = OWNER->tourType[OWNER->wonTour] + n;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5002009:
+        if (OWNER->tourPrizeType[OWNER->wonTour] != 1)
+            return 1;
+        if (OWNER->tourPrize[OWNER->wonTour] == 58) {
+            DRAW_SPRITE(5002024);
+            return 1;
+        }
+        t = OWNER->carClass[OWNER->tourPrize[OWNER->wonTour]] + n;
+        SwgSetTextRef(h, 0, t);
+        t = OWNER->tourPrize[OWNER->wonTour] + 14001000;
+        SwgSetTextRef(h, 1, t);
+        return 0;
+    case 5002017:
+        t = OWNER->newCourses.item[OWNER->newCourses.count] + 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5002018:
+        t = OWNER->tourPrize[OWNER->wonTour] + 18001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5002019: {
+        int kind = OWNER->tourPrizeType[OWNER->wonTour];
+        t = OWNER->tourPrize[OWNER->wonTour];
+        if (kind == 3) {
+            if (t == 1)
+                t = 3;
+            else if (t == 3)
+                t = 4;
+            else if (t == 4)
+                t = 1;
+        } else if (kind == 4)
+            t += 4;
+        t += 18002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    }
+    case 5002020: {
+        if (OWNER->distancePrizes.item[OWNER->distancePrizes.count] <= 0)
+            return 1;
+        T8 tbl = D_1a52d4;
+        t = OWNER->distancePrizes.item[OWNER->distancePrizes.count] - 1;
+        SwgSetTextRef(h, 0, tbl.v[t]);
+        return 0;
+    }
+    case 5002021: {
+        if (OWNER->wonTour <= 0)
+            return 1;
+        int before = OWNER->cp - OWNER->tourRaces[OWNER->wonTour];
+        if (before < OWNER->minQualifyCP[1] && OWNER->cp >= OWNER->minQualifyCP[1]) {
+            DRAW_CENTRED(5002026);
+            return 1;
+        }
+        if (before < OWNER->minQualifyCP[2] && OWNER->cp >= OWNER->minQualifyCP[2]) {
+            int id = n + 7;
+            DRAW_CENTRED(id);
+            return 1;
+        }
+        return 0;
+    }
+    case 5002022: {
+        int car = OWNER->newTours.item[OWNER->newTours.count];
+        if (car <= 0)
+            return 1;
+        if (car < 10)
+            t = 5002005;
+        else if (car < 24)
+            t = 5002006;
+        else if (car < 40)
+            t = 5002007;
+        else
+            t = 5002027;
+        SwgSetTextRef(h, 0, t);
+        SwgSetTextRef(h, 1, TourFirstLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
+        SwgSetTextRef(h, 2, TourSecondLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
+        return 0;
+    }
+    case 5002023:
+        t = (int)(OWNER->distanceMiles * 1.609344f);
+        if (t >= 10000)
+            t = 9999;
+        sprintf(buf, "%d", ConvertSpeed(t));
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5002025:
+    case 5006004:
+    case 15001041:
+    case 15004040:
+        t = OWNER->customTourMinutes;
+        sprintf(buf, "%d", t);
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5005004:
+        t = OWNER->tour;
+        t = TourFirstLineTextId(t);
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005005:
+        t = OWNER->tour;
+        t = TourSecondLineTextId(t);
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005006:
+        t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[1];
+        t += 13002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005009:
+        if (OWNER->tour != 255)
+            t = OWNER->tourCarLevel[OWNER->tour];
+        else
+            t = OWNER->carClass[OWNER->car];
+        t += 14004004;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5005013 ... 5005017:
+        t = n - 5005011;
+        t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[t];
+        t += 13002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5006005:
+        t = at<int>(self, 16) + 3002001;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 5006014:
+        t = OWNER->m1344;
+        sprintf(buf, "%d", t);
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 5015007:
+        if (OWNER->car == 0)
+            return 1;
+        t = OWNER->car + 14002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6034002:
+        t = OWNER->raceRank + 14004004;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6035007:
+        if (OWNER->rowName && OWNER->rowPercent && OWNER->rowPoints) {
+            t = OWNER->rowPoints[OWNER->raceRow];
+            if (t >= 1000)
+                t = 999;
+            sprintf(buf, D_1a5e10, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
+            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
+        }
+        return 1;
+    case 6035018 ... 6035025:
+        i = n - 6035018;
+        if (OWNER->playerName[i].c[0]) {
+            sprintf(buf, D_1a5e20, i + 1, OWNER->playerName[i].c);
+            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, 0, buf);
+        }
+        return 1;
+    case 6035026 ... 6035033:
+        i = n - 6035026;
+        if (OWNER->playerName[i].c[0] == 0)
+            return 1;
+        sprintf(buf, "%d", OWNER->playerRank[i]);
+        SwgSetText(h, 0, buf, 0);
+        t = OWNER->playerPoints[i];
+        if (t >= 1000)
+            t = 999;
+        sprintf(buf, kFmt03d, t);
+        SwgSetText(h, 1, buf, 0);
+        return 0;
+    case 6042004:
+        if (OWNER->rowPlayers == 0)
+            return 1;
+        sprintf(buf, "%d", OWNER->rowPlayers[OWNER->raceRow]);
+        SwgSetText(h, 0, buf, 0);
+        sprintf(buf, "%d", 8 - OWNER->rowPlayers[OWNER->raceRow]);
+        SwgSetText(h, 1, buf, 0);
+        return 0;
+    case 6042007:
+        sprintf(buf, kFmt02d, OWNER->raceRow + 1);
+        SwgSetText(h, 0, buf, 0);
+        return 0;
+    case 6042009:
+        if (OWNER->rowCarLevel == 0)
+            return 1;
+        if (OWNER->rowCar == 0)
+            return 1;
+        t = OWNER->rowCarLevel[OWNER->raceRow];
+        t += 14004004;
+        SwgSetTextRef(h, 0, t);
+        t = OWNER->rowCar[OWNER->raceRow];
+        t += 6042013;
+        SwgSetTextRef(h, 1, t);
+        return 0;
+    case 6042012:
+        if (OWNER->rowCourse == 0)
+            return 1;
+        t = OWNER->rowCourse[OWNER->raceRow];
+        t += 13001000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6054003 ... 6054010:
+        i = n - 6054003;
+        if (OWNER->playerName[i].c[0] == 0)
+            return 1;
+        if (OWNER->playerCar[i] == 0) {
+            SwgSetTextRef(h, 0, 6054011);
+            return 0;
+        }
+        t = OWNER->playerCar[i] + 14002000;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 6061002:
+        SwgDrawTextScaled(h, (int)fx, (int)fy, 1.0f, 1.0f, f2, f3, f4, f5, 6061002, 480, OWNER->textures);
+        return 1;
+    case 17008001 ... 17008006:
+        t = OWNER->musicTrack;
+        t = n + t * 6 - 4999;
+        SwgSetTextRef(h, 0, t);
+        return 0;
+    case 17008007:
+        SwgSetTextRef(h, 0, 17003045);
+        return 0;
+    }
+    return 0;
+}
 }
 }
 
@@ -4429,746 +5158,7 @@ void f_0702cc(menu03Layer *self, int mode)
         }
     }
 }
-/* the names whose strings follow the switch's jump table in retail's .rodata (0x1a5eb8) */
-const char *menu03MovieParts[5] = { "_root", "rrm_300", "rrm_800", "rrm_500", "rrm_600" };
 
-}
-}
-
-/* ---- menuI ---- */
-#undef W
-#undef B
-#undef FLD
-#undef DBL
-/* menuI fragment: TU 119 large menu movie function f_06e8c8. */
-namespace menuI {
-template <class T> inline T &at(void *p, unsigned int off) { return *(T *)((char *)p + off); }
-struct Win { int w[4]; };
-extern "C" {
-int atoi(const char *);
-int sprintf(char *, const char *, ...);
-void ResetStyle(void *);
-void SetTextures(void *, void *);
-int SwgMovieGetTextDrawer(void *);
-int SwgMeasureText(int, int, int);
-int SwgDrawTextScrollingLine(int, int, int, float, float, float, float, int, int, int, int, void *, void *);
-void SwgSetTextRef(int, int, int);
-void SwgSetText(int, int, const char *, int);
-void f_046910(int, int, const char *, int);
-void SwgDrawTextCentred(int, int, int, float, float, float, float, int, int, void *);
-void SwgDrawText(int, int, int, float, float, float, float, int, int, void *);
-void SwgDrawTextScaled(int, int, int, float, float, float, float, float, float, int, int, void *);
-int f_077de4(void *, int, int, int);
-int f_06b748(int);
-int GetSpeedUnitMph(void);
-int ConvertSpeed(int);
-int TourFirstLineTextId(int);
-int TourSecondLineTextId(int);
-int TourScrollingLineTextId(int);
-void DrawKanaProportionalNoAlign(void *, int, int, float, float, float, float, int, char *);
-extern unsigned g_padReader[];
-extern char D_2400c5;
-extern float g_menuScrollStep, D_1a51d8, D_1a51dc, D_1a51e0, D_1a51e4, D_1a51e8;
-extern char kFmtDDot03d[]; /* "%d.%03d" */
-extern char kFmtD[]; /* "%d" */
-extern char D_1a5d8c[]; /* "999+" */
-extern char D_1a5d9c[]; /* "9999K+/9999M" */
-extern char D_1a5dac[]; /* "9999K+/%04dM" */
-extern char D_1a5dbc[]; /* "WT%02d.CS%02d.CR/%d/%d/%d/%d/%d/%d.SP.%d.PC%c." */
-extern char D_1a5dec[]; /* "WF%s.D%s.C%c." */
-extern char D_1a5dfc[]; /* "%04dK/%04dM" */
-extern char kFmt03d[]; /* "%03d" */
-extern char D_1a5e10[]; /* "%s   %d%%(%d)" */
-extern char D_1a5e20[]; /* "%d %s" */
-extern char kFmt02d[]; /* "%02d" */
-struct SA { unsigned w; unsigned char b; char z[11]; };
-struct SB { unsigned w0, w1, w2; unsigned char b; char z[3]; };
-struct T8 { int v[8]; };
-extern T8 D_1a52d4;
-
-/* Three of the functions below come earlier in the object than this one and write nothing, so the
-   compiler keeps the owner pointer across their calls. */
-int f_06b748(int) __attribute__((const));
-int GetSpeedUnitMph(void) __attribute__((pure));
-int ConvertSpeed(int) __attribute__((pure));
-int MusicTrackTextId(void *, int, int, int);
-extern signed char g_rallyXAttract;
-
-/* @draft 0x06e8c8 us f_06e8c8
-   WHAT IT DOES: draws one text item of the main menu's movie. The item's name ends in its text id. Ids above
-   99999999 are single lines that scroll sideways when they are wider than 480 pixels, moved faster or backwards
-   with the pad; the others show menu text, a tour's name, a speed, a count, or the win record (5001006).
-   Returns 1 when it drew the item itself or the item is to stay blank, 0 when the movie is to draw it.
-   HOW: atoi on the name past its four letter prefix, then a switch over the ids. One t holds the value being
-   shown and one i the loop indexes and row numbers through the whole function; the win record counts in its own
-   variables. The owner pointer is read again at every use, and each case makes its own SwgSetTextRef call.
-   The ids are decimal in groups of thousands. A label whose arm only returns 0 leaves no compare when it sits
-   at a leaf of the compare tree, but it counts in the tree's balance, which gives how many there are and
-   between which ids. Those whose value is not fixed by that are marked "leaf label". With them GCC's
-   balancing gives retail's tree node for node.
-   STILL DIFFERS: mostly one register. Retail keeps the return value in t2, ours in a1, where it merges with the
-   a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: 12 bytes short); 5002019's kind and 6035007's
-   lists take other registers with it. 5001006: the second line's y is in s2 for s0, and a few argument moves are
-   in another order. 6035007: early returns, not one test of three, give retail's plain beqz. 6035018: the name's
-   address is formed before the test, in retail after it, with either form of the test.
-   WAITS: no
-   entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
-struct ItemSlots {
-    unsigned char slot[10];
-};
-struct PlayerName {
-    char c[8];
-};
-struct Menu02List {
-    int count;
-    int item[6];
-};
-struct Menu02PrizeList {
-    int count;
-    int item[10];
-};
-struct Menu02Owner {
-    char pad0[4];
-    char movie[40];
-    char textures[444 - 44];
-    float scrollX;
-    int scrollWait;
-    bool scrollLineShown;
-    char pad453[505 - 453];
-    bool m505;
-    char pad506[868 - 506];
-    int wonTour;
-    Menu02List newCourses;
-    Menu02List newTours;
-    char pad928[1204 - 928];
-    int shownCar;
-    char pad1208[1228 - 1208];
-    int car;
-    int course;
-    int carColor;
-    int tour;
-    char pad1244[1344 - 1244];
-    int m1344;
-    int customTourMinutes;
-    char pad1352[1400 - 1352];
-    bool carUnlockShown[60];
-    bool courseUnlockShown[26];
-    char pad1486[1500 - 1486];
-    int bgmMenuNo;
-    char pad1504[1539 - 1504];
-    char m1539[8];
-    char m1547[18];
-    char m1565[1863 - 1565];
-    char m1863[2228 - 1863];
-    float distanceMiles;
-    unsigned points;
-    bool carUnlocked[60];
-    bool courseUnlocked[26];
-    char pad2322[2336 - 2322];
-    int cp;
-    char pad2340[2352 - 2340];
-    int track;
-    char pad2356[2364 - 2356];
-    int raceRank;
-    char pad2368[2376 - 2368];
-    int raceRow;
-    char pad2380[2389 - 2380];
-    bool m2389;
-    char pad2390[3652 - 2390];
-    int newPlayer;
-    unsigned char tourRaces[48];
-    unsigned char tourQualifyCP[48];
-    unsigned char tourCarLevel[48];
-    ItemSlots tourCourse[48];
-    unsigned char tourPrize[48];
-    unsigned char tourPrizeType[48];
-    unsigned char tourCount;
-    unsigned char tourType[48];
-    char pad4425[4620 - 4425];
-    unsigned courseLength[26];
-    char pad4724[5660 - 4724];
-    unsigned char courseCount;
-    unsigned char carClass[60];
-    unsigned char carMaker[60];
-    unsigned char carGrade[60];
-    unsigned char carDriftType[60];
-    int carTextId[60];
-    int carSpeed[60];
-    int carNumber[60];
-    unsigned char carCount;
-    char pad6625[6732 - 6625];
-    unsigned char minQualifyCP[3];
-    char pad6735[1];
-    char music[7236 - 6736];
-    int screenGroup;
-    char pad7240[7244 - 7240];
-    int musicTrack;
-    int m7248;
-    Menu02PrizeList distancePrizes;
-    char pad7296[7308 - 7296];
-    PlayerName playerName[8];
-    int playerPoints[8];
-    int playerRank[8];
-    int playerCar[8];
-    char pad7468[7480 - 7468];
-    char **rowName;
-    int *rowPlayers;
-    int *rowPercent;
-    int *rowPoints;
-    int *rowCar;
-    int *rowCarLevel;
-    int *rowCourse;
-    char pad7508[7520 - 7508];
-    int carNameRow;
-    bool miniGameRunning;
-};
-#undef OWNER
-/* the menu that owns this sub-object */
-#define OWNER at<Menu02Owner *>(self, 12)
-#define DRAW_SPRITE(id) SwgDrawText(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
-#define DRAW_CENTRED(id) SwgDrawTextCentred(h, (int)fx, (int)fy, f2, f3, f4, f5, (id), 480, OWNER->textures)
-/* selects text t for the scrolling line and starts the scroll again when it changed */
-#define SELECT_LINE_TEXT { \
-    SwgSetTextRef(h, 0, t); \
-    if (t != at<int>(self, 44)) { \
-        at<int>(self, 44) = t; \
-        OWNER->scrollWait = 0; \
-        OWNER->scrollX = 0.0f; \
-    } }
-#define PRINT_COURSE_MILES { \
-    float miles = (float)OWNER->courseLength[t] / 1609.344f; \
-    int whole = (int)miles; \
-    int thousandths = (int)((miles - (float)whole) * 1000.0f) % 1000; \
-    sprintf(buf, kFmtDDot03d, whole, thousandths); \
-    SwgSetText(h, 0, buf, 0); }
-int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f3, float f4, float f5)
-{
-    char buf[256];
-    Win w;
-    int t, i;
-    int mode = 3;
-    ResetStyle(&w);
-    if (at<int>(self, 4) == 0)
-        mode = 1;
-    else if (at<int>(self, 4) == 20)
-        mode = 2;
-    SetTextures(&w, OWNER->textures);
-    int h = SwgMovieGetTextDrawer(OWNER->movie);
-    int n = atoi(name + 4);
-    if (n > 99999999) {
-        OWNER->scrollLineShown = true;
-        switch (n) {
-        case 103001009:
-            t = OWNER->course + 113003000;
-            SELECT_LINE_TEXT
-            break;
-        case 103002009:
-            t = OWNER->carClass[OWNER->car] + 114005000;
-            SELECT_LINE_TEXT
-            break;
-        case 103003012:
-            if (OWNER->screenGroup == 6) {
-                if ((OWNER->shownCar - 1) % 9 >= 3 || OWNER->shownCar == 57) {
-                    if (!OWNER->carUnlocked[OWNER->shownCar])
-                        return 1;
-                    if (!OWNER->carUnlockShown[OWNER->shownCar])
-                        return 1;
-                }
-            }
-            t = OWNER->carTextId[OWNER->carNameRow];
-            SELECT_LINE_TEXT
-            break;
-        case 103004007:
-            t = OWNER->musicTrack + 117005000;
-            if (t == 117005006)
-                t = 117005008;
-            else if (t == 117005007)
-                t = 117005009;
-            SELECT_LINE_TEXT
-            break;
-        case 103004008:
-            t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 2);
-            SELECT_LINE_TEXT
-            break;
-        case 104010011:
-            t = f_06b748(OWNER->track);
-            if (t == 255)
-                t = 104010005;
-            else if (t == 0)
-                t = 104010003;
-            else
-                t += 113003000;
-            SELECT_LINE_TEXT
-            break;
-        case 104016001:
-            if (g_rallyXAttract) {
-                DRAW_SPRITE(104016004);
-                return 1;
-            }
-            break;
-        case 105005007:
-            t = TourScrollingLineTextId(OWNER->tour);
-            SELECT_LINE_TEXT
-            break;
-        case 105006007: /* leaf label, above 105005007 */
-            break;
-        }
-        int width = SwgMeasureText(h, n, 480);
-        if (n != at<int>(self, 40)) {
-            at<int>(self, 40) = n;
-            OWNER->scrollWait = 0;
-            OWNER->scrollX = 0.0f;
-        }
-        if (width < 480)
-            return 0;
-        if (g_padReader[3] & 0x100)
-            OWNER->scrollWait = 121;
-        if (OWNER->scrollWait > 120) {
-            if (g_padReader[0] & 0x200)
-                OWNER->scrollX += g_menuScrollStep;
-            else if (g_padReader[0] & 0x100)
-                OWNER->scrollX -= g_menuScrollStep + g_menuScrollStep;
-            else
-                OWNER->scrollX -= g_menuScrollStep;
-        } else
-            OWNER->scrollWait = OWNER->scrollWait + 1;
-        SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, OWNER->textures, &OWNER->scrollX);
-        return 1;
-    }
-    if (OWNER->m505) {
-        switch (n) {
-        case 3001007 ... 3001008:
-        case 3002010 ... 3002016:
-        case 3003007 ... 3003009:
-        case 3003013:
-        case 3005009:
-        case 3005015:
-        case 5015007:
-            return 1;
-        }
-    }
-    if (OWNER->m2389) {
-        switch (n) {
-        case 5005005 ... 5005006:
-        case 5005009:
-        case 5005013 ... 5005017:
-        case 5006001 ... 5006003:
-        case 5020001:
-        case 15002001:
-            return 1;
-        }
-    }
-    if (OWNER->miniGameRunning)
-        return 1;
-    switch (n) {
-    case 2007001:
-        f_046910(h, 0, OWNER->newPlayer == 1 ? OWNER->m1863 : OWNER->m1539, 0);
-        return 0;
-    case 3001007:
-        t = OWNER->course;
-        if (t >= 25)
-            t -= 24;
-        if (GetSpeedUnitMph()) {
-            PRINT_COURSE_MILES
-            return 0;
-        }
-        sprintf(buf, kFmtD, ConvertSpeed(OWNER->courseLength[t]));
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 3001008:
-    case 6034003:
-        t = OWNER->course;
-        if (t >= 25)
-            t -= 24;
-        t += 13001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 3003003:
-        if (OWNER->shownCar == 58) {
-            DRAW_CENTRED(3003015);
-            return 1;
-        }
-        SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->carNumber[OWNER->shownCar]));
-        SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->carNumber[OWNER->shownCar]));
-        return 0;
-    case 3003007:
-        t = OWNER->carClass[OWNER->carNameRow] + 14004004;
-        SwgSetTextRef(h, 0, t);
-        t = OWNER->carNameRow + 14002000;
-        SwgSetTextRef(h, 1, t);
-        return 0;
-    case 3003008:
-        t = OWNER->carDriftType[OWNER->carNameRow] + 14004001;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 3003009:
-        sprintf(buf, kFmtD, ConvertSpeed(OWNER->carSpeed[OWNER->carNameRow]));
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 3003013: /* leaf label, between 3003009 and 3004003; this id is in the first list above */
-    case 3004003 ... 3004004:
-    case 5005007:
-    case 5006015: /* leaf label, between 5006014 and 5007005 */
-    case 5007005:
-    case 6004008 ... 6004009:
-    case 6006001: /* leaf label, between 6004009 and 6013003 */
-    case 6013003:
-    case 6015001: /* four leaf labels between 6013003 and 6024001 */
-    case 6016001:
-    case 6017001:
-    case 6018001:
-    case 6024001:
-        return 0;
-    case 3004005:
-        t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 1);
-        if (t == 0)
-            return 1;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 3004006:
-        t = OWNER->musicTrack + 17002000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 3005008:
-        t = TourSecondLineTextId(OWNER->tour);
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 3005009:
-        t = OWNER->carColor + n;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 3005015:
-        if (OWNER->bgmMenuNo == 0)
-            t = 17003044;
-        else if (OWNER->bgmMenuNo == 255)
-            t = 17007006;
-        else
-            t = OWNER->bgmMenuNo + 17003007;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 4003009:
-        return 1;
-    case 4003010:
-        return 1;
-    case 4003011:
-        return 1;
-    case 4008004:
-        t = OWNER->musicTrack + 17001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 4010009:
-        t = f_06b748(OWNER->track);
-        if (t == 0)
-            t = 4010002;
-        else if (t == 255)
-            t = 4010004;
-        else
-            t += 13001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 4010010:
-        t = f_06b748(OWNER->track);
-        if (t == 0 || t == 255)
-            return 1;
-        if (GetSpeedUnitMph()) {
-            PRINT_COURSE_MILES
-            return 0;
-        }
-        sprintf(buf, kFmtD, ConvertSpeed(OWNER->courseLength[t]));
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 5001003:
-    case 5002002:
-        f_046910(h, 0, OWNER->m1539, 0);
-        return 0;
-    case 5002001:
-        f_046910(h, 0, OWNER->m1539, 0);
-        return 0;
-    case 5001004:
-        SwgSetText(h, 0, OWNER->m1547, 0);
-        return 0;
-    case 5001005:
-        SwgSetText(h, 0, OWNER->m1565, 0);
-        return 0;
-    case 5001006: {
-        int won[7] = {0, 0, 0, 0, 0, 0, 0};
-        char points[16] = "999+";
-        char distance[16] = "9999K+/9999M";
-        int tours = 0, courses = 0;
-        int complete = '-', all = '-';
-        for (i = 1; i < OWNER->tourCount; i++)
-            if (OWNER->cp >= OWNER->tourQualifyCP[i])
-                tours++;
-        for (i = 1; i < OWNER->courseCount; i++)
-            if (OWNER->courseUnlocked[i] && OWNER->courseUnlockShown[i])
-                courses++;
-        int group = 0;
-        for (i = 1; i < OWNER->carCount; i++) {
-            if ((i - 1) % 9 == 0 && i != 1)
-                group++;
-            if (OWNER->carUnlocked[i] && OWNER->carUnlockShown[i])
-                won[group]++;
-        }
-        if (OWNER->carUnlocked[57] && OWNER->carUnlockShown[57])
-            complete = '+';
-        char *pointsText = points;
-        if (OWNER->points < 1000)
-            sprintf(pointsText, kFmt03d, OWNER->points);
-        if (OWNER->distanceMiles < 10000.0f) {
-            int km = (int)(OWNER->distanceMiles * 1.609344f);
-            if (km >= 10000)
-                sprintf(distance, D_1a5dac, (int)OWNER->distanceMiles);
-            else
-                sprintf(distance, D_1a5dfc, km, (int)OWNER->distanceMiles);
-        }
-        int allTours = OWNER->tourCount - 1;
-        if (tours == allTours && courses == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
-            won[3] == 9 && won[4] == 9 && won[5] == 9 && won[6] == 4)
-            all = '+';
-        int x = (int)fx, y = (int)fy;
-        int secondLine = y + 10;
-        sprintf(buf, D_1a5dbc, tours, courses, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
-        DrawKanaProportionalNoAlign(&w, x, y, f2, f3, f4, f5, mode, buf);
-        sprintf(buf, D_1a5dec, pointsText, distance, all);
-        DrawKanaProportionalNoAlign(&w, x, secondLine, f2, f3, f4, f5, mode, buf);
-        return 1;
-    }
-    case 5002003:
-        if (OWNER->wonTour == 0)
-            return 1;
-        SwgSetTextRef(h, 0, TourFirstLineTextId(OWNER->wonTour));
-        SwgSetTextRef(h, 1, TourSecondLineTextId(OWNER->wonTour));
-        return 0;
-    case 5002004:
-        if (OWNER->tourType[OWNER->wonTour] >= 4)
-            t = 5002027;
-        else
-            t = OWNER->tourType[OWNER->wonTour] + n;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5002009:
-        if (OWNER->tourPrizeType[OWNER->wonTour] != 1)
-            return 1;
-        if (OWNER->tourPrize[OWNER->wonTour] == 58) {
-            DRAW_SPRITE(5002024);
-            return 1;
-        }
-        t = OWNER->carClass[OWNER->tourPrize[OWNER->wonTour]] + n;
-        SwgSetTextRef(h, 0, t);
-        t = OWNER->tourPrize[OWNER->wonTour] + 14001000;
-        SwgSetTextRef(h, 1, t);
-        return 0;
-    case 5002017:
-        t = OWNER->newCourses.item[OWNER->newCourses.count] + 13001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5002018:
-        t = OWNER->tourPrize[OWNER->wonTour] + 18001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5002019: {
-        int kind = OWNER->tourPrizeType[OWNER->wonTour];
-        t = OWNER->tourPrize[OWNER->wonTour];
-        if (kind == 3) {
-            if (t == 1)
-                t = 3;
-            else if (t == 3)
-                t = 4;
-            else if (t == 4)
-                t = 1;
-        } else if (kind == 4)
-            t += 4;
-        t += 18002000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    }
-    case 5002020: {
-        if (OWNER->distancePrizes.item[OWNER->distancePrizes.count] <= 0)
-            return 1;
-        T8 tbl = D_1a52d4;
-        t = OWNER->distancePrizes.item[OWNER->distancePrizes.count] - 1;
-        SwgSetTextRef(h, 0, tbl.v[t]);
-        return 0;
-    }
-    case 5002021: {
-        if (OWNER->wonTour <= 0)
-            return 1;
-        int before = OWNER->cp - OWNER->tourRaces[OWNER->wonTour];
-        if (before < OWNER->minQualifyCP[1] && OWNER->cp >= OWNER->minQualifyCP[1]) {
-            DRAW_CENTRED(5002026);
-            return 1;
-        }
-        if (before < OWNER->minQualifyCP[2] && OWNER->cp >= OWNER->minQualifyCP[2]) {
-            int id = n + 7;
-            DRAW_CENTRED(id);
-            return 1;
-        }
-        return 0;
-    }
-    case 5002022: {
-        int car = OWNER->newTours.item[OWNER->newTours.count];
-        if (car <= 0)
-            return 1;
-        if (car < 10)
-            t = 5002005;
-        else if (car < 24)
-            t = 5002006;
-        else if (car < 40)
-            t = 5002007;
-        else
-            t = 5002027;
-        SwgSetTextRef(h, 0, t);
-        SwgSetTextRef(h, 1, TourFirstLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
-        SwgSetTextRef(h, 2, TourSecondLineTextId(OWNER->newTours.item[OWNER->newTours.count]));
-        return 0;
-    }
-    case 5002023:
-        t = (int)(OWNER->distanceMiles * 1.609344f);
-        if (t >= 10000)
-            t = 9999;
-        sprintf(buf, kFmtD, ConvertSpeed(t));
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 5002025:
-    case 5006004:
-    case 15001041:
-    case 15004040:
-        t = OWNER->customTourMinutes;
-        sprintf(buf, kFmtD, t);
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 5005004:
-        t = OWNER->tour;
-        t = TourFirstLineTextId(t);
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5005005:
-        t = OWNER->tour;
-        t = TourSecondLineTextId(t);
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5005006:
-        t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[1];
-        t += 13002000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5005009:
-        if (OWNER->tour != 255)
-            t = OWNER->tourCarLevel[OWNER->tour];
-        else
-            t = OWNER->carClass[OWNER->car];
-        t += 14004004;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5005013 ... 5005017:
-        t = n - 5005011;
-        t = ((ItemSlots *)((char *)OWNER + 3800))[OWNER->tour].slot[t];
-        t += 13002000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5006005:
-        t = at<int>(self, 16) + 3002001;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 5006014:
-        t = OWNER->m1344;
-        sprintf(buf, kFmtD, t);
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 5015007:
-        if (OWNER->car == 0)
-            return 1;
-        t = OWNER->car + 14002000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 6034002:
-        t = OWNER->raceRank + 14004004;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 6035007:
-        if (OWNER->rowName && OWNER->rowPercent && OWNER->rowPoints) {
-            t = OWNER->rowPoints[OWNER->raceRow];
-            if (t >= 1000)
-                t = 999;
-            sprintf(buf, D_1a5e10, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
-            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
-        }
-        return 1;
-    case 6035018 ... 6035025:
-        i = n - 6035018;
-        if (OWNER->playerName[i].c[0]) {
-            sprintf(buf, D_1a5e20, i + 1, OWNER->playerName[i].c);
-            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, 0, buf);
-        }
-        return 1;
-    case 6035026 ... 6035033:
-        i = n - 6035026;
-        if (OWNER->playerName[i].c[0] == 0)
-            return 1;
-        sprintf(buf, kFmtD, OWNER->playerRank[i]);
-        SwgSetText(h, 0, buf, 0);
-        t = OWNER->playerPoints[i];
-        if (t >= 1000)
-            t = 999;
-        sprintf(buf, kFmt03d, t);
-        SwgSetText(h, 1, buf, 0);
-        return 0;
-    case 6042004:
-        if (OWNER->rowPlayers == 0)
-            return 1;
-        sprintf(buf, kFmtD, OWNER->rowPlayers[OWNER->raceRow]);
-        SwgSetText(h, 0, buf, 0);
-        sprintf(buf, kFmtD, 8 - OWNER->rowPlayers[OWNER->raceRow]);
-        SwgSetText(h, 1, buf, 0);
-        return 0;
-    case 6042007:
-        sprintf(buf, kFmt02d, OWNER->raceRow + 1);
-        SwgSetText(h, 0, buf, 0);
-        return 0;
-    case 6042009:
-        if (OWNER->rowCarLevel == 0)
-            return 1;
-        if (OWNER->rowCar == 0)
-            return 1;
-        t = OWNER->rowCarLevel[OWNER->raceRow];
-        t += 14004004;
-        SwgSetTextRef(h, 0, t);
-        t = OWNER->rowCar[OWNER->raceRow];
-        t += 6042013;
-        SwgSetTextRef(h, 1, t);
-        return 0;
-    case 6042012:
-        if (OWNER->rowCourse == 0)
-            return 1;
-        t = OWNER->rowCourse[OWNER->raceRow];
-        t += 13001000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 6054003 ... 6054010:
-        i = n - 6054003;
-        if (OWNER->playerName[i].c[0] == 0)
-            return 1;
-        if (OWNER->playerCar[i] == 0) {
-            SwgSetTextRef(h, 0, 6054011);
-            return 0;
-        }
-        t = OWNER->playerCar[i] + 14002000;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 6061002:
-        SwgDrawTextScaled(h, (int)fx, (int)fy, 1.0f, 1.0f, f2, f3, f4, f5, 6061002, 480, OWNER->textures);
-        return 1;
-    case 17008001 ... 17008006:
-        t = OWNER->musicTrack;
-        t = n + t * 6 - 4999;
-        SwgSetTextRef(h, 0, t);
-        return 0;
-    case 17008007:
-        SwgSetTextRef(h, 0, 17003045);
-        return 0;
-    }
-    return 0;
-}
 }
 }
 
@@ -5295,7 +5285,9 @@ void _ZN6Select9CMainMenu5SetupEPvS1_(void *self, int a, char *p)
     _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
 /* @draft 0x071510 us f_071510
-   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Allocation figures (allocpri, rule 74): block-local order is by priority, the second scale load B (302: refs 3, span 30) has priority 1 and the quotient A (253: refs 2) 0, so B takes $f2 first; A would go first only if B's span were 31 or more (its priority truncates to 0 and the earlier-born A wins), one instruction of live range the source does not control. Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
+   Remaining difference (4 of 203 words): the view's constants are literals and its stores follow SetScreen in
+   SequenceBase.cpp (512, 516, 504, 508, 528, 532, 520, 524). Left: retail stores the new view into self+516 before
+   the stores to its +520 and +524 and those to +512, +508 and +528 after them; we store it last. Cause not found.
    WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with CarListAllocate and CarListSet. */
 
 extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
@@ -5318,7 +5310,6 @@ void CarListAllocate(void *, int);
 void CarListSet(void *, int, int, int, int);
 extern char _ZTVN6Select9CMainMenuE[];
 extern char _ZTVN6Select9CMainMenu4CSubE[];
-extern const float D_1a5268, D_1a526c, D_1a5270, D_1a5274, D_1a5278, D_1a527c, D_1a5280;
 
 struct XBase {
     char b[456];
@@ -5361,23 +5352,24 @@ inline X576::X576() {
         at<int>(this, 0) = 0;
         at<int>(this, 4) = 0;
         at<int>(this, 8) = 0;
-        float f = D_1a5268 * D_1a526c;
+        float angle = 1.0471967f;
+        float f = angle * 0.5f;
         at<float>(this, 480) = f;
         float r = TanRational(f);
         int w = 480;
         int h = 272;
-        at<float>(this, 496) = D_1a5270 / r;
-        at<float>(this, 484) = D_1a5274;
-        at<float>(this, 488) = D_1a5278;
-        at<float>(this, 492) = D_1a527c;
-        at<int>(this, 504) = at<int>(this, 500) * w;
-        at<int>(this, 516) = 2048;
-        at<float>(this, 532) = D_1a5280;
-        at<float>(this, 528) = D_1a5280;
-        at<float>(this, 520) = (float)w * D_1a526c;
-        at<float>(this, 524) = (float)h * D_1a526c;
+        at<float>(this, 496) = 1.0f / r;
+        at<float>(this, 484) = 1.7647059f;
+        at<float>(this, 488) = 300.0f;
+        at<float>(this, 492) = 2000000.0f;
         at<int>(this, 512) = 2048;
+        at<int>(this, 516) = 2048;
+        at<int>(this, 504) = at<int>(this, 500) * w;
         at<int>(this, 508) = h;
+        at<float>(this, 528) = 1400.0f;
+        at<float>(this, 532) = 1400.0f;
+        at<float>(this, 520) = (float)w * 0.5f;
+        at<float>(this, 524) = (float)h * 0.5f;
     }
 struct XDer : XBase {
     XSub sub;
@@ -5416,7 +5408,6 @@ inline XDer::XDer() {
     }
 
 
-extern const float D_1a5284, D_1a5288, D_1a528c, D_1a5290, D_1a5294, D_1a5298, D_1a529c;
 struct Y576 {
     char b[576];
     Y576() __attribute__((always_inline));
@@ -5426,23 +5417,24 @@ inline Y576::Y576() {
         at<int>(this, 0) = 0;
         at<int>(this, 4) = 0;
         at<int>(this, 8) = 0;
-        float f = D_1a5284 * D_1a5288;
+        float angle = 1.0471967f;
+        float f = angle * 0.5f;
         at<float>(this, 480) = f;
         float r = TanRational(f);
         int w = 480;
         int h = 272;
-        at<float>(this, 496) = D_1a528c / r;
-        at<float>(this, 484) = D_1a5290;
-        at<float>(this, 488) = D_1a5294;
-        at<float>(this, 492) = D_1a5298;
-        at<int>(this, 504) = at<int>(this, 500) * w;
-        at<int>(this, 516) = 2048;
-        at<float>(this, 532) = D_1a529c;
-        at<float>(this, 528) = D_1a529c;
-        at<float>(this, 520) = (float)w * D_1a5288;
-        at<float>(this, 524) = (float)h * D_1a5288;
+        at<float>(this, 496) = 1.0f / r;
+        at<float>(this, 484) = 1.7647059f;
+        at<float>(this, 488) = 300.0f;
+        at<float>(this, 492) = 2000000.0f;
         at<int>(this, 512) = 2048;
+        at<int>(this, 516) = 2048;
+        at<int>(this, 504) = at<int>(this, 500) * w;
         at<int>(this, 508) = h;
+        at<float>(this, 528) = 1400.0f;
+        at<float>(this, 532) = 1400.0f;
+        at<float>(this, 520) = (float)w * 0.5f;
+        at<float>(this, 524) = (float)h * 0.5f;
     }
 struct YDer : XBase {
     XSub sub;
@@ -5484,7 +5476,9 @@ inline YDer::YDer() {
 void f_071510(void *self) { new (self) XDer; }
 
 /* @draft 0x07183c us f_07183c
-   Remaining difference (13 of 203 words): CarListAllocate takes (list, count) and is called with count 1 (the `li a1,1` that was missing, 101 words before). Allocation figures (allocpri, rule 74): block-local order is by priority, the second scale load B (302: refs 3, span 30) has priority 1 and the quotient A (253: refs 2) 0, so B takes $f2 first; A would go first only if B's span were 31 or more (its priority truncates to 0 and the earlier-born A wins), one instruction of live range the source does not control. Left: the two block-local float pseudos of the 576-byte record init, the quotient D_1a5270 / TanRational (retail $f2) and the second load of the scale (retail $f3), are given $f3 and $f2 here (local-alloc ranks the shorter three-reference scale load first); the store order of the tail follows the swapped registers.
+   Remaining difference (4 of 203 words): the view's constants are literals and its stores follow SetScreen in
+   SequenceBase.cpp (512, 516, 504, 508, 528, 532, 520, 524). Left: retail stores the new view into self+516 before
+   the stores to its +520 and +524 and those to +512, +508 and +528 after them; we store it last. Cause not found.
    WHAT IT DOES: twin of f_071510 using the float constants at D_1a5284..D_1a529c: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with CarListAllocate and CarListSet. */
 void f_07183c(void *self) { new (self) YDer; }
 
@@ -5492,7 +5486,7 @@ extern unsigned char *g_mainLoopJob;
 extern float g_menuScrollStep;
 extern const float D_1a51d0;
 extern unsigned g_menuRandomSeedInit;
-extern int D_2413b4;
+extern union Menu01KeyStep { int value; } D_2413b4; /* how far the button sequence is */
 extern char g_resumedFromSleep;
 extern int D_2413bc;
 extern int g_padReader;
@@ -5508,21 +5502,21 @@ void GuEnable(int);
 void f_1187d8(int, int);
 void f_11610c(void *);
 int f_093330(void);
-void f_0933f8(int, int);
+int f_0933f8(int, int);
 #define VT(self, i) ((*(int (***)(void *, ...))(self))[i])
 
-/* @draft 0x06c61c us _ZN6Select9CBaseMenu4StepEv
-   Remaining difference (14 of 192 words, same size): the lock byte (+36) is a bool (74 -> 14 words: as a char it has alias set 0 and the lbu stayed behind the D_2413bc store).
-   Left: (1) the D_1d3290/D_1d32d0 address: retail forms hi and lo in the same register a0 (`lui a0; addiu a0,a0,lo`), here the hi part is a separate pseudo in v1/v0 (if/else and ?: spellings give the same); (2) in the D_2413b4 = 0 arm retail keeps `lbu a1,36(s0)` behind the store (delay slot of the jump) while here it moves above `lui v0; sw`, but in the D_2413bc join it is above the store as in retail, so the two stores do not alias the lock byte alike in retail; the type of D_2413b4 is not known; (3) virtual slot 9: retail takes the vtable pointer in v0 and the slot in v1, here the reverse; (4) `li v0,1; sb v0,454` is v1 in retail.
-   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16. */
+/* @implements 0x06c61c us _ZN6Select9CBaseMenu4StepEv
+   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16.
+   HOW: the lock byte (+36) is a bool. The store that resets the button sequence stays before the second read of the
+   lock, the store of D_2413bc does not, so only the sequence step may alias it: it is a union member here, its
+   real type is not known. */
 int _ZN6Select9CBaseMenu4StepEv(void *self)
 {
     char *sub = (char *)self + 4;
-    char *dp;
     if (at<int>(self, 4) == 0)
         return 1;
     if (at<bool>(self, 36) != 0) {
-        VT(self, 9)(self);
+        ((void (*)(void *))VT(self, 9))(self);
         return 0;
     }
     at<char>(self, 452) = 0;
@@ -5541,10 +5535,9 @@ check:
     GuDisable(1);
     f_1187d8(0, 0);
     if (g_menuRandomSeedInit & 1)
-        dp = D_1d3290;
+        f_11610c(D_1d3290);
     else
-        dp = D_1d32d0;
-    f_11610c(dp);
+        f_11610c(D_1d32d0);
     g_menuRandomSeedInit = g_menuRandomSeedInit + 1;
     f_04b2b4(sub);
     g_menuScrollStep = D_1a51d0;
@@ -5562,30 +5555,30 @@ slow:
     SwgMovieStep(sub);
     f_04ad54(sub);
     if (VT(self, 10)(self, 6) != 1 || at<unsigned char>(self, 454) != 0) {
-        D_2413b4 = 0;
+        D_2413b4.value = 0;
         goto check;
     }
     {
         int s3 = g_padReader;
         if ((D_2413bc != s3) & (s3 != 0)) {
-            if (D_2413b4 == 0 && (s3 & 0x80))
-                D_2413b4 = 1;
-            else if (D_2413b4 == 1 && (s3 & 0x10))
-                D_2413b4 = 2;
-            else if (D_2413b4 == 2 && (s3 & 0x100))
-                D_2413b4 = 3;
-            else if (D_2413b4 == 3 && (s3 & 0x20))
-                D_2413b4 = 4;
-            else if (D_2413b4 == 4 && (s3 & 0x8000))
-                D_2413b4 = 5;
-            else if (D_2413b4 == 5 && (s3 & 0x1000))
-                D_2413b4 = 6;
-            else if (D_2413b4 == 6 && (s3 & 0x200)) {
-                D_2413b4 = 0;
+            if (D_2413b4.value == 0 && (s3 & 0x80))
+                D_2413b4.value = 1;
+            else if (D_2413b4.value == 1 && (s3 & 0x10))
+                D_2413b4.value = 2;
+            else if (D_2413b4.value == 2 && (s3 & 0x100))
+                D_2413b4.value = 3;
+            else if (D_2413b4.value == 3 && (s3 & 0x20))
+                D_2413b4.value = 4;
+            else if (D_2413b4.value == 4 && (s3 & 0x8000))
+                D_2413b4.value = 5;
+            else if (D_2413b4.value == 5 && (s3 & 0x1000))
+                D_2413b4.value = 6;
+            else if (D_2413b4.value == 6 && (s3 & 0x200)) {
+                D_2413b4.value = 0;
                 f_0933f8(f_093330(), 10);
                 at<char>(self, 454) = 1;
             } else
-                D_2413b4 = 0;
+                D_2413b4.value = 0;
         }
         D_2413bc = s3;
     }
@@ -5593,8 +5586,8 @@ slow:
 }
 
 extern "C" int _ZNK6Select9CMenuData4TypeEv(void *);
-void SwgMovieGotoLabel(void *, void *, void *, int);
-void SwgMoviePlay(void *, void *, int);
+void SwgMovieGotoLabel(void *, const char *, const char *, int);
+void SwgMoviePlay(void *, const char *, int);
 void _ZN8CMenuBgm4StopEv(void *);
 void SetSpeedUnitMph(int);
 void _ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord(void *, void *);
@@ -5605,19 +5598,10 @@ void *f_022d00(int, int);
 extern "C" void _ZN9CCarModel10SetupModelEPviS0_i(void *, int, int, int, int);
 void f_0e55c0(void *);
 void f_0e5760(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
-int FindFileIndex(void *, void *);
+int FindFileIndex(const void *, const void *);
 void f_113424(int, void *, int);
 float f_01c858(void *, int);
 int f_1135b8(int, float);
-extern char kPartRoot[]; /* "_root" */
-extern char D_1a5ec0[]; /* "rrm_300" */
-extern char D_1a5ec8[]; /* "rrm_800" */
-extern char D_1a5ed0[]; /* "rrm_500" */
-extern char D_1a5ed8[]; /* "rrm_600" */
-extern char D_1a5ee0[]; /* "ATRAC" */
-extern char D_1a5ee8[]; /* "SoundCarGetTruck" */
-extern char D_1a5efc[]; /* "SoundCarGet" */
-extern char D_1a5f08[]; /* "SoundCarGetPlane" */
 extern char g_fileTable[];
 extern char g_sequence[];
 extern char g_sound[];
@@ -5636,30 +5620,30 @@ int f_07251c(char *self, char *p)
         switch (at<int>(p, 280)) {
         case 2:
             at<int>(self, 7232) = 2;
-            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ec0, 0);
-            SwgMoviePlay(self + 4, kPartRoot, 0);
+            SwgMovieGotoLabel(self + 4, "_root", "rrm_300", 0);
+            SwgMoviePlay(self + 4, "_root", 0);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 2, -1);
             break;
         case 3:
-            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ec8, 0);
-            SwgMoviePlay(self + 4, kPartRoot, 0);
+            SwgMovieGotoLabel(self + 4, "_root", "rrm_800", 0);
+            SwgMoviePlay(self + 4, "_root", 0);
             at<int>(self, 7232) = 5;
             at<int>(self, 1224) = 3;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 5, -1);
             break;
         case 4:
-            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ec8, 0);
-            SwgMoviePlay(self + 4, kPartRoot, 0);
+            SwgMovieGotoLabel(self + 4, "_root", "rrm_800", 0);
+            SwgMoviePlay(self + 4, "_root", 0);
             at<int>(self, 7232) = 4;
             at<int>(self, 1224) = 2;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 4, -1);
             break;
         case 5:
-            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ed0, 0);
-            SwgMoviePlay(self + 4, kPartRoot, 0);
+            SwgMovieGotoLabel(self + 4, "_root", "rrm_500", 0);
+            SwgMoviePlay(self + 4, "_root", 0);
             at<char>(self, 866) = 1;
             at<int>(self, 7232) = 3;
             at<int>(self, 1224) = 1;
@@ -5667,8 +5651,8 @@ int f_07251c(char *self, char *p)
             _Z14StartMenuMusicPvii(g_menuBgm, 3, -1);
             break;
         case 6:
-            SwgMovieGotoLabel(self + 4, kPartRoot, D_1a5ed8, 0);
-            SwgMoviePlay(self + 4, kPartRoot, 0);
+            SwgMovieGotoLabel(self + 4, "_root", "rrm_600", 0);
+            SwgMoviePlay(self + 4, "_root", 0);
             at<int>(self, 7232) = 6;
             at<int>(self, 1224) = 4;
             _Z14StartMenuMusicPvii(g_menuBgm, 6, -1);
@@ -5678,25 +5662,25 @@ int f_07251c(char *self, char *p)
         case 7:
             break;
         }
-        goto one;
+        break;
     case 10:
         __builtin_memcpy(self + 1508, p, 324);
         SetSpeedUnitMph(at<char>(self, 1583));
-        goto one;
+        break;
     case 4:
     case 11:
         __builtin_memcpy(self + 2156, p, 12);
-        goto one;
+        break;
     case 12:
-        goto one;
+        break;
     case 13:
         at<char>(self, 2372) = 1;
         __builtin_memcpy(self + 7468, p, 40);
-        goto one;
+        break;
     case 16:
         at<char>(self, 2357) = 1;
         at<char>(self, 2356) = at<unsigned char>(p, 8);
-        goto one;
+        break;
     case 19: {
         int i = 0;
         char *d = self + 2176;
@@ -5712,7 +5696,7 @@ int f_07251c(char *self, char *p)
         at<float>(self, 2228) = f;
         at<int>(self, 2232) = w;
         _ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord(self + 2168, self + 3656);
-        goto one;
+        break;
     }
     case 20: {
         at<int>(self, 1212) = at<int>(self, 1204);
@@ -5728,15 +5712,15 @@ int f_07251c(char *self, char *p)
             at<char>(self, 520) = 1;
         }
         _ZN9CCarModel10SetupModelEPviS0_i(h, at<int>(self, 1180), 2, at<int>(self, 1184), 0);
-        goto one;
+        break;
     }
     case 23:
         at<char>(self, 2372) = 1;
         at<char>(self, 2380) = at<unsigned char>(p, 8);
-        goto one;
+        break;
     case 25:
         __builtin_memcpy(self + 7296, p, 172);
-        goto one;
+        break;
     case 26: {
         void *obj;
         void *cur = at<void *>(self, 524);
@@ -5760,23 +5744,23 @@ int f_07251c(char *self, char *p)
                  at<int>(self, 844), k1);
         int r;
         if (k2 != 7)
-            r = FindFileIndex(D_1a5ee0, D_1a5ee8);
+            r = FindFileIndex("ATRAC", "SoundCarGetTruck");
         else
-            r = FindFileIndex(D_1a5ee0, D_1a5f08);
+            r = FindFileIndex("ATRAC", "SoundCarGetPlane");
         int x = at<int>(g_fileTable + r * 24, 12);
-        f_113424(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(D_1a5efc))->FindFile(D_1a5ee0), x);
+        f_113424(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer("SoundCarGet"))->FindFile("ATRAC"), x);
         f_1135b8(0, f_01c858(g_sound, 1));
         at<char>(self, 3636) = 1;
         SwgMovieStep(self + 4);
-        goto one;
+        break;
     }
     case 28:
         at<char>(self, 2372) = 1;
         at<char>(self, 2388) = at<unsigned char>(p, 8);
-        goto one;
+        break;
+    default:
+        return 0;
     }
-    return 0;
-one:
     return 1;
 }
 }
