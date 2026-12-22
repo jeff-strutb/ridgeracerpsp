@@ -673,7 +673,8 @@ struct StripVertex {
    step, which gives it priority 0 against 1. The other two arms end in a jump, which holds their order;
    so did retail's last arm. A test of the count in each arm (continue, or goto the top) gives the order
    but changes how often the outer loop is taken to run, and its four constants change registers; so
-   does a test in the last arm alone (the outer loop's frequency goes from 122 to 55).
+   does a test in the last arm alone (the outer loop's frequency goes from 122 to 55). Neither a type nor
+   a value set earlier can raise the count's step, as only its place before a jump ranks it.
    WAITS: no
    entry: the mode, the new vertices, the new list, the source list, the two ends to write; exit: none */
 void PushStripsFromCamera(int mode, StripVertex *out, unsigned int *dl, const unsigned int *cmds,

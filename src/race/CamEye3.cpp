@@ -618,7 +618,9 @@ void CCamEye3::Start(int *arg)
    behind it (15 words), the lens halved in place moves a load (8). The lens through half and full locals (as in
    CCamEye1) or an inline, the view read before the copies: the same words. The view taken in the
    call or between the copies, the lens set first or stored before the angles, the first angle
-   copied as an angle (as CCamDammyEye3 does): all further off. */
+   copied as an angle (as CCamDammyEye3 does): all further off.
+   The store of the angles' last word ties with that of the eye's last word and goes first by source
+   order; one place later would do. It would need angles that do not alias the view's floats. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;

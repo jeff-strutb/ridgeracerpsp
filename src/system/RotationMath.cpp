@@ -1521,7 +1521,8 @@ Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
    result's address to v0 right after the first store of that copy, in retail one step later, which
    gives the loads v0, v1 and a0 and leaves them free to go first. A three-float copy,
    separate named products and the point made by an inline function give the same words; a named
-   result is built in place, without the last copy. */
+   result is built in place, without the last copy. That pass has two idle steps between the first two
+   stores; the address fills the first, and two others would have to fill both. */
 Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 
 /* a * b. */
