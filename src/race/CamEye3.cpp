@@ -642,6 +642,13 @@ void CCamEye3::Start(int *arg)
    that scope gives the same 5 words, and eye need not be declared first. A local of another type gets a
    slot of its own. Braced angles or a braced eye after such a scope: 364 to 384 bytes, since the braces
    are filled in a temporary and copied, also from values already in locals.
+   From the index of vanishing instructions: a record's CLOBBER always comes from braces, which the slots
+   rule out here. An inline helper declared int that falls off its end leaves none (looked for in the dumps):
+   on the view helper the same 5 words, one that copies the angles or the pose 356 or 360 bytes.
+   The first angle put back into look, ahead of the copy or after it (as 0x02e704 does with a mark): the
+   store stays, since combine drops it only when the value has no other use: 356 bytes. The three angles
+   put back into the copy: the same 5 words. The lens halved in its own variable: 13.
+   The angles and their order copied by two statements in an operator= or a member: 356 bytes.
    sched1 stores the angles' order word ahead of the eye's w only because it comes first in the source:
    the two are level in everything else. */
 void CCamEye3::ApplyToView()
