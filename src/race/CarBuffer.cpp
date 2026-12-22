@@ -124,7 +124,7 @@ struct Mat43p {
     Mat43p() {}
     Mat43p(const Euler &e);
     Mat43p(const Quat &q);
-    Mat43p &f_0a2db0();
+    Mat43p &SetIdentity();
     Vec4 &T() { return *(Vec4 *)m[3]; }
 };
 extern "C" {
@@ -497,6 +497,7 @@ void CCarBufferPSP::SetColourBytes(const char *c)
    The colour and name words are a union, whose clears wait for the vectors' stores.
    Remaining difference: 2 of 434 words: the addresses of wheelPos[1] and wheelPos[2] are formed in
    the other order (same registers); the scheduler holds the two equal and takes the first written.
+   Setting wheelPos[2] before wheelPos[1] gives 6 words: the stores follow the written order.
    WAITS: no
    entry: this; exit: nothing */
 void CCarBufferPSP::Reset()
@@ -624,7 +625,7 @@ void CCarBufferPSP::Reset()
     StoreTransform((Matrix *)&view);
     for (int i = 0; i < 9; i++)
         world[i] = view;
-    id.f_0a2db0();
+    id.SetIdentity();
     for (int i = 0; i < 9; i++)
         bodyMat[i] = *(Mat *)&id;
 }
