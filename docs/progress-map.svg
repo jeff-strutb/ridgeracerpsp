@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.3%, M2 99.1%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.3%, M2 99.3%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -3989,7 +3989,7 @@
 <rect x="776.2" y="372.2" width="37.7" height="49.6" fill="#1f6feb"><title>_ZN8RaceCars13MakeFromTableERKiRK3Recii  0x03fe80 src/sequence/RacePace.cpp  2,616 B  M2  [Race sequences]</title></rect>
 <rect x="776.2" y="422.3" width="37.7" height="39.6" fill="#1f6feb"><title>SetupNormalCircuit  0x03e51c src/sequence/InfoRaceNormalCircuit.cpp  2,096 B  M2  [Race sequences]</title></rect>
 <rect x="776.2" y="462.4" width="37.7" height="38.1" fill="#1f6feb"><title>SaveRaceSetupAndGhosts  0x016348 src/sequence/RaceSetup.cpp  2,016 B  M2  [Race sequences]</title></rect>
-<rect x="776.2" y="500.9" width="37.7" height="37.3" fill="#8cb4f5"><title>SetupTimeAttack  0x0eefd8 src/sequence/InfoTimeAttack.cpp  1,976 B  M1  [Race sequences]</title></rect>
+<rect x="776.2" y="500.9" width="37.7" height="37.3" fill="#1f6feb"><title>SetupTimeAttack  0x0eefd8 src/sequence/InfoTimeAttack.cpp  1,976 B  M2  [Race sequences]</title></rect>
 <rect x="776.2" y="538.7" width="37.7" height="36.5" fill="#1f6feb"><title>_Z12DrawRaceViewiP4ViewS0_P11CCarJobCtrlP7RaceCar  0x0eba3c src/sequence/RaceCommon.cpp  1,936 B  M2  [Race sequences]</title></rect>
 <rect x="814.4" y="372.2" width="37.3" height="29.6" fill="#1f6feb"><title>_ZN7RacePSP12CInfoRaceNet9SetupRaceEP9InfoSetup  0x0f0aa8 src/sequence/InfoRaceNet.cpp  1,556 B  M2  [Race sequences]</title></rect>
 <rect x="852.2" y="372.2" width="37.2" height="29.6" fill="#1f6feb"><title>BuildWirelessRaceSetup  0x0156d4 src/sequence/RaceSetup.cpp  1,552 B  M2  [Race sequences]</title></rect>
