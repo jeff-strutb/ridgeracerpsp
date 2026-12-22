@@ -30,7 +30,8 @@ void RallyXStart(int demo)
 }
 
 /* @from 0x0e7858
-   The picture lies in the middle of the window; its own clipping keeps the window around it black. */
+   The picture lies in the middle of the window; its own clipping keeps the window around it black. (An upright
+   window has it in pieces: RallyX.c.) */
 int RallyXFrame(void)
 {
     static const struct {
@@ -56,6 +57,7 @@ int RallyXFrame(void)
     gfx_enable(l, GFX_BLEND);
     SetSpriteListCursor(l);
     RallyXDraw();
+    gfx_place(l, 1.0f, 0.0f, 1.0f, 0.0f);
     gfx_scissor(l, 0, 0, 479, 271);
     EndCallList();
     return g_rallyXDemo && g_rallyXGameEnded;

@@ -114,7 +114,7 @@ int CPauseMenuSub_DrawItem(CSwgSub *self, const char *name, float x, float y, fl
     if (text <= MENU_LONG_LINE)
         return 0;
     menu->scrolling = true;
-    if (SwgMeasureText(SwgMovieGetTextDrawer(menu_player(menu)), text, MENU_LINE_WIDTH) < MENU_LINE_WIDTH)
+    if (SwgMeasureText(SwgMovieGetTextDrawer(menu_player(menu)), text, MENU_LINE_WIDTH) < MenuLineRoom())
         return 0;
     return MenuDrawLongLine(menu, (int)x, (int)y, r, g, b, a, text, g_padReader.buttons & PAD_L,
                             g_padReader.buttons & PAD_R);

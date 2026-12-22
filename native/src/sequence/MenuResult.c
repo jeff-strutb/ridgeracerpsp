@@ -333,7 +333,7 @@ int ResultMenuDrawItem(CSwgSub *self, const char *name, float x, float y, float 
     int id = atoi(name + 4);
     if (id > MENU_LONG_LINE) {
         menu->base.scrolling = true;
-        if (SwgMeasureText(text, id, MENU_LINE_WIDTH) < MENU_LINE_WIDTH)
+        if (SwgMeasureText(text, id, MENU_LINE_WIDTH) < MenuLineRoom())
             return 0;
         return MenuDrawLongLine(&menu->base, item.x, item.y, r, g, b, a, id, g_padReader.buttons & PAD_L,
                                 g_padReader.buttons & PAD_R);

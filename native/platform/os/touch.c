@@ -5,12 +5,12 @@
  * While the player drives (os_touch_driving, said each tick):
  *   the wheel   a finger on the right 70% of the screen, anywhere there. A wheel is drawn where it lands and turns
  *               with it: full lock at 90 points to either side, and past that the neutral point slides along, so
- *               that the thumb never runs out of room. The steering is as fine as a controller's stick.
- *   the pedals  the left 30%: BOOST above, and below it BRAKE and GAS side by side, as in a car. All of the zone
- *               belongs to one of them, and a finger slides from one to another. BOOST holds the gas too, so that
- *               the thumb on the gas can boost without a gap; the brake is stronger than the gas.
- *   the gears   with the manual transmission only: two small pads right of the gas. A finger that slides there keeps
- *               the pedal it comes from.
+ *               that the thumb never runs out of room. The steering is as fine as a controller's stick. The gas is
+ *               held for as long as the finger is there: there is no pad for it.
+ *   the pedals  the left 30%: BOOST above and BRAKE below. All of the zone belongs to one of them, and a finger
+ *               slides from one to the other. BOOST holds the gas too; the brake is stronger than the gas.
+ *   the gears   with the manual transmission only: two small pads right of the brake. A finger that slides there
+ *               keeps the brake it comes from.
  *   the top     pause, two bars in the middle (also a tap with two fingers right of the pedals), and the view; below
  *               the mirror where there is one.
  * They press the buttons that the player's layout in the game has for them (os_pad_set_drive_buttons,
@@ -46,7 +46,7 @@
 
 enum { FINGERS = 10, QUEUE = 16, TAPS = 4, BUTTONS = 10, BOXES = 16 };
 enum { ROLE_NONE, ROLE_WHEEL, ROLE_PEDAL, ROLE_PAUSE, ROLE_VIEW, ROLE_BUTTON, ROLE_MENU, ROLE_HOLD };
-enum { PAD_NONE, PAD_BRAKE, PAD_GAS, PAD_BOOST, PAD_UP, PAD_DOWN };
+enum { PAD_NONE, PAD_BRAKE, PAD_BOOST, PAD_UP, PAD_DOWN };
 
 typedef struct Point { float x, y; } Point;
 typedef struct Rect { float x, y, w, h; } Rect;
@@ -118,6 +118,10 @@ static void script_open(void)
         s_script_scale = h / 393.0f;
         s_script_safe[0] = s_script_safe[2] = 59.0f * s_script_scale;
         s_script_safe[3] = 21.0f * s_script_scale;
+    } else if (h > w * 1.6f) {          /* the same upright */
+        s_script_scale = w / 393.0f;
+        s_script_safe[1] = 59.0f * s_script_scale;
+        s_script_safe[3] = 34.0f * s_script_scale;
     } else if (w > h * 1.6f) {          /* a small one without */
         s_script_scale = h / 375.0f;
     } else {
@@ -222,9 +226,9 @@ static int inside(const Rect *r, Point p, float more)
 
 /* ---- where the controls of a race are ---- */
 typedef struct Pads {
-    Rect boost, brake, gas, up, down, pause, view;
+    Rect boost, brake, up, down, pause, view;
     float zone;                         /* the pedals' part of the screen ends here */
-    float split, middle;                /* between the boost and the pedals, between brake and gas */
+    float split;                        /* between the boost and the brake */
     float right;                        /* where the pads end */
 } Pads;
 
@@ -240,11 +244,9 @@ static Pads pads(const Screen *s)
     tall = fminf(fmaxf(s->h * 0.245f, 72), 124);
     tall = fminf(tall, (s->h * 0.428f - foot - 8) / 1.56f);     /* a phone's are below the nitrous gauges */
     top = s->h - foot - tall;
-    p.brake = (Rect){ left, top, (wide - 8) / 2, tall };
-    p.gas = (Rect){ left + (wide + 8) / 2, top, (wide - 8) / 2, tall };
+    p.brake = (Rect){ left, top, wide, tall };
     p.boost = (Rect){ left, top - 8 - tall * 0.56f, wide, tall * 0.56f };
     p.split = top - 4;
-    p.middle = left + wide / 2;
     p.up = (Rect){ left + wide + 10, top, 46, (tall - 8) / 2 };
     p.down = (Rect){ left + wide + 10, top + (tall + 8) / 2, 46, (tall - 8) / 2 };
     p.right = s_manual ? p.up.x + p.up.w : left + wide;
@@ -255,6 +257,13 @@ static Pads pads(const Screen *s)
     }
     p.pause = (Rect){ s->w / 2 - 28, top, 56, 44 };
     p.view = (Rect){ s->w / 2 + 34, top, 56, 44 };
+    if (rr_view()->tall) {              /* on either side of the mirror, above the race's display */
+        const RrView *v = rr_view();
+        float beside = (v->w - 182 * v->edge_k) / 2 / s->game;
+        top = fmaxf(s->y0 + v->race_top / s->game / 2 - 22, 6);
+        p.pause = (Rect){ fminf(fmaxf(beside / 2 - 28, 0), 24), top, 56, 44 };
+        p.view = (Rect){ s->w - p.pause.x - 56, top, 56, 44 };
+    }
     return p;
 }
 
@@ -268,9 +277,7 @@ static int pad_at(const Pads *p, Point at, int was)
         float half = p->down.y - 4 + (was == PAD_UP ? stay : was == PAD_DOWN ? -stay : 0);
         return at.y < half ? PAD_UP : PAD_DOWN;
     }
-    if (at.y < p->split + (was == PAD_BOOST ? stay : was ? -stay : 0))
-        return PAD_BOOST;
-    return at.x < p->middle + (was == PAD_BRAKE ? stay : was ? -stay : 0) ? PAD_BRAKE : PAD_GAS;
+    return at.y < p->split + (was == PAD_BOOST ? stay : was ? -stay : 0) ? PAD_BOOST : PAD_BRAKE;
 }
 
 /* ---- presses ---- */
@@ -292,7 +299,9 @@ static uint32_t pad_buttons(const Finger *f)
     uint32_t gas, brake, b = 0;
 
     os_pad_drive_buttons(&gas, &brake);
-    if (f->pedal == PAD_GAS)
+    if (f->role == ROLE_WHEEL)
+        return gas;
+    if (f->pedal == PAD_BOOST)
         b |= gas;
     if (f->pedal == PAD_BRAKE)
         b |= brake;
@@ -323,10 +332,8 @@ static void set_pad(Finger *f, int pad)
     if (pad == f->pad)
         return;
     f->pad = pad;
-    if (pad == PAD_GAS || pad == PAD_BRAKE)
+    if (pad == PAD_BRAKE || pad == PAD_BOOST)
         f->pedal = pad;
-    else if (pad == PAD_BOOST)
-        f->pedal = PAD_GAS;
     press_down(pad_buttons(f));
 }
 
@@ -636,7 +643,7 @@ uint32_t os_touch_buttons(float *steer)
         const Finger *f = &s_finger[i];
         if (!f->used)
             continue;
-        b |= f->role == ROLE_PEDAL ? pad_buttons(f) : f->role == ROLE_PAUSE ? OS_PAD_START : f->role == ROLE_VIEW ? s_view
+        b |= f->role == ROLE_PEDAL || f->role == ROLE_WHEEL ? pad_buttons(f) : f->role == ROLE_PAUSE ? OS_PAD_START : f->role == ROLE_VIEW ? s_view
            : f->role == ROLE_BUTTON ? f->button : f->role == ROLE_HOLD ? OS_PAD_SELECT : 0;
     }
     os_pad_drive_buttons(&gas, &brake);
@@ -722,10 +729,10 @@ void os_touch_set_drive_buttons(uint32_t nitro, uint32_t view, uint32_t gear_up,
 }
 
 /* What the game shows in the lower left corner of a race stands beside the pedals, small enough to leave the car
-   in the middle free. */
-void os_touch_foot(float *x, float *k)
+   in the middle free; in an upright window, above them. */
+void os_touch_foot(float *x, float *k, float *y)
 {
-    *x = 0;
+    *x = *y = 0;
     *k = 1;
     if (s_active && s_driving) {
         Screen s = screen();
@@ -733,6 +740,7 @@ void os_touch_foot(float *x, float *k)
         const RrView *v = rr_view();
         *x = (p.right + 6) * s.game;
         *k = fminf(fmaxf((v->w / 2 - 70 - *x) / 115, 0.6f), 1);
+        *y = (s.h - p.boost.y + 8) * s.game;
     }
 }
 
@@ -1034,11 +1042,9 @@ static void draw_driving(GfxList *l)
 {
     Screen s = screen();
     Pads p = pads(&s);
-    int brake = pad_down(PAD_BRAKE);
 
     pedal(l, p.boost, 0x4AA8F5, "BOOST", pad_down(PAD_BOOST));
-    pedal(l, p.brake, 0xE84A3C, "BRAKE", brake);
-    pedal(l, p.gas, 0x5FD35A, "GAS", pad_down(PAD_GAS) && !brake);
+    pedal(l, p.brake, 0xE84A3C, "BRAKE", pad_down(PAD_BRAKE));
     if (s_manual) {
         gear(p.up, 1, pad_down(PAD_UP));
         gear(p.down, 0, pad_down(PAD_DOWN));
@@ -1109,6 +1115,9 @@ static void add_back(uint32_t button)
     float right = fminf(s.x1 - 2, s.w - 10), below = (v->y1 - 272) / s.game - (s.h - s.y1);
     float y = below >= SIZE + 4 ? s.y1 - (below + SIZE) / 2 : fminf((245 - v->y0) / s.game, s.y1 - 2) - SIZE;
 
+    if (v->tall)                        /* above the menus' line of help, which is 39 high there (SwgTall.c) */
+        y = (v->safe_y1 - 47 - v->y0) / s.game - SIZE;
+
     add_button((Rect){ right - SIZE, y, SIZE, SIZE }, button, "");
 }
 
@@ -1152,6 +1161,9 @@ void os_touch_draw(GfxList *l)
     }
     gfx_reset_state(l);
 }
+
+/* n points in game pixels */
+float os_touch_points(float n) { return n * screen().game; }
 
 /* The line at a dialog's foot as buttons to tap, named by its words. Circle is the way back, in the corner as everywhere;
    cross has none, since a tap on the thing itself does that. y: their middle, in game pixels. */

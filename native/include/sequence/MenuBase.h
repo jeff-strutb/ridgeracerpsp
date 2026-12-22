@@ -158,6 +158,8 @@ int MenuDrawLongLine(CBaseMenu *self, int x, int y, float r, float g, float b, f
                      int back, int fast);
 /* The numbers of the lines that may be too long: they are above this. */
 enum { MENU_LONG_LINE = 99999999, MENU_LINE_WIDTH = 480 };
+/* How long a line of help may be and still stand: the window's width, which holds less of it when it is upright. */
+int MenuLineRoom(void);
 
 /* The object behind a movie: what the menus' own do not answer. */
 void  MenuSub_Fini(CSwgSub *self);

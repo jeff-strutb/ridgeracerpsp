@@ -23,9 +23,11 @@ The window's shape sets how much of the game is seen. This is 21:9:
 2560 x 1080 and scaled down. The races were started at their course, and the car steered, by a test entry to the same
 code.*
 
-On a phone it is played with the thumbs:
+On a phone it is played with the thumbs, held either way:
 
-![A race on a phone: a steering wheel under the right thumb, boost, brake and gas at the left](docs/native/shots/phone.png)
+![A race on a phone held sideways: a steering wheel under the right thumb, boost and brake at the left](docs/native/shots/phone.png)
+
+![The same phone held upright: the main menu, the choice of a car, a race and the pause menu](docs/native/shots/phone-portrait.png)
 
 ### What it adds
 
@@ -42,9 +44,11 @@ On a phone it is played with the thumbs:
 - **A controls page,** opened anywhere with F1 or both sticks pressed in, that changes the keys and buttons.
 - **The original movies.** Their H.264 pictures are the disc's own, bit for bit. Music, voices and sounds are converted
   without loss.
-- **Touch controls.** A steering wheel under the right thumb, gas, brake and boost under the left. Menus take a tap on
+- **Touch controls.** A steering wheel under the right thumb, which holds the gas as well, and boost and
+  brake under the left. Menus take a tap on
   any entry and swipes, names are typed on the phone's keyboard, "press a button" reads "tap", and menus that can go
-  back have a back button in the corner.
+  back have a back button in the corner. Portrait and landscape both work, each with menus and a race
+  display arranged for it, and the phone can be turned at any time.
 - **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**
   from one source.
 
@@ -106,10 +110,10 @@ options.
 
 | On a touch screen | |
 |---|---|
-| Steer | hold the right side and slide: the wheel is drawn under the thumb |
-| Gas, brake, boost | the pads at the left; boost holds the gas too |
+| Gas and steering | hold the right side: the wheel is drawn under the thumb and holds the gas; slide to steer |
+| Brake, boost | the pads at the left; the brake is stronger than the gas |
 | Pause, view | the two signs at the top |
-| Gears, with manual transmission | the two pads beside the gas |
+| Gears, with manual transmission | the two pads beside the brake |
 | Menus | tap an entry, or swipe; the round button at the lower right goes back |
 | Controls page | tap with three fingers |
 

@@ -211,11 +211,16 @@ void gfx_clear(GfxList *l, int flags, GfxColor color, int stencil, int depth);
    stretches the 480 x 272 over the whole window (fades, flashes, letterbox bands), COVER scales it
    evenly until it covers the window (backgrounds, pictures). The scissor and visibility squares
    follow the anchor too; a scissor edge at the edge of the 480 x 272 or past it reaches the window's.
-   It holds until changed; a frame starts at GFX_ANCHOR_CENTRE. In a target
+   In an upright window (RrView.tall) what is anchored to an edge is larger too, by RrView.edge_k. RACE goes with the
+   edges, or alone for the middle: a race's display, which then lies below the mirror and above the pedals; in any
+   other window it changes nothing. It holds until changed; a frame starts at GFX_ANCHOR_CENTRE. In a target
    of the game's own it means nothing. */
 enum { GFX_ANCHOR_CENTRE = 0, GFX_ANCHOR_LEFT = 1, GFX_ANCHOR_RIGHT = 2, GFX_ANCHOR_TOP = 4,
-       GFX_ANCHOR_BOTTOM = 8, GFX_ANCHOR_FILL = 16, GFX_ANCHOR_COVER = 32 };
+       GFX_ANCHOR_BOTTOM = 8, GFX_ANCHOR_FILL = 16, GFX_ANCHOR_COVER = 32, GFX_ANCHOR_RACE = 64 };
 void gfx_anchor(GfxList *l, int anchor);
+/* Before the anchor: all 2D, scissors and viewports of an own frame are scaled and moved, x * sx + ox, y * sy + oy.
+   Not under FILL and COVER. It holds until changed: 1, 0, 1, 0 is none, as at a frame's start. */
+void gfx_place(GfxList *l, float sx, float ox, float sy, float oy);
 /* A target with the window's shape and resolution: 480 x 272 in the middle of rr_view()'s area. */
 GfxTarget *gfx_target_new_screen(int depth);
 /* Goes up each time the pictures in the game's targets were lost with the graphics device. Code that

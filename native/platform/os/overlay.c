@@ -7,6 +7,7 @@
 #include <stdlib.h>
 
 #include "os/os_int.h"
+#include "rr/rr_view.h"
 
 /* ---- the dots: five columns per character, the lowest bit on top, bit 7 below the line ---- */
 static const uint8_t k_ascii[95][5] = {
@@ -395,13 +396,29 @@ static float hint_line(GfxList *l, float x, float y, float size, const char *tex
     return x - from;
 }
 
-void os_ui_hints(GfxList *l, const char *text)
+void os_ui_hints_below(GfxList *l, const char *text, float y)
 {
-    if (os_touch_active()) {
-        os_touch_hints(l, text, 257);
+    float k = rr_view()->tall ? os_ui_page_scale() : 1;
+
+    if (os_touch_active()) {            /* buttons as large as a finger, whatever the page's size */
+        gfx_place(l, 1, 0, 1, 0);
+        os_touch_hints(l, text, rr_view()->tall ? 136 + (y + 24 - 136) * k : y + 13);
         return;
     }
-    hint_line(l, 240 - hint_line(l, 0, 0, 13, text, 0) / 2, 249, 13, text, 1);
+    hint_line(l, 240 - hint_line(l, 0, 0, 13, text, 0) / 2, y + 5, 13, text, 1);
+}
+
+void os_ui_hints(GfxList *l, const char *text) { os_ui_hints_below(l, text, 244); }
+
+/* ---- larger pages in an upright window ---- */
+float os_ui_page_scale(void) { return 1 + (rr_view()->edge_k - 1) * 0.6f; }
+
+void os_ui_page(GfxList *l, float k, float mid_y) { gfx_place(l, k, 240 * (1 - k), k, mid_y * (1 - k)); }
+
+void os_ui_on_page(float k, float mid_y, float *x, float *y)
+{
+    *x = 240 + (*x - 240) / k;
+    *y = mid_y + (*y - mid_y) / k;
 }
 
 /* The controller that came, or what is left once it went, in the window's corner for a moment. */
@@ -413,7 +430,7 @@ static void draw_banner(GfxList *l)
     if (!os_pad_banner(name, sizeof name))
         return;
     os_ui_begin(l);
-    gfx_anchor(l, GFX_ANCHOR_LEFT);
+    gfx_anchor(l, rr_view()->tall ? GFX_ANCHOR_LEFT | GFX_ANCHOR_TOP : GFX_ANCHOR_LEFT);
     w = os_ui_width(name, 13);
     os_ui_rect(l, 0, 8, w + 16, 18, GFX_RGBA(0, 0, 0, 200));
     os_ui_text(l, 8, 10, 13, GFX_RGBA(255, 255, 255, 255), name);
@@ -424,6 +441,7 @@ void os_ui_begin(GfxList *l)
 {
     gfx_reset_state(l);
     gfx_target(l, NULL);
+    gfx_place(l, 1, 0, 1, 0);
     gfx_disable(l, GFX_DEPTH_TEST);
     gfx_disable(l, GFX_ALPHA_TEST);
     gfx_disable(l, GFX_STENCIL_TEST);
@@ -454,5 +472,6 @@ void os_overlay_draw(GfxList *l)
         os_text_draw(l);
     else if (os_dialog_shown(OS_DLG_SAVE))
         os_save_draw(l);
+    gfx_place(l, 1, 0, 1, 0);
     gfx_reset_state(l);
 }

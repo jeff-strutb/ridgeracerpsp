@@ -6,6 +6,7 @@
 
 #include <string.h>
 
+#include "rr/rr_view.h"
 #include "sequence/SpriteQuad.h"
 #include "sequence/SpriteRect.h"
 #include "sound/SeBank.h"
@@ -808,6 +809,26 @@ static const uint8_t s_title[] = {
     168, 50, 44, 46, 42, 36, 15, 50, 34, 49, 36, 36, 45, 63, 10, 61, 89, 199, 71, 72, 73, 74, 75, 63, 30, 62
 };
 
+/* In an upright window the panel is not beside the maze but below it, in three pieces: the map with the fuel gauge at
+   the right, the scores and the cars left at the left. What is drawn from here on belongs to that one. */
+enum { PART_MAZE, PART_SCORES, PART_MAP, PART_CARS };
+static void BeginPart(int part)
+{
+    enum { GAP = 8, HIGH = 224 + GAP + 136 };
+    static const struct {
+        float x, y;                     /* in the original's 480 x 272 */
+        float toX, toY;                 /* from the maze's corner */
+    } at[4] = { { 96, 10, 0, 0 }, { 320, 10, 24, 224 + GAP }, { 320, 66, 136, 224 + GAP }, { 320, 202, 24, HIGH - 24 } };
+    const RrView *v = rr_view();
+    float k;
+
+    if (!v->tall)
+        return;
+    k = rr_minf(464.0f / 224.0f, (v->safe_y1 - v->safe_y0 - 16.0f) / HIGH);
+    gfx_place(GetSpriteListCursor(), k, 240.0f + (at[part].toX - 112.0f - at[part].x) * k,
+              k, (v->safe_y0 + v->safe_y1) * 0.5f + (at[part].toY - HIGH * 0.5f - at[part].y) * k);
+}
+
 static void DrawBox(int x, int y, int w, int h, uint32_t colour)
 {
     AppendTextureEnable(0);
@@ -819,6 +840,7 @@ static void DrawBox(int x, int y, int w, int h, uint32_t colour)
 /* The maze's part of the picture, in one colour. */
 static void ClearField(uint32_t colour)
 {
+    BeginPart(PART_MAZE);
     AppendRect(0, 0, 224, 224);
     DrawBox(0, 0, 288, 224, colour);
 }
@@ -968,6 +990,7 @@ void RallyXDrawMaze(void)
     int left = -32 - sx % 24, top = -32 - sy % 24;
     int32_t u, v;
 
+    BeginPart(PART_MAZE);
     AppendRect(0, 0, 224, 224);
     DrawBox(0, 0, 224, 224, FieldColour());
     AppendTextureEnable(1);
@@ -1025,16 +1048,19 @@ void RallyXDrawMaze(void)
 /* The panel beside the maze: black, with the high score at the top. */
 static void ClearPanel(void)
 {
+    BeginPart(PART_SCORES);
     AppendRect(224, 0, 64, 224);
     DrawBox(224, 0, 64, 224, BLACK);
 }
 static void DrawHighScore(void)
 {
+    BeginPart(PART_SCORES);
     DRAW_TEXT(224, 0, s_hiScore, WHITE);
     DrawGlyphNumber(288, 8, (int)g_rallyXHighScores[g_rallyXHiddenMode], RED);
 }
 static void DrawRound(void)
 {
+    BeginPart(PART_CARS);
     DRAW_TEXT(224, 207, s_round, WHITE);
     DrawGlyphNumber(288, 207, g_rallyXStage + 1, WHITE);
 }
@@ -1062,6 +1088,7 @@ void RallyXDrawPlayPanel(void)
     int fuel = g_rallyXFuel / 40 >> 4;
 
     ClearPanel();
+    BeginPart(PART_MAP);
     DrawBox(224, 80, 64, 112, 0xff944a25u);
     SetSpriteSize(2, 2);
     AppendSpriteColour(RED);

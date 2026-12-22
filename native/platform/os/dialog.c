@@ -1,5 +1,7 @@
 /* dialog.c: the course every system dialog takes, the message with an OK button, and typing a
  * text. Saves have theirs in save.c; overlay.c draws them. */
+#include <math.h>
+
 #include "os/os_int.h"
 #include "rr/rr_view.h"
 
@@ -92,15 +94,23 @@ void os_msg_draw(GfxList *l)
         "Es ist ein Fehler aufgetreten.", "Si è verificato un errore."
     };
     char text[640], raw[600];
+    /* in an upright window a narrower page, larger, and no higher than it has to be */
+    float k = os_ui_page_scale(), w = 420, y = 48, h = 176;
     int n;
+    if (rr_view()->tall) {
+        w = 480 / k - 12;
+        y = 58;
+        h = 156;
+        os_ui_page(l, k, 136);
+    }
     if (s_msg->mode == 0)
         snprintf(raw, sizeof raw, "%s\n(%08X)", err[os_dialog_lang(s_msg->language)], (unsigned)s_msg->error);
     else
         snprintf(raw, sizeof raw, "%.511s", s_msg->text);
-    n = os_ui_wrap(raw, 380, 17, text, sizeof text);
-    os_ui_panel(l, 30, 48, 420, 176);
+    n = os_ui_wrap(raw, w - 40, 17, text, sizeof text);
+    os_ui_panel(l, 240 - w / 2, y, w, h);
     os_ui_center(l, 240, 136 - (float)n * 17 / 2, 17, GFX_RGBA(255, 255, 255, 255), text);
-    os_ui_hints(l, OS_CH_CROSS " OK");
+    os_ui_hints_below(l, OS_CH_CROSS " OK", rr_view()->tall ? y + h : 244);
 }
 
 /* ---- typing ---- */
@@ -325,9 +335,10 @@ static void touch_draw(GfxList *l)
     };
     const GfxColor white = GFX_RGBA(255, 255, 255, 255);
     const RrView *v = rr_view();
-    float mid = (v->safe_y0 + v->safe_y1) / 2, w;
+    float mid = (v->safe_y0 + v->safe_y1) / 2, k = os_ui_page_scale(), w;
     char b[TEXT_MAX * 4 + 8];
 
+    os_ui_page(l, k, mid);
     os_ui_panel(l, 90, mid - 50, 300, 100);
     utf8_of(s_text->title, b, sizeof b);
     os_ui_center(l, 240, mid - 44, 15, white, b);
@@ -337,7 +348,8 @@ static void touch_draw(GfxList *l)
     os_ui_text(l, 240 - w / 2, mid - 18, 22, white, b);
     if (s_len < s_text->limit && (s_blink / 30 & 1) == 0)
         os_ui_rect(l, 240 + w / 2 + 3, mid - 17, 1.5f, 18, white);
-    os_touch_hints(l, hint[os_dialog_lang(s_text->language)], mid + 29);
+    gfx_place(l, 1, 0, 1, 0);
+    os_touch_hints(l, hint[os_dialog_lang(s_text->language)], mid + 29 * k);
 }
 
 void os_text_draw(GfxList *l)
@@ -361,6 +373,7 @@ void os_text_draw(GfxList *l)
         touch_draw(l);
         return;
     }
+    os_ui_page(l, fminf(os_ui_page_scale(), 1.2f), 136);
     os_ui_panel(l, 50, 22, 380, 222);
     utf8_of(s_text->title, b, sizeof b);
     os_ui_center(l, 240, 30, 15, white, b);

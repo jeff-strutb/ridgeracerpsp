@@ -33,6 +33,8 @@ static struct {
     uint8_t tex_gen, tex_source, env_u, env_v;
     uint8_t tex_is_target;
     uint8_t anchor;                                     /* GFX_ANCHOR_* */
+    uint8_t placed;                                     /* gfx_place: place counts */
+    float place[4];                                     /* sx, ox, sy, oy */
     int32_t part;                                       /* gfx_object */
     const void *owner;
     int32_t bias;
@@ -61,8 +63,7 @@ static uint32_t *s_idx;
 static int s_target;                                    /* S.target's number in the tick */
 static float s_viewW = SCREEN_W, s_viewH = SCREEN_H;    /* the window in game pixels (rr_view) */
 static float s_viewX, s_viewY;                          /* where the original's 0, 0 is in it */
-static float s_safe[4];                                 /* what of its edges is hidden: left, top, right, bottom */
-static float s_footX, s_footK = 1.0f;                   /* RrView.foot_x, foot_k */
+static RrView s_win;                                    /* the rest of it, as it was when the tick was submitted */
 
 static int s_open;                                      /* 1 the renderer runs, -1 it cannot */
 static int s_live;                                      /* this tick is drawn */
@@ -117,30 +118,16 @@ typedef struct Place {
 
 static Place PlaceOf(int anchor)
 {
-    Place p = { 1.0f, s_viewX, 1.0f, s_viewY };
+    float at[4];
+    Place p;
 
-    if (anchor & GFX_ANCHOR_FILL) {
-        p.sx = s_viewW / SCREEN_W;
-        p.sy = s_viewH / SCREEN_H;
-        p.ox = p.oy = 0.0f;
-    } else if (anchor & GFX_ANCHOR_COVER) {
-        p.sx = p.sy = fmaxf(s_viewW / SCREEN_W, s_viewH / SCREEN_H);
-        p.ox = (s_viewW - SCREEN_W * p.sx) * 0.5f;
-        p.oy = (s_viewH - SCREEN_H * p.sy) * 0.5f;
-    } else {
-        if (anchor & GFX_ANCHOR_LEFT)
-            p.ox = s_safe[0];
-        else if (anchor & GFX_ANCHOR_RIGHT)
-            p.ox = s_viewW - SCREEN_W - s_safe[2];
-        if (anchor & GFX_ANCHOR_TOP)
-            p.oy = s_safe[1];
-        else if (anchor & GFX_ANCHOR_BOTTOM)
-            p.oy = s_viewH - SCREEN_H - s_safe[3];
-        if (s_footX > 0.0f && anchor == (GFX_ANCHOR_LEFT | GFX_ANCHOR_BOTTOM)) {    /* beside the pedals */
-            p.sx = p.sy = s_footK;
-            p.ox = s_footX;
-            p.oy = s_viewH - SCREEN_H * s_footK - s_safe[3];
-        }
+    gfx_view_place(&s_win, anchor, at);
+    p = (Place){ at[0], at[1], at[2], at[3] };
+    if (S.placed && !(anchor & (GFX_ANCHOR_FILL | GFX_ANCHOR_COVER))) {
+        p.ox += p.sx * S.place[1];
+        p.sx *= S.place[0];
+        p.oy += p.sy * S.place[3];
+        p.sy *= S.place[2];
     }
     return p;
 }
@@ -1295,6 +1282,13 @@ static void RunCommand(const GfxList *l, const GfxCmd *c, int depth)
     case OP_ANCHOR:
         S.anchor = (uint8_t)c->u.value;
         break;
+    case OP_PLACE:
+        S.place[0] = c->u.place.sx;
+        S.place[1] = c->u.place.ox;
+        S.place[2] = c->u.place.sy;
+        S.place[3] = c->u.place.oy;
+        S.placed = S.place[0] != 1.0f || S.place[1] != 0.0f || S.place[2] != 1.0f || S.place[3] != 0.0f;
+        break;
     case OP_OBJECT:
         S.owner = s_d.owner = c->u.object.owner;        /* only a name: what is resolved stays so */
         S.part = s_d.part = c->u.object.part;
@@ -1438,12 +1432,7 @@ void gfx_submit(void)
     s_viewH = view->h;
     s_viewX = -view->x0;
     s_viewY = -view->y0;
-    s_safe[0] = view->safe_x0 - view->x0;
-    s_safe[1] = view->safe_y0 - view->y0;
-    s_safe[2] = view->x1 - view->safe_x1;
-    s_safe[3] = view->y1 - view->safe_y1;
-    s_footX = view->foot_x;
-    s_footK = view->foot_k;
+    s_win = *view;
     /* the state goes on from the last tick, but for what it pointed at */
     S.target = NULL;
     S.tex = NULL;
@@ -1451,6 +1440,7 @@ void gfx_submit(void)
     S.tex_target = NULL;
     S.tex_is_target = 0;
     S.anchor = GFX_ANCHOR_CENTRE;
+    S.placed = 0;
     S.owner = NULL;
     S.part = 0;
     s_target = 0;

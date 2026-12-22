@@ -23,7 +23,10 @@ ASPropertyHandler *ASGameHandler_New(CSwgSub *hook);
 /* Where a sprite goes: scaled about the middle of the screen, then moved; and which of its edges go on
    to the window's. */
 enum { SWG_EDGE_LEFT = 1, SWG_EDGE_RIGHT = 2, SWG_EDGE_TOP = 4, SWG_EDGE_BOTTOM = 8 };
-typedef struct SwgFit { float scale, dx, dy; uint8_t edges; } SwgFit;
+/* at: in an upright window all is done by a scale and shift instead, which the drawing itself does not see
+   (gfx_place): x * sx + ox, y * sy + oy. */
+typedef struct SwgSpot { float sx, ox, sy, oy; } SwgSpot;
+typedef struct SwgFit { float scale, dx, dy; uint8_t edges, placed; SwgSpot at; } SwgFit;
 enum { SWG_DRAWN_NOTHING, SWG_DRAWN_THING };    /* NOTHING: the game draws a model there, or nobody anything */
 
 typedef struct SwgLayout SwgLayout;
@@ -38,8 +41,23 @@ void SwgLayout_ItemEnd(SwgLayout *self, const SwgPlacement *p);
 SwgFit SwgLayout_Fit(const SwgLayout *self, int *moves);
 int SwgLayout_Count(const SwgLayout *self);
 void SwgLayout_Get(const SwgLayout *self, const Movie *movie, int i, SwgDrawn *out);
+void SwgLayout_Point(const SwgLayout *self, float *x, float *y);
 void swg_cut(MovieController *clip);
 int swg_draws_itself(const SwgRenderer *r);     /* its drawSprite is the player's own */
+
+/* ---- SwgTall.c: the parts of a page in an upright window ---- */
+typedef struct SwgThing {
+    const MovieController *clip;
+    int sprite, known;          /* sprite -1: a text; known: its box is */
+    int cover, band;            /* it covers the screen, or lies all across it */
+    int over;                   /* behind it is something that covers the page: it is of a question */
+    float x0, y0, x1, y1;
+} SwgThing;
+void SwgTallPage(int list);     /* before a drawing; list: the page has one */
+int SwgTallIsSide(const MovieController *clip);     /* the shade behind a list, which tells that there is one */
+int SwgTallIsGround(const MovieController *clip);   /* a pattern that moves behind the page */
+SwgSpot SwgTallSpot(const SwgThing *t, uint8_t *edges);
+float SwgTallRowX(const SwgSpot *s, float x);
 
 /* The name of the thing in hand; fx, fy: what its place has beyond whole pixels while it moves, which
    the drawing functions, taking whole ones, add; and the box around what they drew. */

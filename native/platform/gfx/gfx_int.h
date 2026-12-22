@@ -8,7 +8,7 @@ typedef enum GfxOp {
     OP_CALL, OP_RESET, OP_CAP,
     OP_ALPHA_FUNC, OP_COLOR_FUNC, OP_DEPTH_FUNC, OP_DEPTH_WRITE, OP_DEPTH_RANGE, OP_DEPTH_BIAS,
     OP_STENCIL_FUNC, OP_STENCIL_OP, OP_WRITE_MASK, OP_BLEND, OP_FRONT_FACE, OP_SHADE,
-    OP_SCISSOR, OP_VIEWPORT, OP_ANCHOR, OP_OBJECT, OP_FOG, OP_MATRIX, OP_BONES,
+    OP_SCISSOR, OP_VIEWPORT, OP_ANCHOR, OP_PLACE, OP_OBJECT, OP_FOG, OP_MATRIX, OP_BONES,
     OP_LIGHT, OP_LIGHT_DIR, OP_LIGHT_ATT, OP_LIGHT_COLOR, OP_LIGHT_SEPARATE,
     OP_AMBIENT, OP_COLOR, OP_MATERIAL, OP_SPECULAR_POWER, OP_COLOR_MATERIAL,
     OP_TEXTURE, OP_TEXTURE_TARGET, OP_TEX_FUNC, OP_TEX_DOUBLE, OP_TEX_ENV, OP_TEX_WRAP,
@@ -31,6 +31,7 @@ typedef struct GfxCmd {
         struct { uint8_t op, src, dst; GfxColor srcfix, dstfix; } blend;
         struct { int32_t x0, y0, x1, y1; } scissor;
         struct { float cx, cy, w, h; } view;
+        struct { float sx, ox, sy, oy; } place;
         struct { float near_d, far_d; GfxColor color; } fog;
         struct { uint32_t at, which; } matrix;                      /* at: floats into the list's data */
         struct { uint32_t at; int32_t first, n; } bones;
@@ -69,6 +70,9 @@ int gfx_frame_is_cut(void);
 int gfx_frame_owner_is_cut(const void *owner);
 /* view.c: the tick is over, the next one sees the window as it is now. */
 void gfx_view_next(void);
+/* Where that anchor puts the 480 x 272 in the window, from the window's corner: x * p[0] + p[1], y * p[2] + p[3]. */
+struct RrView;
+void gfx_view_place(const struct RrView *v, int anchor, float p[4]);
 
 /* The last shown picture's stand-in: only its address and size mean something. */
 extern GfxTarget g_gfxLastFrame;

@@ -12,7 +12,7 @@ const char *g_spriteSetMeterPacman = "meter";
 const char *g_spriteSetMeterRallyX = "meter";
 
 /* The corner the meters sit in. */
-#define ANCHOR_METER (GFX_ANCHOR_BOTTOM | GFX_ANCHOR_RIGHT)
+#define ANCHOR_METER (GFX_ANCHOR_RACE | GFX_ANCHOR_BOTTOM | GFX_ANCHOR_RIGHT)
 
 /* ---- what the meters do with their sprites ---- */
 static int32_t Handle(C2DDecorationBase *self, int32_t i)

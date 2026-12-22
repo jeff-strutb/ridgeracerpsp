@@ -542,6 +542,16 @@ void gfx_clear(GfxList *l, int flags, GfxColor color, int stencil, int depth)
 
 void gfx_anchor(GfxList *l, int anchor) { AddValue(l, OP_ANCHOR, anchor); }
 
+void gfx_place(GfxList *l, float sx, float ox, float sy, float oy)
+{
+    GfxCmd *c = Add(l, OP_PLACE);
+
+    c->u.place.sx = sx;
+    c->u.place.ox = ox;
+    c->u.place.sy = sy;
+    c->u.place.oy = oy;
+}
+
 /* ---- drawing ---- */
 
 void gfx_object(GfxList *l, const void *owner, int part)

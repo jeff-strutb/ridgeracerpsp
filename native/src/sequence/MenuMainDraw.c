@@ -143,7 +143,7 @@ static int draw_long_line(const Item *i, int id)
         m->base.scrollWait = 0;
         m->base.scroll = 0;
     }
-    if (width < MENU_LINE_WIDTH)
+    if (width < MenuLineRoom())
         return 0;
     if (g_padReader.repeat & PAD_L)
         m->base.scrollWait = 121;       /* it starts to run at once */

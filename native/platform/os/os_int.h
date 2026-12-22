@@ -66,7 +66,8 @@ void os_touch_keyboard(int on);     /* the phone's own keyboard */
 int  os_touch_typing(void);         /* it is up */
 void os_touch_escape(void);         /* the phone's back, outside the dialogs */
 void os_touch_safe_area(float edge[4]);     /* host_safe_area: left, top, right, bottom */
-void os_touch_foot(float *x, float *k);     /* rr_view_foot, for the pedals */
+void os_touch_foot(float *x, float *k, float *y);     /* rr_view_foot, for the pedals */
+float os_touch_points(float n);      /* n points in game pixels */
 void os_touch_hints(GfxList *l, const char *text, float y);     /* os_ui_hints as buttons to tap */
 void os_pad_drive_buttons(uint32_t *gas, uint32_t *brake);      /* os_pad_set_drive_buttons' */
 
@@ -119,8 +120,14 @@ void  os_ui_center(GfxList *l, float x, float y, float size, GfxColor c, const c
 int   os_ui_wrap(const char *text, float width, float size, char *out, size_t cap);
 void  os_ui_rect(GfxList *l, float x, float y, float w, float h, GfxColor c);
 void  os_ui_panel(GfxList *l, float x, float y, float w, float h);
-/* the line at the screen's foot that says what the buttons do */
+/* the line at the screen's foot that says what the buttons do; or below a panel that ends there */
 void  os_ui_hints(GfxList *l, const char *text);
+void  os_ui_hints_below(GfxList *l, const char *text, float y);
+/* In an upright window dialogs are this much larger, 1 elsewhere: their page is then 480 / that wide, about the same
+   middle. os_ui_page draws so from there on, os_ui_on_page brings a tap to the page. */
+float os_ui_page_scale(void);
+void  os_ui_page(GfxList *l, float k, float mid_y);
+void  os_ui_on_page(float k, float mid_y, float *x, float *y);
 
 /* ---- net.c ---- */
 int  os_net_busy(void);                 /* connected to a group: the game must not stand still */

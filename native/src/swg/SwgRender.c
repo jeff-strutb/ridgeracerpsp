@@ -288,13 +288,21 @@ static int sprite_spans(Span out[3], float from, float to, float size, int low, 
 }
 
 /* A straight sprite with some of its edges at the window's. */
-static void draw_extended(GfxList *l, const float x[4], const float y[4], float w, float h, int edges)
+static void draw_extended(GfxList *l, const float x[4], const float y[4], float w, float h, const SwgFit *f)
 {
     static const uint8_t corner[6][2] = { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 0, 1 }, { 1, 0 }, { 1, 1 } };
     const RrView *view = rr_view();
+    float x0 = view->x0, x1 = view->x1, y0 = view->y0, y1 = view->y1;
+    int edges = f->edges;
+    if (f->placed) {
+        x0 = (x0 - f->at.ox) / f->at.sx;
+        x1 = (x1 - f->at.ox) / f->at.sx;
+        y0 = (y0 - f->at.oy) / f->at.sy;
+        y1 = (y1 - f->at.oy) / f->at.sy;
+    }
     Span across[3], down[3];
-    int nx = sprite_spans(across, x[0], x[2], w, edges & SWG_EDGE_LEFT, edges & SWG_EDGE_RIGHT, view->x0, view->x1);
-    int ny = sprite_spans(down, y[0], y[2], h, edges & SWG_EDGE_TOP, edges & SWG_EDGE_BOTTOM, view->y0, view->y1);
+    int nx = sprite_spans(across, x[0], x[2], w, edges & SWG_EDGE_LEFT, edges & SWG_EDGE_RIGHT, x0, x1);
+    int ny = sprite_spans(down, y[0], y[2], h, edges & SWG_EDGE_TOP, edges & SWG_EDGE_BOTTOM, y0, y1);
     GfxVtx *q = gfx_vtx(nx * ny * 6), *o = q;
     for (int j = 0; j < ny; j++)
         for (int i = 0; i < nx; i++)
@@ -333,7 +341,7 @@ static void draw_fitted(const SwgRenderer *r, void *texture, float x[4], float y
     SendTextureToGe(texture, 0);
     gfx_color(l, swg_color(c->rm, c->gm, c->bm, c->am));
     if (f.edges)
-        draw_extended(l, x, y, (float)w, (float)h, f.edges);
+        draw_extended(l, x, y, (float)w, (float)h, &f);
     else {
         const float u[4] = { 0.0f, (float)w, (float)w, 0.0f }, v[4] = { 0.0f, 0.0f, (float)h, (float)h };
         GfxVtx *q = gfx_vtx(4);

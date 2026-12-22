@@ -12,6 +12,8 @@
  *   a square    in the line below a chooser: left or right until it is the marked one.
  *   a prompt    a text that names a button presses it.
  *
+ * In an upright window the page's parts lie elsewhere; a tap is taken back to where the page has them first.
+ *
  * What lies before the last thing that covers the whole screen is a page behind a question, and not looked at.
  * On a page without anything to choose the tap is left alone, and is cross; on any other a tap beside
  * everything does nothing. */
@@ -92,6 +94,7 @@ static int below(const MovieController *clip, const MovieController *ancestor)
 static void look(const SwgPlayer *p)
 {
     const RrView *v = rr_view();
+    float x0 = v->tall ? 0.0f : v->x0, x1 = v->tall ? 480.0f : v->x1;
     int n = SwgMovieDrawnCount(p);
 
     s_n = s_front = 0;
@@ -99,7 +102,7 @@ static void look(const SwgPlayer *p)
         SwgDrawn *d = &s_item[s_n];
 
         SwgMovieGetDrawn(p, i, d);
-        if (d->alpha < SEEN || width(d) <= 0.0f || height(d) <= 0.0f || d->x1 <= v->x0 || d->x0 >= v->x1
+        if (d->alpha < SEEN || width(d) <= 0.0f || height(d) <= 0.0f || d->x1 <= x0 || d->x0 >= x1
             || d->y1 <= v->y0 || d->y0 >= v->y1)
             continue;
         s_n++;
@@ -453,6 +456,7 @@ static int tap(const SwgPlayer *p, float x, float y)
     int rows = 0, arrows;
 
     s_go.press = 0;
+    SwgMoviePoint(p, &x, &y);
     if (RallyXRunning()) {
         if (!tap_prompt(x, y))
             os_touch_press(g_rallyXAttract ? OS_PAD_START : OS_PAD_CIRCLE);     /* circle is the smoke screen */
@@ -536,15 +540,14 @@ void MenuTouchHold(void)
 
 int TouchTapped(float x0, float y0, float x1, float y1, int anchor)
 {
-    const RrView *v = rr_view();
-    float x, y, dx, dy;
+    float x, y, sx, ox, sy, oy;
 
     if (!os_touch_tap(&x, &y))
         return 0;
-    /* where gfx_anchor draws it: from the edges that nothing hides */
-    dx = anchor & GFX_ANCHOR_LEFT ? v->safe_x0 : anchor & GFX_ANCHOR_RIGHT ? v->safe_x1 - 480.0f : 0.0f;
-    dy = anchor & GFX_ANCHOR_TOP ? v->safe_y0 : anchor & GFX_ANCHOR_BOTTOM ? v->safe_y1 - 272.0f : 0.0f;
-    if (x < x0 + dx || x >= x1 + dx || y < y0 + dy || y >= y1 + dy)
+    rr_view_place(anchor, &sx, &ox, &sy, &oy);
+    x = (x - ox) / sx;
+    y = (y - oy) / sy;
+    if (x < x0 || x >= x1 || y < y0 || y >= y1)
         return 0;
     os_touch_take();
     return 1;

@@ -60,6 +60,9 @@ static void draw_won_car_texts(CMainMenu *m, GfxList *l)
     SwgTextDrawer *text = SwgMovieGetTextDrawer(menu_player(&m->base));
     const float frame = m->viewerFrame;
     const int car = m->newCars.item[m->viewerIndex];
+    /* in an upright window all is larger, and the button's help needs the lowest line for itself */
+    const RrView *view = rr_view();
+    const int up = view->tall ? 20 : 0;
 
     if (frame > 360.0f) {
         static const Pos16 corner[2] = { { 0, 0, 0 }, { 96, 128, 0 } };
@@ -72,9 +75,9 @@ static void draw_won_car_texts(CMainMenu *m, GfxList *l)
             DrawTexturedRect2D(corner, uv, (GfxColor)alpha << 24 | 0xffffff);
         }
         /* The line runs to ten pixels before the window's right edge. */
-        float length = rr_view()->w - 20.0f;
+        float length = view->w / view->edge_k - 20.0f;
         int width = (int)rr_minf((frame - 360.0f) * length / 90.0f, length);
-        Pos16 line[2] = { { 10, 250, 0 }, { (uint16_t)(width + 10), 251, 0 } };
+        Pos16 line[2] = { { 10, (uint16_t)(250 - up), 0 }, { (uint16_t)(width + 10), (uint16_t)(251 - up), 0 } };
         gfx_anchor(l, GFX_ANCHOR_LEFT | GFX_ANCHOR_BOTTOM);
         DrawRect2D(line, 0xffffffff);
     }
@@ -95,17 +98,17 @@ static void draw_won_car_texts(CMainMenu *m, GfxList *l)
     if (frame > 480.0f) {
         SwgSetTextRef(text, 0, rec->carClass[car] + 14004004);
         SwgSetTextRef(text, 1, car + 14002000);
-        draw_won_text(m, 480, 12, 226, 1.0f, 3003007);
+        draw_won_text(m, 480, 12, 226 - up, 1.0f, 3003007);
     }
     if (frame > 630.0f) {
         SwgSetTextRef(text, 0, rec->carDriftType[car] + 14004001);
-        draw_won_text(m, 630, 12, 254, 1.0f, 3003008);
+        draw_won_text(m, 630, 12, 254 - up, 1.0f, 3003008);
     }
     if (frame > 700.0f) {
         char speed[16];
         snprintf(speed, sizeof speed, "%d", ConvertSpeed(rec->carMaxSpeed[car]));
         SwgSetText(text, 0, speed, 0);
-        draw_won_text(m, 700, 150, 254, 1.0f, 3003009);
+        draw_won_text(m, 700, 150, 254 - up, 1.0f, 3003009);
     }
     gfx_anchor(l, GFX_ANCHOR_CENTRE);
 }
@@ -125,6 +128,7 @@ static void end_won_cars(CMainMenu *m)
 
 static void draw_won_cars(CMainMenu *m)
 {
+    gfx_place(gfx_frame(), 1.0f, 0.0f, 1.0f, 0.0f);     /* the whole window is theirs */
     RcoViewer *viewer = m->viewer;
     if (!viewer || m->viewerIndex == m->newCars.count)
         return;

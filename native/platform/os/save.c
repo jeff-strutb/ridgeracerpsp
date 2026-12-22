@@ -10,6 +10,7 @@
 
 #include "host/host.h"
 #include "os/os_int.h"
+#include "rr/rr_view.h"
 
 /* ---- the files ---- */
 static void slot_path(char out[1200], const char *game, const char *slot, const char *file)
@@ -382,6 +383,28 @@ int os_save_begin(OsSaveRequest *r)
 int os_save_status(void) { return os_dialog_status(OS_DLG_SAVE); }
 int os_save_shutdown(void) { return os_dialog_shutdown(OS_DLG_SAVE); }
 
+/* The list: in an upright window the page is narrower and larger, and a slot's date has a line of its own. */
+typedef struct Page {
+    float k;                            /* os_ui_page_scale */
+    float x, y, w, h;                   /* the panel */
+    float first, step;                  /* the slots, as wide as it but for a margin of 16 */
+} Page;
+
+static Page page(void)
+{
+    Page p = { 1, 24, 20, 432, 224, 52, 47 };
+    if (rr_view()->tall) {
+        p.k = os_ui_page_scale();
+        p.w = 480 / p.k - 12;
+        p.x = 240 - p.w / 2;
+        p.h = s_state == ST_LIST ? 288 : 176;
+        p.y = 136 - p.h / 2;
+        p.first = p.y + 32;
+        p.step = 62;
+    }
+    return p;
+}
+
 int os_save_update(void)
 {
     uint32_t b;
@@ -401,8 +424,11 @@ int os_save_update(void)
     yes = (b & (OS_PAD_CROSS | OS_UI_CONFIRM)) != 0;
     no = (b & (OS_PAD_CIRCLE | OS_UI_CANCEL)) != 0;
     if (os_ui_tap(&x, &y)) {            /* on the thing itself; beside them all it does nothing */
+        const Page p = page();
+        os_ui_on_page(p.k, 136, &x, &y);
         for (i = s_top; s_state == ST_LIST && i < s_nslots && i < s_top + 4; i++)
-            if (x >= 40 && x < 440 && y >= 51 + (float)(i - s_top) * 47 && y < 98 + (float)(i - s_top) * 47) {
+            if (x >= p.x + 16 && x < p.x + p.w - 16 && y >= p.first - 1 + (float)(i - s_top) * p.step
+                && y < p.first - 1 + (float)(i - s_top + 1) * p.step) {
                 s_cur = i;
                 yes = 1;
             }
@@ -457,26 +483,27 @@ int os_save_update(void)
     return 0;
 }
 
-static void draw_list(GfxList *l)
+static void draw_list(GfxList *l, const Page *p)
 {
     const GfxColor white = GFX_RGBA(255, 255, 255, 255), grey = GFX_RGBA(190, 200, 215, 255);
     char line[300];
     int i;
     for (i = s_top; i < s_nslots && i < s_top + 4; i++) {
         const Slot *s = &s_slots[i];
-        float y = 52 + (float)(i - s_top) * 47;
-        os_ui_rect(l, 40, y, 400, 44, i == s_cur ? GFX_RGBA(70, 120, 220, 170) : GFX_RGBA(255, 255, 255, 25));
+        float y = p->first + (float)(i - s_top) * p->step, x = p->x + 28;
+        int tall = p->step > 47;
+        os_ui_rect(l, p->x + 16, y, p->w - 32, p->step - 3, i == s_cur ? GFX_RGBA(70, 120, 220, 170) : GFX_RGBA(255, 255, 255, 25));
         if (!s->used) {
-            os_ui_text(l, 52, y + 14, 16, white, txt(T_NEW));
+            os_ui_text(l, x, y + (p->step - 19) / 2, 16, white, txt(T_NEW));
             continue;
         }
-        os_ui_text(l, 52, y + 4, 15, white, s->title[0] ? s->title : s->name);
-        os_ui_text(l, 428 - os_ui_width(s->when, 12), y + 5, 12, grey, s->when);
+        os_ui_text(l, x, y + 4, 15, white, s->title[0] ? s->title : s->name);
+        os_ui_text(l, tall ? x : p->x + p->w - 28 - os_ui_width(s->when, 12), y + (tall ? 41 : 5), 12, grey, s->when);
         snprintf(line, sizeof line, "%.*s", (int)strcspn(s->detail, "\n"), s->detail);
-        os_ui_text(l, 52, y + 23, 13, grey, line);
+        os_ui_text(l, x, y + 23, 13, grey, line);
     }
     snprintf(line, sizeof line, "%d / %d", s_cur + 1, s_nslots);
-    os_ui_text(l, 440 - os_ui_width(line, 13), 28, 13, grey, line);
+    os_ui_text(l, p->x + p->w - 16 - os_ui_width(line, 13), p->y + 8, 13, grey, line);
 }
 
 void os_save_draw(GfxList *l)
@@ -485,15 +512,17 @@ void os_save_draw(GfxList *l)
     static const int head[] = { T_LOAD_HEAD, T_SAVE_HEAD, T_DELETE_HEAD };
     const GfxColor white = GFX_RGBA(255, 255, 255, 255);
     char text[600];
+    const Page p = page();
     int n, i;
-    os_ui_panel(l, 24, 20, 432, 224);
-    os_ui_text(l, 40, 27, 16, white, txt(head[action()]));
+    os_ui_page(l, p.k, 136);
+    os_ui_panel(l, p.x, p.y, p.w, p.h);
+    os_ui_text(l, p.x + 16, p.y + 7, 16, white, txt(head[action()]));
     if (s_state == ST_LIST) {
-        draw_list(l);
-        os_ui_hints(l, txt(T_HINT_LIST));
+        draw_list(l, &p);
+        os_ui_hints_below(l, txt(T_HINT_LIST), p.y + p.h);
         return;
     }
-    n = os_ui_wrap(txt(s_state == ST_WORK ? busy[action()] : s_text_id), 380, 17, text, sizeof text);
+    n = os_ui_wrap(txt(s_state == ST_WORK ? busy[action()] : s_text_id), p.w - 52, 17, text, sizeof text);
     os_ui_center(l, 240, 128 - (float)n * 17 / 2, 17, white, text);
     if (s_state == ST_ASK) {
         for (i = 0; i < 2; i++) {
@@ -502,8 +531,8 @@ void os_save_draw(GfxList *l)
             os_ui_rect(l, x - 40, 166, 80, 22, here ? white : GFX_RGBA(255, 255, 255, 35));
             os_ui_center(l, x, 169, 17, here ? GFX_RGBA(16, 20, 36, 255) : white, txt(i ? T_NO : T_YES));
         }
-        os_ui_hints(l, txt(T_HINT_ASK));
+        os_ui_hints_below(l, txt(T_HINT_ASK), p.y + p.h);
     } else if (s_state == ST_TELL) {
-        os_ui_hints(l, OS_CH_CROSS " OK");
+        os_ui_hints_below(l, OS_CH_CROSS " OK", p.y + p.h);
     }
 }

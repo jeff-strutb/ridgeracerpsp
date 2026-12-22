@@ -138,7 +138,7 @@ int StartMenuDrawItem(CSwgSub *self, const char *name, float x, float y, float r
     int text = menu->packagesLoaded ? 104016002 : 104016003;
     menu->base.scrolling = true;
     SwgTextDrawer *drawer = SwgMovieGetTextDrawer(menu_player(&menu->base));
-    if (SwgMeasureText(drawer, text, MENU_LINE_WIDTH) >= MENU_LINE_WIDTH)
+    if (SwgMeasureText(drawer, text, MENU_LINE_WIDTH) >= MenuLineRoom())
         return MenuDrawLongLine(&menu->base, (int)x, (int)y, r, g, b, a, text, 0, 0);
     SwgDrawText(drawer, (int)x - 3, (int)y, r, g, b, a, text, MENU_LINE_WIDTH, (void *const *)menu->base.textures);
     return 1;

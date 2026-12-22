@@ -11,7 +11,7 @@
  *     touch and are of one clip) do so as one.
  *
  * All of that is told from where things are, never from what they are called. In a window of the
- * original's shape nothing changes.
+ * original's shape nothing changes. In an upright one the page is arranged anew: SwgTall.c.
  *
  * Each thing is named for gfx_object by its clip and its place in it. While it moves it is drawn where it
  * is exactly; at rest on whole pixels, as the original did. */
@@ -45,7 +45,7 @@ typedef struct Item {
 
 struct SwgLayout {
     uint32_t tick;
-    uint8_t measuring, anchored;
+    uint8_t measuring, anchored, tall;
     Item *items;
     int32_t count, capacity, next;
     Item *current;
@@ -350,6 +350,41 @@ static void solve(SwgLayout *self, const RrView *v)
     }
 }
 
+/* An upright window: every thing has a scale and shift of its own. What covers the screen or lies all across it
+   goes on to the window's edges. */
+static void solve_tall(SwgLayout *self)
+{
+    int32_t list = -1, lid = INT32_MAX;
+    join_lists(self);
+    join_halves(self);
+    for (int32_t i = 0; i < self->count; i++) {
+        const Item *a = &self->items[i];
+        if (a->clip->world.cxform.am <= 0.0f || a->kind == SWG_DRAWN_NOTHING)
+            continue;
+        if (list < 0 && SwgTallIsSide(a->clip))
+            list = i;
+        else if (list >= 0 && a->wide && a->tall && !SwgTallIsGround(a->clip)) {
+            lid = i;
+            break;
+        }
+    }
+    SwgTallPage(list >= 0);
+    for (int32_t i = 0; i < self->count; i++) {
+        Item *a = &self->items[i];
+        const Box *b = &a->whole;
+        int stripe = a->straight && a->wide != a->tall;
+        a->fit.placed = 1;
+        if (stripe)
+            a->fit.edges = open_edges(a);
+        a->fit.at = SwgTallSpot(&(SwgThing){ .clip = a->clip, .sprite = a->sprite, .known = a->known,
+                                             .cover = a->wide && a->tall && a->kind != SWG_DRAWN_NOTHING,
+                                             .band = stripe && a->wide, .over = i > lid,
+                                             .x0 = b->x0, .y0 = b->y0, .x1 = b->x1, .y1 = b->y1 }, &a->fit.edges);
+        if (!a->known && a->kind != SWG_DRAWN_NOTHING)
+            a->hidden = b->x0 < 0.0f || b->x0 >= STAGE_W || b->y0 < 0.0f || b->y0 >= STAGE_H;
+    }
+}
+
 /* Before every drawing. A renderer whose drawSprite a screen has replaced places its sprites itself, and
    names them. */
 void SwgLayout_Measure(SwgLayout *self, Movie *movie, int own)
@@ -358,6 +393,7 @@ void SwgLayout_Measure(SwgLayout *self, Movie *movie, int own)
     self->tick++;
     self->count = self->next = 0;
     self->current = NULL;
+    self->tall = 0;
     if (!own || movie->stopped)
         return;
     int mode = movie->mode;
@@ -366,7 +402,12 @@ void SwgLayout_Measure(SwgLayout *self, Movie *movie, int own)
     MovieController_Draw(movie->root);
     movie->mode = mode;
     self->measuring = 0;
-    if (!self->anchored && self->count > 0 && (v->x0 < 0.0f || v->y0 < 0.0f))
+    if (self->anchored || self->count == 0)
+        return;
+    self->tall = (uint8_t)v->tall;
+    if (v->tall)
+        solve_tall(self);
+    else if (v->x0 < 0.0f || v->y0 < 0.0f)
         solve(self, v);
 }
 
@@ -388,6 +429,8 @@ int SwgLayout_Item(SwgLayout *self, MovieController *clip, const SwgPlace *comma
     if (it && (it->clip != clip || it->part != part))
         it = NULL;                              /* the game changed the movie while it was drawn */
     self->current = it;
+    if (it && it->fit.placed)
+        gfx_place(gfx_frame(), it->fit.at.sx, it->fit.at.ox, it->fit.at.sy, it->fit.at.oy);
     begin_naming(it ? clip : NULL, part, 0.0f, 0.0f);
     if (!it || sprite >= 0)
         return 1;
@@ -416,6 +459,8 @@ void SwgLayout_ItemEnd(SwgLayout *self, const SwgPlacement *p)
         s->boxed = 1;
     }
     self->current = NULL;
+    if (self->tall)
+        gfx_place(gfx_frame(), 1.0f, 0.0f, 1.0f, 0.0f);
     SwgNameDrawing(NULL, 0);            /* what the game drew there may have left a name */
 }
 
@@ -446,4 +491,31 @@ void SwgLayout_Get(const SwgLayout *self, const Movie *movie, int i, SwgDrawn *o
     out->x1 = (b->x1 - STAGE_W / 2) * s + STAGE_W / 2 + it->fit.dx;
     out->y0 = (b->y0 - STAGE_H / 2) * s + STAGE_H / 2 + it->fit.dy;
     out->y1 = (b->y1 - STAGE_H / 2) * s + STAGE_H / 2 + it->fit.dy;
+}
+
+/* In an upright window: back by the scale and shift of what is nearest to the point. */
+void SwgLayout_Point(const SwgLayout *self, float *x, float *y)
+{
+    const Item *best = NULL;
+    float least = 1e9f;
+    if (!self->tall)
+        return;
+    for (int32_t i = 0; i < self->count; i++) {
+        const Item *a = &self->items[i];
+        const SwgSpot *s = &a->fit.at;
+        if (!a->known || a->hidden || a->wide || a->tall || a->kind == SWG_DRAWN_NOTHING
+            || a->clip->world.cxform.am < 0.08f)
+            continue;
+        float dx = rr_maxf(rr_maxf(a->box.x0 * s->sx + s->ox - *x, *x - a->box.x1 * s->sx - s->ox), 0.0f);
+        float dy = rr_maxf(rr_maxf(a->box.y0 * s->sy + s->oy - *y, *y - a->box.y1 * s->sy - s->oy), 0.0f);
+        if (dx + dy * 2.0f <= least) {          /* of two, the one in front */
+            least = dx + dy * 2.0f;
+            best = a;
+        }
+    }
+    if (best) {
+        const SwgSpot *s = &best->fit.at;
+        *x = SwgTallRowX(s, (*x - s->ox) / s->sx);
+        *y = (*y - s->oy) / s->sy;
+    }
 }

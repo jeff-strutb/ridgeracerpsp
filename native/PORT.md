@@ -154,6 +154,7 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 
 - The menus are movies without buttons, so a tap is matched with what the movie drew: rows, arrows, squares, the main
   menu's names. The way there is walked by the game's own presses, so no menu needed a second logic.
+- In a race the finger on the wheel holds the gas. There is no pad for it; the brake is stronger.
 - A tap while the main menu turns waits until it stands.
 - Settings with a value between two arrows go with the finger; everything else is content that follows it.
 - `system/PromptText.c` words the game's texts for touch while it is in use, in all five languages, and the title's
@@ -167,6 +168,11 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 
 ## Phones
 
+- Portrait and landscape are one game; `rr_view()->tall` says that the window is upright. The menus' pages are then
+  arranged by `src/swg/SwgTall.c`: title, panel, list and line of help one below the other, each with its own scale
+  (`gfx_place`). It goes by the names of the movies' clips; a page's rows, band, panel and questions must be in its
+  tables. A tap is taken back the same way (`SwgMoviePoint`). What is anchored to an edge, the race's display above
+  all, gets its place and scale from `rr_view_place` in `platform/gfx/view.c`.
 - The host runs `os_main` on a thread of its own; the system's thread only passes events on. Out of sight the game
   stands still, and Android's surface is made anew on return.
 - `rrdata.bin` lies in the app, uncompressed in the APK, and is mapped from there: nothing is unpacked.

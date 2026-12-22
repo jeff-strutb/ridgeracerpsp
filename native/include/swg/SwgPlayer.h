@@ -225,10 +225,15 @@ typedef struct SwgDrawn {
     const char *text;
     int32_t sprite;                     /* -1: a text */
     float alpha;
-    float x0, y0, x1, y1;               /* on the screen: beside 480 x 272 in a window of another shape */
+    float x0, y0, x1, y1;               /* on the screen: beside 480 x 272 in a window of another shape; in an
+                                           upright one where the page has it, see SwgMoviePoint */
 } SwgDrawn;
 int SwgMovieDrawnCount(const SwgPlayer *self);
 void SwgMovieGetDrawn(const SwgPlayer *self, int i, SwgDrawn *out);
+/* A point of the window as the page has it: in an upright window its parts lie elsewhere, and larger. */
+void SwgMoviePoint(const SwgPlayer *self, float *x, float *y);
+/* The line of help is this much larger in an upright window. */
+#define SWG_HELP_SCALE 1.5f
 const char *SwgClipName(const MovieController *clip);      /* "" when it has none */
 const MovieController *SwgMovieKeyClip(const SwgPlayer *self, char key);     /* whose button waits for the key now */
 /* A movie is fitted to a window of any shape around the original's screen in its middle. Say 1 when it

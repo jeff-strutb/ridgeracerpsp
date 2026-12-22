@@ -4,6 +4,7 @@
 
 #include "MenuInt.h"
 #include "rr/rr_gfx.h"
+#include "rr/rr_view.h"
 #include "sequence/MenuTouch.h"
 #include "sound/SeBank.h"
 #include "system/MainLoopJob.h"
@@ -242,6 +243,8 @@ int CMenuLayer_DrawTextScrolling(CMenuLayer *self, int x, int y, int text, int w
     return end_text(SwgDrawTextScrolling(begin_text(self), x, y, r, g, b, a, text, width, gap, PAGES(self),
                                          scroll));
 }
+
+int MenuLineRoom(void) { return rr_view()->tall ? (int)(MENU_LINE_WIDTH / SWG_HELP_SCALE) - 8 : MENU_LINE_WIDTH; }
 
 int MenuDrawLongLine(CBaseMenu *self, int x, int y, float r, float g, float b, float a, int text,
                      int back, int fast)

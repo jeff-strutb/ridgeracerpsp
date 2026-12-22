@@ -127,7 +127,8 @@ static int write_name(int16_t *out, int cap, uint32_t button, int font)
 
 /* ---- the words for fingers ---- */
 /* What the disc's texts say, and what they say on a touch screen; the longer of two that begin alike comes first.
-   (o) and (x) stand for the signs. The gas and the brake are the pedals of platform/os/touch.c. */
+   (o) and (x) stand for the signs. The wheel, which holds the gas, and the brake are those of
+   platform/os/touch.c. */
 static const struct { const char *from, *to; int named; } kTouch[] = {
     /* English */
     { "PRESS START BUTTON", "TAP TO START", OS_PAD_START | PROMPT_TAP },
@@ -149,7 +150,7 @@ static const struct { const char *from, *to; int named; } kTouch[] = {
     { "Press CANCEL", "Tap CANCEL", 0 },
     { "Up/Down directional buttons", "Swipe up or down", 0 },
     { "Left/Right directional buttons", "Swipe left or right", 0 },
-    { "R button - Accelerate", "GAS - Accelerate", 0 },
+    { "R button - Accelerate", "WHEEL - Accelerate", 0 },
     { "L button - Brake", "BRAKE - Brake", 0 },
     { "Analog Key -", "Drag -", 0 },
 
@@ -173,7 +174,7 @@ static const struct { const char *from, *to; int named; } kTouch[] = {
     { "enfoncée sur l'écran de confirmation.", "posé sur l'écran de confirmation.", 0 },
     { "Touches directionnelles haut/bas", "Balayer vers le haut ou le bas", 0 },
     { "Touches directionnelles droite/gauche", "Balayer vers la gauche ou la droite", 0 },
-    { "Touche R - Accélérer", "GAS - Accélérer", 0 },
+    { "Touche R - Accélérer", "VOLANT - Accélérer", 0 },
     { "Touche L - Freiner", "BRAKE - Freiner", 0 },
     { "Touche analogique -", "Glisser le doigt -", 0 },
 
@@ -203,7 +204,7 @@ static const struct { const char *from, *to; int named; } kTouch[] = {
     { "Pulsa VER PREMIOS", "Toca VER PREMIOS", 0 },
     { "Botones de dirección hacia arriba o hacia abajo:", "Deslizar arriba o abajo:", 0 },
     { "Botones de dirección hacia la izquierda o hacia la derecha:", "Deslizar a la izquierda o a la derecha:", 0 },
-    { "Botón R: acelerador", "GAS: acelerador", 0 },
+    { "Botón R: acelerador", "VOLANTE: acelerador", 0 },
     { "Botón L: freno", "BRAKE: freno", 0 },
     { "Pad analógico:", "Arrastrar el dedo:", 0 },
 
@@ -227,7 +228,7 @@ static const struct { const char *from, *to; int named; } kTouch[] = {
     { "Drücke O.K. um", "Tippe auf O.K., um", 0 },
     { "Richtungstasten hoch/runter", "Nach oben oder unten wischen", 0 },
     { "Richtungstasten links/rechts", "Nach links oder rechts wischen", 0 },
-    { "R-Taste - Beschleunigen", "GAS - Beschleunigen", 0 },
+    { "R-Taste - Beschleunigen", "LENKRAD - Beschleunigen", 0 },
     { "L-Taste - Bremsen", "BRAKE - Bremsen", 0 },
     { "Analog-Taste -", "Finger ziehen -", 0 },
 
@@ -251,7 +252,7 @@ static const struct { const char *from, *to; int named; } kTouch[] = {
     { "Premi DATI FANTASMA", "Tocca DATI FANTASMA", 0 },
     { "Tasti direzionali su/giù", "Scorri in su o in giù", 0 },
     { "Tasti direzionali sinistra/destra", "Scorri a sinistra o a destra", 0 },
-    { "Tasto R - Acceleratore", "GAS - Acceleratore", 0 },
+    { "Tasto R - Acceleratore", "VOLANTE - Acceleratore", 0 },
     { "Tasto L - Freno", "BRAKE - Freno", 0 },
     { "Tasto analogico -", "Trascina -", 0 },
 };

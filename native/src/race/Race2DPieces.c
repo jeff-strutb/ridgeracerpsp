@@ -10,8 +10,9 @@
 #include "rr/rr_math.h"
 #include "sequence/InfoBase.h"
 
-#define ANCHOR_LEFT_COLUMN  (GFX_ANCHOR_TOP | GFX_ANCHOR_LEFT)
-#define ANCHOR_RIGHT_COLUMN (GFX_ANCHOR_TOP | GFX_ANCHOR_RIGHT)
+#define ANCHOR_LEFT_COLUMN  (GFX_ANCHOR_RACE | GFX_ANCHOR_TOP | GFX_ANCHOR_LEFT)
+#define ANCHOR_RIGHT_COLUMN (GFX_ANCHOR_RACE | GFX_ANCHOR_TOP | GFX_ANCHOR_RIGHT)
+#define ANCHOR_FOOT         (GFX_ANCHOR_RACE | GFX_ANCHOR_BOTTOM)
 
 /* ---- values ---- */
 /* The course maps, by course: turn, scale, the course's middle and the map's. */
@@ -364,7 +365,7 @@ int32_t C2DTimeLimit_StepPiece(C2DDecorationBase *self)
 /* @from 0x10780c 0x107814 0x107824 */
 PIECE_SPRITES(C2DTimeLimit, 1, g_spriteSetTimeLimit)
 /* @from 0x107804 0x102ce8 */
-PIECE_CLASS(C2DTimeLimit, C2DTimeLimit, PIECE_TIME_LIMIT, C2DDecorationBase_SlideIn, GFX_ANCHOR_BOTTOM, NULL, 0)
+PIECE_CLASS(C2DTimeLimit, C2DTimeLimit, PIECE_TIME_LIMIT, C2DDecorationBase_SlideIn, ANCHOR_FOOT, NULL, 0)
 
 /* @from 0x102d90 */
 int32_t C2DLapTime_BindPiece(C2DDecorationBase *self, SwgPlayer *group, C2DList *race)
@@ -764,7 +765,7 @@ void C2DRaceInfo_ShowComment(C2DRaceInfo *self, int32_t kind)
 /* @from 0x107c60 0x107c68 0x107c78 */
 PIECE_SPRITES(C2DRaceInfo, 1, g_spriteSetRaceInfo)
 /* @from 0x107c58 0x1044f4 */
-PIECE_CLASS(C2DRaceInfo, C2DRaceInfo, PIECE_RACE_INFO, C2DDecorationBase_SlideIn, GFX_ANCHOR_CENTRE, NULL, 0)
+PIECE_CLASS(C2DRaceInfo, C2DRaceInfo, PIECE_RACE_INFO, C2DDecorationBase_SlideIn, GFX_ANCHOR_RACE, NULL, 0)
 
 /* @from 0x104714 */
 int32_t C2DRaceInfoStart_BindPiece(C2DDecorationBase *self, SwgPlayer *group, C2DList *race)
@@ -842,7 +843,7 @@ int32_t C2DRaceInfoStart_StepPiece(C2DDecorationBase *self)
 /* @from 0x107cec 0x107cf4 0x107d04 */
 PIECE_SPRITES(C2DRaceInfoStart, 4, g_spriteSetRaceStart)
 /* @from 0x107ce4 0x1047e4 */
-PIECE_CLASS(C2DRaceInfoStart, C2DRaceInfoStart, PIECE_RACE_INFO_START, C2DDecorationBase_SlideIn, GFX_ANCHOR_CENTRE,
+PIECE_CLASS(C2DRaceInfoStart, C2DRaceInfoStart, PIECE_RACE_INFO_START, C2DDecorationBase_SlideIn, GFX_ANCHOR_RACE,
             NULL, 0xf)
 
 /* @from 0x104f3c */
@@ -863,7 +864,7 @@ int32_t C2DRaceInfoFinish_StepPiece(C2DDecorationBase *self)
 /* @from 0x107d78 0x107d80 0x107d90 */
 PIECE_SPRITES(C2DRaceInfoFinish, 1, g_spriteSetRaceFinish)
 /* @from 0x107d70 0x104f94 */
-PIECE_CLASS(C2DRaceInfoFinish, C2DRaceInfoFinish, PIECE_RACE_INFO_FINISH, C2DDecorationBase_SlideIn, GFX_ANCHOR_CENTRE,
+PIECE_CLASS(C2DRaceInfoFinish, C2DRaceInfoFinish, PIECE_RACE_INFO_FINISH, C2DDecorationBase_SlideIn, GFX_ANCHOR_RACE,
             NULL, 0)
 
 /* ---- the window of the sector times ---- */
@@ -1210,7 +1211,7 @@ void C2DInfoWin_ShowTime(C2DInfoWin *self, int32_t slot, int32_t value, float *p
 PIECE_SPRITES(C2DInfoWin, 30, g_spriteSetInfoWindow)
 /* The pattern and the two panels move.
    @from 0x107dfc 0x105224 */
-PIECE_CLASS(C2DInfoWin, C2DInfoWin, PIECE_INFO_WINDOW, C2DDecorationBase_SlideIn, GFX_ANCHOR_BOTTOM | GFX_ANCHOR_LEFT,
+PIECE_CLASS(C2DInfoWin, C2DInfoWin, PIECE_INFO_WINDOW, C2DDecorationBase_SlideIn, ANCHOR_FOOT | GFX_ANCHOR_LEFT,
             NULL, 0xd)
 
 /* ---- the digits of the times ---- */
@@ -1220,7 +1221,7 @@ static int32_t TimeRowAnchor(C2DDecorationBase *self, int32_t i)
     int32_t row = i / 9;
 
     (void)self;
-    return row < 2 ? ANCHOR_LEFT_COLUMN : row == 2 ? GFX_ANCHOR_BOTTOM : ANCHOR_RIGHT_COLUMN;
+    return row < 2 ? ANCHOR_LEFT_COLUMN : row == 2 ? ANCHOR_FOOT : ANCHOR_RIGHT_COLUMN;
 }
 
 /* @from 0x106a5c */

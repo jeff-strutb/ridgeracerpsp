@@ -173,6 +173,12 @@ void SwgMovieGetDrawn(const SwgPlayer *self, int i, SwgDrawn *out)
     SwgLayout_Get(layout_of(self), self->movie, i, out);
 }
 
+void SwgMoviePoint(const SwgPlayer *self, float *x, float *y)
+{
+    if (layout_of(self))
+        SwgLayout_Point(layout_of(self), x, y);
+}
+
 const char *SwgClipName(const MovieController *clip)
 {
     const char *name = clip->id >= 0 ? Movie_GetString(clip->owner, SWG_NAMES_CLIP, clip->id) : NULL;

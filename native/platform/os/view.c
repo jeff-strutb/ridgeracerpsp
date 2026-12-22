@@ -57,11 +57,11 @@ void os_view_update(void)
     }
     rr_view_update(s_w, s_h, s_fov);
     if (os_touch_screen()) {
-        float edge[4], x, k;
+        float edge[4], x, k, y;
         os_touch_safe_area(edge);
         rr_view_safe(edge[0], edge[1], edge[2], edge[3]);
-        os_touch_foot(&x, &k);
-        rr_view_foot(x, k);
+        os_touch_foot(&x, &k, &y);
+        rr_view_foot(x, k, y);
     }
 }
 

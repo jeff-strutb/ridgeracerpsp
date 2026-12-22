@@ -4,6 +4,7 @@
 
 #include <stdio.h>
 
+#include "rr/rr_math.h"
 #include "rr/rr_os.h"
 #include "rr/rr_view.h"
 #include "sequence/InfoBase.h"
@@ -69,9 +70,22 @@ static void DrawBar(float x0, float y0, float x1, float y1, const float c[4][4])
 static void DrawWideBar(const C2DRect *r, const float c[4][4])
 {
     const RrView *view = rr_view();
+    int32_t anchor = r->y < 136.0f ? GFX_ANCHOR_TOP : GFX_ANCHOR_BOTTOM;
+    float x0 = view->x0, x1 = view->x1, y0 = r->y, y1 = r->y + r->h;
 
-    gfx_anchor(gfx_frame(), r->y < 136.0f ? GFX_ANCHOR_TOP : GFX_ANCHOR_BOTTOM);
-    DrawBar(view->x0 + r->x, r->y, view->x1 - (480.0f - (r->x + r->w)), r->y + r->h, c);
+    if (view->tall) {                   /* larger, and past a phone's camera and line to the window's edge */
+        float sx, ox, sy, oy;
+
+        rr_view_place(anchor, &sx, &ox, &sy, &oy);
+        x0 = (x0 - ox) / sx;
+        x1 = (x1 - ox) / sx;
+        if (y0 <= 0.0f)
+            y0 = (view->y0 - oy) / sy;
+        if (y1 >= 272.0f)
+            y1 = (view->y1 - oy) / sy;
+    }
+    gfx_anchor(gfx_frame(), anchor);
+    DrawBar(x0 + r->x, y0, x1 - (480.0f - (r->x + r->w)), y1, c);
 }
 
 /* ---- the panel before a race ---- */
@@ -183,7 +197,8 @@ int32_t C2DBeforeRace_StepPiece(C2DDecorationBase *base)
             static const uint32_t press[4] = { OS_PAD_LEFT, OS_PAD_RIGHT, OS_PAD_UP, OS_PAD_DOWN };
             float x0 = i & 1 ? 21.0f : 0.0f, x1 = i & 1 ? 300.0f : 21.0f;
 
-            if (TouchTapped(x0, i < 2 ? 0.0f : 17.0f, x1, i < 2 ? 17.0f : 38.0f, GFX_ANCHOR_LEFT | GFX_ANCHOR_TOP))
+            if (TouchTapped(x0, i < 2 ? 0.0f : 17.0f, x1, i < 2 ? 17.0f : 38.0f,
+                            GFX_ANCHOR_RACE | GFX_ANCHOR_LEFT | GFX_ANCHOR_TOP))
                 os_touch_press(press[i]);
         }
 
@@ -246,10 +261,18 @@ void C2DBeforeRace_DrawOverlay(C2DDecorationBase *base)
     }
     for (int32_t i = 0; i < bars; i++) {
         const C2DRect *r = &g_beforeRaceBars[i];
+        int32_t anchor = GFX_ANCHOR_RACE | CornerOf(r->x, r->y);
+        float w = r->w;
 
-        gfx_anchor(l, CornerOf(r->x, r->y));
+        if (rr_view()->tall) {          /* it ends in the window */
+            float sx, ox, sy, oy;
+
+            rr_view_place(anchor, &sx, &ox, &sy, &oy);
+            w = rr_minf(w, (rr_view()->x1 - ox) / sx - r->x);
+        }
+        gfx_anchor(l, anchor);
         gfx_object(l, &self->fade[i], 0);
-        DrawBar(r->x, r->y, r->x + r->w * self->fade[i], r->y + r->h, g_beforeRaceBarColours[i]);
+        DrawBar(r->x, r->y, r->x + w * self->fade[i], r->y + r->h, g_beforeRaceBarColours[i]);
     }
     gfx_object(l, NULL, 0);
     for (int32_t i = 0; i < n; i++) {
@@ -304,7 +327,7 @@ void C2DBeforeRace_DrawOverlay(C2DDecorationBase *base)
             SetTimeTexts(base, s, g_raceInfo->recordLapTime);
             break;
         }
-        gfx_anchor(l, CornerOf((float)it->x, (float)it->y));
+        gfx_anchor(l, GFX_ANCHOR_RACE | CornerOf((float)it->x, (float)it->y));
         CMenuLayer_DrawTextFading(s, it->x, it->y, text, race->blink.time % 10 + 480, 1.0f, 1.0f, 1.0f, 1.0f,
                                   self->pos[i], self->rate[i]);
     }
@@ -371,6 +394,41 @@ static const OverlayText *AvPlayerTexts(void)
     return g_avPlayerTextsEnglish;
 }
 
+/* A text and the corner it lies by. An upright window has no room for what is at the right of the two lines beside
+   what is at the left: there it has two lines of its own below them. */
+static OverlayText AvPlayerText(int32_t i, int32_t *anchor)
+{
+    const OverlayText *all = AvPlayerTexts();
+    OverlayText t = all[i];
+
+    *anchor = CornerOf((float)t.x, (float)t.y);
+    if (!rr_view()->tall || i == 9)
+        return t;
+    *anchor = GFX_ANCHOR_BOTTOM | GFX_ANCHOR_LEFT;
+    switch (i) {
+    case 0: case 1: case 11:                            /* the track */
+        t.y = 214;
+        break;
+    case 2: case 3: case 10:                            /* the disc */
+        t.y = 196;
+        break;
+    case 6: case 12: case 14:                           /* shuffle */
+        t.x += 12 - all[6].x;
+        t.y = 236;
+        break;
+    case 7: case 13: case 15:                           /* repeat, and at the end of its line play and pause */
+        t.x += 12 - all[7].x;
+        t.y = 254;
+        break;
+    default:
+        *anchor = GFX_ANCHOR_BOTTOM | GFX_ANCHOR_RIGHT;
+        t.x += 387 - all[4].x;
+        t.y = 254;
+        break;
+    }
+    return t;
+}
+
 /* A tap on what a sign stands for, from it to the next one on its line, presses its button; beside them it does
    nothing. */
 static void TapAvPlayer(void)
@@ -382,22 +440,23 @@ static void TapAvPlayer(void)
         { 0, OS_PAD_UP }, { 1, OS_PAD_DOWN }, { 2, OS_PAD_LEFT }, { 3, OS_PAD_RIGHT }, { 4, OS_PAD_CROSS },
         { 6, OS_PAD_TRIANGLE }, { 7, OS_PAD_SQUARE },
     };
-    const OverlayText *it = AvPlayerTexts();
+    int tall = rr_view()->tall;
     float x, y;
 
     if (!os_touch_tap(&x, &y))
         return;
     for (int32_t i = 0; i < RR_COUNT(sign); i++) {
-        const OverlayText *t = &it[sign[i].text];
-        float x0 = t->x < 20 ? 0.0f : t->x - 1.0f, x1 = 480.0f;
+        int32_t anchor, beside;
+        const OverlayText t = AvPlayerText(sign[i].text, &anchor);
+        float x0 = t.x < 20 ? 0.0f : t.x - 1.0f, x1 = 480.0f;
+        float y0 = tall ? t.y - 3.0f : t.y < 250 ? 226.0f : 251.0f, y1 = tall ? t.y + 15.0f : t.y < 250 ? 251.0f : 273.0f;
 
         for (int32_t k = 0; k < RR_COUNT(sign); k++) {
-            const OverlayText *next = &it[sign[k].text];
-            if (next->y == t->y && next->x > t->x && next->x - 1.0f < x1)
-                x1 = next->x - 1.0f;
+            const OverlayText next = AvPlayerText(sign[k].text, &beside);
+            if (next.y == t.y && next.x > t.x && next.x - 1.0f < x1 && (!tall || beside == anchor))
+                x1 = next.x - 1.0f;
         }
-        if (TouchTapped(x0, t->y < 250 ? 226.0f : 251.0f, x1, t->y < 250 ? 251.0f : 273.0f,
-                        CornerOf((float)t->x, (float)t->y))) {
+        if (TouchTapped(x0, y0, x1, y1, anchor)) {
             os_touch_press(sign[i].press);
             return;
         }
@@ -419,7 +478,8 @@ int32_t C2DAvPlayer_StepPiece(C2DDecorationBase *self)
    the names of the buttons. */
 void C2DAvPlayer_DrawOverlay(C2DDecorationBase *self)
 {
-    const OverlayText *it = AvPlayerTexts();
+    /* the last three in an upright window */
+    static const C2DRect tallBars[3] = { { 0, 172, 480, 20 }, { 0, 192, 480, 80 }, { 10, 231, 460, 2 } };
     GfxList *l = gfx_frame();
     CMenuLayer *s = (CMenuLayer *)GetMainMenu();
     int32_t track = g_avPlayer.curTrack;
@@ -427,9 +487,11 @@ void C2DAvPlayer_DrawOverlay(C2DDecorationBase *self)
 
     (void)self;
     for (int32_t i = 0; i < 5; i++)
-        DrawWideBar(&g_avPlayerBars[i], g_avPlayerBarColours[i]);
-    for (int32_t i = 0; i < 16; i++, it++) {
-        int32_t text = it->text;
+        DrawWideBar(i >= 2 && rr_view()->tall ? &tallBars[i - 2] : &g_avPlayerBars[i], g_avPlayerBarColours[i]);
+    for (int32_t i = 0; i < 16; i++) {
+        int32_t anchor;
+        const OverlayText it = AvPlayerText(i, &anchor);
+        int32_t text = it.text;
 
         switch (i) {
         case 9:
@@ -440,7 +502,7 @@ void C2DAvPlayer_DrawOverlay(C2DDecorationBase *self)
             break;
         case 11:
             if (track >= 0)
-                CMenuLayer_SetTextRef(s, 0, it->base + track);
+                CMenuLayer_SetTextRef(s, 0, it.base + track);
             else
                 CMenuLayer_SetText(s, 0, "", 0);
             CMenuLayer_SetTextRef(s, 1, MusicTextEntry(s->vt->GetMusicTextTable(s), title, 0));
@@ -452,8 +514,8 @@ void C2DAvPlayer_DrawOverlay(C2DDecorationBase *self)
             text -= g_avPlayer.repeat != 0;
             break;
         }
-        gfx_anchor(l, CornerOf((float)it->x, (float)it->y));
-        CMenuLayer_DrawText(s, it->x, it->y, text, 480, 1.0f, 1.0f, 1.0f, 1.0f);
+        gfx_anchor(l, anchor);
+        CMenuLayer_DrawText(s, it.x, it.y, text, 480, 1.0f, 1.0f, 1.0f, 1.0f);
     }
 }
 
