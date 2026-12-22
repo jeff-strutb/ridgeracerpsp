@@ -549,8 +549,8 @@ extern int g_startingGridDue;
 extern unsigned char g_startingGridSteps;
 
 extern int g_chosenMusicMenu;
-extern int g_chosenSeed;
-extern int g_chosenRivalSeed;
+extern long g_chosenSeed;
+extern long g_chosenRivalSeed;
 extern int g_chosenRecordTime;
 extern int g_chosenRecordLapTime;
 extern Choice3 g_chosenRecordSplits[3];
@@ -560,9 +560,9 @@ extern int g_chosenCarColour[2];
 extern int g_chosenCarOption[2];
 extern int g_chosenUseMiles;
 extern int g_chosenEmblem[2];
-extern int g_chosenMenuAnswer109;
-extern int g_chosenCustomTourMinutes;
-extern int g_chosenCustomTourRace;
+extern long g_chosenMenuAnswer109;
+extern long g_chosenCustomTourMinutes;
+extern long g_chosenCustomTourRace;
 
 int GetBodyColourPacked(int);
 int GetLightColourPacked(int);
@@ -818,17 +818,15 @@ static inline bool IsMode(int mode)
     return g_cellCopy[0] == mode;
 }
 
-/* @draft 0x015204 us BuildRaceSetup
+/* @implements 0x015204 us BuildRaceSetup
    WHAT IT DOES: Builds the setup for a race from the player's choices: picks which ghost
    record is written and which is played against, copies the chosen options, clears the
    second car (unless the sequence is a two player one) and every rival, reads the laps and
    the rivals' level of the sequence, and fills in each player's car (from its selection
    number), colour and options. Then it resets the sequence manager.
-   Remaining difference: 12 of 308 words, same size: the race's name (a2 of the "Laps" lookup) is loaded
-   ahead of the stores of the chosen options, retail after the fourth of them. With the name kept as
-   an int the second scheduling pass does hold the load behind int stores, but the first pass still
-   knows the local and the setup apart and has already put it on top; retail's first pass must have
-   had the first four stores in front, the fifth behind. A setup pointer set twice folds to one. */
+   HOW: the seeds and the menu's last options are long words, the record's fields are ints: the stores
+   into the record do not wait for the loads of the options, so the second scheduling pass puts the first
+   four of them ahead of the race's name. */
 void BuildRaceSetup()
 {
     Name seq = g_raceDataBase.Find((const char *)g_setup.seq.a);
