@@ -160,26 +160,20 @@ int CQue::GetScriptCount()
     return p->n;
 }
 
-/* @draft 0x0f7c5c us _ZN5Radio4CQue7GetNodeEi
-   REMAINING DIFFERENCE: retail keeps the result in a3 apart from the walked pointer (v1),
-   restoring the zero after the print call; here the two share one register. The result
-   variable's lifetime across the print call is not yet matched.
-   Tried 'Node *r = 0;' at the top (no else), keeping 'r = 0;' after the print: 15 -> 22 words.
-   The top zero and the in-loop 'move rX,v1' then match retail's shape, but the after-print
-   'r = 0' is dropped as redundant, so r crosses the call in s0. Retail kept that re-set; what
-   stops the redundancy removal is the open question. Restored.
+/* @implements 0x0f7c5c us _ZN5Radio4CQue7GetNodeEi
    WHAT IT DOES: The node at a position of the list; 0 when the queue is empty or the position
-   is out of range. */
+   is out of range.
+   HOW: the head is read before the queue is tested, so it is live beside the result. */
 Node *CQue::GetNode(int node)
 {
     Node *r;
+    Node *p = listHead;
     if (queued > 0) {
-        Node *p = listHead;
         if (node < 0 || node >= maxNodes) {
             SoundDebugPrint("RadioQue: GetPlayParam Failed! Invalid NodeNo:%d\n", node);
             r = 0;
         } else {
-            for (int i = 0; i < node; i++)
+            for (int k = 0; k < node; k++)
                 p = p->next;
             r = p;
         }
@@ -189,18 +183,13 @@ Node *CQue::GetNode(int node)
     return r;
 }
 
-/* @draft 0x0f7cc4 us _ZN5Radio4CQue13GetNodeScriptEii
-   REMAINING DIFFERENCE: the same result register difference as GetNode.
-   Diagnosis (2026-11-16): retail's 'move a3,zero' comes before the queued load in block 0, so r
-   is born at entry and conflicts with the incoming i (a2): r takes a3 and i is copied to t0.
-   Here r is born after the tests and shares a2 with p. Same open question as GetNode (an
-   up-front 'r = 0' loses the after-print re-set); not retried here.
+/* @implements 0x0f7cc4 us _ZN5Radio4CQue13GetNodeScriptEii
    WHAT IT DOES: Script i's entry of the node at a position of the list, or 0. */
 Ent *CQue::GetNodeScript(int node, int i)
 {
     Ent *r;
+    Node *p = listHead;
     if (queued > 0) {
-        Node *p = listHead;
         if (node < 0 || node >= maxNodes) {
             SoundDebugPrint("RadioQue: GetTableAttr Failed! Invalid NodeNo:%d\n", node);
             r = 0;
@@ -215,18 +204,13 @@ Ent *CQue::GetNodeScript(int node, int i)
     return r;
 }
 
-/* @draft 0x0f7d40 us _ZN5Radio4CQue18GetNodeScriptCountEi
-   REMAINING DIFFERENCE: the same result register difference as GetNode.
-   Retail sets the -1 into a3 first thing (before the queued load), so r is initialised up front
-   and lives in a3 (not v1, which holds the walked pointer). Tried 'int r = -1;' at the top
-   with 'return -1;' after the print: 13 -> 19 words (the failure path gets its own epilogue
-   and r still shares v1); restored.
+/* @implements 0x0f7d40 us _ZN5Radio4CQue18GetNodeScriptCountEi
    WHAT IT DOES: The number of scripts of the node at a position of the list, or -1. */
 int CQue::GetNodeScriptCount(int node)
 {
     int r;
+    Node *p = listHead;
     if (queued > 0) {
-        Node *p = listHead;
         if (node < 0 || node >= maxNodes) {
             SoundDebugPrint("RadioQue: GetScriptNum Failed! Invalid NodeNo:%d\n", node);
             r = -1;
@@ -244,14 +228,17 @@ int CQue::GetNodeScriptCount(int node)
 /* @draft 0x0f7da8 us _ZN5Radio4CQue8StageRunEPPNS_3EntEPNS_3RecEtPNS_3TabEi
    WHAT IT DOES: Stages a run of n scripts. A run already staged this frame is kept if it is
    more important, or on a coin toss if it is equally important. A run whose table says so
-   first drops the queued runs of lower priority. Returns -1 if the run was not staged. */
+   first drops the queued runs of lower priority. Returns -1 if the run was not staged.
+   DRAFT: 34 words, all from one cause: the loop optimiser steps a pointer through ents, where
+   retail forms ents + i * 4 again in each pass; the registers of the other arguments follow. With
+   staged.e[i] written out in every line it is formed again, but the copy loop then grows by 12 bytes. */
 int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
 {
+    signed char pri = t->pri;
     if (n == 0) {
         SoundDebugPrint("RadioQue: Set Que Failed! ScriptNum is Zero \n");
         return -1;
     }
-    signed char pri = t->pri;
     if (staged.n != 0) {
         signed char cur = staged.e[0].tab->pri;
         if (cur < pri)
@@ -264,16 +251,16 @@ int CQue::StageRun(Ent **ents, Rec *recs, unsigned short n, Tab *t, int b)
     staged.n = n;
     staged.wait = ents[0]->waitTime;
     staged.delay = ents[0]->startDelay;
-    Item *d = staged.e;
     for (int i = 0; i < n; i++) {
-        d->ent = ents[i];
+        Ent *e = ents[i];
+        Item *d = staged.e + i;
+        d->ent = e;
         unsigned short *dp = d->rec.v;
         const unsigned short *sp = recs[i].v;
         for (int k = 0; k < 4; k++)
             *dp++ = *sp++;
         d->tab = t;
         d->b = b;
-        d++;
     }
     return 0;
 }
@@ -363,10 +350,12 @@ int CQue::CountDown()
     return 0;
 }
 
-/* @draft 0x0f80c8 us _ZN5Radio4CQue9SortNodesEv
+/* @implements 0x0f80c8 us _ZN5Radio4CQue9SortNodesEv
    WHAT IT DOES: Re-sorts the queue: orders the node slots by priority, then by age (free slots
    last), and relinks the used ones into the circular list in that order, the most important
-   first. */
+   first.
+   HOW: one node pointer serves both the slot scan and the relinking; with one for each, the serial
+   is loaded before the priority is stored. */
 int CQue::SortNodes()
 {
     struct {
@@ -376,11 +365,12 @@ int CQue::SortNodes()
     } s;
     int n = queued;
     int i, j;
+    Node *p;
 
     if (n <= 0)
         return -1;
     for (i = 0; i < maxNodes; i++) {
-        Node *p = &nodes[i];
+        p = &nodes[i];
         if (p->prev) {
             s.pri[i] = p->e[0].tab->pri;
             s.ser[i] = p->serial;
@@ -418,9 +408,9 @@ int CQue::SortNodes()
             pv = s.idx[maxNodes - 1];
         else
             pv = s.idx[i - 1];
-        Node *q = &nodes[cur];
-        q->next = &nodes[nx];
-        q->prev = &nodes[pv];
+        p = &nodes[cur];
+        p->next = &nodes[nx];
+        p->prev = &nodes[pv];
     }
     return 0;
 }

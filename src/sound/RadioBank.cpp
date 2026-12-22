@@ -251,47 +251,56 @@ int CTable::TransferBank(int bank)
     return -1;
 }
 
-/* @draft 0x0f9e04 us _ZN5Radio6CTable10PickDjBankEv
+/* @implements 0x0f9e04 us _ZN5Radio6CTable10PickDjBankEv
    WHAT IT DOES: Picks the DJ's bank: in a rival race the fake DJ for the computer car that has
    one (in languages 0, 1 and 6), the female DJ for a car that has her, else the normal DJ.
-   DRAFT: 15 words: retail schedules the result copy (move v0,v1) first in the epilogue, so its
-   returns jump past it; the size table's address and the female flag take other registers. */
+   HOW: the bank is built in one variable; only the failure returns on its own, past the copy of
+   that variable to the result. */
 int CTable::PickDjBank()
 {
+    int bank;
     Pair r = g_sequence.raceSequence;
     int language = GetLanguage();
     char *f = g_raceDataBase.Get("SequenceNumber", (char *)r.a, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
-    if (!IsSeq(5))
-        return 0;
-    if (g_comCarCount <= 0) {
-        SoundDebugPrint("Radio CBank: ReadData Failed! Invalid ComCar Num:%d\n", g_comCarCount);
-        return -1;
+    if (IsSeq(5)) {
+        if (g_comCarCount <= 0) {
+            SoundDebugPrint("Radio CBank: ReadData Failed! Invalid ComCar Num:%d\n", g_comCarCount);
+            return -1;
+        }
+        Pair c = Car(0);
+        char *fake = g_carDataBase.Get("DjFake", (char *)c.a, 0, 0);
+        memcpy(g_cellValue, fake, size);
+        if (g_cellValue[0] == 0) {
+            char *female = g_carDataBase.Get("DjFemale", (char *)c.a, 0, 0);
+            memcpy(g_cellValue, female, size);
+            bank = (g_cellValue[0] != 0) * 2;
+        } else {
+            switch (language) {
+            case 0:
+            case 1:
+            case 6:
+                bank = 1;
+                break;
+            default:
+                bank = 0;
+                break;
+            }
+        }
+    } else {
+        bank = 0;
     }
-    Pair c = Car(0);
-    f = g_carDataBase.Get("DjFake", (char *)c.a, 0, 0);
-    memcpy(g_cellValue, f, size);
-    if (g_cellValue[0] == 0) {
-        f = g_carDataBase.Get("DjFemale", (char *)c.a, 0, 0);
-        memcpy(g_cellValue, f, size);
-        return (g_cellValue[0] != 0) * 2;
-    }
-    switch (language) {
-    case 0:
-    case 1:
-    case 6:
-        return 1;
-    }
-    return 0;
+    return bank;
 }
 
 /* @draft 0x0f9f88 us _ZN5Radio6CTable12PickRaceBankEv
    WHAT IT DOES: Picks the race's bank by the race's sequence: one of the shared banks or the
    course's own, at random, with the time attack, net and single race banks for their modes;
    -1 for an unknown mode or course.
-   DRAFT: 7 words: in the coin toss retail keeps the remainder in a0 and builds the result in a2 in
-   place, and the first sequence lookup loads its two addresses in the other order. */
+   HOW: the draws share one variable for the remainder.
+   DRAFT: 2 words: the first sequence lookup forms the column name's address, the table's, then loads
+   the row in retail; here the row comes first, then the table, then the name. */
 int CTable::PickRaceBank()
 {
     Pair r = g_sequence.raceSequence;
@@ -311,15 +320,16 @@ int CTable::PickRaceBank()
         return -1;
     }
     const char *col = "SequenceNumber";
-    char *f = g_raceDataBase.Get(col, (char *)r.a, 0, 0);
+    CTableDB *races = &g_raceDataBase;
+    char *f = races->Get(col, (char *)r.a, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
     int res;
+    int k;
     if (IsSeq(1))
         goto single;
-    memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+    memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
     if (IsSeq(4)) {
-        int k;
 single:
         k = SoundRandom() % 3;
         if (k == 0)
@@ -329,18 +339,20 @@ single:
         else
             res = 6;
     } else {
-        memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+        memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
         if (IsSeq(2)) {
-            int k = SoundRandom() % 2;
-            res = (k != 0) * 4;
-            res += 3;
+            k = SoundRandom() % 2;
+            if (k == 0)
+                res = 3;
+            else
+                res = 7;
         } else {
-            memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
             if (IsSeq(5))
                 return -1;
-            memcpy(g_cellValue, g_raceDataBase.Get(col, (char *)r.a, 0, 0), size);
+            memcpy(g_cellValue, races->Get(col, (char *)r.a, 0, 0), size);
             if (IsSeq(3)) {
-                int k = SoundRandom() % 3;
+                k = SoundRandom() % 3;
                 if (k == 0)
                     res = 3;
                 else if (k == 1)

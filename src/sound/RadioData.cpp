@@ -49,7 +49,9 @@ struct Ent {
     signed char speaker;    /* the speaker of the script (a stream channel is chosen from it) */
     signed char prob;
     unsigned char max;      /* play count limit, 0 for none */
-    char p14[12];
+    char p14[4];
+    int waitTime;
+    int startDelay;
     unsigned short again;   /* replay gap */
     signed char spk[6];
     short file[4];
@@ -104,7 +106,6 @@ public:
     int LogPlayedScript(Ent *e);
     int IsEqualFileNo(Ent *a, Ent *b);
     int GetTableNo(int i);
-    void StepPlaying();
     void Update();
     int SetTableData(void *data);
     int ResetTableData();
@@ -126,7 +127,7 @@ public:
     int *playCount;              /* per script: play count */
     Header *tables;
     unsigned int frame;      /* frame counter */
-    int playingId;               /* the select channel's current stream */
+    int playingId[1];            /* the select channel's current stream */
     CCond *helper;
 };
 
@@ -279,28 +280,25 @@ short CData::GetSubIndex(unsigned short table, short key)
    uniformly when every probability is negative). Returns its index in the table, or
    0x80000001 for an unknown table, 0x80000002 for no candidate, 0x80000003 when the draw
    fails.
-   DRAFT: two registers: retail gives the probability total s6 and the IsAgainTimeOk result s5
-   (swapped here), and builds the result in v0 where this builds it in v1 and copies it. */
+   DRAFT: 9 words, one register swap: retail gives the probability total s6 and the IsAgainTimeOk
+   result s5, here the total is allocated first and takes s5. */
 int CData::SelectScript(unsigned short table, short cond, Opt *opt)
 {
     short list[256];
     signed char prob[256];
+    int total = 0;
     int sel = -1;
     int num = 0;
-    int r;
-    int total = 0;
     int i;
     Sub *s = GetTableSubHeader(table);
     if (!s)
         return 0x80000001;
-    Ent *e = (Ent *)((char *)tables + s->off);
     int n = s->count;
-    short *lp = list;
+    Ent *e = (Ent *)((char *)tables + s->off);
     for (i = 0; i < n; i++, e++) {
         if (e->cond != cond)
             continue;
-        r = IsAgainTimeOk(e->id, e->again);
-        if (r != 1)
+        if (IsAgainTimeOk(e->id, e->again) != 1)
             continue;
         if (e->max != 0 && playCount[e->id] >= e->max)
             continue;
@@ -308,8 +306,9 @@ int CData::SelectScript(unsigned short table, short cond, Opt *opt)
             continue;
         if (e->flag != 0 && IsRecentlyPlayed(e) != 0)
             continue;
-        *lp++ = i;
-        prob[num++] = e->prob;
+        list[num] = i;
+        prob[num] = e->prob;
+        num++;
         if (num >= 256) {
             SoundDebugPrint("RadioData: SelectList Over! Num[%d]\n", num);
             break;
@@ -444,7 +443,7 @@ int CData::ClearPlayHistory()
     }
     ClearLog();
     frame = 0;
-    playingId = -1;
+    playingId[0] = -1;
     return 0;
 }
 
@@ -485,7 +484,7 @@ int CData::LogPlayedScript(Ent *e)
     return 0;
 }
 
-/* @draft 0x10b6f0 us _ZN5Radio5CData13IsEqualFileNoEPNS_3EntES2_
+/* @implements 0x10b6f0 us _ZN5Radio5CData13IsEqualFileNoEPNS_3EntES2_
    WHAT IT DOES: Tells whether two entries are the same script or play the same files. */
 int CData::IsEqualFileNo(Ent *a, Ent *b)
 {
@@ -497,17 +496,9 @@ int CData::IsEqualFileNo(Ent *a, Ent *b)
         return 1;
     if (a->nfile == 0)
         return 0;
-    int i = 0;
-    if (i < a->nfile) {
-        short *p = a->file;
-        short *q = b->file;
-        do {
-            if (*p != *q)
-                return 0;
-            i++;
-            p++;
-            q++;
-        } while (i < a->nfile);
+    for (int i = 0; i < a->nfile; i++) {
+        if (a->file[i] != b->file[i])
+            return 0;
     }
     return 1;
 }
@@ -529,22 +520,19 @@ int CData::GetTableNo(int i)
     return s->id;
 }
 
-/* Follows the select channel's stream: stamps the previous script when it changes. */
-inline void CData::StepPlaying()
-{
-    if (playingId != g_radioPlayer->GetPlayingScriptId(0)) {
-        if (playingId >= 0)
-            lastPlayFrame[playingId] = frame;
-        playingId = g_radioPlayer->GetPlayingScriptId(0);
-    }
-}
-
-/* @draft 0x10b7f0 us _ZN5Radio5CData6UpdateEv
+/* @implements 0x10b7f0 us _ZN5Radio5CData6UpdateEv
    WHAT IT DOES: The per-frame step: when the select channel's stream changes, stamps the
-   previous stream's script with the frame and takes the new one; counts the frame. */
+   previous stream's script with the frame and takes the new one; counts the frame.
+   HOW: a loop over the followed channels, of which there is one. */
 void CData::Update()
 {
-    StepPlaying();
+    for (int i = 0; i < 1; i++) {
+        if (playingId[i] != g_radioPlayer->GetPlayingScriptId(i)) {
+            if (playingId[i] >= 0)
+                lastPlayFrame[playingId[i]] = frame;
+            playingId[i] = g_radioPlayer->GetPlayingScriptId(i);
+        }
+    }
     frame++;
 }
 
