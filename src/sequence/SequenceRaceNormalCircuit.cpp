@@ -78,8 +78,8 @@ struct CPlayerInputProxy;
 
 /* The race's car controller (src/race/CarJobCtrl.cpp). */
 struct CCarJobCtrlPSP {
-    int raceMode;
-    int raceCourse;
+    const char *raceMode;     /* the race's row in the race table */
+    const char *raceCourse;   /* the course's row in the course table */
     int stepFlags;
     int myCarCount;
     int otherCarCount;
