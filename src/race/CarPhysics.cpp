@@ -3396,31 +3396,29 @@ extern "C" void FollowProbeSegment(CarPhys *p)
    Remaining difference: 4 of 362 words, registers only: the angle's load takes v0 and v1 in turn the
    other way round. Reload hands the two out by turns, so retail has one more reload before the
    walk's first load, which fits the high half of the scale's address being formed again there. The
-   side as -1, then 1 behind an if, does bring that half over, but the other registers move. */
+   side as -1, then 1 behind an if, does bring that half over, but the other registers move.
+   The two searches are written as in FollowProbeSegment; that leaves these four words as they were. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();
     RoadSegment *segs = areas->segments;
     Vec2 v(p->posX, p->posZ);
     short idx = p->segment;
+    int first = 1; /* the neighbour both searches start from */
     if (SegmentSide(v, &segs[idx]) >= 0.0f) {
-        for (int k = 1, step = 1; k < 21; step = ++k) {
-            if (SegmentSide(v, &segs[Cph02SegWrap(idx + step)]) < 0.0f) {
-                int before = k - 1;
-                idx = Cph02SegWrap(idx + before);
+        for (int k = first; k < 21; k++) {
+            if (SegmentSide(v, &segs[SegmentAhead(idx, k)]) < 0.0f) {
+                idx = SegmentAhead(idx, k - 1);
                 break;
             }
         }
     } else {
-        for (int k = 1, step = 1; step < 21;) {
-            int j = Cph02SegWrap(idx - step);
+        for (int k = first; k < 21; k++) {
+            int j = SegmentBehind(idx, k);
             if (SegmentSide(v, &segs[j]) >= 0.0f) {
                 idx = j;
                 break;
             }
-            int next = k + 1;
-            k = next;
-            step = next;
         }
     }
     int cur = idx;
