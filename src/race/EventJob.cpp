@@ -1606,7 +1606,9 @@ void CEvent17::Release(EventWork *w)
    the two keys is a local tested against 0, which leaves the plain arm in line, and the
    distance past the first key is worked out ahead of that test.
    DIFFERS: s1 and s2 are swapped (retail: job in s2, map manager and key distance in s1), and
-   the "no keys" branch fills its delay slot from its target, one word more; cause not known.
+   the "no keys" branch fills its delay slot from its target, one word more. Both come from one
+   thing: that branch is guessed taken here and not taken in retail. Testing n <= 0 gives retail's
+   registers but drops the key loop's own guard (12 bytes short).
    WAITS: no
    entry: the job; exit: the score, -1 not to run */
 float CEvent19::Eval(EventWork *w)

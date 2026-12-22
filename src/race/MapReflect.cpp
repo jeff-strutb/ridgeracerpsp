@@ -293,9 +293,10 @@ static inline int FloatBits(float f)
    buffer; f_02b854 moves both on, so both live in the frame, the buffer first. The two matrix
    uploads are written out in full, each naming its matrix at every word. A piece's texture is an
    address kept as a number: it is read again after the select command is stored.
-   DIFFERS: 256 bytes short: retail keeps both matrix uploads whole (list pointer in a0 for the
-   second matrix, a1 for the first), here both use a1 and their tails are merged. The first
-   five commands are issued too early: retail stores them after the matrix's first two words.
+   The texture matrix is written as plain floats: as a union it moves the first five commands.
+   DIFFERS: 210 words, 256 bytes short: retail keeps both matrix uploads whole (list pointer in a0
+   for the second matrix, a1 for the first). Here the second matrix's address takes a0 (v0 in
+   retail), so both lists are in a1 and the tails are merged. The first m80 load is also early.
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
@@ -303,7 +304,7 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
     Vec4 pos;
     void *buf;
     unsigned int *p = list;
-    TexMtx *tm;
+    float *tm;
     unsigned short *c;
     unsigned int lastTex;
     int group, reflect, step;
@@ -316,12 +317,12 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
     *p++ = 0x19000000;
     *p++ = 0x1a000000;
     *p++ = 0x1b000000;
-    tm = (TexMtx *)((int)&D_1d1a1c | 0x40000000);
+    tm = (float *)((int)&D_1d1a1c | 0x40000000);
     pos = *view;
-    tm->f[9] = pos.x * g_mapReflect.m80;
-    tm->f[10] = 0.0f;
+    tm[9] = pos.x * g_mapReflect.m80;
+    tm[10] = 0.0f;
     pos = *view;
-    tm->f[11] = pos.z * g_mapReflect.m80;
+    tm[11] = pos.z * g_mapReflect.m80;
     c = (unsigned short *)(part + 20);
     lastTex = -1;
     group = -1;

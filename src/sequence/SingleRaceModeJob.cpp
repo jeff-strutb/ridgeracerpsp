@@ -1068,7 +1068,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    Remaining difference: 14 of 817 words, the size is retail's, all at +0x640 where the two cars
    are set. Retail keeps the first car's option in a2 past the forming of g_chosenPlayers'
    address and forms g_chosenCarOption's address before g_chosenEmblem's; here the option is in
-   v0 and stored last. The place of the option's store and of g_chosenPlayers = 1 among these
+   v0 and stored last. The high half of g_chosenEmblem is carried here from its earlier store;
+   retail forms it again. The place of the option's store and of g_chosenPlayers = 1 among these
    statements, and a local for the option, leave it so. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
