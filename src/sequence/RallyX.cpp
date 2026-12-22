@@ -320,6 +320,14 @@ static inline void rlx01Face(Car *c, int dir)
     c->angle = dir * 48;
 }
 
+/* Marks a car as the player's or an enemy's, not spinning and without smoke screens. */
+static inline void rlx01SetSide(Car *c, short enemy)
+{
+    c->enemy = enemy;
+    c->spin = 0;
+    c->smoke = 0;
+}
+
 /* @implements 0x02e264 us RallyXBegin
    WHAT IT DOES: Starts the mini game (in demo mode or not): clears the flags and counters,
    keeps the two high scores at least 20000 and 2000, clears the sound queue, selects the
@@ -406,9 +414,7 @@ void RallyXStartRound(void)
     g_rallyXPlayer.want = -1;
     g_rallyXPlayer.speed = 2;
     g_rallyXPlayer.moved = 1;
-    g_rallyXPlayer.enemy = 0;
-    g_rallyXPlayer.spin = 0;
-    g_rallyXPlayer.smoke = 0;
+    rlx01SetSide(&g_rallyXPlayer, 0);
     g_rallyXPlayer.slideX = 0;
     g_rallyXPlayer.think = 0;
     g_rallyXPlayer.slideY = 0;
@@ -426,9 +432,7 @@ void RallyXStartRound(void)
         c->angle = 0;
         c->want = -1;
         c->speed = 2;
-        c->enemy = enemy;
-        c->spin = 0;
-        c->smoke = 0;
+        rlx01SetSide(c, enemy);
         c->slideX = 0;
         c->slideY = 0;
         c->cx = cx;
@@ -480,41 +484,17 @@ void RallyXDemoEnter(void)
     }
 }
 
-/* @draft 0x02e704 us RallyXResetRound
+/* @implements 0x02e704 us RallyXResetRound
    WHAT IT DOES: Resets the round after a start or a crash: every car back at its start cell at
    the stage's speeds, a full fuel gauge, the counters cleared, and the maze's display reset.
    HOW: as in RallyXStartRound the maze and the stage are read through their globals each time.
    The cells are ints and the speeds go through short locals (retail loads them with lh).
-   REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
-   position in a0, here the other way round. The constant 1 is served before the pointer (1260
-   against 1232: 15 uses over 23 steps). Any one of these would turn it round:
-   - 22 steps, with the loop counter's clear outside the first schedule's block. A test around the
-     loop does that and gives retail's registers (11 words left), but the clear then misses the
-     branch's delay slot, so retail has it in the block again by the end;
-   - 22 steps, with the first shift of the stage's index ranked above the pointer's address. That
-     takes one step more in the index, which is counted itself unless it is gone by then;
-   - 16 uses of the pointer (1753). Retail shows 15, so the last would have to vanish after
-     allocation; a copy of the pointer does not live that long;
-   - the constant set two steps before its store. The allocator moves a constant used once right
-     to its use, and a second use of this one does not show in retail.
-   - one use of the pointer that the first life analysis counts and combine folds away (2547 against
-     2520 in the allocator's own numbers, where the two are 2465 and 2520 now).
-   No ordinary source was found for any of them. Measured: a field set again to the value it has, after
-   the speed is read (dir, or slideX and slideY, or rlx01Face(&g_rallyXPlayer, 0)), leaves no word in the
-   end, since postreload removes the second store, and gives the pointer its 16th use. That is too much:
-   3360 also beats the stage's index (3024), so the pointer takes v0 (25 words). Block 0 has 23 memory accesses pending, below the
-   scheduler's limit of 32, and no arms that could have been merged.
-   Tried, same words: inline setters for the speed, the place, the stop and the stage's numbers,
-   one inline reset for the player and the enemies, a one pass loop or do/while around the player,
-   int speeds, a while loop, rlx01Face for the player. Worse: the fields in any other order, the
-   trail in a loop, one pointer for player and enemies, the shared reset with the speed by
-   reference (56 words), the stage through a pointer or reference (4 bytes short), the stage's
-   index in a local or in the loop counter's variable.
-   A field set twice also needs the stage's index to rank higher than it does: every such field (dir,
-   the heading helper, slides, spin, want, moved), with x or y and cells or places first, before and after
-   the speed's store, leaves 25 words or more. A do/while under its own test has retail's v1 and a0
-   (13 words), but the clear is then not the first step after the branch. An endless loop with a break
-   in it is 4 bytes short, a helper that leaves early when the stage has no enemies loses the loop.
+   Both cars go through rlx01SetSide, as in RallyXStartRound, with the side they already have. The
+   compiler reads the mark and stores it back, sees in combine that this does nothing and drops both,
+   so no word shows it. The two uses still count for the pointer in local-alloc (REG_FREQ is not
+   reset after the first life analysis), which puts it ahead of the constant 1: v1 and a0, as retail.
+   Retail does not tell which field is kept: enemy, think, thought or cell stored back all give the
+   same words here. The helper is the form that both functions share, exact in all four places.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
@@ -531,8 +511,7 @@ void RallyXResetRound(void)
     g_rallyXPlayer.dir = 0;
     g_rallyXPlayer.angle = 0;
     g_rallyXPlayer.want = -1;
-    g_rallyXPlayer.spin = 0;
-    g_rallyXPlayer.smoke = 0;
+    rlx01SetSide(&g_rallyXPlayer, g_rallyXPlayer.enemy);
     g_rallyXPlayer.moved = 1;
     g_rallyXPlayer.slideX = 0;
     g_rallyXPlayer.slideY = 0;
@@ -554,8 +533,7 @@ void RallyXResetRound(void)
         c->dir = 0;
         c->angle = 0;
         c->want = -1;
-        c->spin = 0;
-        c->smoke = 0;
+        rlx01SetSide(c, c->enemy);
         c->moved = 1;
         c->slideX = 0;
         c->slideY = 0;
