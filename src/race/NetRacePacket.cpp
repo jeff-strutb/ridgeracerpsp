@@ -365,38 +365,50 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
     *(Bytes4 *)p = *(Bytes4 *)&sum;
 }
 
+/* Unpacks one velocity component: a biased value in sixteenths. */
+template <int Bias> static inline void nrp01UnpackSpeed(float &out, unsigned int v)
+{
+    out = ((float)v - (float)Bias) * 0.0625f;
+}
+
 /* @draft 0x084580 us _ZN14CNetRacePacket14UnpackCarStateEPcP8CarStateS0_
-   WHAT IT DOES: Unpacks a 28-byte car state packet (the inverse of PackCarState): the sender id to
-   b; the position (x and z less 2^21, y doubled less 120000) and two flags; the velocity (x
-   and z less 32768, y less 2048, all over 16) and four flags; the orientation from three
-   16-bit angles (pi/32768 per step, axis order 4) as a quaternion. Returns 0 when the
-   checksum (the sum of the first six words) agrees, else -1.
-   HOW: the two middle flags of the second four go through ints (retail tests them with andi
-   and sltu; a bit test converted to bool directly gives srl and andi). The checksum's bound
-   is p less the start in words, as in PackCarState.
-   REMAINING DIFFERENCE: 984 against 1000 bytes: retail keeps every (byte & 0xf0) >> 4 and (byte
-   & 0xc0) >> 6 as andi and sra; here combine folds each into one srl. The checksum loop now
-   tests at the end only, as in PackCarState. */
+   WHAT IT DOES: Unpacks a 28-byte car state packet from another console (the inverse of
+   PackCarState): the sender id to b; the position (x and z less 2^21, y doubled less 120000)
+   and two flags; the velocity (x and z less 32768, y less 2048, all over 16) and four flags;
+   the orientation from three 16-bit angles (pi/32768 per step, axis order 4) as a quaternion.
+   HOW: the packet is read as plain (signed) chars. A byte used whole is cast to unsigned; a byte
+   used in parts is only masked, and its high part keeps its mask and its shift apart (andi, sra)
+   because the sign of the byte is still open there. The velocity components are written through
+   references (retail holds each address in a register over the conversion). The two middle flags
+   go through ints (andi, sltu); the packed flags are unsigned, so their second shift stays a srl of
+   its own. The checksum's bound is p less the start in words, as in
+   PackCarState.
+   REMAINING DIFFERENCE: 76 words: the registers and order of the z and x sums and of the velocity
+   bytes, and the last p = in + 24, which retail issues before the loop's two counters.
+   WAITS: no
+   entry: in: 28 bytes as received; b: room for the 4-byte id; exit: car and b filled whatever the
+   checksum says; returns 0 when the sum of the first six words agrees with the seventh, else -1 */
 int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
 {
-    unsigned char *p;
-    *(Bytes4 *)b = *(Bytes4 *)in;
+    char *p = in;
+    *(Bytes4 *)b = *(Bytes4 *)p;
 
-    p = (unsigned char *)in + 4;
-    int y = ((p[5] & 0xf0) >> 4) | (p[6] << 4) | ((p[7] & 0x3f) << 12);
-    int z = (((p[2] & 0xc0) >> 6) | (p[3] << 2) | (p[4] << 10) | ((p[5] & 0xf) << 18)) - 0x200000;
-    int x = (p[0] | (p[1] << 8) | ((p[2] & 0x3f) << 16)) - 0x200000;
-    int fl = (p[7] & 0xc0) >> 6;
+    p += 4;
+    int y = ((p[5] & 0xf0) >> 4) | ((unsigned char)p[6] << 4) | ((p[7] & 0x3f) << 12);
+    int z = (((p[2] & 0xc0) >> 6) | ((unsigned char)p[3] << 2) | ((unsigned char)p[4] << 10)
+             | ((p[5] & 0xf) << 18)) - 0x200000;
+    int x = ((unsigned char)p[0] | ((unsigned char)p[1] << 8) | ((p[2] & 0x3f) << 16)) - 0x200000;
+    unsigned int fl = (p[7] & 0xc0) >> 6;
     car->m37 = fl & 1;
     car->boosting = fl >> 1;
     car->pos.x = (float)x;
     car->pos.z = (float)z;
     car->pos.y = (float)y * 2.0f - 120000.0f;
 
-    p = (unsigned char *)in + 12;
-    unsigned int vx = p[0] | (p[1] << 8);
-    unsigned int vz = p[2] | (p[3] << 8);
-    unsigned int vy = p[4] | ((p[5] & 0xf) << 8);
+    p = in + 12;
+    unsigned int vx = (unsigned char)p[0] | ((unsigned char)p[1] << 8);
+    unsigned int vz = (unsigned char)p[2] | ((unsigned char)p[3] << 8);
+    unsigned int vy = (unsigned char)p[4] | ((p[5] & 0xf) << 8);
     fl = (p[5] & 0xf0) >> 4;
     car->m38 = fl >> 3;
     int brake = fl & 4;
@@ -404,27 +416,27 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     car->brake = brake != 0;
     car->throttle = throttle != 0;
     car->m41 = fl & 1;
-    car->vel.x = ((float)vx - 32768.0f) * 0.0625f;
-    car->vel.z = ((float)vz - 32768.0f) * 0.0625f;
-    car->vel.y = ((float)vy - 2048.0f) * 0.0625f;
+    nrp01UnpackSpeed<32768>(car->vel.x, vx);
+    nrp01UnpackSpeed<32768>(car->vel.z, vz);
+    nrp01UnpackSpeed<2048>(car->vel.y, vy);
 
-    p = (unsigned char *)in + 18;
-    float ax = (short)(p[0] | (p[1] << 8)) * 9.58738019e-05f;
-    float ay = (short)(p[2] | (p[3] << 8)) * 9.58738019e-05f;
-    float az = (short)(p[4] | (p[5] << 8)) * 9.58738019e-05f;
+    p = in + 18;
+    float ax = (short)((unsigned char)p[0] | ((unsigned char)p[1] << 8)) * 9.58738019e-05f;
+    float ay = (short)((unsigned char)p[2] | ((unsigned char)p[3] << 8)) * 9.58738019e-05f;
+    float az = (short)((unsigned char)p[4] | ((unsigned char)p[5] << 8)) * 9.58738019e-05f;
     Euler e;
     Rot4 q;
     e.Set(Angle(ax), Angle(ay), Angle(az), 4);
     EulerToQuatDup(&q, &e);
     car->rot = q;
 
-    p = (unsigned char *)in + 24;
+    p = in + 24;
     int sum = 0;
     unsigned int i = 0;
     do {
         sum += ((int *)in)[i];
         i++;
-    } while (i < (p - (unsigned char *)in) / sizeof(int));
+    } while (i < (p - in) / sizeof(int));
     return sum == *(int *)p ? 0 : -1;
 }
 
