@@ -1,0 +1,166 @@
+addr,name,evidence
+0x061a08,SwgStringReplace,"basic_string::replace(pos, n1, s, n2): range checks named ""basic_string::replace"", then 0x062050 or 0x062108"
+0x061be0,WordVectorAllocateAndCopy,"vector<int>::_M_allocate_and_copy: allocates n words and copies [first, last) in; called by the vector assignment 0x05b858"
+0x061c38,HandleRangeCopyNew,"uninitialized_copy of counted handles (8 bytes) over plain pointers: copy-constructs [first, last) at the third argument and returns the end"
+0x061c7c,HandleRangeCopyNewIter,"uninitialized_copy of counted handles (8 bytes) over vector iterators: copy-constructs [first, last) at the third argument and returns the end"
+0x061cc8,SwgStringNewRepFromSubstring,"basic_string::_S_construct over a character range (shared empty text, null check, allocate, copy); its only caller is the substring constructor 0x05bf40"
+0x061da4,ButtonRangeCopyNew,"uninitialized_copy of button controllers (44 bytes) over plain pointers: copy-constructs [first, last) at the third argument and returns the end"
+0x061e30,SelectorRangeCopyNew,"uninitialized_copy of item selectors (56 bytes) over plain pointers: copy-constructs [first, last) at the third argument and returns the end"
+0x061ee0,ButtonRangeCopyNewIter,"uninitialized_copy of button controllers (44 bytes) over vector iterators: copy-constructs [first, last) at the third argument and returns the end"
+0x061f88,SelectorRangeCopyNewIter,"uninitialized_copy of item selectors (56 bytes) over vector iterators: copy-constructs [first, last) at the third argument and returns the end"
+0x062050,SwgStringReplaceSafeChars,basic_string::_M_replace_safe over const char *: opens the gap (0x060920) and copies the characters in; SwgStringReplace calls it when the text is shared or the source lies outside it
+0x062108,SwgStringReplaceViaCopy,"basic_string::_M_replace over const char *: copies the source into a temporary string, then replaces from it (0x05c950); SwgStringReplace calls it when the source lies inside the text"
+0x0622a8,ASSoundObjectGetKind,slot 6 of ASSoundObjectVtable: returns the kind 11
+0x0622b0,ASSoundObjectGetTypeName,"slot 7 of ASSoundObjectVtable: returns ""sound"""
+0x0623d0,SwgMovieMemorySwapControllers,slot 2 of SwgMovieMemoryVtable: exchanges the controller tables at +20 and +24 and clears the new current one; called before a frame is run
+0x062408,SwgMovieMemoryGetController,slot 3 of SwgMovieMemoryVtable: element i of the current controller table (+20); Host::GetController in SwgMovieController.cpp
+0x06241c,SwgMovieMemoryGetPreviousController,"slot 4 of SwgMovieMemoryVtable: element i of the other controller table (+24, the frame before); Host::Find in SwgMovieController.cpp, asked for a child to keep"
+0x062430,SwgMovieMemorySetController,slot 5 of SwgMovieMemoryVtable: stores into element i of the current controller table (+20); Host::Register in SwgMovieController.cpp
+0x062444,SwgMovieMemoryCreateMovie,"slot 6 of SwgMovieMemoryVtable: forwards to slot 5 of the owner memory (+4), 0x05a01c, which makes a movie controller; Host::CreateChild"
+0x06246c,SwgMovieMemoryDestroyMovie,"slot 7 of SwgMovieMemoryVtable: forwards to slot 6 of the owner memory (+4), 0x05a258, which destroys a clip and frees it; Host::Release"
+0x062494,SwgMovieMemoryGetButton,"slot 8 of SwgMovieMemoryVtable: forwards to slot 7 of the owner memory (+4), 0x05a30c, which returns the 44-byte button controller of an index; Host::CreateButton"
+0x0624bc,SwgMovieMemoryGetScript,"slot 9 of SwgMovieMemoryVtable: forwards to slot 12 of the owner memory (+4), 0x05a3e0, the address of its member at +52, the replayer RunReplayScript is given; Host::GetScript"
+0x0624e4,SwgMovieMemoryQueueScript,slot 10 of SwgMovieMemoryVtable: appends a word to the array at +28 and bumps the count at +32; the frame opcode CmdHostCall passes a script to run after the frame
+0x062504,SwgMovieMemoryGetQueuedScriptCount,slot 11 of SwgMovieMemoryVtable: returns the count at +32; Host::PendingCount in SwgMovieController.cpp
+0x06250c,SwgMovieMemoryGetQueuedScript,"slot 12 of SwgMovieMemoryVtable: element i of the array at +28, run by RunReplayScript after the frame; Host::Pending"
+0x062520,SwgMovieMemoryClearQueuedScripts,"slot 13 of SwgMovieMemoryVtable: sets the count at +32 to 0, before a frame and after its scripts ran"
+0x062638,ASArrayGetKind,slot 6 of ASArrayVtable: returns the kind 9
+0x062640,ASArrayGetTypeName,"slot 7 of ASArrayVtable: returns ""array"""
+0x06264c,ASStringToInteger,slot 23 of ASStringVtable: strtol of its text
+0x0626ec,ASArrayGetMember,"slot 13 of ASArrayVtable: the general lookup, else the element the key numbers, else a new undefined value"
+0x06297c,ASArraySetMember,"slot 14 of ASArrayVtable: stores a member, else the element the key numbers, growing the array with undefined values"
+0x062bd4,ASArrayDeleteMember,slot 16 of ASArrayVtable: the element the key numbers becomes an empty handle
+0x062d5c,ASArrayEnumerateNames,"slot 18 of ASArrayVtable: pushes a null, then each index as an integer value"
+0x062e80,ASArrayEnumerateValues,"slot 19 of ASArrayVtable: pushes a null, then each element"
+0x062fd0,ASStackPosValueGetKind,slot 6 of ASStackPosValueVtable: returns the kind 1
+0x062fd8,ASStackPosValueGetTypeName,"slot 7 of ASStackPosValueVtable: returns ""stackpos"""
+0x062fe4,ASStackPosValueClone,slot 8 of ASStackPosValueVtable: a new 12-byte StackPosValue with the same word at +8
+0x063024,ASVariableCopyMembers,"slot 17, empty, shared by the values without members (StackPosValue, Boolean, Undefined, Float, Integer, String, Null); in SObject the slot (0x04f874) copies all members of another object"
+0x06302c,ASStackPosValueToString,"slot 21 of ASStackPosValueVtable: returns the text ""undefined"""
+0x063120,ASFunctionGetKind,slot 6 of ASFunctionVtable: returns the kind 12
+0x063128,ASFunctionGetTypeName,"slot 7 of ASFunctionVtable: returns ""function"""
+0x063194,ASBooleanGetKind,slot 6 of ASBooleanVtable: returns the kind 4
+0x06319c,ASBooleanGetTypeName,"slot 7 of ASBooleanVtable: returns ""boolean"""
+0x0631a8,ASBooleanClone,slot 8 of ASBooleanVtable: a new 12-byte Boolean with the same flag at +8
+0x0631e8,ASBooleanToString,"slot 21 of ASBooleanVtable: returns the text ""true"" or ""false"" by the flag at +8"
+0x063238,ASBooleanToBoolean,slot 22 of ASBooleanVtable: returns the flag at +8
+0x063240,ASBooleanToInteger,slot 23 of ASBooleanVtable: returns the flag at +8 as an integer
+0x063248,ASBooleanAdd,slot 27 of ASBooleanVtable: the flag becomes the OR of itself and the other value's boolean (same body as slot 33); the slot of the add operator 0x0541f8
+0x063290,ASBooleanBitAnd,slot 32 of ASBooleanVtable: ANDs the flag with the other value's boolean
+0x0632d8,ASBooleanBitOr,slot 33 of ASBooleanVtable: ORs the flag with the other value's boolean
+0x063320,ASBooleanBitXor,slot 34 of ASBooleanVtable: XORs the flag with the other value's boolean
+0x063360,ASBooleanEquals,slot 38 of ASBooleanVtable: whether the flag equals the other value's boolean
+0x0633a0,ASBooleanLessThan,slot 39 of ASBooleanVtable: 1 when the flag is clear and the other value is true
+0x0633f0,ASBooleanGreaterThan,slot 40 of ASBooleanVtable: 1 when the flag is set and the other value is false
+0x0634a0,ASUndefinedGetKind,slot 6 of ASUndefinedVtable: returns the kind 3
+0x0634a8,ASUndefinedGetTypeName,"slot 7 of ASUndefinedVtable: returns ""undefined"""
+0x0634b4,ASUndefinedClone,slot 8 of ASUndefinedVtable: a new 8-byte Undefined
+0x0634e0,ASUndefinedToString,"slot 21 of ASUndefinedVtable: returns the text ""undefined"""
+0x06351c,ASUndefinedToInteger,slot 23 of ASUndefinedVtable: returns 0
+0x063524,ASUndefinedEquals,slot 38 of ASUndefinedVtable: whether the kinds (slot 6) of the two values are the same
+0x0636fc,ASMovieClipUpdate,"slot 2 of ASMovieClipVtable: for each clip in the vector at +36: MovieController::Release when its byte +340 (dying) is set, else UpdateChild on the owner clip at +24"
+0x0637a4,ASMovieClipDraw,slot 3 of ASMovieClipVtable: MovieController::DrawSubClip of the owner clip at +24 for each clip in the vector at +36
+0x063810,ASMovieClipOnEvent,slot 4 of ASMovieClipVtable: MovieController::OnEvent on each clip in the vector at +36
+0x063880,ASMovieClipRelease,"slot 5 of ASMovieClipVtable: MovieController::Release (0x15fb50, not deferred) on each clip in the vector at +36"
+0x0638e4,ASMovieClipGetKind,slot 6 of ASMovieClipVtable: returns the kind 10
+0x0638ec,ASMovieClipGetTypeName,"slot 7 of ASMovieClipVtable: returns ""movieclip"""
+0x063958,ASFloatGetKind,slot 6 of ASFloatVtable: returns the kind 6
+0x063960,ASFloatGetTypeName,"slot 7 of ASFloatVtable: returns ""number"""
+0x06396c,ASFloatClone,slot 8 of ASFloatVtable: a new 16-byte Float with the same value
+0x0639b4,ASFloatToString,"slot 21 of ASFloatVtable: formats the double at +8 with ""%g"""
+0x063a08,ASFloatToBoolean,slot 22 of ASFloatVtable: whether the double at +8 is not zero
+0x063a48,ASFloatToInteger,slot 23 of ASFloatVtable: the double at +8 converted by __fixdfsi
+0x063a68,ASFloatToNumber,slot 24 of ASFloatVtable: returns the double at +8
+0x063a74,ASFloatIncrement,slot 25 of ASFloatVtable: adds 1.0 to the double at +8
+0x063ab8,ASFloatDecrement,slot 26 of ASFloatVtable: subtracts 1.0 from the double at +8
+0x063afc,ASFloatAdd,slot 27 of ASFloatVtable: adds the other value's number (slot 24)
+0x063b4c,ASFloatSubtract,slot 28 of ASFloatVtable: subtracts the other value's number (slot 24)
+0x063b9c,ASFloatMultiply,slot 29 of ASFloatVtable: multiplies by the other value's number (slot 24)
+0x063bec,ASFloatDivide,slot 30 of ASFloatVtable: divides by the other value's number; for zero prints the operator/= warning and stores the largest double
+0x063ca0,ASFloatEquals,slot 38 of ASFloatVtable: whether the double equals the other value's number
+0x063cfc,ASFloatLessThan,slot 39 of ASFloatVtable: whether the double is less than the other value's number
+0x063d58,ASFloatGreaterThan,slot 40 of ASFloatVtable: whether the double is greater than the other value's number
+0x063e14,ASIntegerGetKind,slot 6 of ASIntegerVtable: returns the kind 5
+0x063e1c,ASIntegerGetTypeName,"slot 7 of ASIntegerVtable: returns ""number"""
+0x063e28,ASIntegerClone,slot 8 of ASIntegerVtable: a new 12-byte Integer with the same value
+0x063e68,ASIntegerToString,"slot 21 of ASIntegerVtable: formats the integer at +8 with ""%d"""
+0x063eb8,ASIntegerToBoolean,slot 22 of ASIntegerVtable: whether the integer at +8 is not zero
+0x063ec4,ASIntegerToInteger,slot 23 of ASIntegerVtable: returns the integer at +8
+0x063ecc,ASIntegerIncrement,slot 25 of ASIntegerVtable: adds 1 to the integer at +8
+0x063edc,ASIntegerDecrement,slot 26 of ASIntegerVtable: subtracts 1 from the integer at +8
+0x063eec,ASIntegerAdd,slot 27 of ASIntegerVtable: adds the other value's integer (slot 23)
+0x063f28,ASIntegerSubtract,slot 28 of ASIntegerVtable: subtracts the other value's integer
+0x063f64,ASIntegerMultiply,slot 29 of ASIntegerVtable: multiplies by the other value's integer
+0x063fa4,ASIntegerDivide,slot 30 of ASIntegerVtable: divides by the other value's integer; for zero prints the operator/= warning and stores 0x7fffffff
+0x064014,ASIntegerModulo,slot 31 of ASIntegerVtable: the remainder of the division by the other value's integer
+0x06405c,ASIntegerBitAnd,slot 32 of ASIntegerVtable: ANDs with the other value's integer
+0x064098,ASIntegerBitOr,slot 33 of ASIntegerVtable: ORs with the other value's integer
+0x0640d4,ASIntegerBitXor,slot 34 of ASIntegerVtable: XORs with the other value's integer
+0x064110,ASIntegerShiftLeft,slot 35 of ASIntegerVtable: shifts left by the other value's integer
+0x06414c,ASIntegerShiftRight,slot 36 of ASIntegerVtable: arithmetic shift right by the other value's integer
+0x064188,ASIntegerShiftRightUnsigned,"slot 37 of ASIntegerVtable: divides by 2^n for n > 0 (a signed division); named by place: the operator after shift right in the machine's vtable, where the SWF action order has the unsigned shift"
+0x0641f8,ASIntegerEquals,slot 38 of ASIntegerVtable: whether the integer equals the other value's integer
+0x064238,ASIntegerLessThan,slot 39 of ASIntegerVtable: whether the integer is less than the other value's integer
+0x064274,ASIntegerGreaterThan,slot 40 of ASIntegerVtable: whether the integer is greater than the other value's integer
+0x0642ac,ASStringGetKind,slot 6 of ASStringVtable: returns the kind 7
+0x0642b4,ASStringGetTypeName,"slot 7 of ASStringVtable: returns ""string"""
+0x0642c0,ASStringClone,slot 8 of ASStringVtable: a new 32-byte String with the same key and text
+0x06435c,ASStringToKey,"slot 20 of ASStringVtable: its own key, or a key made from its text (the movie's name id or an entry of the machine's name set)"
+0x064454,ASStringToString,"slot 21 of ASStringVtable: returns its own text, or the text its key names"
+0x0644d0,ASStringToBoolean,slot 22 of ASStringVtable: whether its text is not empty
+0x064548,ASStringToNumber,slot 24 of ASStringVtable: strtod of its text
+0x0645e0,ASStringAdd,slot 27 of ASStringVtable: appends the other value's text (slot 21)
+0x0646c0,ASStringEquals,slot 38 of ASStringVtable: whether its text equals the other value's text
+0x064838,ASStringLessThan,slot 39 of ASStringVtable: whether its text sorts before the other value's text
+0x0649b0,ASStringGreaterThan,slot 40 of ASStringVtable: whether its text sorts after the other value's text
+0x064b90,ASNullGetKind,slot 6 of ASNullVtable: returns the kind 2
+0x064b98,ASNullGetTypeName,"slot 7 of ASNullVtable: returns ""null"""
+0x064ba4,ASNullClone,slot 8 of ASNullVtable: a new 8-byte Null
+0x064bd0,ASNullToString,"slot 21 of ASNullVtable: returns the text ""null"""
+0x064c0c,ASNullToInteger,slot 23 of ASNullVtable: returns 0
+0x064c14,ASNullEquals,slot 38 of ASNullVtable: whether the kinds (slot 6) of the two values are the same
+0x1a3260,kStringReplaceName,"string ""basic_string::replace"": SwgStringReplace passes it to the out-of-range and length error throwers"
+0x1a3280,kASTypeNameArray,"string ""array"": the type name returned by slot 7 of Array"
+0x1a3288,kASTypeNameStackPos,"string ""stackpos"": the type name returned by slot 7 of StackPos"
+0x1a3294,kASTypeNameUndefined,"string ""undefined"": the type name returned by slot 7 of Undefined, also the text of Undefined and StackPosValue"
+0x1a32a0,kASTypeNameFunction,"string ""function"": the type name returned by slot 7 of Function"
+0x1a32ac,kASTypeNameBoolean,"string ""boolean"": the type name returned by slot 7 of Boolean"
+0x1a32c4,kASTypeNameMovieClip,"string ""movieclip"": the type name returned by slot 7 of MovieClip"
+0x1a32d0,kASTypeNameNumber,"string ""number"": the type name returned by slot 7 of Float and Integer"
+0x1a32d8,kASFloatFormat,"string ""%g"": ASFloatToString passes it to sprintf"
+0x1a331c,kASIntegerFormat,"string ""%d"": ASIntegerToString passes it to sprintf"
+0x1a3320,kASIntegerDivideWarning,"string ""ASContextImpl::Integer::operator/=: WARN: %d division by zero."": printed by ASIntegerDivide for a zero divisor"
+0x1a3360,kASTypeNameString,"string ""string"": the type name returned by slot 7 of String"
+0x1a3368,kASTypeNameNull,"string ""null"": the type name returned by slot 7 of Null, also its text"
+0x1a34c0,kASNameDOWN,"string ""DOWN"", a name in the Key member table (0x0665bc)"
+0x1a34c8,kASNameUP,"string ""UP"", a name in the Key member table (0x0665bc)"
+0x1a34cc,kASNameRIGHT,"string ""RIGHT"", a name in the Key member table (0x0665bc)"
+0x1a34d4,kASNameLEFT,"string ""LEFT"", a name in the Key member table (0x0665bc)"
+0x1a34dc,kASNameSPACE,"string ""SPACE"", a name in the Key member table (0x0665bc)"
+0x1a34e4,kASNameBACKSPACE,"string ""BACKSPACE"", a name in the Key member table (0x0665bc)"
+0x1a34f0,kASNameGetCode,"string ""getCode"", a name in the Key member table (0x0665bc)"
+0x1a34f8,kASNameIsDown,"string ""isDown"", a name in the Key member table (0x0665bc)"
+0x1a3500,kASNameAddListener,"string ""addListener"", a name in the Key member table (0x0665bc)"
+0x1a350c,kASNameRemoveListener,"string ""removeListener"", a name in the Key member table (0x0665bc)"
+0x1a4d18,kASFloatIncrementStep,the double 1.0 ASFloatIncrement adds
+0x1a4d20,kASFloatDecrementStep,the double 1.0 ASFloatDecrement subtracts
+0x1a4d38,kASMathELow,"the low word of the double 2.718281828459045, the constant E of the Math object"
+0x1a4d3c,kASMathEHigh,"the high word of the double 2.718281828459045, the constant E of the Math object"
+0x1a4d40,kASMathLOG2ELow,"the low word of the double 1.4426950408889634, the constant LOG2E of the Math object"
+0x1a4d44,kASMathLOG2EHigh,"the high word of the double 1.4426950408889634, the constant LOG2E of the Math object"
+0x1a4d48,kASMathLOG10ELow,"the low word of the double 0.4342944819032518, the constant LOG10E of the Math object"
+0x1a4d4c,kASMathLOG10EHigh,"the high word of the double 0.4342944819032518, the constant LOG10E of the Math object"
+0x1a4d50,kASMathLN2Low,"the low word of the double 0.6931471805599453, the constant LN2 of the Math object"
+0x1a4d54,kASMathLN2High,"the high word of the double 0.6931471805599453, the constant LN2 of the Math object"
+0x1a4d58,kASMathLN10Low,"the low word of the double 2.302585092994046, the constant LN10 of the Math object"
+0x1a4d5c,kASMathLN10High,"the high word of the double 2.302585092994046, the constant LN10 of the Math object"
+0x1a4d60,kASMathPILow,"the low word of the double 3.141592653589793, the constant PI of the Math object"
+0x1a4d64,kASMathPIHigh,"the high word of the double 3.141592653589793, the constant PI of the Math object"
+0x1a4d70,kASMathSQRT1_2Low,"the low word of the double 0.7071067811865476, the constant SQRT1_2 of the Math object"
+0x1a4d74,kASMathSQRT1_2High,"the high word of the double 0.7071067811865476, the constant SQRT1_2 of the Math object"
+0x1a4d78,kASMathSQRT2Low,"the low word of the double 1.4142135623730951, the constant SQRT2 of the Math object"
+0x1a4d7c,kASMathSQRT2High,"the high word of the double 1.4142135623730951, the constant SQRT2 of the Math object"
+0x1d2ec8,ASSoundMethods,"table of 7 member function pointers, the built-in members of Sound, indexed by the entry number of its member table; read by 0x065d94"
+0x1d2f00,ASMovieClipMethods,"table of 35 member function pointers, the built-in members of MovieClip, indexed by the entry number of its member table; read by 0x0663f0"
+0x1d3018,ASKeyMethods,"table of 10 member function pointers, the built-in members of Key, indexed by the entry number of its member table; read by 0x066728"
+0x1d3068,ASMathMethods,"table of 26 member function pointers, the built-in members of Math, indexed by the entry number of its member table; read by 0x066c60"

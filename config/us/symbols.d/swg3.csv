@@ -1,0 +1,199 @@
+addr,name,evidence
+0x0555d4,ASContextToString,"slot 55 of ASContextVtable, called by opcode 0x49 of g_replayOps (SWF ToString): pops a value and pushes its text"
+0x05582c,ASContextTypeOf,"slot 56, opcode 0x42 (SWF TypeOf): pops a value and pushes the name of its kind as a string"
+0x055a98,ASContextNewObject,"slot 57, called by ReplayOpNewObject (opcode 0x3e): takes the constructor name off the stack and calls 0x05aaf8"
+0x055bc0,ASContextNewMethod,"slot 58, called by ReplayOpNewMethod (opcode 0x51): pops a function value and an object and calls 0x05aaf8 with both"
+0x055d80,ASContextDelete,"slot 59, opcode 0x38 (SWF Delete): pops a member name and an object, removes the member and pushes whether it was defined"
+0x055fa4,ASContextDelete2,"slot 60, opcode 0x39 (SWF Delete2, a name without an object): removes that member of the current this object and pushes whether it was defined"
+0x056168,ASContextInstanceOf,"slot 61, opcode 0x5c (SWF InstanceOf): pushes whether the object's __proto__.constructor is the popped constructor"
+0x056390,ASContextDefineFunction,"slot 62 (code position, name id, parameter count, names), the SWF DefineFunction action: makes the function object and its prototype and stores it by name or pushes it"
+0x05687c,ASContextCallFunction,"slot 63, called by ReplayOpCallFunction (opcode 0x3b): pops a name, looks it up and enters that script function"
+0x0569f0,ASContextCallMethod,"slot 64, called by ReplayOpCallMethod (opcode 0x50): pops a member name and an object and calls the script or built-in method"
+0x0575c0,ASContextReturn,"slot 65, called by ReplayOpReturn (opcode 0x3c) and ReplayOpEndFunction: restores the frame saved by 0x05b964 and pushes the function's value"
+0x0578dc,ASContextInitArray,"slot 66, opcode 0x40 (SWF InitArray): pops a count and that many values and pushes a new array of them"
+0x057c08,ASContextInitObject,"slot 67, opcode 0x41 (SWF InitObject): pops a count and that many value and name pairs and pushes a new object"
+0x057f2c,ASContextStringLength,"slot 68, opcode 0x19 (SWF StringLength): pops a value and pushes the length of its text"
+0x05814c,ASContextStringExtract,"slot 69, opcode 0x1a (SWF StringExtract): pops a count, a 1-based position and a string and pushes the part of the string"
+0x05858c,ASContextCharToAscii,"slot 70, opcode 0x2b (SWF CharToAscii): pops a value and pushes the first character of its text as an integer"
+0x0587d8,ASContextAsciiToChar,"slot 71, opcode 0x2c (SWF AsciiToChar): pops an integer and pushes a string of that one character"
+0x058a44,ASContextGotoFrame2,"slot 72, called by ReplayOpGotoFrame2 (opcode 0x37): pops a frame label or number and returns the frame index of the current clip, -1 for none"
+0x058c10,ASContextRandomNumber,"slot 73, opcode 0x29 (SWF RandomNumber): pops a limit and pushes a random integer below it"
+0x058d94,ASContextGetURL2,"slot 74, opcode 0x34 (SWF GetURL2): pops a target and an address and has the target's clip load that movie"
+0x059000,ASContextStartDrag,"slot 75, opcode 0x26 after Trace as in the SWF order (StartDrag): only drops the action's operands, four more when a popped flag is true"
+0x059188,ASContextKeyDown,"slot 76 of ASContextVtable, called by ReplayKeyDown (0x161ff8): sends a key event with the down flag 1"
+0x0591a4,ASContextKeyUp,"slot 77 of ASContextVtable, called by ReplayKeyUp (0x161fbc): sends a key event with the down flag 0"
+0x0591c0,ASContextEnterClipFunction,"slot 78, called by PlayReplayStream: finds a clip's script function by name, pushes one string argument and enters it, returns its first position or -1"
+0x05977c,ASContextGetTopText,"slot 79, read by PlayReplayStream as the answer: the text of the value on top of the operand stack, empty for an empty stack"
+0x059848,SwgMemoryClearCommands,slot 10 of SwgMemoryVtable: destroys and frees every queued movie command in the list at +44 and empties the list
+0x059c74,SwgMemoryAlloc,"slot 2 of SwgMemoryVtable, the Alloc that Movie::ApplyAndQueue takes commands from: SwgHeapAlloc with the size kept in front of the block"
+0x059cb0,SwgMemoryFree,slot 3 of SwgMemoryVtable: frees a block of 0x059c74 (SwgHeapFree of the pointer - 4)
+0x059cd4,SwgMemorySetUpMovie,"slot 4 of SwgMemoryVtable (movie, movie data): fills the button controller and item selector vectors from the movie file and attaches the replayer at +52"
+0x05a01c,SwgMemoryNewMovieController,slot 5 of SwgMemoryVtable: allocates a 344-byte swg::MovieController (constructor 0x15db40) with its memory object and runs the commands queued for it
+0x05a258,SwgMemoryDeleteMovieController,"slot 6 of SwgMemoryVtable: stops a movie controller, destroys it, tells the script machine and frees it with its memory object"
+0x05a30c,SwgMemoryGetButtonController,"slot 7 of SwgMemoryVtable: element i of the button controller vector at +12 (44 bytes each), null out of range"
+0x05a360,SwgMemoryGetItemSelector,"slot 8 of SwgMemoryVtable, called by Movie::GetSelector: element i of the item selector vector at +28 (56 bytes each)"
+0x05a378,SwgMemorySubmitCommand,"slot 9 of SwgMemoryVtable, the Submit of Movie::ApplyAndQueue (SwgMovieCommand.cpp): appends a movie command to the list at +44"
+0x05a3b0,SwgMemoryRemoveCommands,slot 11 of SwgMemoryVtable: takes every queued movie command with the given controller id out of the list at +44 and frees it
+0x05a3e0,SwgMemoryGetReplayer,"slot 12 of SwgMemoryVtable: the address of the replayer at +52, which Movie::PlayStream passes to PlayReplayStream"
+0x05a3e8,SwgStringFromChars,"string constructor from a zero-ended text: stores the block 0x061620 makes of [s, s + strlen(s))"
+0x05a44c,SwgStringConcatChars,"operator+(const char *, string): a new string of a C text followed by a string"
+0x05a578,SwgStringConcat,"operator+(string, string): copies the first and appends the second (0x05c8d0)"
+0x05a61c,ASContextFindVariable,"looks a name up: this, _root, _level0, _parent, _global, then the locals, this, the scope chain and the global object; an undefined value when unknown"
+0x05aaf8,ASContextNewInternal,its warning text names it: ASContextImpl::NewInternal: WARN: constructed from name='%s' type=%s; makes the object for a constructor name
+0x05b780,WordVectorReserve,"vector::reserve (its error text) of a vector of words, called for a function's parameter names (0x056390, 0x06b4a4)"
+0x05b858,WordVectorAssign,"vector operator= of a vector of words, copies a function's parameter names in 0x056390"
+0x05b964,ASContextEnterFunction,"enters a script function: binds the arguments to a new locals object, saves the frame on the operand stack and returns the first position; called by the call and new actions"
+0x05be04,HandleVectorReserve,"vector::reserve (its error text) of a vector of counted handles, 8 bytes each"
+0x05bf40,SwgStringFromPart,string constructor from pos and n characters of another string (basic_string::_M_check for a bad pos); called by the string extract action
+0x05bfe4,ButtonVectorReserve,"vector::reserve of 44-byte button controllers, called by 0x059cd4"
+0x05c154,SelectorVectorReserve,"vector::reserve of 56-byte item selectors, called by 0x059cd4"
+0x05c2b0,ButtonVectorInsertAux,"vector _M_insert_aux of 44-byte button controllers, called by 0x059cd4 when the vector is full"
+0x05c698,MovieCommandListRunFor,list remove_if over the queued movie commands: runs those meant for a new movie controller (0x160a30) and frees the ones that are done; called by 0x05a01c
+0x05c790,MovieCommandListErase,list erase: unlinks and frees the node and returns the next one; called by the two remove_if loops over the queued movie commands
+0x05c7dc,SwgStringReserve,basic_string::reserve (its error text): a larger block of its own through 0x05e404
+0x05c8d0,SwgStringAppend,basic_string append of another string: reserves the sum and replaces the empty range at the end
+0x05c950,SwgStringReplaceSpan,"basic_string _M_replace_safe: replaces the characters [b,e) with [sb,se) through 0x060920 and memcpy; called by the append"
+0x05cc58,RbTreeRebalanceForErase,"the library's _Rb_tree_rebalance_for_erase: unlinks a node, keeps root, leftmost and rightmost right, rebalances and returns the node to free"
+0x05d6dc,ASContextDestructAsBase,"base object destructor (D2) of swg::ASContext, a copy of the destructor 0x05d368, called by the destructors of An::CASContext"
+0x05da50,MovieCommandListClear,list clear: frees every node of the queued movie command list and links the head to itself
+0x05daec,SwgHandleDestruct,destructor of a counted handle: calls SwgHandleReset on it
+0x05db68,SwgClipEntryDestruct,"destructor of a clip map entry (key words, handle at +16): SwgHandleReset on the handle; used by the clone sprite action"
+0x05dbf4,ASVariableGetMember,"slot 13 (getMember) of the plain value vtables: asks the prototype object at +4 (its slot 44), an empty handle when there is none"
+0x05dc90,SwgHandleCopy,copy constructor of a counted handle: copies object and count pointer and raises the count
+0x05dd24,ASHookMapFind,"tree find by member key in a built-in object's map of hooks; called by 0x04f248, 0x04f718 and 0x050650"
+0x05dddc,ASMemberMapFind,tree find by member key in a script object's member map; called by its getMember 0x04f35c
+0x05de94,ASVariableSetMember,"slot 14 (setMember) of the plain value vtables: offers the value to the prototype object at +4 (its slot 45), returns whether it was taken"
+0x05df80,ASMemberKeyEqual,"equality of two member keys: by the movie's id (+4) when both have one, else by the entry of the name set (+12)"
+0x05dff0,ASMemberMapLowerBound,lower_bound by member key in a script object's member map; called by its setMember 0x04f428 and by the erase 0x05e2c4
+0x05e068,ASMemberMapInsertHint,insert_unique with a position hint for the member map of a script object: node through 0x064d8c
+0x05e1b4,ASVariableCallMethod,"slot 15 (call method) of the plain value vtables: asks the prototype object at +4 (its slot 46) with the arguments, an empty handle when there is none"
+0x05e264,ASPropertyHookCheckArgNum,its warning texts name it: ASContextImpl::PropertyHandler::PropertyHook::CheckArgNum: compares the argument count with the hook's
+0x05e2c4,ASMemberMapEraseKey,map erase(key) of the member map: erases the equal range and returns the count
+0x05e404,SwgStringClone,basic_string _M_clone: a copy of the characters in a new block with room for some more
+0x05e4a8,SwgStringCopy,string copy constructor: shares the block or clones an unshareable one
+0x05e540,SwgNameSetInsertUnique,"insert_unique of the machine's set of names, string order: node through 0x0650fc"
+0x05e6cc,ASMemberKeyFromName,"builds a member key from a name: the movie's id for it, else an entry of the machine's name set"
+0x05e7bc,ASHookMapLowerBound,lower_bound by member key in a built-in object's map of hooks; called when its table is entered (0x050018)
+0x05e834,ASHookMapInsertHint,insert_unique with a position hint for the map of hooks: node through 0x06523c
+0x05e980,ASContextStartMovie,"slot 2 of ASContextVtable: clears names and clips and makes the member keys, the global object with Math and Key, and the clip and sound classes for a movie"
+0x05f0b8,SwgClipMapGetOrAdd,"map operator[] of the machine's clip map: the entry of a clip, added empty when missing"
+0x05f1f4,SwgClipMapLowerBound,"lower_bound in the machine's map from clip to script object, called by its operator[]"
+0x05f238,SwgClipMapInsertHint,insert_unique with a position hint for the machine's clip map: called by its operator[]
+0x05f374,ASMovieClipConstruct,"constructor of ASContext::MovieClip (ASMovieClipVtable): member map, the clip, a flag, the children by level and the map from child to level"
+0x05f4a0,SwgClipVectorDestruct,destructor of a clip object's vector of children (+32): frees its block; called by the MovieClip destructors
+0x05f4d0,ASLevelMapConstruct,constructor of the empty map from child clip to level: a 24-byte header node linked to itself; called when a clip object is made (0x050e04)
+0x05f524,SwgClipEntryConstruct,constructor of a clip map entry: the four words of the member key and a counted copy of the object handle
+0x05f56c,SwgClipMapFind,"find in the machine's clip map, called when a clip goes away (0x05152c)"
+0x05f5dc,ASLevelMapFind,"find in a clip object's map from child clip to level; called when a level is dropped or swapped (0x05152c, 0x068bc0, 0x06b050)"
+0x05f6a8,SwgClipVectorResize,"vector resize(n, x) of the children by level of a clip object"
+0x05f708,SwgClipVectorErase,"vector erase(first, last) of words with memmove, called by the resize 0x05f6a8"
+0x05f774,SwgClipVectorFillInsert,"vector _M_fill_insert of words: inserts n copies at a place, called by the resize 0x05f6a8"
+0x05f954,ASLevelMapLowerBound,lower_bound in a clip object's map from child clip to level
+0x05f998,ASLevelMapInsertHint,insert_unique with a position hint for the map from child clip to level: node through 0x0654a0
+0x05fad4,ASMovieClipGetClip,slot 9 of ASMovieClipVtable: the movie controller the object stands for (+24)
+0x05fadc,SwgStringAssign,basic_string assign from another string: takes a share or a clone and drops the old block
+0x05fbdc,ASVariableEnumerateNames,slot 18 (enumerate member names) of the plain value vtables: pushes only the null that ends the names
+0x05fc60,ASVariableEnumerateValues,slot 19 (enumerate member values) of the plain value vtables: pushes only the null that ends the values
+0x05fce4,ASContextBinaryOperator,"pops two values, applies a member function pointer (add, subtract, multiply ...) to a copy of the left one and pushes it; called by the eleven operator actions"
+0x0602b8,ASStackPosValueEquals,slot 38 (equality) of ASStackPosValueVtable: returns 0
+0x0602c0,ASContextUnaryOperator,"pops a value, applies a member function pointer to a copy of it and pushes it; called by the increment and decrement actions"
+0x0604d4,ASVariableDeleteMember,"slot 16 (delete member) of the plain value vtables: empty, such a value has no members of its own"
+0x0604dc,WordVectorDestruct,destructor of a script function's vector of parameter names (+32): frees its block; called by the Function destructors
+0x06050c,WordVectorDestructUnwind,"as 0x0604dc (a second instance), called only on the unwinding path of 0x056390 when filling the parameter names fails"
+0x06053c,WordVectorInsertAux,"vector<int>::_M_insert_aux: inserts a word before a position, used to add parameter names"
+0x060670,HandleVectorDestruct,destructor of a script array's vector of handles (+24): frees its block; called by the Array destructors
+0x0606a0,HandleRangeDestroy,"std::_Destroy over counted handles: SwgHandleReset on each of [first, last)"
+0x0606e4,HandleVectorInsertAux,vector _M_insert_aux of counted handles: inserts a copy before a position
+0x060920,SwgStringMutate,basic_string::_M_mutate: makes room to replace n1 characters at pos by n2 characters
+0x060ac4,SwgStringLeakHard,basic_string::_M_leak_hard: gives the string a block of its own and marks it unshareable
+0x060b14,ASContextSendKeyEvent,calls the onKeyDown or onKeyUp function of every object in the machine's listener list (+364)
+0x060c80,MovieCommandRangeDestroy,std::for_each over the queued movie commands: runs each destructor and gives the block back through slot 3 of the memory object
+0x060d18,ButtonVectorErase,"vector erase(first, last) of 44-byte button controllers"
+0x060e40,SelectorVectorErase,"vector erase(first, last) of 56-byte item selectors"
+0x060f8c,SelectorVectorInsertAux,vector _M_insert_aux of 56-byte item selectors
+0x0613e8,MovieCommandListInsert,list insert of a command pointer before a position (node from 0x0655a4); called by the command queue's Submit 0x05a378
+0x061458,MovieCommandListRemoveFor,list remove_if over the queued movie commands: destroys and frees those whose id (+4) is the given one
+0x061528,ASMemberMapInsertUnique,insert_unique of the member map of a script object: node through 0x064d8c
+0x061620,SwgStringConstructChars,"basic_string _S_construct from a character range [b, e): the block with the copied characters, the shared empty one for none"
+0x0616fc,ASHookMapInsertUnique,insert_unique of the map of hooks: node through 0x06523c
+0x0618ec,SwgClipRangeFillNew,"uninitialized_fill_n of n words with the one word at a2, returns the end; called by 0x05f774 (its source note says it copies n words)"
+0x061910,ASLevelMapInsertUnique,insert_unique of the map from child clip to level: node through 0x0654a0
+0x1a2af0,kSwgQuadColourScale,255.0: colour channel to byte in the textured quad drawing 0x0455e8
+0x1a2b14,kSwgTextFadingMax,"1.0 in SwgDrawTextFading (0x048410), upper limit of its fade factor"
+0x1a2b18,kSwgTextScaledFadingMax,1.0: upper limit of the fade factor in the scaled fading text 0x048838
+0x1a2b20,kSwgQuadListColumnScale,1/64: pixel to 64-pixel column in the quad list's add sprite 0x049fcc
+0x1a2b28,kSwgQuadListVertexZ,-1.0: z of the four vertices in 0x049fcc
+0x1a2b2c,kSwgQuadListColourScale,255.0: colour channel to byte in 0x049fcc
+0x1a2e74,kASNativeCallCases,"switch table of five entries in 0x0502bc: the code for each of the five native calls (set integer, set float, get integer, get float, get by index)"
+0x1a2ea4,kASNameX,"the string ""_x"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2ea8,kASNameY,"the string ""_y"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2eac,kASNameXscale,"the string ""_xscale"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2eb4,kASNameYscale,"the string ""_yscale"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2ebc,kASNameCurrentframe,"the string ""_currentframe"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2ecc,kASNameTotalframes,"the string ""_totalframes"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2edc,kASNameAlpha,"the string ""_alpha"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2ee4,kASNameVisible,"the string ""_visible"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2f00,kASNameRotation,"the string ""_rotation"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2f0c,kASNameTarget,"the string ""_target"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2f14,kASNameFramesloaded,"the string ""_framesloaded"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2f24,kASNameName,"the string ""_name"", a member name in the hook table of movie clips (0x065f60)"
+0x1a2f88,kASMethodDivideAdjust,"second word of the member pointer constant {0x78, 1} at 0x1a2f84 (slot 30, divide): 0x05fce4 compares the operator with it to turn integers into floats"
+0x1a3074,kSwgVectorReserveText,"the string ""vector::reserve"", the text of the length error of every vector reserve here"
+0x1a3084,kSwgStringCheckText,"the string ""basic_string::_M_check"", the text of the range error in 0x05bf40"
+0x1a309c,kSwgStringReserveText,"the string ""basic_string::reserve"", the text of the length error in 0x05c7dc"
+0x1a30d0,kASWarnArgumentMismatch,"warning text of PropertyHook::CheckArgNum: ""%s(%d): mismatch argument num %d"""
+0x1a3134,kASWarnTooFewArguments,"warning text of PropertyHook::CheckArgNum: ""%s(%d): too few argument num %d"""
+0x1a31b0,kASNameParent,"the string ""_parent"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3214,kASNameMath,"the string ""Math"", the global object of that name: 0x05e980 enters it into the global object"
+0x1a321c,kASNameKey,"the string ""Key"", the global object of that name: 0x05e980 enters it into the global object"
+0x1a3220,kASNameOnKeyDown,"the string ""onKeyDown"", a member name in the hook table of movie clips (0x065f60) and the function 0x060b14 calls on key listeners"
+0x1a322c,kASNameOnKeyUp,"the string ""onKeyUp"", a member name in the hook table of movie clips (0x065f60) and the function 0x060b14 calls on key listeners"
+0x1a3278,kASTypeNameSound,"the string ""sound"", the kind name of a Sound object: returned by 0x0622b0"
+0x1a33c4,kASNameStop,"the string ""stop"", a member name in the hook tables of the Sound object (0x065c80) and of movie clips (0x065f60)"
+0x1a33cc,kASNameAttachMovie,"the string ""attachMovie"", a member name in the hook table of movie clips (0x065f60)"
+0x1a33d8,kASNameDuplicateMovieClip,"the string ""duplicateMovieClip"", a member name in the hook table of movie clips (0x065f60)"
+0x1a33ec,kASNameGetBytesTotal,"the string ""getBytesTotal"", a member name in the hook table of movie clips (0x065f60)"
+0x1a33fc,kASNameGetBytesLoaded,"the string ""getBytesLoaded"", a member name in the hook table of movie clips (0x065f60)"
+0x1a340c,kASNameGotoAndPlay,"the string ""gotoAndPlay"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3418,kASNameGlobalToLocal,"the string ""globalToLocal"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3428,kASNameLoadMovie,"the string ""loadMovie"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3434,kASNameGotoAndStop,"the string ""gotoAndStop"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3440,kASNameLocalToGlobal,"the string ""localToGlobal"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3450,kASNameNextFrame,"the string ""nextFrame"", a member name in the hook table of movie clips (0x065f60)"
+0x1a345c,kASNamePlay,"the string ""play"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3464,kASNamePrevFrame,"the string ""prevFrame"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3470,kASNameRemoveMovieClip,"the string ""removeMovieClip"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3480,kASNameSwapDepths,"the string ""swapDepths"", a member name in the hook table of movie clips (0x065f60)"
+0x1a348c,kASNameXmouse,"the string ""_xmouse"", a member name in the hook table of movie clips (0x065f60)"
+0x1a3494,kASNameYmouse,"the string ""_ymouse"", a member name in the hook table of movie clips (0x065f60)"
+0x1a349c,kASNameOnLoad,"the string ""onLoad"", a member name in the hook table of movie clips (0x065f60)"
+0x1a34a4,kASNameOnUnload,"the string ""onUnload"", a member name in the hook table of movie clips (0x065f60)"
+0x1a34b0,kASNameOnEnterFrame,"the string ""onEnterFrame"", a member name in the hook table of movie clips (0x065f60)"
+0x1a351c,kASNameAcos,"the string ""acos"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3524,kASNameAbs,"the string ""abs"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3528,kASNameAsin,"the string ""asin"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3530,kASNameAtan2,"the string ""atan2"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3538,kASNameAtan,"the string ""atan"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3540,kASNameCos,"the string ""cos"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3544,kASNameCeil,"the string ""ceil"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a354c,kASNameExp,"the string ""exp"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3550,kASNameE,"the string ""E"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3554,kASNameLog,"the string ""log"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3558,kASNameFloor,"the string ""floor"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3560,kASNameLOG2E,"the string ""LOG2E"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3568,kASNameLOG10E,"the string ""LOG10E"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3570,kASNameLN2,"the string ""LN2"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3574,kASNameLN10,"the string ""LN10"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a357c,kASNameMax,"the string ""max"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3580,kASNameMin,"the string ""min"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3584,kASNamePow,"the string ""pow"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3588,kASNamePI,"the string ""PI"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a358c,kASNameRandom,"the string ""random"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3594,kASNameSin,"the string ""sin"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a3598,kASNameRound,"the string ""round"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a35a0,kASNameSQRT1_2,"the string ""SQRT1_2"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a35a8,kASNameSqrt,"the string ""sqrt"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a35b0,kASNameTan,"the string ""tan"", a member name in the hook table of the Math object (0x0668f4)"
+0x1a35b4,kASNameSQRT2,"the string ""SQRT2"", a member name in the hook table of the Math object (0x0668f4)"
+0x1d2e8c,kASMemberKeyNames,the fifteen member names (pointers) 0x05e980 makes the machine's built-in member keys from; read by index
+0x05a3e8,_ZN5swgVm11SwgKindTextC1EPKcRKNS_13CharAllocatorE,"SwgStringFromChars as the constructor of the text class of the value kinds, called directly by the functions that build it"

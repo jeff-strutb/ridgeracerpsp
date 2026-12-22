@@ -1,0 +1,179 @@
+addr,name,evidence
+0x046620,SwgSetBlendMode,"sets GuBlendFunc for blend mode 1, 2 or the default and enables blending (GuEnable 4)"
+0x04637c,SwgSendTexture,"passes its second argument, a texture, to SendTextureToGe; the text drawers call it at each texture change"
+0x04639c,SwgEndGlyphRun,empty; the text drawers call it before each texture change and after the last glyph; purpose not certain
+0x1a4d14,kSwgStringTerminal,zero byte stored at chars + length by every c_str() of the player's strings (basic_string _S_terminal)
+0x046910,SwgSetTextSjis,marks the drawer dirty and calls SetMessageArgSjis 0x07d948; Shift-JIS sibling of SwgSetText
+0x1187d8,GuTexWrap,"sends GE command 199 (texture wrap) with the two modes in the low bytes, as sceGuTexWrap"
+0x1187fc,GuTexLevelMode,"sends GE command 200 (texture level) with a mode and a bias times 16 clamped to a signed byte, as sceGuTexLevelMode"
+0x1a2e9c,kASTextEmpty,"the empty string """" the script functions build texts and paths from"
+0x291400,g_swgEmptyStringRep,"shared block of the player's empty strings: length, capacity, use count at +8, characters at +12 (_S_empty_rep_storage)"
+0x1181c0,GuColor,"calls 0x118200 with component mask 7 and the colour: ambient, diffuse and specular material commands, as sceGuColor"
+0x1a2c08,kSwgHandlerHookArgTypes,"five pointers to the argument letters (II, IF, I, I, II) of the names in 0x1a2be8; I integer, F float"
+0x04b724,SwgMovieRelease,has this name in config already (MovieTeardown is a second one): takes the player's movie down and frees it
+0x291420,g_swgHeapSize,"bytes of the player's heap: SwgHeapInit stores its argument, printed as ""total:"" by the heap dump"
+0x29166c,g_swgHeapBytesLeft,"bytes left above the heap top: SwgHeapAlloc takes the block's total off it, SwgHeapFree adds it back"
+0x1a2ea0,kASPathDot,"the string ""."" put between the parts of a clip path (0x051ecc, 0x068ff8)"
+0x291424,g_swgHeapClassCount,number of size classes of the heap: SwgHeapInit stores 10; sizes at or above it are byte counts
+0x291744,g_swgHeapClassShift,smallest size shift: class c holds blocks of 1 << (c + this + 1) bytes; SwgHeapInit sets it
+0x291668,g_swgHeapLeastLeft,"lowest value 0x29166c has had; total minus it is printed as ""max used:"""
+0x0cb3f4,WriteClutRamp,"writes at the list pointer the commands that draw a colour ramp into a texture's palette, returns the advanced pointer"
+0x126f1c,puts,"has this name in config already (ErrorPrint is marked wrong there): newlib puts, _puts_r with the global reent"
+0x291410,g_swgHeapUsedBlocks,"head of the list of blocks in use: SwgHeapAlloc links into it, the dump walks it under ""used:"""
+0x29174c,g_swgHeapLargeBlocks,"head of the list of large blocks given back: SwgHeapFree links blocks without a size class into it, ""leak:"" in the dump"
+0x291690,g_swgHeapFreeLists,"pointer to the array of free block lists, one per size class, at the start of the heap"
+0x1a2be8,kSwgHandlerHookNames,"five string pointers SetIntData, SetFloatData, GetIntData, GetFloatData, GetIntData2: the SWG object's functions"
+0x1d2d74,g_swgQuadPrimCommand,GE word 0x04040004: draw a triangle strip of 4 vertices; written after each quad's scissor by 0x045f8c
+0x1d2d78,g_swgQuadVertexTypeCommand,GE word 0x1280019e: the quads' vertex type; written before the vertex address by 0x045f8c
+0x047f7c,SwgDrawTextScaledLeft,as SwgDrawText (left edge at x) with the glyphs scaled by sx and sy; SwgDrawTextScaled 0x047248 is the centred one
+0x1a2b24,kSwgRenderer2ColumnRoundUp,"63.0f added to the right edge in 0x049fcc before the division by 64, which rounds the last column up"
+0x0463a4,SwgDrawGlyph,"draws one glyph as a two corner sprite in one colour, nothing when it lies off the screen's sides"
+0x04ad54,SwgMovieSendPad,"sends the pad to the movie as key events (letters), newly pressed only; goes to 0x04afc8 when the player repeats"
+0x291680,g_swgHeapBase,start address of the player's heap; SwgHeapAlloc and SwgHeapFree test addresses against it
+0x1a35c0,kASNamePointY,"the string ""y"": member key 0x067ebc and 0x0682fc read and write on the point object"
+0x1a35bc,kASNamePointX,"the string ""x"": member key 0x067ebc and 0x0682fc read and write on the point object"
+0x0455e8,SwgDrawTexturedQuad,draws four corners with a texture and one colour as a strip; sprites go through it (0x049b90)
+0x118d04,GuSetScissor,"stores the region in the context and sends GE commands 212 and 213 when the scissor test is on, as sceGuScissor"
+0x04b2b4,SwgMovieDraw,calls swg::Movie::DrawWithMode 0x15bee8 with mode 0; CBaseMenu::Step calls it between the call list brackets
+0x11839c,GuFrontFace,"sends GE command 155 (front face) with 0 for a true argument, else 1, as sceGuFrontFace"
+0x1d2dc8,g_asComparableKinds,14 by 14 byte table: which pairs of value kinds the untyped equality 0x054574 may find equal
+0x1a2e90,kASNameSWG,"the string ""SWG"": name of the global member 0x050754 installs for the game's own functions"
+0x045f8c,SwgWriteQuad,"writes one quad's blend, texture, vertex and scissor commands into a list, returns the advanced list pointer"
+0x1a2c1c,kSwgNotSwgFileText,"the text ""NotSWGFILE"", printed by MovieLoad for a bad file"
+0x04afc8,SwgMovieSendPadRepeating,as 0x04ad54 with a held direction sent again (repeat reads of the pad)
+0x04d8a4,SwgHeapDump,"prints ""lwalloc: dump"", then the free, used and leak lists and the totals of the player's heap"
+0x1a2c54,kSwgHeapDumpClassTotals,"format ""%d+%d %d %d"": block size, header, count and bytes of a size class in 0x04d8a4"
+0x1a2c80,kSwgHeapDumpBlockBytes,"format ""(%d+%d)"": rounded bytes and header of a block in 0x04d8a4"
+0x1a2c28,kSwgHeapDumpTitle,"the text ""lwalloc: dump "", first line of 0x04d8a4"
+0x1a2c40,kSwgHeapDumpUsed,"the text ""  used:"", heading of the blocks in use in 0x04d8a4"
+0x1a2c8c,kSwgHeapDumpLeak,"the text ""  leak:"", heading of the large blocks given back in 0x04d8a4"
+0x1a2cc0,kSwgHeapDumpHeaderBytes,"format ""    header: %d"": bytes of the free list array in 0x04d8a4"
+0x1a2cb0,kSwgHeapDumpMaxUsed,"format ""  max used: %d"" in 0x04d8a4"
+0x1a2cd0,kSwgHeapDumpFreeBytes,"format ""      free: %d+%d"": bytes on the free lists and above the top in 0x04d8a4"
+0x1a2ce4,kSwgHeapDumpUsedBytes,"format ""      used: %d"" in 0x04d8a4"
+0x1a2cf4,kSwgHeapDumpLeakBytes,"format ""      leak: %d"" in 0x04d8a4"
+0x1a2ca0,kSwgHeapDumpTotal,"format ""     total: %d"": the heap's size in 0x04d8a4"
+0x1a2c64,kSwgHeapDumpFreeBlock,"format ""        %08x"": address of a free block in 0x04d8a4"
+0x1a2c94,kSwgHeapDumpStat,"the text ""  stat: "", heading of the totals in 0x04d8a4"
+0x1a2c38,kSwgHeapDumpFree,"the text ""  free:"", heading of the free lists in 0x04d8a4"
+0x1a2c74,kSwgHeapDumpBlock,"format tab ""%08x %d"": address and size word of a block in 0x04d8a4"
+0x1a2c48,kSwgHeapDumpClass,"format ""    %d: "": number of a size class in 0x04d8a4"
+0x04cb48,SpriteGroupScaleRotate,"scales a sprite by (sx, sy) and turns it by an angle about a point given from its first corner"
+0x049600,SwgDrawTextScaledScrolling,as SwgDrawTextScrolling with the glyphs scaled by sx and sy
+0x049fcc,AnCSwgRenderer2DrawSprite,"slot 8 of An::CSwgRenderer2 (swg::Renderer draw shape): appends the sprite to the list of quads, or only counts it"
+0x291748,g_swgHeapTop,"address of the first byte above the last block; SwgHeapAlloc raises it, SwgHeapFree lowers it"
+0x048838,SwgDrawTextScaledFading,as SwgDrawTextFading with the glyphs scaled by sx and sy
+0x0454d4,SwgBeginDrawState,"sets the state's texture to -1 and sends the fixed GE state (blend, filter, wrap, level) for direct drawing"
+0x241000,g_swgHeapReady,"1 once SwgHeapInit has made the heap, 0 after 0x045378 freed it; reset and dump test it"
+0x1a2fc4,kASEqualMethod,"member function pointer to value slot 38 (equality), passed by the equality action 0x054358"
+0x1a2fcc,kASLessMethod,"member function pointer to value slot 39 (less than), passed by the action 0x0547d0"
+0x1a2fd4,kASGreaterMethod,"member function pointer to value slot 40 (greater than), passed by the action 0x0549ec"
+0x24100c,g_swgTextDrawer,"the shared text drawer: built by the static initialiser 0x04d68c, stored at +24 of every renderer"
+0x045400,SwgBeginQuadState,sets the state's texture and blend to -1 and sends the fixed GE state the quads are drawn with
+0x047b84,SwgDrawTextLineOffsets,as SwgDrawText with an x offset for each line taken from an array
+0x0455cc,SwgClearDepth,"calls ClearScreen(4), the depth buffer bit, before a 3D item is drawn in 0x049b90"
+0x241004,g_swgHeapArena,the block SwgHeapInit allocated for the heap; 0x045378 deletes it
+0x04559c,SwgEndQuadState,"sets filter (7, 1) and enables GE states 1 and 6 after the quads; closes what 0x045400 opened"
+0x1a30b4,kSwgStringReplaceText,"the text ""basic_string::_M_replace"" given to the length error"
+0x04ce2c,SpriteGroupScaleRotateMove,"as 0x04cb48 and moves the sprite so that the point comes to lie at (x + cx, y + cy)"
+0x04699c,SwgDrawLaidOutText,"draws a text record that is laid out already, the drawing part of SwgDrawText"
+0x241008,g_swgHeapRequestedSize,SwgHeapInit stores its byte count here; nothing reads it
+0x045e58,SwgDrawQuad,"draws one quad at once: calls its texture's lists when it changes, then GuDrawArray per 64 pixel column"
+0x049b90,AnCSwgRendererDrawSprite,"slot 8 of An::CSwgRenderer (swg::Renderer draw shape): draws a sprite's quad, or has the game's object draw a 3D item"
+0x049e0c,AnCSwgRendererDrawText,"slot 10 of An::CSwgRenderer: draws a text item, left, right or centred, in the placement's colour"
+0x1a4d28,kASFloatMax,largest double 0x7fefffffffffffff: result of a script division by zero in 0x063bec
+0x1a32dc,kASFloatDivideWarning,"the text ""ASContextImpl::Float::operator/=: WARN: %e division by zero."""
+0x04c4c8,SpriteGroupRotate,turns a sprite by an angle about a point given from its first corner
+0x1a3370,kSwgStringCreateText,"the text ""basic_string::_S_create"" given to the length error"
+0x1a32bc,kASTextFalse,"the string ""false"", text of a Boolean value (0x0631e8)"
+0x1a32b4,kASTextTrue,"the string ""true"", text of a Boolean value (0x0631e8)"
+0x04c7b8,SpriteGroupSetCornerColors,"packs r, g, b, a arrays of four floats into the colours of a sprite's four corners"
+0x04ca04,SpriteGroupScaleMove,"sets a sprite to the fractions sx, sy of its starting size and moves it by (dx, dy)"
+0x04670c,SwgTextDrawerInit,"makes the message text object, the measuring record and the 20 kept records and clears the keys"
+0x04a5d8,SwgMovieBaseConstruct,"calls SwgMovieInit; base object copy of SwgMovieConstruct, called by the derived constructors 0x04b8cc and 0x04b914"
+0x04a610,SwgMovieBaseDestruct,"empty; base object copy of SwgMovieDestruct, called by 0x04b95c and MovieDestruct"
+0x04c910,SpriteGroupScale,"sets a sprite's right and lower edges to the fractions fx, fy of its starting size, first corner fixed"
+0x04d68c,SwgPlayerStaticInitDestroy,"the object file's static initialisation function: (1, 0xffff) constructs the text drawer 0x24100c, (0, 0xffff) destroys it"
+0x04c160,SpriteGroupSetRectIndex,sets a sprite's texture corners from rectangle a2 of the table at +40; by index what SpriteGroupSetRect takes by value
+0x0466ac,SwgTextDrawerConstruct,"complete object constructor: clears three pointers, runs 0x04670c; the static initialiser runs it on 0x24100c"
+0x0466f0,SwgTextDrawerDestruct,complete object destructor: runs 0x0467ec; the static initialiser's exit part runs it on 0x24100c
+0x0467ec,SwgTextDrawerRelease,"deletes the drawer's message text object, measuring record and kept records and clears the pointers"
+0x04b8cc,MovieBaseConstruct,"same body as MovieConstruct, the base object copy ahead of it; no callers"
+0x04d2c0,MovieDrawEntriesDirect,draws every shown entry at once with 0x045e58 inside a call list; MovieDrawEntries writes a list instead
+0x04d4c4,SpriteGroupDrawLine,packs two points and their colours and calls DrawColorLines; line sibling of SpriteGroupDrawBar
+0x04b3c8,SwgMovieGetPosition,finds the clip by name and stores its position from MovieController::GetPosition
+0x04b368,SwgMovieSetPosition,"finds the clip by name and queues SetPosition with x, y"
+0x04b548,SwgMovieGotoFrame,finds the clip by name and queues GotoFrame
+0x04d1cc,SpriteGroupGetSize,stores the width and height of a sprite's starting corners through two optional pointers
+0x045378,SwgHeapTerm,deletes the heap's block and clears it and the ready flag; undoes SwgHeapInit
+0x04b6d4,SwgMovieStop,finds the clip by name and queues Stop; pair of SwgMoviePlay
+0x04b464,SwgMovieRotate,finds the clip by name and queues Rotate by degrees
+0x046c78,SwgResetTextRing,sets the next slot of the ring of kept texts to 0 and clears the dirty flag; run at the start of a movie's drawing
+0x046878,SwgAttachMessageFile,passes the drawer's message text object to AttachMessageFile 0x07d76c
+0x04c388,SpriteGroupGetPosition,stores x and y of a sprite's first corner through two optional pointers
+0x046960,SwgLayOutText,calls LayOutMessage 0x07dacc into the caller's record and stores the returned font through a pointer
+0x049b38,AnCSwgRendererBeginDraw,"slot 3 of An::CSwgRenderer, called first by Movie::DrawWithMode: resets palette, text ring and draw state"
+0x04b2d4,SwgMovieSetPaused,sets the movie's byte +1 to 1 or 0; Movie::Update returns at once while it is set
+0x04b2f0,SwgMovieSetPointer,"sends the movie event type 1 with x and y, which Movie::OnEvent keeps as the pointer place"
+0x0453d0,SwgHeapDumpIfReady,calls the heap dump 0x04d8a4 when the heap is ready
+0x04a500,AnCSwgSoundControllerPlay,"slot 3 of An::CSwgSoundController (Play, called by CmdStartSound): calls the game's function at +8 with the sound's name"
+0x04a530,AnCSwgSoundControllerStop,"slot 4 of An::CSwgSoundController (Stop, called by CmdStopSound): calls the game's function at +12 with the sound's name"
+0x04d13c,SpriteGroupGetTexture,"returns the texture word at +124 of a sprite entry, -1 past the count"
+0x04c07c,SpriteGroupSetBlend,"stores the blend mode word at +168 of a sprite entry, which 0x045f8c compares and sets"
+0x04d110,SpriteGroupSetTexture,stores the texture word at +124 of a sprite entry
+0x046684,SwgTextDrawerBaseConstruct,"base object copy of 0x0466ac, same body; no callers"
+0x046938,SwgSetTextWide,"marks the drawer dirty and calls SetMessageArgText 0x07da28, which takes 16 bit character codes"
+0x04b324,SwgMovieFindClip,"returns FindName(3, name) of the movie: the id of a clip name"
+0x04b4b4,SwgMovieSetVisibleById,queues SetVisible for a clip id; SwgMovieSetVisible 0x04b4d8 takes the name
+0x04b348,SwgMovieSetPositionById,"queues SetPosition for a clip id, x and y passing through; 0x04b368 takes the name"
+0x04b444,SwgMovieRotateById,"queues Rotate for a clip id, the angle passing through; 0x04b464 takes the name"
+0x04b528,SwgMovieGotoFrameById,queues GotoFrame for a clip id; 0x04b548 takes the name
+0x04b5a8,SwgMovieGotoLabelById,queues GotoLabel for a clip id and label id; SwgMovieGotoLabel 0x04b5c8 takes the names
+0x04b644,SwgMoviePlayById,queues Play for a clip id; SwgMoviePlay 0x04b664 takes the name
+0x04b6b4,SwgMovieStopById,queues Stop for a clip id; 0x04b6d4 takes the name
+0x04d708,SwgPlayerStaticConstruct,"entry in .ctors: calls 0x04d68c(1, 0xffff)"
+0x04d728,SwgPlayerStaticDestroy,"entry in .dtors: calls 0x04d68c(0, 0xffff)"
+0x0466d4,SwgTextDrawerBaseDestruct,"base object copy of 0x0466f0, same body; no callers"
+0x049b74,AnCSwgRendererEndDraw,"slot 11 of An::CSwgRenderer, called last by Movie::DrawWithMode: enables GE state 1 (depth test) again"
+0x04b95c,MovieBaseDestruct,"same body as MovieDestruct, the base object copy ahead of it; no callers"
+0x04a570,AnCSwgSubConstruct,stores the CSwgSub vtable: the complete object constructor between C2 0x04a560 and D2 0x04a580
+0x04b24c,SwgMovieGetTextureTable,returns the renderer's texture table (+20); pair of SwgMovieSetTextureTable
+0x04686c,SwgSetWrapLimit,"stores the wrap limit at +408 of the drawer's message text object, which LayOutMessage reads"
+0x04d800,AnCSwgSubAnswerFloatQuery,"slot 4 of An::CSwgSub, called for GetFloatData by 0x0502bc: default answer 0.0"
+0x046c84,SwgGetTextRingSlot,returns the next slot of the ring of kept texts (+20)
+0x04a5c8,AnCSwgSubHandleEvent,"slot 5 of An::CSwgSub, called for SetIntData by 0x0502bc, HandleEvent in the menus' CSub: default does nothing"
+0x04a5d0,AnCSwgSubHandleFloatEvent,"slot 6 of An::CSwgSub, called for SetFloatData by 0x0502bc: default does nothing"
+0x04b234,SwgMovieDoNothing,"empty, takes the player, no callers; purpose not certain"
+0x04d780,SwgCallbackAttach,slot 2 of swg::Callback: stores the movie at +4; Movie calls it when the object is set
+0x04d788,SwgRendererAttach,slot 2 of swg::Renderer and both An renderers: stores the movie at +4
+0x04d790,SwgSoundControllerAttach,slot 2 of swg::SoundController: stores the movie at +4
+0x04d7d0,SwgVariableBaseUpdate,"slot 2 of swg::VariableBase, called by MovieController::Update on the attached variable: does nothing; MovieClip overrides it"
+0x04d7d8,SwgVariableBaseDraw,"slot 3 of swg::VariableBase, called by MovieController::Draw on the attached variable: does nothing; MovieClip overrides it"
+0x04d7e0,SwgVariableBaseOnEvent,"slot 4 of swg::VariableBase, called by MovieController::OnEvent on the attached variable: does nothing; MovieClip overrides it"
+0x04d7e8,SwgVariableBaseRelease,"slot 5 of swg::VariableBase, called by the MovieController destructor on the attached variable: does nothing; MovieClip releases its clips"
+0x04d7f0,AnCSwgSubAnswerQuery,"slot 2 of An::CSwgSub, called for GetIntData by 0x0502bc, AnswerQuery in the menus' CSub: default answer 0"
+0x04d7f8,AnCSwgSubAnswerIndexedQuery,"slot 3 of An::CSwgSub, called for GetIntData2 by 0x0502bc with a number and an index: default answer 0"
+0x04d80c,AnCSwgSubDrawModel,"slot 7 of An::CSwgSub, called by 0x049b90 for a 3D item; CMainMenu's draws the car model: default does nothing"
+0x04d814,AnCSwgSubEmptySlot8,"slot 8 of An::CSwgSub: empty, never overridden, no caller found; purpose not certain"
+0x04d81c,AnCSwgSubDrawItem,"slot 9 of An::CSwgSub, called by 0x04de10 for a text item, DrawItem in the menus' CSub: default returns 1, item done"
+0x04d824,AnCSwgSubHandleCommand,"slot 10 of An::CSwgSub, called by 0x04dd14 with a command name it does not know: default does nothing"
+0x04dbc4,AnCSwgRendererEnterMode1,"slot 4 of An::CSwgRenderer, called by Movie::ApplyMode for mode 1: empty; what the mode is for not certain"
+0x04dbcc,AnCSwgRendererLeaveMode1,"slot 5 of An::CSwgRenderer, called ahead of slot 6 when mode 1 ends in mode 2: empty; purpose not certain"
+0x04dbd4,AnCSwgRendererEnterMode2,"slot 6 of An::CSwgRenderer, called by Movie::ApplyMode for mode 2: empty; what the mode is for not certain"
+0x04dbdc,AnCSwgRendererEnterMode0,"slot 7 of An::CSwgRenderer, called when the mode goes back to 0: empty"
+0x04dbe4,AnCSwgRendererDrawPlainShape,"slot 9 of An::CSwgRenderer, called by MovieController::DrawPlainShape: empty"
+0x04dc24,AnCSwgRenderer2BeginDraw,"slot 3 of An::CSwgRenderer2, called first by Movie::DrawWithMode: sets the quad count to 0"
+0x04dc2c,AnCSwgRenderer2EnterMode1,"slot 4 of An::CSwgRenderer2, called by Movie::ApplyMode for mode 1: empty; what the mode is for not certain"
+0x04dc34,AnCSwgRenderer2LeaveMode1,"slot 5 of An::CSwgRenderer2, called ahead of slot 6 when mode 1 ends in mode 2: empty; purpose not certain"
+0x04dc3c,AnCSwgRenderer2EnterMode2,"slot 6 of An::CSwgRenderer2, called by Movie::ApplyMode for mode 2: empty; what the mode is for not certain"
+0x04dc44,AnCSwgRenderer2EnterMode0,"slot 7 of An::CSwgRenderer2, called when the mode goes back to 0: empty"
+0x04dc4c,AnCSwgRenderer2DrawPlainShape,"slot 9 of An::CSwgRenderer2, called by MovieController::DrawPlainShape: empty"
+0x04dc54,AnCSwgRenderer2DrawText,"slot 10 of An::CSwgRenderer2, where An::CSwgRenderer draws a text item: empty"
+0x04dc5c,AnCSwgRenderer2EndDraw,"slot 11 of An::CSwgRenderer2, called last by Movie::DrawWithMode: empty"
+0x04dc9c,AnCSwgSoundControllerGetPan,"slot 5 of An::CSwgSoundController, called by the script's getPan 0x0671b0: returns 0"
+0x04dca4,AnCSwgSoundControllerSetPan,"slot 6 of An::CSwgSoundController, called by the script's setPan 0x0672b0: does nothing"
+0x04dcac,AnCSwgSoundControllerGetVolume,"slot 7 of An::CSwgSoundController, called by the script's getVolume 0x067230: returns 0"
+0x04dcb4,AnCSwgSoundControllerSetVolume,"slot 8 of An::CSwgSoundController, called by the script's setVolume 0x067320: does nothing"
+0x04dcf4,AnCSwgCallBackOnLoad,"slot 3 of An::CSwgCallBack, called by Movie::LoadFile after the file is opened: empty"
+0x04dcfc,AnCSwgCallBackOnRestart,"slot 4 of An::CSwgCallBack, called at the end of Movie::Restart: empty"
+0x04dd04,AnCSwgCallBackBeginUpdate,"slot 5 of An::CSwgCallBack, called by Movie::Update before the frames: empty"

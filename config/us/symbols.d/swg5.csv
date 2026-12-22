@@ -1,0 +1,145 @@
+addr,name,evidence
+0x064d8c,ASMemberMapInsertNode,"tree _M_insert as RbTreeInsertNode for the member map of a script object: node from 0x066e1c, key order TaggedIteratorLess"
+0x064e98,ASMemberMapUpperBound,"upper_bound: goes left where key < node, else right; the second half of the equal range in map erase(key) (its source note says lower bound)"
+0x064f10,ASMemberMapEraseRange,"tree erase(first, last) of the member map; the whole range clears it"
+0x065060,SwgStringNewRep,"basic_string _S_create: allocates capacity + 13 bytes rounded to the size classes and writes capacity, count 0, length 0"
+0x0650fc,SwgNameSetInsertNode,"tree _M_insert for the machine's set of names, string order: node from 0x066e94"
+0x06523c,ASHookMapInsertNode,tree _M_insert for the map from name to built-in member (hook) entry: node from 0x066f04
+0x06544c,WordRangeFill,"std::fill of [first, last) of words with one value"
+0x06547c,WordRangeFillNew,uninitialized_fill_n of n words; returns the end
+0x0654a0,ASLevelMapInsertNode,tree _M_insert for a clip object's map from clip to level: node from 0x066fe0
+0x0655a4,WordListNewNode,list _M_create_node: a 12-byte node holding a word at +8; used by the list insert 0x0613e8
+0x0655dc,ASLevelMapEraseSubtree,tree _M_erase: frees a node and all below it; called on the clip to level map (+48) by the MovieClip destructors
+0x065634,SwgStringConstructRange,"string constructor from a character range: stores the block 0x061620 makes of [first, last)"
+0x065670,HandleVectorEraseRange,"vector erase(first, last) of counted handles"
+0x06574c,HandleVectorFillInsert,vector _M_fill_insert: inserts n copies of a counted handle at a place
+0x0659fc,HandleRangeFill,"std::fill of [first, last) of counted handles with one handle"
+0x065a5c,HandleRangeFillNew,"uninitialized_fill_n of counted handles over plain pointers, called by HandleVectorFillInsert (0x06574c)"
+0x065aa0,HandleRangeCopyNewTail,uninitialized_copy of counted handles from vector iterators to a plain pointer; moves the tail in 0x06574c
+0x065aec,HandleRangeFillNewIter,"as 0x065a5c, the instantiation over vector iterators"
+0x065c80,ASSoundObjectHandlerGetHooks,"slot 41 of ASSoundObjectHandlerVtable: fills the table of built-in members (name, kind, argument count, number) once and returns it"
+0x065d94,ASSoundObjectHandlerInvoke,slot 43 of ASSoundObjectHandlerVtable: runs the member function the table entry's number selects
+0x065f60,ASMovieClipHandlerGetHooks,"slot 41 of ASMovieClipHandlerVtable: fills the table of built-in members (name, kind, argument count, number) once and returns it"
+0x0663f0,ASMovieClipHandlerInvoke,slot 43 of ASMovieClipHandlerVtable: runs the member function the table entry's number selects
+0x0665bc,ASKeyHandlerGetHooks,"slot 41 of ASKeyHandlerVtable: fills the table of built-in members (name, kind, argument count, number) once and returns it"
+0x066728,ASKeyHandlerInvoke,slot 43 of ASKeyHandlerVtable: runs the member function the table entry's number selects
+0x0668f4,ASMathHandlerGetHooks,"slot 41 of ASMathHandlerVtable: fills the table of built-in members (name, kind, argument count, number) once and returns it"
+0x066c60,ASMathHandlerInvoke,slot 43 of ASMathHandlerVtable: runs the member function the table entry's number selects
+0x066e1c,ASMemberMapNewNode,tree _M_create_node: a node holding a copy of a name and value handle pair
+0x066e94,SwgNameSetNewNode,tree _M_create_node: a 20-byte node holding a copy of a string
+0x066f04,ASHookMapNewNode,tree _M_create_node: a node holding a copy of a name and built-in member entry pair
+0x066f5c,SwgClipMapNewNode,tree _M_create_node for the machine's map from clip to name and script object; called by RbTreeInsertNode (0x065348)
+0x066fe0,ASLevelMapNewNode,tree _M_create_node: a node holding a copy of a clip and level pair
+0x067024,ASSoundAttachSound,"""attachSound"": entry 0 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x0671b0,ASSoundGetPan,"""getPan"": entry 1 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x067230,ASSoundGetVolume,"""getVolume"": entry 2 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x0672b0,ASSoundSetPan,"""setPan"": entry 3 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x067320,ASSoundSetVolume,"""setVolume"": entry 4 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x067390,ASSoundStart,"""start"": entry 5 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x0674e8,ASSoundStop,"""stop"": entry 6 of the Sound member table (0x065c80, method table 0x1d2ec8)"
+0x0675cc,ASMovieClipAccessAlpha,"property ""_alpha"", read when a2 is 0, else written: entry 0 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0676d0,ASMovieClipGetCurrentFrame,"read-only property ""_currentframe"": entry 1 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x067788,ASMovieClipAttachMovie,"""attachMovie"": entry 2 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0678b0,ASContextAttachMovie,"does the work of attachMovie (0x067788): makes a clip of a movie symbol under a new name and level, with members from the init object"
+0x067cbc,ASMovieClipDuplicateMovieClip,"""duplicateMovieClip"": entry 3 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x067d60,ASMovieClipGetFramesLoaded,"read-only property ""_framesloaded"": entry 4 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x067e14,ASMovieClipGetBytesLoaded,"""getBytesLoaded"": entry 5 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x067e68,ASMovieClipGetBytesTotal,"""getBytesTotal"": entry 6 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x067ebc,ASMovieClipGlobalToLocal,"""globalToLocal"": entry 7 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068148,ASMovieClipGotoAndPlay,"""gotoAndPlay"": entry 8 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0681cc,ASMovieClipGotoAndStop,"""gotoAndStop"": entry 9 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068248,ASMovieClipLoadMovie,"""loadMovie"": entry 10 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0682fc,ASMovieClipLocalToGlobal,"""localToGlobal"": entry 11 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068588,ASMovieClipGetName,"read-only property ""_name"": entry 12 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0687b8,ASMovieClipNextFrame,"""nextFrame"": entry 13 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068808,ASMovieClipGetParent,"read-only property ""_parent"": entry 14 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068898,ASMovieClipPlay,"""play"": entry 15 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0688e8,ASMovieClipPrevFrame,"""prevFrame"": entry 16 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068938,ASMovieClipRemoveMovieClip,"""removeMovieClip"": entry 17 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x06898c,ASMovieClipAccessRotation,"property ""_rotation"", read when a2 is 0, else written: entry 18 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068ab8,ASMovieClipStop,"""stop"": entry 19 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068b08,ASMovieClipSwapDepths,"""swapDepths"": entry 20 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x068bc0,ASContextSwapClipDepths,does the work of swapDepths (0x068b08) with a clip: exchanges the levels of two clips of one parent
+0x068e6c,ASContextSetClipDepth,"does the work of swapDepths (0x068b08) with a number: moves a clip to a level of its parent, releasing a clip already there"
+0x068ff8,ASMovieClipGetTarget,"read-only property ""_target"": entry 21 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069248,ASMovieClipGetTotalFrames,"read-only property ""_totalframes"": entry 22 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0692fc,ASMovieClipAccessVisible,"property ""_visible"", read when a2 is 0, else written: entry 23 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0693c0,ASMovieClipAccessX,"property ""_x"", read when a2 is 0, else written: entry 24 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0694bc,ASMovieClipGetXMouse,"read-only property ""_xmouse"": entry 25 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069538,ASMovieClipAccessXScale,"property ""_xscale"", read when a2 is 0, else written: entry 26 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x06963c,ASMovieClipAccessY,"property ""_y"", read when a2 is 0, else written: entry 27 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069738,ASMovieClipGetYMouse,"read-only property ""_ymouse"": entry 28 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0697b4,ASMovieClipAccessYScale,"property ""_yscale"", read when a2 is 0, else written: entry 29 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0698b8,ASMovieClipAccessOnLoad,"property ""onLoad"", read when a2 is 0, else written: entry 30 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x0698e4,ASMovieClipAccessEventHandler,"shared by onLoad to onKeyUp (0x0698b8, 0x069a20 to 0x069aa4): reads or writes the script function of event slot a3 of the clip"
+0x069a20,ASMovieClipAccessOnUnload,"property ""onUnload"", read when a2 is 0, else written: entry 31 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069a4c,ASMovieClipAccessOnEnterFrame,"property ""onEnterFrame"", read when a2 is 0, else written: entry 32 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069a78,ASMovieClipAccessOnKeyDown,"property ""onKeyDown"", read when a2 is 0, else written: entry 33 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069aa4,ASMovieClipAccessOnKeyUp,"property ""onKeyUp"", read when a2 is 0, else written: entry 34 of the MovieClip member table (0x065f60, method table 0x1d2f00)"
+0x069ad0,ASKeyUP,"constant ""UP"": entry 0 of the Key member table (0x0665bc, method table 0x1d3018), returns a new integer 38"
+0x069b28,ASKeyDOWN,"constant ""DOWN"": entry 1 of the Key member table (0x0665bc, method table 0x1d3018), returns a new integer 40"
+0x069b80,ASKeyRIGHT,"constant ""RIGHT"": entry 2 of the Key member table (0x0665bc, method table 0x1d3018), returns a new integer 39"
+0x069bd8,ASKeyLEFT,"constant ""LEFT"": entry 3 of the Key member table (0x0665bc, method table 0x1d3018), returns a new integer 37"
+0x069c30,ASKeySPACE,"constant ""SPACE"": entry 4 of the Key member table (0x0665bc, method table 0x1d3018), returns a new integer 32"
+0x069c88,ASKeyBACKSPACE,"constant ""BACKSPACE"": entry 5 of the Key member table (0x0665bc, method table 0x1d3018), returns a new integer 8"
+0x069ce0,ASKeyGetCode,"""getCode"": entry 6 of the Key member table (0x0665bc, method table 0x1d3018)"
+0x069d48,ASKeyIsDown,"""isDown"": entry 7 of the Key member table (0x0665bc, method table 0x1d3018)"
+0x069e08,ASKeyAddListener,"""addListener"": entry 8 of the Key member table (0x0665bc, method table 0x1d3018)"
+0x069e5c,ASKeyRemoveListener,"""removeListener"": entry 9 of the Key member table (0x0665bc, method table 0x1d3018)"
+0x069ea0,HandleListRemove,list::remove: erases every handle to the given object; called by Key.removeListener
+0x069f28,ASMathAbs,"""abs"": entry 0 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a0c4,ASMathAcos,"""acos"": entry 1 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a178,ASMathAsin,"""asin"": entry 2 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a22c,ASMathAtan,"""atan"": entry 3 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a2e0,ASMathAtan2,"""atan2"": entry 4 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a3cc,ASMathCeil,"""ceil"": entry 5 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a480,ASMathCos,"""cos"": entry 6 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a534,ASMathE,"constant ""E"": entry 7 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06a59c,ASMathExp,"""exp"": entry 8 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a650,ASMathFloor,"""floor"": entry 9 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a704,ASMathLog,"""log"": entry 10 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a7b8,ASMathLOG2E,"constant ""LOG2E"": entry 11 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06a820,ASMathLOG10E,"constant ""LOG10E"": entry 12 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06a888,ASMathLN2,"constant ""LN2"": entry 13 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06a8f0,ASMathLN10,"constant ""LN10"": entry 14 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06a958,ASMathMax,"""max"": entry 15 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06a9d4,ASMathMin,"""min"": entry 16 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06aa50,ASMathPI,"constant ""PI"": entry 17 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06aab8,ASMathPow,"""pow"": entry 18 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06aba4,ASMathRandom,"""random"": entry 19 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06ac38,ASMathRound,"""round"": entry 20 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06ad64,ASMathSin,"""sin"": entry 21 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06ae18,ASMathSqrt,"""sqrt"": entry 22 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06aecc,ASMathSQRT1_2,"constant ""SQRT1_2"": entry 23 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06af34,ASMathSQRT2,"constant ""SQRT2"": entry 24 of the Math member table (0x0668f4, method table 0x1d3068), returns a new number"
+0x06af9c,ASMathTan,"""tan"": entry 25 of the Math member table (0x0668f4, method table 0x1d3068)"
+0x06b050,ASMovieClipDropLevel,"takes a clip out of a clip object's two level tables (+36 vector, +48 map)"
+0x06b0f0,ASContextDuplicateMovieClip,does the work of duplicateMovieClip (0x067cbc): copies a clip under a new name and level
+0x06b4a4,ASFunctionConstruct,"constructor of swg::ASContext::Function: ASFunctionVtable, machine, code position, parameter names"
+0x06b624,ASContextFrameFromValue,"frame index for gotoAndPlay and gotoAndStop: a string is looked up as a label (0x15e078), any other value is its integer minus 1"
+0x1a2b10,kSwgTextScaledHalf,"float 0.5: half the line length in SwgDrawTextScaled (0x047248), its one use"
+0x1a2b50,kSpriteRotateQuarterTurns,float 2/pi: radians to quarter turns in 0x04c4c8 (turns a sprite about a point)
+0x1a2b54,kSpriteRotateColumnScale,float 1/64: x to 64-pixel column in 0x04c4c8
+0x1a2b58,kSpriteRotateColumnRoundUp,float 63.0: rounds the last 64-pixel column up in 0x04c4c8
+0x1a2b7c,kSpriteScaleRotateQuarterTurns,float 2/pi: radians to quarter turns in 0x04cb48 (scales and turns a sprite about a point)
+0x1a2b80,kSpriteScaleRotateColumnScale,float 1/64: x to 64-pixel column in 0x04cb48
+0x1a2b84,kSpriteScaleRotateColumnRoundUp,float 63.0: rounds the last 64-pixel column up in 0x04cb48
+0x1a2b88,kSpriteScaleRotateMoveQuarterTurns,"float 2/pi: radians to quarter turns in 0x04ce2c (scales, turns and moves a sprite)"
+0x1a2b8c,kSpriteScaleRotateMoveColumnScale,float 1/64: x to 64-pixel column in 0x04ce2c
+0x1a2b90,kSpriteScaleRotateMoveColumnRoundUp,float 63.0: rounds the last 64-pixel column up in 0x04ce2c
+0x1a3388,kASNameGetPan,"string ""getPan"", a name in the Sound member table (0x065c80)"
+0x1a3390,kASNameAttachSound,"string ""attachSound"", a name in the Sound member table (0x065c80)"
+0x1a339c,kASNameGetVolume,"string ""getVolume"", a name in the Sound member table (0x065c80)"
+0x1a33a8,kASNameSetPan,"string ""setPan"", a name in the Sound member table (0x065c80)"
+0x1a33b0,kASNameSetVolume,"string ""setVolume"", a name in the Sound member table (0x065c80)"
+0x1a33bc,kASNameStart,"string ""start"", a name in the Sound member table (0x065c80)"
+0x1a4d30,kASAlphaPercent,double 100.0: a value written to _alpha is divided by it (0x0675cc)
+0x1a4d68,kASMathRoundHalf,double 0.5: Math.round (0x06ac38) goes up when the fraction is at least this
+0x291428,g_asMovieClipHooks,table of built-in members filled on the first call and returned by 0x065f60 (slot 41 of ASMovieClipHandlerVtable)
+0x291694,g_asKeyHooks,table of built-in members filled on the first call and returned by 0x0665bc (slot 41 of ASKeyHandlerVtable)
+0x291750,g_asMathHooks,table of built-in members filled on the first call and returned by 0x0668f4 (slot 41 of ASMathHandlerVtable)
+0x291900,g_asSoundObjectHooks,table of built-in members filled on the first call and returned by 0x065c80 (slot 41 of ASSoundObjectHandlerVtable)
+0x05daa4,_ZN5swgVm10swg05Clone9SwgHandleC1EPv,"SwgHandleInit as the constructor of the counted handle class, called directly by the functions that build a handle from a new object"
+0x05daa4,_ZN5swgVm9SwgHandleC1EPv,"SwgHandleInit as the constructor of the counted handle class, called directly by the functions that build a handle from a new object"
+0x05daa4,_ZN6swg11d9SwgHandleC1EPv,"SwgHandleInit as the constructor of the counted handle class, called directly by the functions that build a handle from a new object"
+0x05daa4,_ZN6swg9bd9SwgHandleC1EPv,"SwgHandleInit as the constructor of the counted handle class, called directly by the functions that build a handle from a new object"

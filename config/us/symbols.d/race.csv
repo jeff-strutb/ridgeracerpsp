@@ -1,0 +1,126 @@
+addr,name,evidence
+0x245177,g_logBufferMinus1,"alias one byte before g_logBuffer (0x245178); CMapEnv::Load only uses it as +1, no data of its own"
+0x245176,g_logBufferMinus2,"alias two bytes before g_logBuffer (0x245178); CMapEnv::Load only uses it as +2, no data of its own"
+0x0b9e04,RidgeCarSetWord9904,stores the second argument at car +9904; set-up passes 0 and only the copy constructor reads the word; purpose not certain
+0x25437c,g_clipModelAmbientOn,"DrawClipList sets it to 1 for a model of type 5, else 0; DrawQueuedObject (0x0d7568) then writes the ambient colour command"
+0x254380,g_clipModelAmbient,"copy of map manager +12820 (CMapEnv ambient, +308), written with GE command 0x5c (ambient colour)"
+0x254378,g_clipListDrawMask,"int copy of 0x254372 taken at the start of each DrawClipList; bits 1 clipped strips, 2 whole lists, 4 copied strips"
+0x254388,g_clipModelName,"name of the model DrawClipList is on; printed by ""Scissor : Not Support VType : %x %s"""
+0x254384,g_clipModelSparkState,current model's flags & 2; when set 0x0d7568 calls WriteSparkRenderState before the object
+0x0c42ac,SettleCarGroup,"20 rounds of start state, group physics and virtual step 48 at the end of the three Build...Cars functions, then levels the cars"
+0x23ff04,g_courseDrawMirrored,"StepViews sets it to 1 when g_raceMirrored, else 0; DrawClipList turns the culling side (GE 0x9b) round by it"
+0x0d71f8,DrawTextureGroups,walks a texture group table and hands every queued draw of each bucket to 0x0d7568 after its texture select
+0x0bbc1c,CarEngineTorqueAt,"returns the engine's torque at an rpm from the 20 point curve, 500 rpm apart, stretched by the engine's scale"
+0x254372,g_clipDrawMask,"signed char set to -1 by CMapClip::Init and copied to 0x254378, whose bits let clipped, whole and copied strips be drawn"
+0x0fea38,ResetLastMeshState,sets g_lastMeshTexture to -1 and g_lastMaterialGroup to 0
+0x1d4ccc,g_clipFixedWorldMatrix,identity 4x3 matrix DrawClipList writes as world matrix (GE 0x3a/0x3b) for list codes 0x8001 and 0x8002; never moved
+0x23f790,g_mapModels,model table inside g_mapManager (+12144): DrawClipList and DrawReflectedCourse take the 64 byte model entries from it
+0x1d4c9c,g_clipEyeWorldMatrix,"identity 4x3 matrix whose x and z translation DrawClipList sets to the camera's; world matrix for list code 0x8000, no depth test"
+0x020cd4,WriteScreenSampleSum,writes GE commands that sample a square round a screen position and sum it into one pixel of the work target
+0x0d7568,DrawQueuedObject,"writes the display list of one queued sub object: calls it whole, copies its strips or clips them against the view planes"
+0x0bb480,ComcarEngineStepGear,"gear choice of a frame, called only by the computer car's drive step 0x0fcfd8; asks for the grip before it shifts up"
+0x241808,g_noMemberAddress,six zero bytes in .bss passed to SetColourBytes in place of a member's mac when FindMemberByNumber finds none
+0x01e648,PlaceModelFromCar,"CCarModel: updates light levels, body, wheel, knuckle and shadow matrices from the car's state each frame; sibling of PlaceModelWithLights"
+0x01f264,BeginFlarePass,"loads the view's projection, sets the flare depth terms and half screen size; the pass 0x01f9a0 EndFlarePass ends"
+0x01f2f0,DrawHeadLightFlares,draws a small star and a large circle flare for each of the model's two head lights
+0x1d1a4c,g_reflectFixedWorldMatrix,identity 4x3 matrix DrawReflectedCourse writes as world matrix (GE 0x3a/0x3b) for list code 0x8002; never moved
+0x23fbb0,g_reflectionRingList,the ring display list BuildReflectionRing fills: 13 commands and 66 vertices; DrawReflectedCourse calls it
+0x1d1a1c,g_reflectEyeWorldMatrix,"identity 4x3 matrix DrawReflectedCourse moves by the camera's x and z times the settings' scale, for list code 0x8000"
+0x240610,g_carEffectsRandom,"random generator of CarEffects.cpp: spark spreads and nitro flame speeds, cleared by the static initialiser"
+0x240618,g_backfireTexture,"info of texture 0xa000002, loaded from ""BackFireTex""; selected before the backfire flashes"
+0x24061c,g_nitroFlameTexture,"info of texture 0xa000007, loaded from ""NitroTex""; selected before the nitro flames"
+0x0bef6c,PlaceMatrixAlongDirection,"builds the rotation of a direction's turn and pitch with the negated position; its argument is a copy, so no result reaches the caller"
+0x0c2f24,StepCarGroup,"runs virtual steps 156 to 212 over n cars, split by their level flag; StepAndLevelCarGroup is the same after the leveling"
+0x0c32f0,LevelCarGroup,"sets or clears each car's +128 flag from ""CCar_Each""/""CCar_Level"" and its course distance to the player over its speed"
+0x0fe064,CarAngleToRoadAhead,angle in the car's axes to the road point k units ahead (behind when it faces back) at the car's own lateral
+0x0fd80c,CarSlideDriveStep,"drive step of a sliding car: CarSteerStep's case 1 of the slide state; yaw and turn correction, slip and boost charge"
+0x23c0c4,g_flareHalfHeight,"half of the view's screen height (+508), set by BeginFlarePass; scales the flares' y"
+0x23c0c0,g_flareHalfWidth,"half of the view's screen width (+504), set by BeginFlarePass; scales the flares' x"
+0x0bbcb0,CarEngineStep,"runs the engine for a frame: torque, drag, clutch, rpm between idle and limit, tachometer"
+0x1d1790,g_carWheelScale,constants 1/4096 and 2/pi loaded by VWheelScale in PlaceModelFromCar (0x01e648) before the wheel matrices
+0x1d1780,g_carDownLight,"(0, 1, 0, 0), the light ApplyShadowProjection takes in PlaceModelFromCar (0x01e648) for the shadow straight down"
+0x23c0c8,g_flareStarOutline,"13 outline points of the small flare, a six pointed star, computed at startup"
+0x23c130,g_flareCircleOutline,"13 outline points of the large flare, a circle, computed at startup"
+0x1d17a0,g_flareLook,"flare constants: sharpness 1.5, gain 1.5, then the small and large strengths DrawHeadLightFlares stores"
+0x0fe2a8,CarBrakeStep,"brake input, brake force on the car, brake heat and brake light levels of a frame"
+0x0cb2ac,CarManagerDrawNames,CCarManager: draws the name row over every visible car that is not the player's
+0x0bc138,CarEngineStepBackfire,"off the gas near the limit it adds up the rpm lost and raises engine +164 every eighth step; that word reaches car +2120, which Flames turns into CarEffectsBackfire"
+0x1d1a80,kReflectMapConstants,"(0, 0.5, 1, 2) loaded in C720 by WriteReflectedMesh for the sphere map coordinates"
+0x2466e0,g_carMovedFrames,SyncRemoteCars: per car count set to 60 when the position changed and run down to 0
+0x2466fc,g_remoteStatesReceived,SyncRemoteCars adds one for each newer remote car state it takes; nothing else reads it
+0x0fc6e8,MeasureRoadBend,"comcar slot 34, the name src/race/RidgeComcar.cpp gives the slot: sums the heading changes of the road ahead into the bend fields"
+0x0fe674,CarWheelSpinStep,sets the wheel spin and lost grip when the start gate opens at high revs and runs the spin time down
+0x0bb840,CarEngineStepGear,"gear choice of a frame, called only by CarDriveStep; as 0x0bb480 with other rules for the automatic gearbox"
+0x1b0590,kSparkUpAxis,"(0, 1, 0, 0); Flames throws sparks only when its dot product with the car's up row is at least 0.998"
+0x0cb114,CarManagerDrawSubScreenCars,"CCarManager: draws the visible cars but the player's for DrawSubScreen, its only caller"
+0x1d1a00,g_infoTexelsPer16Bytes,bytes by pixel format (8 8 8 4 32 16 8 4); TextureInfoBuild rounds the buffer width up to it
+0x1d1760,g_modelWheelScale,constants 1 and 2/pi loaded by VWheelScale in PlaceModelWithLights before the wheel matrices
+0x1d1750,g_modelDownLight,"(0, 1, 0, 0), the light ApplyShadowProjection takes in PlaceModelWithLights for the shadow straight down"
+0x0fb680,FindNearCars,comcar slot 31: closing time and laterals of up to two cars ahead that are reached within 2 seconds
+0x0fe1b8,CarGasStep,"turns the 3 bit gas field of the drive bits into the engine's gas (+28): raised by 1/12 a frame, squared"
+0x0fbe28,KeepInFreeRoom,comcar slot 58: works out the free room between road edges and cars and moves the target back into it
+0x1a20ec,kLeafRandomCentre,"1.5, taken from vrndf1's 1 to 2 range to centre the leaves' random gust on 0"
+0x0fd6f8,CarGripDriveStep,drive step of a gripping car: CarSteerStep's case 0 of the slide state; starts a slide above 27.78
+0x1d1a10,g_uploadTexelsPer16Bytes,bytes by pixel format (8 8 8 4 32 16 8 4); UploadTexture rounds the buffer width up to it
+0x0bc240,CarEngineStepTurboPressure,"moves engine +144 like a spring towards the torque in reserve and the gas; published at car +1832, whose fall starts engine sound kind 20; purpose not certain"
+0x0fdee0,CarSteerStep,"moves the travel angle by the stick within its limits, then runs the drive step of a gripping or a sliding car"
+0x0fc4a8,StepLateralMove,comcar slot 33: steps the line or room share towards its target and runs the move and idle times down
+0x240900,g_raceRivals,the name this address has already in symbols.csv; its first word is the row LevelCarGroup looks up in the car table
+0x118948,GuTexImage,"GE commands of a mipmap level's address, buffer width and log2 size: sceGuTexImage's five arguments"
+0x1186c8,GuTexMode,"GE commands 0xc2 (texture mode: levels, swizzle) and 0xc3 (pixel format): sceGuTexMode"
+0x118ac4,GuClutMode,"GE command 0xc5 with format, shift, mask and start packed: sceGuClutMode"
+0x118afc,GuClutLoad,"GE commands 0xb0, 0xb1 (palette address) and 0xc4 (load a blocks): sceGuClutLoad"
+0x1d1a08,g_sendTexelsPer16Bytes,bytes by pixel format (8 8 8 4 32 16 8 4); SendFileTexture rounds the buffer width up to it
+0x0fa7f0,Pow07,"returns x to the power 0.7, 0 for x <= 0; the only function of src/sound/Pow07.c"
+0x0fba10,FindGapBetweenCars,comcar slot 57: room share of the middle of the widest gap between the near cars
+0x0fcfd8,ComcarDriveStep,"comcar slot 36: wheel spin, engine, gear, gas and brake steps of a computer car, as CarDriveStep for the player's"
+0x240614,g_sparkTexture,"info of texture 0xa000001, loaded from ""Spark""; stored by CarEffectsStart and not read again"
+0x0fcc08,StartWobble,"comcar slot 62: from three heading changes ahead, one speed length apart, sets the size, period and end point StepWobble runs"
+0x0fde50,CarCalcSideShare,"sets the side force as a share of its limit, -1 to 1 (physics +1088)"
+0x0fb534,FindPassingShare,"comcar slot 56: room share between another car and the far road edge, at which this car can pass it"
+0x0b708c,RidgeCarLocateOnCourse,slot 21: finds the road segment and distance from the start line at the car's position and clears the odometer
+0x1acfc8,kNetcarFullSteer,"127.0, NetcarLeanStep divides the steering byte's size by it"
+0x1acfcc,kNetcarLeanDecay,"0.2, NetcarLeanStep scales the lean by it when there is no steering"
+0x1ac944,kReplayStateJumpTable,the seven entry jump table of RidgeCarSetReplayState's switch
+0x038604,PlayerInputProxyEndFrame,"when recording, runs CCodec::EndFrame on the nine channels; called by CPlayerInputProxy::FinishRecording"
+0x0bd36c,BodyRecordConstruct,"constructor the static initialiser runs on g_bodyRecordStorage: calls 0x0bd3a4, then the empty one on +1632"
+0x0bd39c,BodyRecordPartConstruct,empty constructor BodyRecordConstruct calls on the record's part at +1632 and 0x0bd3a4 on +576
+0x0bd3a4,BodyRecordConstructBase,first half of BodyRecordConstruct: the empty constructors of the parts at +576 and +1056
+0x0fddf8,CarSetTurnCorrection,sets physics +916 (turn correction) from the angle to the road 2 units ahead times 0.15; not called
+0x0bd3d8,BodyContactConstruct,empty constructor called on the body record's collision part at +1056
+0x0c2a08,SeedRandom1FromClock,sets g_random1Seed and g_random1State to the low 16 bits of the system clock
+0x254370,g_clipFlag254370,signed char CMapClip::Init sets to 0 beside g_clipFrozen; nothing reads it; purpose not certain
+0x0fd6e4,CarDriveBlockSetWords,"stores its two arguments in words 0 and 1 of its record, among the drive block's functions; not called; purpose not certain"
+0x251dbc,g_currentMotionId,the word SetCurrentMotionId stores
+0x085320,NetRacePacketEmptyName1,"returns an empty string, not called (debug text compiled out)"
+0x08532c,NetRacePacketEmptyName2,"returns an empty string, not called (debug text compiled out)"
+0x085338,NetRacePacketEmptyName3,"returns an empty string, not called (debug text compiled out)"
+0x0bc884,CarWheelsDestructBase,"empty twin in front of 0x0bc88c, the wheel block's destructor; not called"
+0x0bc88c,CarWheelsDestruct,"empty destructor of the wheel block (car +8064), called by the three race car destructors"
+0x0bd064,CarWheelsNothing,"empty function behind CarWheelsSetLoad, not called; purpose not certain"
+0x0bd1bc,CarLimitsConstructBase,"empty twin in front of 0x0bd1c4, the limits record's constructor; not called"
+0x0bd1c4,CarLimitsConstruct,"empty constructor of the limits record (car +7996), called by both race car constructors"
+0x0bd1cc,CarLimitsDestructBase,"empty twin in front of 0x0bd1d4, the limits record's destructor; not called"
+0x0bd1d4,CarLimitsDestruct,"empty destructor of the limits record (car +7996), called by the race car destructors"
+0x0be854,CarEventListConstructBase,"empty twin in front of 0x0be85c, g_carEventList's constructor; not called"
+0x0be85c,CarEventListConstruct,empty constructor the static initialiser 0x0bf190 runs on g_carEventList
+0x0be864,CarEventListDestructBase,"empty twin in front of 0x0be86c, g_carEventList's destructor; not called"
+0x0be86c,CarEventListDestruct,empty destructor the static destruction (0x0bf190 with 0) runs on g_carEventList
+0x0a7e9c,GroupStepNothing1,"empty function behind GroupStepFinish, not called; purpose not certain"
+0x0a7ea4,GroupStepNothing2,"empty function behind GroupStepFinish, not called; purpose not certain"
+0x0fd6c4,CarDriveBlockConstructBase,"empty twin in front of 0x0fd6cc, the drive block's constructor; not called"
+0x0fd6cc,CarDriveBlockConstruct,"empty constructor of the drive block (car +7680, drive bits and engine), called by both race car constructors"
+0x0fd6d4,CarDriveBlockDestructBase,"empty twin in front of 0x0fd6dc, the drive block's destructor; not called"
+0x0fd6dc,CarDriveBlockDestruct,"empty destructor of the drive block (car +7680), called by the race car destructors"
+0x0fd6f0,CarDriveBlockFloat204,"returns the float at +204 of its second argument, the first unused; not called; purpose not certain"
+0x0fc2e0,ComcarSlot61Nothing,empty function in slot 61 of the computer and network car vtables; purpose not certain
+0x0cf7d4,EventDataMgrNothing,"empty function behind EventDataMgrClear, not called; purpose not certain"
+0x031e44,RaceEffectsNothing,"empty CRaceEffects method behind EndSkidTrack, not called; purpose not certain"
+0x0d7114,RenderNothing1,"empty function between FinishClipList and InitModel, not called; purpose not certain"
+0x0d71f0,RenderNothing2,"empty function behind FreeTexture, not called; purpose not certain"
+0x07ebc4,ReplayNothing1,"empty replay function behind the replay step, not called; purpose not certain"
+0x07ebcc,ReplayNothing2,"empty replay function in front of ToggleReplayView, not called; purpose not certain"
+0x07ebd4,ReplayNothing3,"empty replay function in front of ToggleReplayView, not called; purpose not certain"
+0x07ecb0,ReplayNothing4,"empty replay function behind ReplayListChosen, not called; purpose not certain"
+0x0b8d1c,RidgeCarNothing,"empty function in front of RidgeCarSetupRace, not called; purpose not certain"
+0x0bff90,RidgeMycarNothing,"empty CRidgeMycar function behind RidgeMycarReadInput, not called; purpose not certain"
