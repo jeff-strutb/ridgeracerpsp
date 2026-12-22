@@ -227,22 +227,14 @@ void CDispName::FreeSprites()
     buf[1] = buf[0] = 0;
 }
 
-/* @draft 0x0e6b88 us _ZN9CDispName6RenderEP10CameraViewP4Vec4Pj
+/* @implements 0x0e6b88 us _ZN9CDispName6RenderEP10CameraViewP4Vec4Pj
    WHAT IT DOES: Draws the name standing above pos (raised by g_nameHeight in place): projects its
    two corners, takes the row's screen size from their distance, clamps it (not drawn below 0.1
    or above 4), lays this frame's sprite list out from the projected centre and adds the
    commands that draw it in the name colour. Returns the next command slot.
-   DRAFT: same size; everything past the first call matches. In the prologue retail keeps the
-   frame counter in v0 and the corner initialiser's address in v1 (swapped here) and stores
-   the initialiser's first word last, in the first call's delay slot; four statement orders
-   and declaration splits did not move it. The two double compares of Fabs
-   are `!(x >= 0.0)` (retail calls __gedf2 and tests bltz; written `x < 0.0` it called __ltdf2).
-   Cycle 2026-11-16: the m.m stores were issued y,z,x against retail's z,x,y (sched2 issues the
-   last independent store first); written x,y,z they now match (29 -> 23 words). The 21 left
-   are the prologue v0/v1 swap and the late initialiser word above.
-   Swap, by allocpri (block-local ranking, rule 74): the initialiser address (8 refs, freq 2000, span 32)
-   ranks 3*2000/32*10 = 1875 and takes v0; the frame counter (5 refs, freq 1250, span 18) ranks 1388.
-   Retail needs the counter first: its span would have to be 12 or less (or the address below 1388). */
+   HOW: the sprite list of this frame is picked before pos is raised; the corners are then set up,
+   so the frame counter dies first and has v0. The two double compares of Fabs are
+   `!(x >= 0.0)` (retail calls __gedf2 and tests bltz). */
 unsigned int *CDispName::Render(CameraView *cam, Vec4 *pos, unsigned int *dl)
 {
     if (!g_dispNameReady)
@@ -251,6 +243,7 @@ unsigned int *CDispName::Render(CameraView *cam, Vec4 *pos, unsigned int *dl)
         Printf(g_logBuffer, 1024, "CDispName::Render Error.  this instance is not initilized\n");
         return dl;
     }
+    Vtx *v = buf[frame++ & 1];
     pos->y = pos->y + g_nameHeight;
     Vec4 cur;
     Vec4 s;
@@ -258,7 +251,6 @@ unsigned int *CDispName::Render(CameraView *cam, Vec4 *pos, unsigned int *dl)
     Vec4 c[2] = { { -1.2f, 0.0f, 0.0f, 1.0f }, { 1.2f, 230.0f, 0.0f, 1.0f } };
     Vec4 a;
     Vec4 b;
-    Vtx *v = buf[frame++ & 1];
 
     WriteRotationTranspose(&cam->view, &m);
     m.m[12] = pos->x;

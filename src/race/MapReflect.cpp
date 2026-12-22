@@ -287,7 +287,9 @@ struct Vec4 {
    DIFFERS: 24 words, the right size, order only: retail loads each textureScale one store later
    than here, and stores the list's end one place later in two blocks. Written as two *p++ stores,
    the two commands of a mesh with no scroll are stored off the same register as in retail, but
-   their constants still come after the store of the list's end (25 words). */
+   their constants still come after the store of the list's end (25 words):
+   reload forms the first constant in v0, behind that store, where retail's has v1. In the first
+   block retail's first scheduling pass has the store of pos.x ahead of the textureScale load. */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
 {
     Vec4 pos;

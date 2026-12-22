@@ -83,7 +83,7 @@ struct Holder {
     PartList *lists[1];
 };
 
-/* A model entry of the table at g_mapModels (64 bytes). */
+/* A model entry of the map manager's table (64 bytes). */
 struct Model {
     char *name;
     unsigned int flags;
@@ -111,7 +111,9 @@ struct Mat12 {
 
 /* The map manager (src/race/MapManager.cpp) as far as the draw reads it. */
 struct MapMgr {
-    char p0[12820];
+    char p0[12144];
+    ModelTable models;  /* +12144 */
+    char p12152[668];
     int fog;            /* +12820 */
     char p12824[180];
     int frame;          /* +13004 */
@@ -128,7 +130,6 @@ extern int g_clipModelSparkState;
 extern char *g_clipModelName;
 extern int g_courseDrawMirrored;
 extern MapMgr g_mapManager;
-extern ModelTable g_mapModels;
 extern Mat12 g_clipEyeWorldMatrix;
 extern Mat12 g_clipFixedWorldMatrix;
 extern DrawFn g_eventRunHandlers[];
@@ -162,13 +163,19 @@ static inline float DepthScale(const float zFar, const float zNear)
     return -(zFar + zNear) / (zFar - zNear);
 }
 
+/* The bits of a float. */
+static inline u32 FloatWord(float f)
+{
+    return *(u32 *)&f;
+}
+
 /* The command word at p. */
 static inline int CommandWord(const unsigned short *p)
 {
     return *p;
 }
 
-/* @draft 0x0d6280 us DrawClipList
+/* @implements 0x0d6280 us DrawClipList
    WHAT IT DOES: Draws one part of the course from the clipper's command list. It sets the
    culling and the unit's state commands (written to the display list), keeps the scratch
    buffers (allocating them on a first call), then walks the command words: 0x8004 selects a
@@ -185,14 +192,12 @@ static inline int CommandWord(const unsigned short *p)
    the folded -6000000, so the constant reaches the formula through a parameter and cse folds the
    product.
    The two end tests are kept apart because one range test would fold them.
-   HOW: the model table is reached through one pointer set at the start; retail forms its address
-   again at every use, which is that pointer without a register.
-   DRAFT: 3756 bytes against 3724. Retail keeps the view in s8 and the draw mode at sp+72; here
-   the mode has the register (s7) and the view is loaded from the stack at each use, which moves
-   the stack places by one word and the scratch registers with them. The priorities are 75 for
-   the view and 123 for the mode; one more use of the view in the innermost loop would turn them.
-   Also open: in the near and the far draw retail works out the two projection words in
-   another order. */
+   HOW: the model table is a member of the map manager, reached through one pointer set at the
+   start; retail forms its address again at every use, which is that pointer without a register.
+   The fog load takes the map manager's address through a pointer of its own: the upper half is
+   then shared with the first one across the loop (gcse), the lower half is not. The draw mode is
+   set in each arm: two constant sets before the varying one lower its priority, which gives the
+   view its register (s8) and leaves the mode on the stack. */
 extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int cullA, int resume)
 {
     char *scis;
@@ -204,7 +209,6 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     int kind;
     int cull;
     int step;
-    ModelTable *models = &g_mapModels;
     V4 p;
 
     g_clipListDrawMask = g_clipDrawMask;
@@ -257,9 +261,11 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     idx = -1;
     kind = -1;
     cull = 0;
-    g_clipEyeWorldMatrix.f[10] = 0.0f;
+    MapMgr *map = &g_mapManager;
+    ModelTable *models = &map->models;
     p = v->pos;
     g_clipEyeWorldMatrix.f[9] = p.x;
+    g_clipEyeWorldMatrix.f[10] = 0.0f;
     p = v->pos;
     g_clipEyeWorldMatrix.f[11] = p.z;
     PushTransform();
@@ -331,58 +337,58 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[11] >> 8) & 0xffffff) | 0x3b000000;
                 cull = 0;
                 break;
-            case 1:
+            case 1: {
+                const Mat12 *m = &g_clipFixedWorldMatrix;
                 *dl++ = 0xe7000001;
                 *dl++ = 0x23000000;
                 *dl++ = 0x3a000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[0] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[1] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[2] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[3] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[4] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[5] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[6] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[7] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[8] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[9] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[10] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[11] >> 8) & 0xffffff) | 0x3b000000;
-                {
-                    float a = DepthOffset(3000000.0f, v->zNear);
-                    float b = DepthScale(3000000.0f, v->zNear);
-                    cull = 0;
-                    *dl++ = 0x3e00000a;
-                    *dl++ = ((*(u32 *)&b >> 8) & 0xffffff) | 0x3f000000;
-                    *dl++ = 0x3e00000e;
-                    *dl++ = ((*(u32 *)&a >> 8) & 0xffffff) | 0x3f000000;
-                }
+                *dl++ = ((*(u32 *)&m->f[0] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[1] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[2] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[3] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[4] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[5] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[6] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[7] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[8] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[9] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[10] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[11] >> 8) & 0xffffff) | 0x3b000000;
+                u32 scale = FloatWord(DepthScale(3000000.0f, v->zNear));
+                u32 offset = FloatWord(DepthOffset(3000000.0f, v->zNear));
+                cull = 0;
+                *dl++ = 0x3e00000a;
+                *dl++ = ((scale >> 8) & 0xffffff) | 0x3f000000;
+                *dl++ = 0x3e00000e;
+                *dl++ = ((offset >> 8) & 0xffffff) | 0x3f000000;
                 break;
-            case 2:
+            }
+            case 2: {
+                const Mat12 *m = &g_clipFixedWorldMatrix;
                 *dl++ = 0xe7000000;
                 *dl++ = 0x23000001;
                 *dl++ = 0x3a000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[0] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[1] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[2] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[3] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[4] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[5] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[6] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[7] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[8] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[9] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[10] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[11] >> 8) & 0xffffff) | 0x3b000000;
-                {
-                    float a = DepthOffset(v->zFar, v->zNear);
-                    float b = DepthScale(v->zFar, v->zNear);
-                    cull = cullA == 0;
-                    *dl++ = 0x3e00000a;
-                    *dl++ = ((*(u32 *)&b >> 8) & 0xffffff) | 0x3f000000;
-                    *dl++ = 0x3e00000e;
-                    *dl++ = ((*(u32 *)&a >> 8) & 0xffffff) | 0x3f000000;
-                }
+                *dl++ = ((*(u32 *)&m->f[0] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[1] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[2] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[3] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[4] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[5] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[6] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[7] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[8] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[9] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[10] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&m->f[11] >> 8) & 0xffffff) | 0x3b000000;
+                u32 scale = FloatWord(DepthScale(v->zFar, v->zNear));
+                u32 offset = FloatWord(DepthOffset(v->zFar, v->zNear));
+                cull = cullA == 0;
+                *dl++ = 0x3e00000a;
+                *dl++ = ((scale >> 8) & 0xffffff) | 0x3f000000;
+                *dl++ = 0x3e00000e;
+                *dl++ = ((offset >> 8) & 0xffffff) | 0x3f000000;
                 break;
+            }
             }
         } else {
             if (kind == 1) {
@@ -392,12 +398,15 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 dl = draw(o, dl);
                 continue;
             }
-            int mode = 0;
+            int mode;
             g_clipModelName = models->Get(idx)->name;
             Holder *holder = models->Get(idx)->holder;
-            bool nearPlane = cull && !f_0cc9b8(v, &models->Get(idx)->spheres[*cmd],
-                                               models->Get(idx)->spheres[*cmd].w);
-            if (nearPlane) {
+            if (!cull) {
+                mode = 0;
+            } else if (f_0cc9b8(v, &models->Get(idx)->spheres[*cmd],
+                                models->Get(idx)->spheres[*cmd].w)) {
+                mode = 0;
+            } else {
                 if (models->Get(idx)->flags & 4)
                     mode = 1;
                 else
@@ -574,7 +583,7 @@ void DrawQueuedObject(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 *
               char **scis);
 }
 
-/* @draft 0x0d71f8 us DrawTextureGroups
+/* @implements 0x0d71f8 us DrawTextureGroups
    WHAT IT DOES: Draws the queued draws of a texture group table. For each group with
    queued draws it writes, before the first bucket that has any, the palette base and call
    commands of the group's owner and its placement commands (none, the texture shift wrapped
@@ -582,11 +591,8 @@ void DrawQueuedObject(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 *
    for each bucket the texture select (the texture info's own call list, then a 0x1e command)
    and hands every queued draw to 0x0d7568 with the view and the three output cursors. The
    cursors are copied in and written back at the end.
-   DRAFT: 22 of 220 words: loop.c hoists the map manager's address out of the bucket loop, it gets no
-   register and reload forms it again (a2); retail never hoists it (v0). The extra reload also
-   turns the reload registers of the closing stores by one. The bucket loop has 177 insns when
-   loop.c looks at it; with about 221 or more the address stays in the loop. Writing the
-   commands through an inline function does not add any. */
+   The map manager's address is set in the block around the switch and used inside one case, so
+   loop.c may not move it out of the bucket loop. The arm without a placement is written last. */
 extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
 {
     u32 *dl = *pdl;
@@ -605,16 +611,13 @@ extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **
                 if (!started) {
                     u32 w = g->owner->w0;
                     GroupPos *pos = g->owner->pos;
+                    MapMgr *map = &g_mapManager;
                     *dl++ = ((((int)w >> 24) & 0xf) << 16) | 0x10000000;
                     *dl++ = (w & 0xffffff) | 0x0a000000;
-                    if (pos == 0) {
-                        *dl++ = 0x4a000000;
-                        *dl++ = 0x4b000000;
-                        *dl++ = 0xc0000000;
-                    } else {
+                    if (pos) {
                         switch ((unsigned)pos->type) {
                         case 1: {
-                            int frame = g_mapManager.frame;
+                            int frame = map->frame;
                             int across = frame / (int)pos->f12;
                             int along = frame / (int)pos->f16;
                             float u = pos->f4 * (float)across;
@@ -640,6 +643,10 @@ extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **
                             *dl++ = 0xc0000301;
                             break;
                         }
+                    } else {
+                        *dl++ = 0x4a000000;
+                        *dl++ = 0x4b000000;
+                        *dl++ = 0xc0000000;
                     }
                     started = 1;
                 }

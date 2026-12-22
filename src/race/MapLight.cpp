@@ -23,6 +23,11 @@ struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
 
+/* A colour with its alpha. */
+struct Colour4 {
+    float x, y, z, w;
+} __attribute__((aligned(16)));
+
 /* A position of three floats. */
 struct Pos3 {
     float x, y, z;
@@ -48,7 +53,7 @@ struct LightSetup {
     Vec4 m112;
     Vec4 specular;
     char p144[144];
-    Vec4 shadow;
+    Colour4 shadow;
     float floor;
     char p308[28];
     Vec4 dir;
@@ -116,17 +121,17 @@ struct EnvVert {
 /* The sphere map coordinates of a batch of vertices on the vector unit, with the camera
    position in C730 and the constants in C720. Each vertex has a matrix R (0, 2 or 4), the next
    matrix T for its temporaries, and its index K in the batch; every step is done for the whole
-   batch before the next one. %0 is the source vertex, %1 the vertex written. */
+   batch before the next one. %[in] is the source vertex, %[out] the vertex written. */
 /* The vertex's position (CR00). */
 #define ENV_POS(R, T, K) \
-    "lv.s S" #R "00, 16+28*" #K "(%0)\n\t" \
-    "lv.s S" #R "01, 20+28*" #K "(%0)\n\t" \
-    "lv.s S" #R "02, 24+28*" #K "(%0)\n\t"
+    "lv.s S" #R "00, 16+28*" #K "(%[in])\n\t" \
+    "lv.s S" #R "01, 20+28*" #K "(%[in])\n\t" \
+    "lv.s S" #R "02, 24+28*" #K "(%[in])\n\t"
 /* Its normal (CR10). */
 #define ENV_NORMAL(R, T, K) \
-    "lv.s S" #R "10, 4+28*" #K "(%0)\n\t" \
-    "lv.s S" #R "11, 8+28*" #K "(%0)\n\t" \
-    "lv.s S" #R "12, 12+28*" #K "(%0)\n\t"
+    "lv.s S" #R "10, 4+28*" #K "(%[in])\n\t" \
+    "lv.s S" #R "11, 8+28*" #K "(%[in])\n\t" \
+    "lv.s S" #R "12, 12+28*" #K "(%[in])\n\t"
 /* The direction to the camera. */
 #define ENV_TO_EYE(R, T, K) \
     "vsub.t C" #R "00, C730, C" #R "00\n\t"
@@ -175,8 +180,8 @@ struct EnvVert {
     "vadd.s S" #R "30, S" #R "30, S733\n\t"
 /* The coordinates into the written vertex. */
 #define ENV_STORE(R, T, K) \
-    "sv.s S" #R "30, 24*" #K "(%1)\n\t" \
-    "sv.s S" #R "31, 4+24*" #K "(%1)\n\t"
+    "sv.s S" #R "30, 24*" #K "(%[out])\n\t" \
+    "sv.s S" #R "31, 4+24*" #K "(%[out])\n\t"
 
 #define ENV_EACH1(STEP) STEP(0, 1, 0)
 #define ENV_EACH2(STEP) STEP(0, 1, 0) STEP(2, 3, 1)
@@ -199,7 +204,7 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
     d->z = s->z;
 }
 
-/* @draft 0x02c984 us WriteReflectedMesh
+/* @implements 0x02c984 us WriteReflectedMesh
    WHAT IT DOES: Converts a reflective mesh's display list for reflection mapping. It copies
    the list's first three commands, sets a vertex type of float texture coordinates, 32 bit
    colour and float positions, then for each triangle strip of the source (base, vertex
@@ -211,11 +216,9 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    vector unit registers are saved around it.
    HOW: the vector unit code does each step for the whole batch; the two pointers are stepped in
    place after each vertex copy, so the arms end alike and the compiler joins them.
-   DIFFERS: 1300 bytes against 1344, 75 of 336 words. The first copy of each arm loads f0, f1, f0 in retail and
-   f1, f0, f1 here (the count is taken down between the load and the store of x, which makes x's
-   life the longer one), so the arms of two and one vertices share more of the first arm's tail.
-   The strip's count and vertex address are in a1 and a2 in retail, the other way round here.
-   Taking the count down after the first copy or at the end of the arm gives the same code. */
+   The vector unit code names the vertices it reads and writes as operands instead of being
+   volatile, so the count may be taken down across it. The masked count is a value of its own,
+   copied into the loop's counter. */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
 {
@@ -233,7 +236,7 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
     base = *src;
     do {
         unsigned int vaddr;
-        int n;
+        unsigned int count;
         SrcVert *v;
 
         if ((base & 0xff000000) == 0x12000000) {
@@ -242,17 +245,19 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
         }
         src++;
         vaddr = *src++;
-        n = *src++;
+        count = *src++;
         v = (SrcVert *)(((base & 0xff0000) << 8) | (vaddr & 0xffffff));
         *dl++ = (((int)out >> 24) & 0xf) << 16 | 0x10000000;
         *dl++ = ((int)out & 0xffffff) | 0x01000000;
-        n &= 0xff;
-        *dl++ = n | 0x04040000;
+        unsigned int left = count & 0xff;
+        *dl++ = left | 0x04040000;
+        int n = left;
         do {
             if (n >= 4) {
-                __asm__ volatile(VFPU_BEGIN ENV_EACH3(ENV_POS) ENV_EACH3(ENV_TO_EYE)
-                                 ENV_EACH3(ENV_NORMAL) ENV_STEPS(ENV_EACH3) VFPU_END
-                                 : : "r"(v), "r"(out) : "memory");
+                __asm__(VFPU_BEGIN ENV_EACH3(ENV_POS) ENV_EACH3(ENV_TO_EYE)
+                        ENV_EACH3(ENV_NORMAL) ENV_STEPS(ENV_EACH3) VFPU_END
+                        : "=m"(out[0]), "=m"(out[1]), "=m"(out[2])
+                        : [in] "r"(v), [out] "r"(out), "m"(v[0]), "m"(v[1]), "m"(v[2]));
                 n -= 3;
                 EnvCopy(out, v);
                 v++;
@@ -264,9 +269,10 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
                 v++;
                 out++;
             } else if (n >= 3) {
-                __asm__ volatile(VFPU_BEGIN ENV_EACH2(ENV_POS) ENV_EACH2(ENV_NORMAL)
-                                 ENV_EACH2(ENV_TO_EYE) ENV_STEPS(ENV_EACH2) VFPU_END
-                                 : : "r"(v), "r"(out) : "memory");
+                __asm__(VFPU_BEGIN ENV_EACH2(ENV_POS) ENV_EACH2(ENV_NORMAL)
+                        ENV_EACH2(ENV_TO_EYE) ENV_STEPS(ENV_EACH2) VFPU_END
+                        : "=m"(out[0]), "=m"(out[1])
+                        : [in] "r"(v), [out] "r"(out), "m"(v[0]), "m"(v[1]));
                 n -= 2;
                 EnvCopy(out, v);
                 v++;
@@ -275,9 +281,10 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
                 v++;
                 out++;
             } else {
-                __asm__ volatile(VFPU_BEGIN ENV_EACH1(ENV_POS) ENV_EACH1(ENV_NORMAL)
-                                 ENV_EACH1(ENV_TO_EYE) ENV_STEPS(ENV_EACH1) VFPU_END
-                                 : : "r"(v), "r"(out) : "memory");
+                __asm__(VFPU_BEGIN ENV_EACH1(ENV_POS) ENV_EACH1(ENV_NORMAL)
+                        ENV_EACH1(ENV_TO_EYE) ENV_STEPS(ENV_EACH1) VFPU_END
+                        : "=m"(out[0])
+                        : [in] "r"(v), [out] "r"(out), "m"(v[0]));
                 n -= 1;
                 EnvCopy(out, v);
                 v++;
@@ -473,7 +480,7 @@ extern "C" unsigned int PackColour3(Vec4 *c)
 
 /* @implements 0x02d3bc us PackColour4
    WHAT IT DOES: Packs a colour of four components (0 to 1) into GE colour bytes. */
-extern "C" unsigned int PackColour4(Vec4 *c)
+extern "C" unsigned int PackColour4(Colour4 *c)
 {
     return (int)(c->x * 255.0f) | (int)(c->y * 255.0f) << 8 | (int)(c->z * 255.0f) << 16 |
            (int)(c->w * 255.0f) << 24;
@@ -493,14 +500,18 @@ extern "C" unsigned int PackColour4(Vec4 *c)
    then 4, 8 and 12 off the member's address).
    The point looked up is a three float position filled in ahead of the colour copies, and the
    direction is copied after the colours are tinted.
-   DIFFERS: 19 of 386 words, same size, order only: a few stores of the first block, the shadow
-   alpha loaded one place late, and one stacked argument stored a place early. */
+   The shadow colour is a type of its own (a colour with its alpha), so its copy and the
+   others are apart for the scheduler.
+   DIFFERS: 4 of 386 words, order only: retail loads and scales the shadow alpha one place ahead of
+   the specular colour's blue, though it stores them in the order written here. */
 extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
 {
     MapMgr *mgr = &g_mapManager;
     LightSetup *ls = &mgr->light;
     Vec4 p = *pos;
-    Vec4 amb, dif, spc, shd, r;
+    Vec4 amb, dif, spc;
+    Colour4 shd;
+    Vec4 r;
     float k, lit, spec, shadow, rate, rest;
 
     Pos3 q = { p.x, p.y - 3000.0f, p.z };
@@ -511,7 +522,7 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     dif = diffuse;
     const Vec4 &specular = mgr->light.specular;
     spc = specular;
-    const Vec4 &shade = mgr->light.shadow;
+    const Colour4 &shade = mgr->light.shadow;
     shd = shade;
     LightAtPoint(l, &r, (Vec4 *)&q, max);
     k = ls->floor;
