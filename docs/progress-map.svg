@@ -20,10 +20,10 @@
 <rect x="1.5" y="363.9" width="42.3" height="41.4" fill="#1f6feb"><title>RenderPart  0x025590 src/system/Model.cpp  2,344 B  M2  [Support code]</title></rect>
 <rect x="1.5" y="405.8" width="42.3" height="39.7" fill="#1f6feb"><title>BuildDividedFrameKeys  0x0de508 src/race/RecordTable.cpp  2,248 B  M2  [Support code]</title></rect>
 <rect x="1.5" y="445.9" width="42.3" height="37.4" fill="#1f6feb"><title>SampleScreenAreaToTarget  0x02048c src/system/ScreenSample.cpp  2,120 B  M2  [Support code]</title></rect>
-<rect x="44.3" y="67.5" width="41.8" height="34.5" fill="#e3b341"><title>_Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_  0x02a910 src/race/PolygonClip.cpp  1,932 B  written  [Support code]</title></rect>
+<rect x="44.3" y="67.5" width="41.8" height="34.5" fill="#1f6feb"><title>_Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_  0x02a910 src/race/PolygonClip.cpp  1,932 B  M2  [Support code]</title></rect>
 <rect x="86.6" y="67.5" width="41.0" height="34.5" fill="#1f6feb"><title>WriteKeyWithTranslationAnim  0x0dedd0 src/race/RecordTable.cpp  1,896 B  M2  [Support code]</title></rect>
 <rect x="128.1" y="67.5" width="38.1" height="34.5" fill="#1f6feb"><title>_Z12ClipLitStripjP9LitVertexPKS_PjiPS0_PS3_  0x02a22c src/race/PolygonClip.cpp  1,764 B  M2  [Support code]</title></rect>
-<rect x="166.7" y="67.5" width="37.7" height="34.5" fill="#e3b341"><title>_Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i  0x029b58 src/race/PolygonClip.cpp  1,748 B  written  [Support code]</title></rect>
+<rect x="166.7" y="67.5" width="37.7" height="34.5" fill="#1f6feb"><title>_Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i  0x029b58 src/race/PolygonClip.cpp  1,748 B  M2  [Support code]</title></rect>
 <rect x="204.9" y="67.5" width="37.6" height="34.5" fill="#1f6feb"><title>WriteScreenSampleSum  0x020cd4 src/system/ScreenSample.cpp  1,740 B  M2  [Support code]</title></rect>
 <rect x="243.0" y="67.5" width="36.6" height="34.5" fill="#1f6feb"><title>BuildNodeMatricesWithTranslationAnim  0x0db864 src/race/RecordTable.cpp  1,696 B  M2  [Support code]</title></rect>
 <rect x="280.1" y="67.5" width="33.6" height="34.5" fill="#1f6feb"><title>StartTone  0x10fd4c src/sound/SasVoice.c  1,560 B  M2  [Support code]</title></rect>
@@ -46,7 +46,7 @@
 <rect x="44.3" y="458.9" width="28.2" height="24.4" fill="#1f6feb"><title>LayOutMessage  0x07dacc src/system/MessageText.cpp  936 B  M2  [Support code]</title></rect>
 <rect x="73.1" y="102.5" width="27.1" height="25.0" fill="#1f6feb"><title>WriteModelListAtMatrix  0x0fed54 src/race/GeModelDisplayList.cpp  920 B  M2  [Support code]</title></rect>
 <rect x="100.7" y="102.5" width="26.9" height="25.0" fill="#1f6feb"><title>BuildKeyAtTime  0x0e0778 src/race/RecordTable.cpp  912 B  M2  [Support code]</title></rect>
-<rect x="128.1" y="102.5" width="25.8" height="25.0" fill="#e3b341"><title>_Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_  0x02b854 src/race/PolygonClip.cpp  876 B  written  [Support code]</title></rect>
+<rect x="128.1" y="102.5" width="25.8" height="25.0" fill="#1f6feb"><title>_Z20PushStripsFromCameraiP11StripVertexPjPKjPS0_PS1_  0x02b854 src/race/PolygonClip.cpp  876 B  M2  [Support code]</title></rect>
 <rect x="154.4" y="102.5" width="25.2" height="25.0" fill="#1f6feb"><title>BuildMatricesFromKeys  0x0e0efc src/race/RecordTable.cpp  856 B  M2  [Support code]</title></rect>
 <rect x="180.1" y="102.5" width="24.2" height="25.0" fill="#1f6feb"><title>_Z12InitGraphicsj  0x0213a0 src/system/Graphics.cpp  824 B  M2  [Support code]</title></rect>
 <rect x="204.8" y="102.5" width="24.0" height="25.0" fill="#1f6feb"><title>_ZN10CSasVoices12UpdateVoicesEv  0x10ca04 src/sound/SasVoiceTable.cpp  816 B  M2  [Support code]</title></rect>
