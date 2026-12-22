@@ -244,7 +244,7 @@ int Sound3DMove(void *pos, void *vel, void *x, SoundReq *r)
 /* @implements 0x114048 us Sound3DUpdate
    WHAT IT DOES: Sets playing sound r's volume and setting a and moves it to a new
    position. */
-int Sound3DUpdate(int unused, short a, void *pos, void *vel, void *x, SoundReq *r, float vol)
+int Sound3DUpdate(int unused, short a, float vol, void *pos, void *vel, void *x, SoundReq *r)
 {
     if ((unsigned int)r->ch < 32) {
         nuSoundSetVol(r, vol);
@@ -279,9 +279,9 @@ int Sound3DSetDopplerScale(float v)
     return 0;
 }
 
-/* @implements 0x114168 us f_114168
+/* @implements 0x114168 us Sound3DEmptyCall
    WHAT IT DOES: Does nothing and returns 0. */
-int f_114168(void)
+int Sound3DEmptyCall(void)
 {
     return 0;
 }
@@ -294,11 +294,11 @@ int Sound3DSetDopplerScale2(float v)
     return 0;
 }
 
-/* @draft 0x114184 us f_114184
+/* @draft 0x114184 us Sound3DLoadBank
    WHAT IT DOES: Updates the listener record (0x10d334) and passes its current entry to the
    3D sound object (0x1148f4).
    DRAFT: 17 words, 4 bytes short: retail holds n in v1 and copies it to a1; here it is loaded into a1. */
-int f_114184(Listener *l, int a, unsigned short *b)
+int Sound3DLoadBank(Listener *l, int a, unsigned short *b)
 {
     int n;
 

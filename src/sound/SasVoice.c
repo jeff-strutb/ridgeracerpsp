@@ -264,21 +264,18 @@ void StepSoundFades(int dt)
 
 /* @draft 0x10ee74 us FadeSoundTo
    WHAT IT DOES: Fades sound r's volume from where it is to a target over n ticks.
-   DRAFT: 26 words: retail tests and passes r in a1, a value apart from the saved one, so the result
-   goes to a2; here the tests use s0 and the result takes a1. */
+   DRAFT: 18 words: retail tests and passes r in a1 and keeps the result in a2; here the copy of r is
+   issued first, which frees a1 for the result. */
 int FadeSoundTo(int n, SoundReq *r, float target)
 {
     int ret = 0x8000001a;
 
-    if (r) {
-        Fade *f = &g_soundFades[r->ch];
-        if (r->ch < 32) {
-            f->step = (target - SoundVolume(r)) / (float)n;
-            g_soundFades[r->ch].count = n;
-            g_soundFades[r->ch].req = r;
-            g_soundFades[r->ch].stop = 0;
-            ret = 0;
-        }
+    if (r && r->ch < 32) {
+        g_soundFades[r->ch].step = (target - SoundVolume(r)) / (float)n;
+        g_soundFades[r->ch].count = n;
+        g_soundFades[r->ch].req = r;
+        g_soundFades[r->ch].stop = 0;
+        ret = 0;
     }
     return ret;
 }
@@ -838,15 +835,15 @@ int StartRequestedTone(unsigned short bank, unsigned short idx, SoundReq *r)
     return 0;
 }
 
-/* @implements 0x11058c us f_11058c
+/* @implements 0x11058c us SasVoiceDebugPrint
    WHAT IT DOES: A debug print that prints nothing. */
-void f_11058c(const char *fmt, ...)
+void SasVoiceDebugPrint(const char *fmt, ...)
 {
 }
 
-/* @implements 0x1105b4 us f_1105b4
+/* @implements 0x1105b4 us BankDebugPrint
    WHAT IT DOES: A second debug print that prints nothing. */
-void f_1105b4(const char *fmt, ...)
+void BankDebugPrint(const char *fmt, ...)
 {
 }
 
@@ -876,7 +873,7 @@ int CurveLevel(int t, int level)
    WHAT IT DOES: The left and right gains for a pan from the pan table, wrapping the pan into
    range first.
    DRAFT: 3 words: retail completes the table's address before li 127 and uses v0 again for it; here
-   the li fills the gap between lui and addiu and takes v1. */
+   the li fills the gap between lui and addiu and takes v1. 127 - pan in an else branch: 4 bytes short. */
 void PanGains(int pan, int *l, int *r)
 {
     unsigned char *t;

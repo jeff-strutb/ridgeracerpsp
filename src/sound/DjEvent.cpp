@@ -411,7 +411,8 @@ void CDjLog::ShowMessage()
 
 /* @draft 0x08de54 us _ZN6CDjLog10AddMessageEPKc
    WHAT IT DOES: Puts a message into the first free line; warns when all are in use.
-   DRAFT: 23 words, 180 of 184 bytes; one instruction short, cause not found. */
+   DRAFT: 23 words, 4 bytes short: retail steps the line pointer from a copy of it (move v1,s1 and
+   addiu s1,v1,64), here in place. */
 void CDjLog::AddMessage(const char *s)
 {
     char *line = g_djMessages[0];

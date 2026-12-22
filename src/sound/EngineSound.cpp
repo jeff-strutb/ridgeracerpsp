@@ -24,7 +24,7 @@ int SoundHasEnded(SoundReq *r);
 int Sound3DKeyOnBus(unsigned short name, unsigned short idx, signed char bus, short a, short b, float vol, void *pos, void *vel, void *x, SoundReq *r);
 int Sound3DMove(void *pos, void *vel, void *x, SoundReq *r);
 int SetBusPanVolume(int, int, float);
-int Sound3DUpdate(int unused, short a, void *pos, void *vel, void *x, SoundReq *r, float vol);
+int Sound3DUpdate(int unused, short a, float vol, void *pos, void *vel, void *x, SoundReq *r);
 int Sound3DKeyOff(SoundReq *r);
 }
 
@@ -216,21 +216,21 @@ struct EngCar {
     char m160[32];
     float speed;
     char m196[1548];
-    float m1744;
-    float m1748;
+    float brake;
+    float throttle;
     int gear;
     float rpm;
     char m1760[4];
-    Pos3 m1764;
-    float m1776;
+    Pos3 wallOffset;
+    float slip;
     char m1780[12];
     float boostStrength;
     int jumpState;
     char m1800[32];
-    float m1832;
+    float boostPressure;
     char m1836[308];
     float coursePos;
-    float m2148;
+    float courseSide;
     char m2152[8];
     CarAngle m2160;             /* where the car points */
     char m2164[468];
@@ -271,9 +271,9 @@ public:
     int id;
     int flags;              /* the car's: 1 the player's car */
     unsigned int view;
-    int m16[8];
-    int m48;
-    int m52;
+    int brakeHist[8];
+    int brakeLevel;
+    int throttleLevel;
     int gear;
     int revHist[4];
     int revIndex;
@@ -294,9 +294,9 @@ public:
     short hold;             /* 0 running, 1 held, 2 just released */
     short mute;
     int m168;
-    float m172;
-    float m176;
-    float m180;
+    float revScale;
+    float lastBoost;
+    float boostBlowLevel;
     int wallPan;
     int wallSide;
     float wallVolume;
@@ -304,7 +304,7 @@ public:
     short m198;
     Slot slot[2][16];
     int lastGear;
-    int m1868;
+    int lastBrakeLevel;
     int lastView;
     char m1876[12];
     Pos4 last;
@@ -319,7 +319,7 @@ public:
     void StepHold();
     void SetMute(short on);
     void Stop();
-    float CurveAt(int x, float *tab) __asm__("f_0c801c");
+    float CurveAt(int x, float *tab) __asm__("EngineTableLerp");
     float SampleStrength(int ended, Sample *s, int i, short *pan);
     void Setup(int c);
     void Step(int start);
@@ -483,14 +483,12 @@ int CEngineSound::StopVoice(int i, int j)
     return stopped;
 }
 
-/* @draft 0x0c84a4 us _ZN12CEngineSound11UpdateVoiceEfssiii
+/* @implements 0x0c84a4 us _ZN12CEngineSound11UpdateVoiceEfssiii
    WHAT IT DOES: Updates the voice in slot [i][j]: pan, pitch and volume of a 2D voice;
    the pitch alone of a 3D voice far from the listener between camera cuts, otherwise
    the 3D voice's position, velocity (none on a cut), pitch and volume. Returns 1 when the
    slot plays.
-   HOW: the camera is read again for the second test of the cut.
-   DRAFT: 2 words: retail moves the volume to f12 before it sets the velocity's address; order of the
-   scheduler. With the 2D case first, or one result variable, the size changes. */
+   HOW: the camera is read again for the second test of the cut. */
 int CEngineSound::UpdateVoice(float vol, short pan, short pitch, int i, int j, int force)
 {
     CRaceView *g = &g_raceSound;
@@ -510,7 +508,7 @@ int CEngineSound::UpdateVoice(float vol, short pan, short pitch, int i, int j, i
             }
             p.Set(pos.x, pos.y, pos.z);
             Vec3 x(0.0f);
-            Sound3DUpdate(0, pitch, &p, &v, &x, &slot[i][j].req, vol);
+            Sound3DUpdate(0, pitch, vol, &p, &v, &x, &slot[i][j].req);
         } else {
             nuSoundSetPitch(pitch, &slot[i][j].req);
         }
@@ -574,7 +572,7 @@ float CEngineSound::ViewVolume(int sel, Sample *s)
    HOW: two switches, kinds 0 to 8 and 9 to 22. In the second the order of retail's constants
    puts kind 20 before the walls.
    WAITS: no
-   entry: s is slot i's sample; exit: *pan is 0 but for a wall on one side; m176, m180 and the
+   entry: s is slot i's sample; exit: *pan is 0 but for a wall on one side; lastBoost, boostBlowLevel and the
    tones of the surface noises are kept up. */
 float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
 {
@@ -588,26 +586,26 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
         r = 1.0f;
         break;
     case 1:
-        if (m48 <= s->from)
+        if (brakeLevel <= s->from)
             r = 0;
-        else if (m48 < s->to)
-            r = (float)(m48 - s->from) / (float)(s->to - s->from);
+        else if (brakeLevel < s->to)
+            r = (float)(brakeLevel - s->from) / (float)(s->to - s->from);
         else
             r = 1.0f;
         break;
     case 2:
-        if (m48 <= s->from)
+        if (brakeLevel <= s->from)
             r = 1.0f;
-        else if (m48 < s->to)
-            r = 1.0f - (float)(m48 - s->from) / (float)(s->to - s->from);
+        else if (brakeLevel < s->to)
+            r = 1.0f - (float)(brakeLevel - s->from) / (float)(s->to - s->from);
         else
             r = 0;
         break;
     case 3:
-        if (m52 <= s->from)
+        if (throttleLevel <= s->from)
             r = 0;
-        else if (m52 < s->to)
-            r = (float)(m52 - s->from) / (float)(s->to - s->from);
+        else if (throttleLevel < s->to)
+            r = (float)(throttleLevel - s->from) / (float)(s->to - s->from);
         else
             r = 1.0f;
         break;
@@ -653,20 +651,20 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
     default:
         switch (kind) {
         case 19:
-            if ((s->from >= m48 && s->from < m1868) || ended == 0)
+            if ((s->from >= brakeLevel && s->from < lastBrakeLevel) || ended == 0)
                 r = 1.0f;
             break;
         case 20:
             if (ended == 0) {
-                r = m180;
-                if (-car->m1832 > m176 + 0.05f)
-                    m180 = 0;
-            } else if (m176 - 0.2f > -car->m1832 && m176 > 0.8f) {
-                r = m180 = m176 > 1.0f ? 1.0f : m176;
+                r = boostBlowLevel;
+                if (-car->boostPressure > lastBoost + 0.05f)
+                    boostBlowLevel = 0;
+            } else if (lastBoost - 0.2f > -car->boostPressure && lastBoost > 0.8f) {
+                r = boostBlowLevel = lastBoost > 1.0f ? 1.0f : lastBoost;
             } else {
-                m180 = 0;
+                boostBlowLevel = 0;
             }
-            m176 = -car->m1832;
+            lastBoost = -car->boostPressure;
             break;
         case 21:
             r = car->boostStrength;
@@ -831,7 +829,7 @@ void CEngineSound::StepRow(int row, int add, int start)
         }
     }
     if (row == 0) {
-        m1868 = m48;
+        lastBrakeLevel = brakeLevel;
         lastGear = gear;
         *(Vec4 *)&last = *(Vec4 *)&pos;
     }
@@ -874,8 +872,8 @@ void CEngineSound::Setup(int c)
     }
     Run();
     flags = car->flags;
-    m48 = 0;
-    m52 = 0;
+    brakeLevel = 0;
+    throttleLevel = 0;
     gear = 0;
     revIndex = 0;
     speedIndex = 0;
@@ -901,15 +899,15 @@ void CEngineSound::Setup(int c)
     wallSide = 0;
     surface[0] = surface[1] = 0;
     lastGear = 0;
-    m1868 = 0;
+    lastBrakeLevel = 0;
     *(Vec4 *)&last = *(Vec4 *)&pos;
     wallVolume = 0;
-    m180 = 0;
-    m176 = 0;
-    m172 = 10000.0f / (float)CarNumber("MaxRev", car->name);
+    boostBlowLevel = 0;
+    lastBoost = 0;
+    revScale = 10000.0f / (float)CarNumber("MaxRev", car->name);
 }
 
-/* @draft 0x0c9310 us _ZN12CEngineSound4StepEi
+/* @implements 0x0c9310 us _ZN12CEngineSound4StepEi
    WHAT IT DOES: The per frame step of a car's engine sound (start: 1 lets row 0 start new
    voices, 2 row 1). Unless the car is not active or its flags are 0x8001, it mutes
    with the hidden car, steps the hold state, and (unless the engine is stopping) shifts the
@@ -922,9 +920,7 @@ void CEngineSound::Setup(int c)
    steps both rows of slots.
    HOW: the levels and the revs are means over the histories, so they follow the car smoothly.
    WAITS: no
-   entry: once a frame per car; exit: both rows are stepped.
-   DRAFT: 5 words: v0 and v1 swapped in the halving of wallIndex (the first one); retail gives the
-   sign bit its register before the value. */
+   entry: once a frame per car; exit: both rows are stepped. */
 void CEngineSound::Step(int start)
 {
     CRaceView *g = &g_raceSound;
@@ -947,19 +943,19 @@ void CEngineSound::Step(int start)
         for (k = 3; k > 0; k--)
             revHist[k] = revHist[k - 1];
         for (k = 7; k > 0; k--) {
-            m16[k] = m16[k - 1];
-            sum += m16[k];
+            brakeHist[k] = brakeHist[k - 1];
+            sum += brakeHist[k];
         }
-        revHist[0] = (int)(car->rpm * m172);
-        m16[0] = (int)(car->m1744 * 127.0f);
+        revHist[0] = (int)(car->rpm * revScale);
+        brakeHist[0] = (int)(car->brake * 127.0f);
         int revs = (revHist[0] + revHist[1] + revHist[2] + revHist[3]) / 4;
 
         revIndex = revs / 10;
-        m48 = ClampLevel((m16[0] + sum + m48 * 8 + 10) / 16);
-        m52 = ClampLevel((int)(car->m1748 * 127.0f));
+        brakeLevel = ClampLevel((brakeHist[0] + sum + brakeLevel * 8 + 10) / 16);
+        throttleLevel = ClampLevel((int)(car->throttle * 127.0f));
         gear = car->gear;
-        wallIndex = (int)car->coursePos / 2;
         speedIndex = (int)(car->speed * 0.216f);
+        wallIndex = (int)car->coursePos / 2;
     }
     if (flags & 1) {
         if (g_raceInfo->replay)
@@ -1008,10 +1004,10 @@ void CEngineSound::Step(int start)
                 left = 481 - left;
                 if (left < 0)
                     left = 0;
-                m48 = ClampLevel(g->idling[idling][left / 3].level);
+                brakeLevel = ClampLevel(g->idling[idling][left / 3].level);
                 revIndex = (int)((float)((g->idling[idling][left / 3].revs * (3 - left % 3)
                                           + g->idling[idling][left / 3 + 1].revs * (left % 3)) * 100)
-                                 / 3.0f * m172) / 10;
+                                 / 3.0f * revScale) / 10;
             }
         }
     }
@@ -1098,8 +1094,8 @@ void CEngineSound::StepSurfaceTones()
 
     for (i = 0; i < 2; i++)
         surface[i] = *carSurface++;
-    toneMix = car->m1776;
-    car->m1776 = 0;
+    toneMix = car->slip;
+    car->slip = 0;
     for (i = 0; i < 2; i++)
         DebugTextPrint(g_debugText, 128, "%d(R%d S%d) J%d", surface[i], g_surfaceToneR[surface[i]], g_surfaceToneS[surface[i]], car->jumpState);
     int top = surface[0] > surface[1] ? surface[0] : surface[1];
@@ -1121,7 +1117,7 @@ void CEngineSound::StepSurfaceTones()
    prints the three values as debug text. */
 void CEngineSound::StepWall()
 {
-    Pos3 *pp = &car->m1764;
+    Pos3 *pp = &car->wallOffset;
     Angle a;
     CarAngle h = car->m2160;
     Pos3 v = *pp;
@@ -1138,7 +1134,7 @@ void CEngineSound::StepWall()
         wallVolume = (36000000.0f - d2) / 32000000.0f;
     wallSide = 0;
     if (wallVolume > 0) {
-        if (car->m2148 > 0)
+        if (car->courseSide > 0)
             wallSide = 1;
         else
             wallSide = 2;

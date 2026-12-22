@@ -185,26 +185,26 @@ int nuSoundSetPauseMode(int pause)
     return 0;
 }
 
-/* @implements 0x10bf14 us f_10bf14
+/* @implements 0x10bf14 us NuSoundEmptyCall1
    WHAT IT DOES: Returns 0. */
-int f_10bf14(void)
+int NuSoundEmptyCall1(void)
 {
     return 0;
 }
 
-/* @draft 0x10bf1c us f_10bf1c
-   WHAT IT DOES: Sets the output mode (0 or 1).
-   DRAFT: 13 words: retail copies the argument to v0 before seh and sets the result straight in v0;
-   here the result is held in a1. An int parameter with a short local gives the same. */
-int f_10bf1c(short mode)
+/* @implements 0x10bf1c us NuSoundSetOutputMode
+   WHAT IT DOES: Sets the output mode (0 or 1). */
+int NuSoundSetOutputMode(short mode)
 {
-    if (mode == 0)
-        goto call;
-    if (mode != 1)
-        return 0x80000000;
-call:
-    SetSoundOutputMode(0);
-    return 0;
+    switch (mode) {
+    case 0:
+        SetSoundOutputMode(0);
+        return 0;
+    case 1:
+        SetSoundOutputMode(0);
+        return 0;
+    }
+    return 0x80000000;
 }
 
 /* @implements 0x10bf58 us NuSoundGetOutputMode
@@ -236,23 +236,23 @@ int NuSoundGetMasterVolume(void)
     return GetBusVolume(0);
 }
 
-/* @implements 0x10bfec us f_10bfec
+/* @implements 0x10bfec us NuSoundEmptyCall2
    WHAT IT DOES: Returns 0. */
-int f_10bfec(void)
+int NuSoundEmptyCall2(void)
 {
     return 0;
 }
 
-/* @implements 0x10bff4 us f_10bff4
+/* @implements 0x10bff4 us NuSoundEmptyCall3
    WHAT IT DOES: Returns 0. */
-int f_10bff4(void)
+int NuSoundEmptyCall3(void)
 {
     return 0;
 }
 
-/* @implements 0x10bffc us f_10bffc
+/* @implements 0x10bffc us NuSoundEmptyCall4
    WHAT IT DOES: Returns 0. */
-int f_10bffc(void)
+int NuSoundEmptyCall4(void)
 {
     return 0;
 }

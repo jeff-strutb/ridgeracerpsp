@@ -43,7 +43,7 @@ extern DB::CDataBase g_raceDataBase;  /* the races */
 
 extern unsigned char g_cellValue[];
 extern const int s_cellSize[2];   /* the database field sizes */
-extern const int g_raceCellSize __asm__("D_1a2120");      /* the same, second entry */
+extern const int g_raceCellSize __asm__("s_cellSizeByte");      /* the same, second entry */
 extern int g_comCarCount;            /* the number of computer cars */
 
 /* A computer car's settings. */
@@ -333,7 +333,7 @@ int CBgm::MenuNumberToPlaceInGroup(int n)
    WHAT IT DOES: Says whether the current race plays the Pac-Man music: race type 5 with the
    first computer car's "BgmPackman" flag set.
    DRAFT: 8 words: retail keeps the field size in s1 and the race record's address in s2; here the
-   allocator swaps them (the address has 3 uses over 58 insns, the size 3 over 74). */
+   address has the higher allocation priority (3 uses over 58 insns, the size 3 over 74). */
 int CBgm::IsPackman()
 {
     bool r;

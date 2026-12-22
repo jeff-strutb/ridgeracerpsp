@@ -74,11 +74,11 @@ struct CarBlock {
     int holding;
     char m48[8];
     float closingTime;
-    float m60;
-    float m64;
-    int m68;
-    float m72;
-    float m76;
+    float nearLateral0;
+    float nearLateral1;
+    int nearCount;
+    float roomLeft;
+    float roomRight;
     char m80[8];
     float lookAhead;
     float bendNeg;
@@ -118,18 +118,18 @@ struct DriveBits {
 /* The course follower (+7816 of the car). */
 struct Follow {
     char p0[36];
-    float m36;
+    float pedal;
     char p40[36];
-    float m76;
+    float wheelForce;
     char p80[44];
-    float m124;
+    float brake;
 };
 
 /* What the road line block's +156 points to. */
 struct GripParams {
     char p0[388];
-    float m388;
-    float m392;
+    float gripTime;
+    float gripForce;
 };
 
 struct Phys {
@@ -137,7 +137,7 @@ struct Phys {
     char p16[4];
     float yaw;
     char p24[8];
-    Vec4 m32;
+    Vec4 prevPos;
     char p48[176];
     float velX;
     char p228[4];
@@ -155,22 +155,22 @@ struct Phys {
     char p576[96];
     char matrix[48];         /* a 3x4 matrix */
     char p720[136];
-    float m856;            /* the car's +6648 */
+    float driveForce;            /* the car's +6648 */
     char p860[52];
     float yawCorrection;
     float turnCorrection;
     char p920[44];
     float turnAngle;
     char p968[4];
-    int m972;
+    int drivenDown;
     char p976[16];
-    float m992;
+    float velHeading;
     char p996[24];
     int driveState;
     char p1024[36];
     float accelG;
     char p1064[24];
-    float m1088;
+    float sideShare;
     char p1092[4];
     float speed;           /* 1096 */
     char p1100[8];
@@ -685,7 +685,7 @@ extern "C" int FindNearCars(MapOwner *o)
             break;
         ret = ((float (**)(void *, Phys *, Phys *, int))o->vt)[24](o, ph, ph->firstCars[i], 0);
         gap[i] = (float)ph->firstBands[i] * 0.01f - ret;
-        d = f_0a5e88_v(&ph->m32, &ph->firstCars[i]->m32);
+        d = f_0a5e88_v(&ph->prevPos, &ph->firstCars[i]->prevPos);
         near = sqrtf(d.x * d.x + d.z * d.z);
         d = f_0a5e88_v(&ph->pos, &ph->firstCars[i]->pos);
         far = sqrtf(d.x * d.x + d.z * d.z);
@@ -707,27 +707,27 @@ extern "C" int FindNearCars(MapOwner *o)
         if (time[i] < 2.0f && 0.0f < time[i]) {
             if (time[i] < best[1]) {
                 best[1] = time[i];
-                c->m64 = ph->firstCars[i]->lateral;
-                if (c->m68 < 2)
-                    c->m68++;
+                c->nearLateral1 = ph->firstCars[i]->lateral;
+                if (c->nearCount < 2)
+                    c->nearCount++;
             }
             if (best[1] < best[0]) {
                 best[2] = best[1];
                 best[1] = best[0];
                 best[0] = best[2];
-                t = c->m64;
-                c->m64 = c->m60;
-                c->m60 = t;
+                t = c->nearLateral1;
+                c->nearLateral1 = c->nearLateral0;
+                c->nearLateral0 = t;
             }
         }
     }
 
-    for (i = 0; i < c->m68 - 1; i++) {
-        for (j = c->m68 - 1; j > i; j--) {
-            if ((&c->m60)[j - 1] > (&c->m60)[j]) {
-                t = (&c->m60)[j];
-                (&c->m60)[j] = (&c->m60)[j - 1];
-                (&c->m60)[j - 1] = t;
+    for (i = 0; i < c->nearCount - 1; i++) {
+        for (j = c->nearCount - 1; j > i; j--) {
+            if ((&c->nearLateral0)[j - 1] > (&c->nearLateral0)[j]) {
+                t = (&c->nearLateral0)[j];
+                (&c->nearLateral0)[j] = (&c->nearLateral0)[j - 1];
+                (&c->nearLateral0)[j - 1] = t;
             }
         }
     }
@@ -757,25 +757,25 @@ extern "C" int FindGapBetweenCars(MapOwner *o, struct Out *out)
     int i, bi, k;
     Record8 *recs;
 
-    if (c->m68 == 0)
+    if (c->nearCount == 0)
         return 0;
-    if (c->m68 == 1) {
+    if (c->nearCount == 1) {
         k = ph->section;
         recs = (Record8 *)o->recs;
-        x = c->m60 - recs[k].f0 * 1.024f;
+        x = c->nearLateral0 - recs[k].f0 * 1.024f;
         d = x < 0.0f ? -x : x;
         if (2.5f < d)
             return 0;
     }
     k = ph->section;
     recs = (Record8 *)o->recs;
-    tmp[0] = c->m72;
-    for (i = 0; i < c->m68; i++)
-        tmp[i + 1] = (&c->m60)[i];
-    tmp[i + 1] = c->m76;
+    tmp[0] = c->roomLeft;
+    for (i = 0; i < c->nearCount; i++)
+        tmp[i + 1] = (&c->nearLateral0)[i];
+    tmp[i + 1] = c->roomRight;
     bi = 0;
     best = 0.0f;
-    for (i = 0; i < c->m68 + 1; i++) {
+    for (i = 0; i < c->nearCount + 1; i++) {
         d = tmp[i] - tmp[i + 1];
         if (d < 0.0f)
             d = -d;
@@ -875,8 +875,8 @@ extern "C" void KeepInFreeRoom(MapOwner *o)
     int n, flags;
 
     _ZN11CourseAreas13GetRoadWidthsEiPsS0_(areas, ph->section, &lo, &hi);
-    c->m72 = -((float)lo * 0.001f - 2.0f);
-    c->m76 = (float)hi * 0.001f - 2.0f;
+    c->roomLeft = -((float)lo * 0.001f - 2.0f);
+    c->roomRight = (float)hi * 0.001f - 2.0f;
     for (n = 0; n < 2; n++) {
         if (ph->firstCars[n] == 0)
             break;
@@ -885,12 +885,12 @@ extern "C" void KeepInFreeRoom(MapOwner *o)
             float bound;
             if (ph->firstCars[n]->lateral - ph->lateral < 0.0f) {
                 bound = ph->firstCars[n]->lateral + 3.0f;
-                if (c->m72 < bound)
-                    c->m72 = bound;
+                if (c->roomLeft < bound)
+                    c->roomLeft = bound;
             } else {
                 bound = ph->firstCars[n]->lateral - 3.0f;
-                if (bound < c->m76)
-                    c->m76 = bound;
+                if (bound < c->roomRight)
+                    c->roomRight = bound;
             }
         }
     }
@@ -902,25 +902,25 @@ extern "C" void KeepInFreeRoom(MapOwner *o)
             float bound;
             if (ph->secondCars[n]->lateral - ph->lateral < 0.0f) {
                 bound = ph->secondCars[n]->lateral + 3.0f;
-                if (c->m72 < bound)
-                    c->m72 = bound;
+                if (c->roomLeft < bound)
+                    c->roomLeft = bound;
             } else {
                 bound = ph->secondCars[n]->lateral - 3.0f;
-                if (bound < c->m76)
-                    c->m76 = bound;
+                if (bound < c->roomRight)
+                    c->roomRight = bound;
             }
         }
     }
     flags = 0;
     h = ((Record8 *)o->recs)[ph->section].f0 * 1.024f;
-    if (h < c->m72)
+    if (h < c->roomLeft)
         flags = 1;
-    else if (c->m76 < h)
+    else if (c->roomRight < h)
         flags = 1;
     h = ph->lateral;
-    if (h < c->m72)
+    if (h < c->roomLeft)
         flags |= 2;
-    else if (c->m76 < h)
+    else if (c->roomRight < h)
         flags |= 2;
     if (flags == 0)
         return;
@@ -1019,9 +1019,9 @@ extern "C" void UpdateLateralTarget(MapOwner *o)
     float share, r1, r2, t;
     int i;
 
-    c->m68 = 0;
+    c->nearCount = 0;
     for (i = 0; i < 2; i++)
-        (&c->m60)[i] = 3.4028234663852886e+38f;
+        (&c->nearLateral0)[i] = 3.4028234663852886e+38f;
     c->moving = 0;
     if (o->recs != 0) {
         ((void (**)(void *))o->vt)[58](o);
@@ -1193,8 +1193,8 @@ extern "C" void MeasureRoadBend(MapOwner *o)
     rest = c->lookAhead;
     acc[0] = sum;
 
-    ang = AngleDifference(c->steerTarget, ph->m992);
-    t = ang + ph->m992;
+    ang = AngleDifference(c->steerTarget, ph->velHeading);
+    t = ang + ph->velHeading;
     if (3.1415927f < t)
         t -= 6.2831855f;
     else if (t < -3.1415927f)
@@ -1459,22 +1459,22 @@ extern "C" void ComcarDriveStep(MapOwner *o)
     DriveBits *bits = &o->bits;
 
     CarWheelSpinStep(o);
-    CarEngineStep(q, ph->pushAngle, ph->speed, ph->m972);
+    CarEngineStep(q, ph->pushAngle, ph->speed, ph->drivenDown);
     ComcarEngineStepGear(q, bits->b14, bits->b15, ph->driveState);
     CarGasStep(o, bits);
     CarBrakeStep(o, bits);
     float ratio = 0.0f;
-    if (ph->m972 != 0) {
-        float acc = o->phys.m856 + q->m76;
-        o->phys.m856 = acc;
+    if (ph->drivenDown != 0) {
+        float acc = o->phys.driveForce + q->wheelForce;
+        o->phys.driveForce = acc;
         if (ratio < c->gripTime) {
             GripParams *g = c->grip;
-            if (g->m388 <= 60.0f) {
-                o->phys.m856 = acc + c->gripTime / g->m388 * g->m392 * 9.8f / 0.32f;
+            if (g->gripTime <= 60.0f) {
+                o->phys.driveForce = acc + c->gripTime / g->gripTime * g->gripForce * 9.8f / 0.32f;
             } else {
-                ratio = c->gripTime / g->m388;
+                ratio = c->gripTime / g->gripTime;
                 ratio *= ratio;
-                o->phys.m856 = acc + ratio * g->m392 * 9.8f / 0.32f;
+                o->phys.driveForce = acc + ratio * g->gripForce * 9.8f / 0.32f;
             }
             float n = c->gripTime - 1.0f / 60.0f;
             c->gripTime = n;
@@ -1482,9 +1482,9 @@ extern "C" void ComcarDriveStep(MapOwner *o)
                 c->gripTime = 0.0f;
         }
     }
-    ph->m1088 = 0.225f;
-    if (q->m124 == 0.0f && o->replayState != 2 && q->m36 == 0.0f)
-        q->m124 = 1.0f;
+    ph->sideShare = 0.225f;
+    if (q->brake == 0.0f && o->replayState != 2 && q->pedal == 0.0f)
+        q->brake = 1.0f;
 }
 
 /* @implements 0x0fd184 us UpdateSteering

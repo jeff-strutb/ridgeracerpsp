@@ -1,4 +1,3 @@
-/* @cflags: -fno-math-errno */
 /* The 3D sound object (retail 0x114234 to 0x114a4c): the listener's position, velocity and
    orientation, the per-bank tables of 3D sound parameters, and 32 tracked voices with their
    positions. Each update turns every registered voice into a pan angle, a distance
@@ -10,36 +9,24 @@ struct SoundReq;
 /* A vector as the VFPU helpers (0x1154c4...) use it: 16 bytes. */
 struct Vec4 {
     float x, y, z, w;
+
+    void Set(float ax, float ay, float az)
+    {
+        x = ax;
+        y = ay;
+        z = az;
+    }
 };
-
-static inline Vec4 operator-(const Vec4 &a, const Vec4 &b)
-{
-    Vec4 r;
-
-    r.x = a.x - b.x;
-    r.y = a.y - b.y;
-    r.z = a.z - b.z;
-    return r;
-}
 
 /* A position as voices keep it. */
 struct Vec3 {
     float x, y, z;
 
-    void Set(const Vec4 &o)
+    void Set(float ax, float ay, float az)
     {
-        x = o.x;
-        y = o.y;
-        z = o.z;
-    }
-};
-
-struct Vec4s : Vec4 {
-    void Set(const Vec4 &o)
-    {
-        x = o.x;
-        y = o.y;
-        z = o.z;
+        x = ax;
+        y = ay;
+        z = az;
     }
 };
 
@@ -55,8 +42,8 @@ struct Sound3DParams {
 struct Voice3D {
     int active;
     int m4[3];
-    Vec4s pos;
-    Vec4s vel;
+    Vec4 pos;
+    Vec4 vel;
     Vec3 x;
     Sound3DParams *params;
     SoundReq *req;
@@ -77,16 +64,15 @@ SasVoice3 *GetSasVoice(int a, int ch);
 int SetVoicePitch(int ch, short pitch);
 void SetVoicePitchScale(int ch, float scale);
 int Sound3DKeyOff(SoundReq *r);
-float sqrtf(float x);
-void f_115570(Vec4 *eye, Vec4 *at, Vec4 *up);
-Vec4 *f_115554(Vec4 *out, Vec4 *in);
-Vec4 *f_1154c4(Vec4 *out, Vec4 *a, Vec4 *b);
-Vec4 *f_1154dc(Vec4 *out, Vec4 *a);
-float f_115514(Vec4 *a, Vec4 *b);
-float f_115534(Vec4 *a);
-float f_115744(float x);
-float f_115380(float x);
-float f_115354(float x);
+void Sound3DLoadViewMatrix(Vec4 *eye, Vec4 *at, Vec4 *up);
+Vec4 *Sound3DTransformPoint(Vec4 *out, Vec4 *in);
+Vec4 *Sound3DVecSub(Vec4 *out, Vec4 *a, Vec4 *b);
+Vec4 *Sound3DVecNormalize(Vec4 *out, Vec4 *a);
+float Sound3DVecDot(Vec4 *a, Vec4 *b);
+float Sound3DVecLength(Vec4 *a);
+float Sound3DAtan(float x);
+float Sound3DAcos(float x);
+float Sound3DCos(float x);
 }
 
 class C3DSound {
@@ -160,8 +146,8 @@ int C3DSound::SetUp()
    angle to the listener, its attenuation from the distance, and its pitch from the Doppler
    shift of the relative velocity (clamped to the configured limit), stopping voices that
    become inaudible. flags >> 4 is the frame time.
-   DRAFT: 30 of 296 words, float registers of the pan angle: retail schedules the pan division ahead of
-   the squares of the distance; here the squares outrank it. */
+   DRAFT: 30 of 296 words, float registers of the pan angle: retail issues the pan division and the
+   loads after it ahead of the squares of the distance; here the squares outrank them. */
 int C3DSound::Step(int flags)
 {
     Vec4 t;
@@ -177,7 +163,7 @@ int C3DSound::Step(int flags)
     t.x = lpos.x + lmove.x;
     t.y = lpos.y + lmove.y;
     t.z = lpos.z + lmove.z;
-    f_115570(&lpos, &t, &lup);
+    Sound3DLoadViewMatrix(&lpos, &t, &lup);
     for (i = 0; i < 32; i++) {
         if (v[i].active == 1) {
             SasVoice3 *sv = GetSasVoice(0, i);
@@ -185,22 +171,22 @@ int C3DSound::Step(int flags)
             float ang, dist, f;
 
             v[i].active = 0;
-            f_115554(&rel, &v[i].pos);
+            Sound3DTransformPoint(&rel, &v[i].pos);
             if (0.0f < rel.z) {
                 if (0.0f < rel.x)
-                    ang = 3.14159274f - f_115744(rel.x / rel.z);
+                    ang = 3.14159274f - Sound3DAtan(rel.x / rel.z);
                 else
-                    ang = -3.14159274f - f_115744(rel.x / rel.z);
+                    ang = -3.14159274f - Sound3DAtan(rel.x / rel.z);
             } else if (rel.z == 0.0f) {
                 if (rel.x < 0.0f)
                     ang = 1.57079637f;
                 else
                     ang = 0.0f;
             } else {
-                ang = -f_115744(rel.x / rel.z);
+                ang = -Sound3DAtan(rel.x / rel.z);
             }
             sv->pan = (int)(ang / 0.0247f);
-            dist = sqrtf(rel.x * rel.x + rel.y * rel.y + rel.z * rel.z);
+            dist = __builtin_allegrex_sqrt_s(rel.x * rel.x + rel.y * rel.y + rel.z * rel.z);
             p = v[i].params;
             if (dist < p->nearDist)
                 sv->atten = 1.0f;
@@ -210,26 +196,26 @@ int C3DSound::Step(int flags)
                 sv->atten = 1.0f - (p->mid - p->nearDist) / (p->far - p->nearDist);
             else
                 sv->atten = 0.0f;
-            f_1154c4(&a, &v[i].vel, &lvel);
-            f_1154c4(&b, &v[i].pos, &lpos);
+            Sound3DVecSub(&a, &v[i].vel, &lvel);
+            Sound3DVecSub(&b, &v[i].pos, &lpos);
             if ((a.x == 0.0f && a.y == 0.0f && a.z == 0.0f) || (b.x == 0.0f && b.y == 0.0f && b.z == 0.0f)) {
                 f = 1.0f;
             } else {
                 float c, ang2, len;
 
-                f_1154dc(&na, &a);
-                f_1154dc(&nb, &b);
-                c = f_115514(&na, &nb);
+                Sound3DVecNormalize(&na, &a);
+                Sound3DVecNormalize(&nb, &b);
+                c = Sound3DVecDot(&na, &nb);
                 if (!(-1.0f <= c))
                     continue;
                 if (!(c <= 1.0f))
                     continue;
                 float dt;
 
-                ang2 = f_115380(c);
-                len = f_115534(&a);
+                ang2 = Sound3DAcos(c);
+                len = Sound3DVecLength(&a);
                 dt = (unsigned int)flags >> 4;
-                f = 1.0f - dopplerScale * len * f_115354(ang2) * 60.0f / dt / 340.0f;
+                f = 1.0f - dopplerScale * len * Sound3DCos(ang2) * 60.0f / dt / 340.0f;
             }
             if (doppler < f)
                 f = doppler;
@@ -254,17 +240,17 @@ void C3DSound::SetToneParams(int ch, unsigned short b, unsigned short idx)
 
 /* @draft 0x1147dc us _ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_
    WHAT IT DOES: Registers sound r's voice for this update at a position with a velocity.
-   DRAFT: 29 words: the same stores, scheduled differently: retail loads each source vector z, x, y
-   before its stores (as 0x114890 does) and reads the voice index into v0. */
+   DRAFT: 15 words, the scheduler's order: retail loads and stores each vector's x before its y (here y
+   first for the position and the velocity) and stores the last z before the sound. */
 void C3DSound::PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
 {
     int ch = *(int *)r;
 
-    v[ch].pos.Set(*pos);
-    v[ch].vel.Set(*vel);
-    v[ch].x.Set(*x);
     v[ch].req = r;
     v[ch].active = 1;
+    v[ch].pos.Set(pos->x, pos->y, pos->z);
+    v[ch].vel.Set(vel->x, vel->y, vel->z);
+    v[ch].x.Set(x->x, x->y, x->z);
 }
 
 /* @implements 0x114854 us _ZN8C3DSound8SetPitchEis
@@ -320,25 +306,20 @@ int C3DSound::FreeLastParams()
 /* @draft 0x114958 us _ZN8C3DSound11AttenuationEP4Vec4tt
    WHAT IT DOES: The distance attenuation of sound idx of bank b at a position: 1 inside its
    near distance, falling linearly towards its far distance, 0 beyond.
-   DRAFT: 32 words: the comparisons and returns match; the difference vector's loads and FP registers
-   at the start are scheduled differently (retail loads the listener's z before the first
-   subtraction). */
+   DRAFT: 28 words, the scheduler's order: retail loads the listener's z before the first subtraction
+   and squares z late; here the squares outrank the loads, as in Step. */
 float C3DSound::Attenuation(Vec4 *pos, unsigned short b, unsigned short idx)
 {
     Vec3 d;
-    Sound3DParams *p;
     float dist;
 
-    d.x = lpos.x - pos->x;
-    d.y = lpos.y - pos->y;
-    d.z = lpos.z - pos->z;
-    p = &bank[b][idx];
-    dist = sqrtf(d.x * d.x + d.y * d.y + d.z * d.z);
-    if (dist < p->nearDist)
+    d.Set(lpos.x - pos->x, lpos.y - pos->y, lpos.z - pos->z);
+    dist = __builtin_allegrex_sqrt_s(d.x * d.x + d.y * d.y + d.z * d.z);
+    if (dist < bank[b][idx].nearDist)
         return 1.0f;
-    if (dist < p->mid)
-        return 1.0f - (dist - p->nearDist) / (p->far - p->nearDist);
-    if (dist < p->far)
-        return 1.0f - (p->mid - p->nearDist) / (p->far - p->nearDist);
+    if (dist < bank[b][idx].mid)
+        return 1.0f - (dist - bank[b][idx].nearDist) / (bank[b][idx].far - bank[b][idx].nearDist);
+    if (dist < bank[b][idx].far)
+        return 1.0f - (bank[b][idx].mid - bank[b][idx].nearDist) / (bank[b][idx].far - bank[b][idx].nearDist);
     return 0.0f;
 }

@@ -6,9 +6,9 @@
 
 extern float g_engineCurvePoints[2][10];   /* the control points: first and second values */
 
-/* @draft 0x0ca0bc us EvaluateEngineCurve
-   DRAFT: 8 words, register numbers only: retail has the weight index in a0 and its counter in a1;
-   here the counter has the higher priority and takes a0. */
+/* @implements 0x0ca0bc us EvaluateEngineCurve
+   WHAT IT DOES: Evaluates both rows of the curve at a step (eight steps to a control point):
+   the control points around it, held at the ends, weighted by w. */
 void EvaluateEngineCurve(void *unused, int step, float *a, float *b)
 {
     float w[32] = {
@@ -19,24 +19,19 @@ void EvaluateEngineCurve(void *unused, int step, float *a, float *b)
     };
     int i = step / 8 - 1;
     int j = step - i * 8 + 15;
-    int n;
 
     *a = 0;
     *b = 0;
-    if (j >= 0) {
-        n = j;
-        do {
-            int k = i++;
+    while (j >= 0) {
+        int k = i++;
 
-            n -= 8;
-            if (k < 0)
-                k = 0;
-            else if (k >= 10)
-                k = 9;
-            *a += g_engineCurvePoints[0][k] * w[j];
-            *b += g_engineCurvePoints[1][k] * w[j];
-            j = n;
-        } while (n >= 0);
+        if (k < 0)
+            k = 0;
+        else if (k >= 10)
+            k = 9;
+        *a += g_engineCurvePoints[0][k] * w[j];
+        *b += g_engineCurvePoints[1][k] * w[j];
+        j = step - i * 8 + 15;
     }
 }
 

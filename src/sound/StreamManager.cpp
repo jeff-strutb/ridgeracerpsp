@@ -1,28 +1,12 @@
-/* The stream manager object files (retail 0x095c1c to 0x095cb8 and 0x095f84 to 0x0961e0): the
-   stream library's state (Stream::CStreamState), started with the stream loop callback, and
-   the manager that creates and deletes the state and the stream data (one global object).
-   The manager also prints the background music's disc and track for debugging. */
+/* The stream manager object file (retail 0x095f84 to 0x0961e0): the manager that creates and
+   deletes the stream library's state (StreamState.cpp) and the stream data (one global object).
+   It also prints the background music's disc and track for debugging. */
 
 void SoundDebugPrint(const char *fmt, ...);
-void OnStreamLoop(int ch);
-void ResetStreamLoops();
 
 extern "C" {
-int f_110e54(int);
-void f_1114f0(int, int, int, int);
-void f_111554(void);
-void f_111b04(void *work, int n);
-int f_1112a8(void (*callback)(int), int);
 void DebugPrint(void *screen, int x, int y, int z, int color, const char *fmt, ...);
 }
-
-/* The stream library's set up values. */
-struct StreamConfig {
-    int bufferSize;
-    int m4;
-    int m8;
-};
-extern const StreamConfig g_streamConfig = { 0x20000, 0, 1 };
 
 extern char g_debugText[];
 
@@ -37,11 +21,12 @@ public:
     int RetryPauseOff();
 };
 
+/* The stream library's state (StreamState.cpp). */
 class CStreamState {
 public:
     CStreamState();
     int Start();
-    void f_095cb0();
+    void StreamStateEmptyHook();
 
     int ready;
     char work[264];
@@ -54,36 +39,6 @@ public:
     ~CStreamData();
     void *packs[2];
 };
-
-/* @implements 0x095c1c us _ZN6Stream12CStreamStateC2Ev
-   WHAT IT DOES: Makes the state, marked ready (base object constructor). */
-/* @implements 0x095c28 us _ZN6Stream12CStreamStateC1Ev
-   WHAT IT DOES: The same (complete object constructor). */
-CStreamState::CStreamState()
-{
-    ready = 1;
-}
-
-/* @implements 0x095c34 us _ZN6Stream12CStreamState5StartEv
-   WHAT IT DOES: Starts the sound library's streaming: its set up values, its work area,
-   cleared loop counters and the loop callback. Returns 0. */
-int CStreamState::Start()
-{
-    f_110e54(1);
-    f_1114f0(0, g_streamConfig.bufferSize, g_streamConfig.m4, g_streamConfig.m8);
-    f_111554();
-    f_111b04(work, 1);
-    ResetStreamLoops();
-    f_1112a8(OnStreamLoop, 0);
-    ready = 1;
-    return 0;
-}
-
-/* @implements 0x095cb0 us f_095cb0
-   WHAT IT DOES: Nothing. */
-void CStreamState::f_095cb0()
-{
-}
 
 }
 
@@ -99,7 +54,7 @@ class CStreamManager {
 public:
     CStreamManager();
     ~CStreamManager() {}
-    int Create();
+    void Create();
     void UpdateBgm();
     void Delete();
 
@@ -117,21 +72,15 @@ CStreamManager::CStreamManager()
     state = 0;
 }
 
-/* @draft 0x095f9c us _ZN14CStreamManager6CreateEv
-   WHAT IT DOES: Creates the stream state and the stream data and marks the state ready.
-   Returns 1.
-   Remaining difference: retail keeps each global's full address in s1 (built before the new)
-   and both new results in s0, and shares one li 1 for the store and the result; here the
-   first global is stored through its %lo, the objects use other saved registers and the 1
-   is loaded twice. Pointer locals for the two globals (`T **ps = &D; *ps = new T;`) change
-   nothing: cse folds them back to constants. */
-int CStreamManager::Create()
+/* @implements 0x095f9c us _ZN14CStreamManager6CreateEv
+   WHAT IT DOES: Creates the stream state and the stream data and marks the state ready. */
+void CStreamManager::Create()
 {
     g_streamState = new CStreamState;
     g_streamData = new CStreamData;
     state = g_streamState;
     data = g_streamData;
-    return state->ready = 1;
+    state->ready = 1;
 }
 
 /* @implements 0x096048 us _ZN14CStreamManager9UpdateBgmEv

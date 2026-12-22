@@ -252,9 +252,9 @@ int nuSoundStreamFadeStartPreLoad(int stream, const char *name, int id, int fade
     return nuSoundStreamFadeStart(stream, name, id, fade);
 }
 
-/* @implements 0x111b04 us f_111b04
+/* @implements 0x111b04 us StreamSetWorkAreaStub
    WHAT IT DOES: Does nothing. */
-void f_111b04(void)
+void StreamSetWorkAreaStub(void)
 {
 }
 
@@ -302,8 +302,8 @@ int OpenStreamFile(int unused, const char *name, int a2, int a3)
    WHAT IT DOES: Sets up the two stream voices ch and ch + 1 (left and right, panned -64 and
    +64 from the stream's pan) from the disc stream's header: rate, format bytes, volume and
    pan, then starts them on their SAS voices with full pitch.
-   DRAFT: 16 words: retail holds the g_discStream.busA byte in v1 and base + pan in a2 (here v0 and v1),
-   which orders the byte stores after them; at +0x18c it loads l before the store of the state. */
+   DRAFT: 14 words: retail holds the g_discStream.busA byte in v1 (here v0) and has 1.0 loaded before the
+   store of volBase; the byte stores after them follow. */
 void StartStreamVoices(int ch)
 {
     float mix[20];
@@ -323,12 +323,12 @@ void StartStreamVoices(int ch)
         base = g_discStream.pan;
         v->pitch = 0;
         v->pan = base;
-        v->volBase = 0;
         v->busA = g_discStream.busA;
         v->gain = 1.0f;
+        v->volBase = 0;
         v->busB = g_discStream.busB;
-        v->m15 = 1;
         v->send = g_discStream.send;
+        v->m15 = 1;
         v->curve = 1;
         v->vol = rate;
         v->panNow = base + pan;
@@ -346,9 +346,9 @@ void StartStreamVoices(int ch)
         v->sendRight = 0;
         l = l * v->levelNow / 256;
         r = r * v->levelNow / 256;
-        v->state = 1;
         v->left = l;
         v->right = r;
+        v->state = 1;
         MarkSasVoiceKeyOn(ch);
         PutGroupVoice(127, slot, 0, ch);
         SasSetSimpleADSR(ch, 255, 8134);
@@ -695,28 +695,24 @@ void RefillStreamRing(int k)
     }
 }
 
-/* @draft 0x112aa8 us CopyToStreamRing
+/* @implements 0x112aa8 us CopyToStreamRing
    WHAT IT DOES: Writes n bytes into the disc stream buffer at its position, wrapping at 0x20000
-   and advancing the position.
-   DRAFT: 36 words: register numbers: retail keeps the source in v1, the count in t1 and the comparison
-   in v0 (here v0, a1 and t1), and prepares the first of the two copies ahead of the branch. */
+   and advancing the position. */
 int CopyToStreamRing(int a0, int a1, int a2)
 {
-    struct StreamFile *f = &g_discStream;
-    int size = 0x20000;
-    int pos = f->readPos + a1;
-    int wrap = pos - size;
-    int first = a1 - wrap;
-    int res;
+    int res = 0;
+    int pos = g_discStream.readPos + a1;
 
-    if (size < pos) {
-        res = 0;
-        CopyInterleaved(f->channels, a0, first, a2, f->blockSize);
-        CopyInterleaved(f->channels, 0, wrap, a2 + first, f->blockSize);
+    if (pos > 0x20000) {
+        int wrap = pos - 0x20000;
+        int first = a1 - wrap;
+
+        CopyInterleaved(g_discStream.channels, a0, first, a2, g_discStream.blockSize);
+        CopyInterleaved(g_discStream.channels, 0, wrap, a2 + first, g_discStream.blockSize);
+        g_discStream.readPos = wrap;
     } else {
-        res = CopyInterleaved(f->channels, a0, a1, a2, f->blockSize);
+        res = CopyInterleaved(g_discStream.channels, a0, a1, a2, g_discStream.blockSize);
     }
-    f->readPos = wrap;
     return res;
 }
 
@@ -986,9 +982,9 @@ int FinishStreamChannel(int ch)
     return 0x80000000;
 }
 
-/* @implements 0x1134bc us f_1134bc
+/* @implements 0x1134bc us SetStreamChannelFlag40
    WHAT IT DOES: Stores a value below 2 in channel ch's m40, else 0x80000000. */
-int f_1134bc(int ch, unsigned int v)
+int SetStreamChannelFlag40(int ch, unsigned int v)
 {
     struct StreamChan *c = &g_atracChannels[ch];
 

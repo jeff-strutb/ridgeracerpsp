@@ -7,37 +7,46 @@ union Bits {
     int i;
 };
 
-/* @draft 0x0fa7f0 us f_0fa7f0
+static __inline__ int FloatBits(float f)
+{
+    union Bits u;
+
+    u.f = f;
+    return u.i;
+}
+
+/* @draft 0x0fa7f0 us Pow07
    WHAT IT DOES: Returns x to the power 0.7 (0 for x <= 0): splits x into a power of two and a
    mantissa in [0.5, 1), takes the natural logarithm from the series 2(t + t^3/3) with
    t = (m - 1)/(m + 1), scales it by 0.7, and rebuilds the power as 2^n times the Pade
    approximation (12 + 6y + y^2)/(12 - 6y + y^2) of e^y for the remainder y.
-   DRAFT: 29 words: register numbers from the first word (zero in f5 and the exponent in v0 in retail,
-   f4 and v1 here), and the copy of t comes earlier here. */
-float f_0fa7f0(float x)
+   DRAFT: 6 words: retail reads the bits of x into v0 and those of the result into a0 (here v1 and v0),
+   and copies the zero for the early return last before its branch. */
+float Pow07(float x)
 {
-    union Bits u, s;
-    float t2, y, a, b;
-    int e, n;
+    union Bits u;
+    float t, y, b;
+    int e, shift;
 
-    u.f = x;
-    e = (u.i >> 23) - 126;
-    s.i = 0x3f800000 - (e << 23);
+    e = (FloatBits(x) >> 23) - 126;
+    u.i = 0x3f800000 - (e << 23);
     if (x <= 0.0f)
         return 0.0f;
-    x = x * s.f;
+    x = x * u.f;
     x = (x - 1.0f) / (x + 1.0f);
-    t2 = x * x;
+    t = x * x;
     y = x;
-    x = x * t2;
+    x = x * t;
     y = y + x * 0.33333334f;
     x = (float)e * 0.6931472f + 2.0f * y;
     x = x * 0.7f;
-    n = (int)(x * 1.442695f + (x >= 0.0f ? 0.5f : -0.5f));
-    x = x - (float)n * 0.6931472f;
-    a = x * x + 12.0f;
+    e = (int)(x * 1.442695f + (x >= 0.0f ? 0.5f : -0.5f));
+    x = x - (float)e * 0.6931472f;
+    t = x * x + 12.0f;
     b = x * 6.0f;
-    u.f = (a + b) / (a - b);
-    u.i = u.i + (n << 23);
+    y = (t + b) / (t - b);
+    shift = e << 23;
+    e = FloatBits(y);
+    u.i = e + shift;
     return u.f;
 }

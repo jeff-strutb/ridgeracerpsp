@@ -93,9 +93,9 @@ struct CCar;
 struct CCamera {
     float pos[3];
     char m12[600];
-    float m612;
+    float angleY;
     char m616[48];
-    int m664;
+    int cameraCut;
 };
 
 /* The race settings this file reads. */
@@ -214,7 +214,7 @@ extern int g_courseLength;
 
 class CRaceSound {
 public:
-    void f_01ca78();
+    void UnusedSoundHook();
     void PlanEngineSamples();
     void RequestFreeScenes();
     void RequestScenes();
@@ -252,9 +252,9 @@ public:
 
 CRaceSound g_raceSound;
 
-/* @implements 0x01ca78 us _ZN10CRaceSound8f_01ca78Ev
+/* @implements 0x01ca78 us _ZN10CRaceSound15UnusedSoundHookEv
    WHAT IT DOES: Does nothing. */
-void CRaceSound::f_01ca78()
+void CRaceSound::UnusedSoundHook()
 {
 }
 
@@ -277,9 +277,9 @@ static inline short CarNumber(const char *field, int rec, int type)
    each rival it looks up the car's name and maximum revs in the car table (reporting both),
    reads the car's engine sample list from the engine sound package and adds every sample not
    yet listed. It then sorts the list and reports it.
-   DIFFERS: 25 words: retail keeps the engine package's address high half in a saved register over
+   DRAFT: 25 words: retail keeps the engine package's address high half in a saved register over
    the loop and forms the cell size table's in place, ours the other way, which shifts the three
-   text addresses by one register. */
+   text addresses by one register. The optimiser takes them in an order made from the symbols' names. */
 void CRaceSound::PlanEngineSamples()
 {
     char name[48];
@@ -478,7 +478,7 @@ void CRaceSound::Update(int flags)
     Vec3 vel;
     Vec3 front;
     Vec3 up;
-    if (cam->m664) {
+    if (cam->cameraCut) {
         vel.x = 0;
         vel.y = 0;
         vel.z = 0;
@@ -489,7 +489,7 @@ void CRaceSound::Update(int flags)
     }
     Vec4 v(0.0f, 0.0f, -1.0f, 1.0f);
     Angle ang;
-    ang.f = cam->m612;
+    ang.f = cam->angleY;
     WrapAngleSplitTurn(&ang);
     RotatePair(ang, v.z, v.x);
     front.Set(v.x, v.y, v.z);

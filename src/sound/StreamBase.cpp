@@ -267,11 +267,9 @@ int CStreamBase::StartFadeIn(int a, int fade)
     return 0;
 }
 
-/* @draft 0x094948 us _ZN6Stream11CStreamBase14StartPreloadedEii
+/* @implements 0x094948 us _ZN6Stream11CStreamBase14StartPreloadedEii
    WHAT IT DOES: Starts the stream from a pre-load buffer; without a buffer or a buffer size
-   it starts it normally. Returns 0, or -1.
-   DRAFT: 24 words, 4 bytes short: retail sets the start error's text above its branch and the pre-load
-   error's in its own block; here it is the other way round, whichever way the tests are written. */
+   it starts it normally. Returns 0, or -1. */
 int CStreamBase::StartPreloaded(int a, int buf)
 {
     int r;
@@ -283,30 +281,32 @@ int CStreamBase::StartPreloaded(int a, int buf)
     }
     if (buf == 0) {
         SoundDebugPrint("StreamBase: Warning: StartPreLoad Failed! Not Alloc Buff\n");
-    } else if (preloadSize > 0) {
+        r = nuSoundStreamStart(channel, packName, dataId);
+        if (r < 0) {
+            SoundDebugPrint("StreamBase: StartPreLoad Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
+            return -1;
+        }
+    } else if (preloadSize <= 0) {
+        SoundDebugPrint("StreamBase: Warning: StartPreLoad Failed! Invalid BuffSize[%d]\n");
+        r = nuSoundStreamStart(channel, packName, dataId);
+        if (r < 0) {
+            SoundDebugPrint("StreamBase: StartPreLoad Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
+            return -1;
+        }
+    } else {
         r = nuSoundStreamStartPreLoad(channel, packName, dataId, buf, preloadSize);
         if (r < 0) {
             SoundDebugPrint("StreamBase: StartPreLoad Failed! nuSoundStreamStartPreLoad ERROR CODE:0x%x\n", r);
             return -1;
         }
-        ClearLoopCount(channel);
-        return 0;
-    } else {
-        SoundDebugPrint("StreamBase: Warning: StartPreLoad Failed! Invalid BuffSize[%d]\n");
-    }
-    r = nuSoundStreamStart(channel, packName, dataId);
-    if (r < 0) {
-        SoundDebugPrint("StreamBase: StartPreLoad Failed! nuSoundStreamStart ERROR CODE:0x%x\n", r);
-        return -1;
     }
     ClearLoopCount(channel);
     return 0;
 }
 
-/* @draft 0x094a34 us _ZN6Stream11CStreamBase20StartFadeInPreloadedEiii
+/* @implements 0x094a34 us _ZN6Stream11CStreamBase20StartFadeInPreloadedEiii
    WHAT IT DOES: Starts the stream with a fade in from a pre-load buffer; without a buffer or
-   a buffer size it fades it in normally. Returns 0, or -1.
-   DRAFT: 25 words, 4 bytes short: as StartPreloaded. */
+   a buffer size it fades it in normally. Returns 0, or -1. */
 int CStreamBase::StartFadeInPreloaded(int a, int fade, int buf)
 {
     int r;
@@ -318,21 +318,24 @@ int CStreamBase::StartFadeInPreloaded(int a, int fade, int buf)
     }
     if (buf == 0) {
         SoundDebugPrint("StreamBase: Warning: FadeStartPreLoad Failed! Not Alloc Buff\n");
-    } else if (preloadSize > 0) {
+        r = nuSoundStreamFadeStart(channel, packName, dataId, fade);
+        if (r < 0) {
+            SoundDebugPrint("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
+            return -1;
+        }
+    } else if (preloadSize <= 0) {
+        SoundDebugPrint("StreamBase: Warning: FadeStartPreLoad Failed! Invalid BuffSize[%d]\n");
+        r = nuSoundStreamFadeStart(channel, packName, dataId, fade);
+        if (r < 0) {
+            SoundDebugPrint("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
+            return -1;
+        }
+    } else {
         r = nuSoundStreamFadeStartPreLoad(channel, packName, dataId, fade, buf, preloadSize);
         if (r < 0) {
             SoundDebugPrint("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStartPreLoad ERROR CODE:0x%x\n", r);
             return -1;
         }
-        ClearLoopCount(channel);
-        return 0;
-    } else {
-        SoundDebugPrint("StreamBase: Warning: FadeStartPreLoad Failed! Invalid BuffSize[%d]\n");
-    }
-    r = nuSoundStreamFadeStart(channel, packName, dataId, fade);
-    if (r < 0) {
-        SoundDebugPrint("StreamBase: FadeStartPreLoad Failed! nuSoundStreamFadeStart ERROR CODE:0x%x\n", r);
-        return -1;
     }
     ClearLoopCount(channel);
     return 0;

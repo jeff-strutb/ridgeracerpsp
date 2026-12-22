@@ -30,7 +30,7 @@ struct SasVoice {
 extern "C" {
 GroupRow *GetBusGroups(void);
 SasVoice *GetSasVoice(int a, int ch);
-void f_10d29c(int ch);
+void UnmarkSasVoiceKeyOn(int ch);
 void MarkSasVoiceKeyOff(int ch);
 int StopSasVoice(int ch);
 }
@@ -125,8 +125,8 @@ int CVoiceGroups::VoiceLimit(int grp)
 /* @draft 0x110a04 us _ZN12CVoiceGroups8FindSlotEiPii
    WHAT IT DOES: Finds a slot in group grp for a sound of priority prio: the first free one,
    or else the lowest priority voice's (the older on a tie), whose voice is stopped.
-   DRAFT: 35 words, 4 bytes short: in the tie block retail loads the best voice's age first and ends
-   with bnez and a second copy of i; here one bnezl. */
+   DRAFT: 4 words: on a tie retail has the best voice's age in v0 and the other's in v1, here the other
+   way round: the age loaded last has the shorter life and is given v0 first. */
 int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
 {
     int i;
@@ -141,9 +141,14 @@ int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
                 continue;
             }
             if (m[grp].prio[i] == m[grp].prio[*slot]) {
-                if (m[grp].prio[i] == -1
-                    || GetSasVoice(0, m[grp].ch[i])->age > GetSasVoice(0, m[grp].ch[*slot])->age)
+                if (m[grp].prio[i] == -1) {
                     *slot = i;
+                } else {
+                    SasVoice *a = GetSasVoice(0, m[grp].ch[i]);
+                    SasVoice *b = GetSasVoice(0, m[grp].ch[*slot]);
+                    if (b->age < a->age)
+                        *slot = i;
+                }
             }
         }
         if (prio < m[grp].prio[*slot] || m[grp].prio[*slot] == -1)
@@ -151,7 +156,7 @@ int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
         SasVoice *v = GetSasVoice(0, m[grp].ch[*slot]);
         if (v->on == 1) {
             v->on = 0;
-            f_10d29c(m[grp].ch[*slot]);
+            UnmarkSasVoiceKeyOn(m[grp].ch[*slot]);
         } else {
             MarkSasVoiceKeyOff(m[grp].ch[*slot]);
         }

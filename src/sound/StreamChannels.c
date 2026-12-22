@@ -1,3 +1,4 @@
+/* @cflags: -fno-strict-aliasing */
 /* The stream channels (retail 0x110e2c to 0x111900): the two disc stream channels of the sound
    library, 196 bytes each (g_discStream, the count in g_discStreamCount), with the UMD check callback that
    sets g_umdReady, the channel's three 64-byte buffers, and the per-channel 12-byte slot records
@@ -232,9 +233,9 @@ int nuSoundStreamGo(int ch)
     return 0;
 }
 
-/* @implements 0x1112a8 us f_1112a8
+/* @implements 0x1112a8 us SetStreamLoopCallback
    WHAT IT DOES: Empty stub that reports success. */
-int f_1112a8(void)
+int SetStreamLoopCallback(void)
 {
     return 0;
 }
@@ -277,8 +278,8 @@ int nuSoundStreamFadeOut(int ch, int ms)
    (also kept in the channel), its format bytes, volume (0..127), state, pan, position and
    the played time from 0x111900; returns the channel's sub-state, 0x8000000a for a bad
    channel.
-   DRAFT: 27 words: which registers hold the channel's fields as they are copied: retail reads the +56
-   word first and keeps the address of the +16 block in t4, here in a2. */
+   DRAFT: 20 words, register numbers: retail keeps the address of the +16 block in t4, given out after
+   the copied fields; here it is given out before them, in a2. */
 int nuSoundGetParam(int ch, struct Info *info)
 {
     int len, rate, loop, vol;
@@ -336,9 +337,9 @@ int SetStreamBuffers(int ch, int a1, int a2, int flag)
     return r;
 }
 
-/* @implements 0x11154c us f_11154c
+/* @implements 0x11154c us StreamEmptyCall
    WHAT IT DOES: Empty stub that reports success. */
-int f_11154c(void)
+int StreamEmptyCall(void)
 {
     return 0;
 }
@@ -369,9 +370,9 @@ int nuSoundStreamSetPlayCursor(int ch, unsigned int size)
     return 0;
 }
 
-/* @implements 0x111644 us f_111644
+/* @implements 0x111644 us SetStreamBus
    WHAT IT DOES: Stores a halfword into channel ch's m18. */
-int f_111644(int ch, int v)
+int SetStreamBus(int ch, int v)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {
@@ -381,9 +382,9 @@ int f_111644(int ch, int v)
     return r;
 }
 
-/* @implements 0x111690 us f_111690
+/* @implements 0x111690 us SetStreamLoop
    WHAT IT DOES: Stores a sign-extended halfword value into channel ch's m12. */
-int f_111690(int ch, int v)
+int SetStreamLoop(int ch, int v)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {

@@ -17,13 +17,13 @@ int AudioSetDataLength(int channel, int samples);
 int AudioOutputPannedBlocking(int channel, int left, int right, void *buf);
 void *f_08c334(void *heap, int size);
 void *f_08c378(void *heap, int align, int size);
-extern void *D_242b9c;
+extern void *g_movieVpl;
 
-extern int D_242bc0;
-extern int D_242bc4;
-extern int D_242bc8;
-extern int D_242bcc;
-extern int D_242bd0;
+extern int g_movieAudioQuit;
+extern int g_movieAudioWrite;
+extern int g_movieAudioRead;
+extern int g_movieAudioFilled;
+extern int g_movieAudioCount;
 extern int g_soundBuffersPlayed;
 extern int g_soundStalls;
 
@@ -49,29 +49,27 @@ public:
     int PlayNext();
 };
 
-/* @draft 0x08cb30 us _ZN11CAudioQueueC2Eiii
+/* @implements 0x08cb30 us _ZN11CAudioQueueC2Eiii
    WHAT IT DOES: Constructs the queue: reserves the audio channel, creates the lock semaphore,
-   allocates count buffers of size bytes and points the counters at the shared globals.
-   DRAFT: 14 words: the order of the closing stores: retail stores +28, the buffer count global, +4,
-   +12, +16, +20 and +24. With +28 set first in the source the +24 store moves up: 16 words. */
-/* @draft 0x08cc44 us _ZN11CAudioQueueC1Eiii
-   WHAT IT DOES: The same constructor (complete object version); the same difference. */
+   allocates count buffers of size bytes and points the counters at the shared globals. */
+/* @implements 0x08cc44 us _ZN11CAudioQueueC1Eiii
+   WHAT IT DOES: The same constructor (complete object version). */
 CAudioQueue::CAudioQueue(int size, int n, int arg)
 {
     AudioSetDataLength(1, 2048);
     sema = sceKernelCreateSema("sound_lock_sema", 0, 1, 1, 0);
-    bufs = (void **)f_08c334(D_242b9c, n * 4);
+    bufs = (void **)f_08c334(g_movieVpl, n * 4);
     for (int i = 0; i < n; i++) {
         void **slot = (void **)(i * 4 + (int)bufs);
-        *slot = f_08c378(D_242b9c, 64, size);
+        *slot = f_08c378(g_movieVpl, 64, size);
     }
-    D_242bd0 = n;
-    quit = &D_242bc0;
-    write = &D_242bc4;
-    read = &D_242bc8;
-    filled = &D_242bcc;
-    count = &D_242bd0;
+    quit = &g_movieAudioQuit;
+    write = &g_movieAudioWrite;
+    read = &g_movieAudioRead;
+    filled = &g_movieAudioFilled;
+    count = &g_movieAudioCount;
     start = arg;
+    g_movieAudioCount = n;
 }
 
 /* @implements 0x08cd58 us _ZN11CAudioQueueD2Ev
