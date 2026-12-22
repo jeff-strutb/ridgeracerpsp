@@ -22,7 +22,7 @@ void GuStart(int cid, void *list, int size);
 void GuFinish(void);
 int GuCheckList(void);
 void GuSync(int mode, int what);
-void f_1164c8(void *list);
+void GuCallList(void *list) __asm__("_Z10GuCallListPv");
 void GuEnable(int state);
 void GuDisable(int state);
 void GuSetDither(const void *matrix);
@@ -375,7 +375,7 @@ void FlipFrame(void)
     p = ChunkLinkAddress(p);
     GuStart(0, g_openChunk + 1, g_displayListSize);
     while (*p) {
-        f_1164c8(p + 1);
+        GuCallList(p + 1);
         p = (unsigned int *)*p;
     }
     GuFinish();

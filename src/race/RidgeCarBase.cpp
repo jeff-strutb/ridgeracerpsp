@@ -5,13 +5,13 @@
    collision checks, the drift and the cornering loss. */
 
 extern "C" {
-void f_0ec364(void *);
-void f_0ec67c(void *);
+void CarBufferPSP_base_ctor(void *) __asm__("_ZN3Car13CCarBufferPSPC2Ev");
+void CarBufferPSP_base_dtor(void *) __asm__("_ZN3Car13CCarBufferPSPD2Ev");
 void CarDriveBlockConstruct(void *);
 void CarDriveBlockDestruct(void *);
 void CarLimitsConstruct(void *);
 void CarLimitsDestruct(void *);
-void f_0bc7cc(void *);
+void CarWheels_ctor(void *) __asm__("_ZN9CarWheelsC1Ev");
 void CarWheelsDestruct(void *);
 void CarUpdateWheels(void *);
 void RidgeCarCalcOrientation(void *);
@@ -73,8 +73,8 @@ extern CTable g_courseDataBase;
 extern unsigned char g_cellCopy[];
 extern const int s_cellSize[];
 extern "C" {
-char *f_0368e8(CTable *t, const char *field, char *rec, int a, int i);
-char *f_036984(CTable *t, char *key, int i, int *index, int count);
+char *DataBaseGet(CTable *t, const char *field, char *rec, int a, int i) __asm__("_ZN2DB9CDataBase3GetEPKcS2_ii");
+char *DataBaseLookup(CTable *t, char *key, int i, int *index, int count) __asm__("_ZN2DB9CDataBase6LookupEPKciPij");
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 }
 extern char D_1acab8[];
@@ -113,8 +113,8 @@ void *_ZN6Mat43p11SetIdentityEv(void *m);
 
 /* The base object (its constructor and destructor are in another object file). */
 struct CarBase {
-    CarBase() { f_0ec364(this); }
-    ~CarBase() { f_0ec67c(this); }
+    CarBase() { CarBufferPSP_base_ctor(this); }
+    ~CarBase() { CarBufferPSP_base_dtor(this); }
 };
 
 /* The vtable pointer. It is stored after the base object is built and before the members. */
@@ -139,7 +139,7 @@ struct SubB {
 
 /* The sub-object at +8064. */
 struct SubC {
-    SubC() { f_0bc7cc(this); }
+    SubC() { CarWheels_ctor(this); }
     ~SubC() { CarWheelsDestruct(this); }
     char p[1024];
 };
@@ -1837,7 +1837,7 @@ extern "C" void Matrix44CopyRotation(float *dst, float *src)
    the headlight points ("HeadLightPointNum", start and end angles). The jump list is at
    +9584, the steer list at +9640 and the headlight list at +9672. A headlight count of 255
    sets the flag at +2112 instead.
-   HOW: f_0368e8 finds each cell, memcpy copies its value through g_cellCopy
+   HOW: DataBaseGet finds each cell, memcpy copies its value through g_cellCopy
    Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0
    before lw a2, here the lw comes first. The two tie in sched2 (same priority, two dependents each)
    and the order sched1 left decides; what puts the address first there is not found. */
@@ -1846,37 +1846,37 @@ extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
     char *c = (char *)cp;
     DbRec r;
     if (key != 0)
-        r.p = f_036984(&g_courseDataBase, key, 0, g_courseDataBase.index, g_courseDataBase.count);
+        r.p = DataBaseLookup(&g_courseDataBase, key, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.p = 0;
-    memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "JumpPointNum", r.p, 0, 0), s_cellSize[1]);
+    memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "JumpPointNum", r.p, 0, 0), s_cellSize[1]);
     INT(c, 9584) = g_cellCopy[0];
     for (int i = 0; i < INT(c, 9584); i++) {
         char *e = c + 4 * i;
-        char *p = f_0368e8(&g_courseDataBase, "JumpStartRzp0", r.p, i * 3, 0);
+        char *p = DataBaseGet(&g_courseDataBase, "JumpStartRzp0", r.p, i * 3, 0);
         int n = s_cellSize[2];
         memcpy(g_cellCopy, p, n);
         INT(e, 9592) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "JumpEndRzp0", r.p, i * 3, 0), n);
+        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "JumpEndRzp0", r.p, i * 3, 0), n);
         INT(e, 9608) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "JumpRatio0", r.p, i * 3, 0), s_cellSize[4]);
+        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "JumpRatio0", r.p, i * 3, 0), s_cellSize[4]);
         FLT(e, 9624) = *(float *)g_cellCopy;
     }
-    memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "SteerPointNum", r.p, 0, 0), s_cellSize[1]);
+    memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "SteerPointNum", r.p, 0, 0), s_cellSize[1]);
     INT(c, 9640) = g_cellCopy[0];
     for (int i = 0; i < INT(c, 9640); i++) {
         char *e = c + 4 * i;
-        char *p = f_0368e8(&g_courseDataBase, "SteerStartRzp0", r.p, i * 3, 0);
+        char *p = DataBaseGet(&g_courseDataBase, "SteerStartRzp0", r.p, i * 3, 0);
         int n = s_cellSize[2];
         memcpy(g_cellCopy, p, n);
         INT(e, 9644) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "SteerEndRzp0", r.p, i * 3, 0), n);
+        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "SteerEndRzp0", r.p, i * 3, 0), n);
         INT(e, 9652) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "SteerRatio0", r.p, i * 3, 0), s_cellSize[4]);
+        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "SteerRatio0", r.p, i * 3, 0), s_cellSize[4]);
         FLT(e, 9660) = *(float *)g_cellCopy;
     }
     INT(c, 9692) = 0;
-    memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "HeadLightPointNum", r.p, 0, 0), s_cellSize[1]);
+    memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "HeadLightPointNum", r.p, 0, 0), s_cellSize[1]);
     int heads = g_cellCopy[0];
     INT(c, 9672) = heads;
     if (heads == 255) {
@@ -1884,17 +1884,17 @@ extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
     } else {
         for (int i = 0; i < INT(c, 9672); i++) {
             char *e = c + 4 * i;
-        char *p = f_0368e8(&g_courseDataBase, "HeadLightStartRzp0", r.p, i * 2, 0);
+        char *p = DataBaseGet(&g_courseDataBase, "HeadLightStartRzp0", r.p, i * 2, 0);
             int n = s_cellSize[2];
             memcpy(g_cellCopy, p, n);
             INT(e, 9676) = *(short *)g_cellCopy;
-            memcpy(g_cellCopy, f_0368e8(&g_courseDataBase, "HeadLightEndRzp0", r.p, i * 2, 0), n);
+            memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "HeadLightEndRzp0", r.p, i * 2, 0), n);
             *(long *)(e + 9684) = *(short *)g_cellCopy;
         }
     }
 }
 
-extern "C" void f_0a28c4(void *m, float s);
+extern "C" void Mat43p_ctor(void *m, float s) __asm__("_ZN6Mat43pC1Ef");
 extern "C" void QuatToMat34(void *m, const void *q);
 
 /* A point moved by the car's body offset at +9728, w set to 1.0. All three are vectors of the array
@@ -1927,20 +1927,20 @@ extern "C" void RidgeCarLoadDriftValues(void *cp)
     DbRec r;
     char *key = *(char **)(c + 92);
     if (key != 0)
-        r.p = f_036984(&g_carDataBase, key, 0, g_carDataBase.index, g_carDataBase.count);
+        r.p = DataBaseLookup(&g_carDataBase, key, 0, g_carDataBase.index, g_carDataBase.count);
     else
         r.p = 0;
-    char *type = f_0368e8(&g_carDataBase, "DriftType", r.p, 0, 0);
+    char *type = DataBaseGet(&g_carDataBase, "DriftType", r.p, 0, 0);
     int n = s_cellSize[1];
     memcpy(g_cellCopy, type, n);
     INT(c, 9696) = g_cellCopy[0];
-    memcpy(g_cellCopy, f_0368e8(&g_carDataBase, "Grade", r.p, 0, 0), n);
+    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "Grade", r.p, 0, 0), n);
     INT(c, 9700) = g_cellCopy[0];
-    memcpy(g_cellCopy, f_0368e8(&g_carDataBase, "NitroFreq", r.p, 0, 0), n);
+    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "NitroFreq", r.p, 0, 0), n);
     INT(c, 9704) = g_cellCopy[0];
-    memcpy(g_cellCopy, f_0368e8(&g_carDataBase, "NitroTrigger", r.p, 0, 0), n);
+    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "NitroTrigger", r.p, 0, 0), n);
     INT(c, 9708) = g_cellCopy[0];
-    memcpy(g_cellCopy, f_0368e8(&g_carDataBase, "CorneringLossRatio", r.p, 0, 0), s_cellSize[4]);
+    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "CorneringLossRatio", r.p, 0, 0), s_cellSize[4]);
     FLT(c, 9724) = *(float *)g_cellCopy;
 }
 
@@ -1979,7 +1979,7 @@ extern "C" void RidgeCarPlaceWheels(void *cp)
     *(Angle *)(c + 432) = Angle(-FLT(c, 9216));
     *(Angle *)(c + 516) = Angle(FLT(c, 9768));
     *(Angle *)(c + 532) = Angle(FLT(c, 9768));
-    f_0a28c4(&mat, 1.0f);
+    Mat43p_ctor(&mat, 1.0f);
     BodyOffset(v, c, *(V4f *)(c + 144));
     *(V4f *)mat.m[3] = v;
     QuatToMat34(&t, c + 208);

@@ -38,7 +38,7 @@ Pack *RelocatePackage(Pack *p)
 
 /* @implements 0x0fea0c us PackInitPartTexture
    WHAT IT DOES: Hands part i of a set up package to TexInit0 (empty in retail), then calls
-   f_0cbfc8. */
+   TexSetup. */
 void PackInitPartTexture(Pack *p, int i)
 {
     TexInit0((void *)p->part[i]);

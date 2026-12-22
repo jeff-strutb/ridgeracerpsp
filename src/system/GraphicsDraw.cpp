@@ -5,7 +5,7 @@
    keeps the clear colour, stencil value and depth, and copies images into the draw buffer. */
 
 extern "C" {
-void f_1164c8(void *list);
+void GuCallList(void *list) __asm__("_Z10GuCallListPv");
 void GuSync(int mode, int what);
 void GuEnable(int state);
 void GuDisable(int state);
@@ -138,7 +138,7 @@ void ClearScreen(int flags)
     unsigned int *list = (unsigned int *)AllocFrameData(36);
 
     *WriteClearCommands(flags, list) = 0x0b000000;
-    f_1164c8(list);
+    GuCallList(list);
 }
 
 /* @implements 0x022238 us _Z15DrawLineStrip2DPK5Pos16jj

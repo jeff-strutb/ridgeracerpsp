@@ -16,9 +16,9 @@ void UpdateStreamManager(void *);
 void StepDjEventTimed(void *);
 void StepDjEvent(void *);
 void StepCars(void *);
-int f_03b518(void *ctrl, int i);
-void f_0eba3c(int a, void *v0, void *v1, void *ctrl, int car);
-void f_0ec1cc(void);
+int CarJobCtrlPSPGetMyCar(void *ctrl, int i) __asm__("_ZN14CCarJobCtrlPSP8GetMyCarEi");
+void DrawRaceView(int a, void *v0, void *v1, void *ctrl, int car) __asm__("_Z12DrawRaceViewiP4ViewS0_P11CCarJobCtrlP7RaceCar");
+void DrawRaceOverlay(void) __asm__("_Z15DrawRaceOverlayv");
 }
 extern char g_radioInterface[];
 extern char g_streamManager[];
@@ -115,8 +115,8 @@ public:
     void Cameras()
     {
         if (!g_mainLoopJob->catchUp && state) {
-            f_0eba3c(0, views, &views[1], carCtrl, f_03b518(carCtrl, 0));
-            f_0ec1cc();
+            DrawRaceView(0, views, &views[1], carCtrl, CarJobCtrlPSPGetMyCar(carCtrl, 0));
+            DrawRaceOverlay();
         }
     }
 };

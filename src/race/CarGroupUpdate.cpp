@@ -164,16 +164,16 @@ struct CarState {
         m16 = 0;
         m20 = 0;
     }
-    void f_0849a4(CCar *car);
-    void f_084ad0(CCar *car);
-    void f_084bd8(int t);
+    void FromCar(CCar *car);
+    void ApplyToCar(CCar *car);
+    void Extrapolate(int t);
     void StepTowardsState(CarState *s);
     void UpdateFollowRate(CarState *s);
 };
 
 /* The race packet object (g_netRacePacket) and the game packet processor (g_gamePacketProc). */
 struct CNetRacePacket {
-    int f_084048(unsigned int ch, CarState *car, char *b);
+    int ReceiveCarState(unsigned int ch, CarState *car, char *b);
 };
 extern CNetRacePacket g_netRacePacket;
 extern int g_gamePacketProc;
@@ -524,7 +524,7 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
             if (car->carType == 0x2002) {
                 BufState got;
                 int time;
-                int r = g_netRacePacket.f_084048(car->linkId, &got, (char *)&time);
+                int r = g_netRacePacket.ReceiveCarState(car->linkId, &got, (char *)&time);
                 if (r != -1 && car->lastStateTime < time) {
                     g_remoteStatesReceived++;
                     newest[i] = got;
@@ -535,22 +535,22 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
                         current[i].Restart();
                         car->waitingFirstState = 0;
                     }
-                    newest[i].f_084bd8(g_gamePacketProc - time);
+                    newest[i].Extrapolate(g_gamePacketProc - time);
                     current[i].UpdateFollowRate(&newest[i]);
                 } else if (!car->waitingFirstState) {
                     newest[i] = previous[i];
-                    newest[i].f_084bd8(g_gamePacketProc - car->lastStateTime);
+                    newest[i].Extrapolate(g_gamePacketProc - car->lastStateTime);
                 }
                 if (!car->waitingFirstState) {
                     current[i].StepTowardsState(&newest[i]);
-                    current[i].f_084ad0(car);
+                    current[i].ApplyToCar(car);
                 }
             }
         }
     } else {
         BufState now;
         for (int i = 0; i < n; i++) {
-            now.f_0849a4(&cars[i]);
+            now.FromCar(&cars[i]);
             if (cgu01Differ(now.pos, current[i].pos)) {
                 Length(current[i].vel);
                 Length(now.vel);
@@ -559,7 +559,7 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
             g_carMovedFrames[i]--;
             if (g_carMovedFrames[i] < 0)
                 g_carMovedFrames[i] = 0;
-            current[i].f_0849a4(&cars[i]);
+            current[i].FromCar(&cars[i]);
         }
     }
 }

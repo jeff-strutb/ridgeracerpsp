@@ -149,10 +149,10 @@ void MovieControllerNextFrame(Node *h);
 void MovieControllerPrevFrame(Node *h);
 void MovieControllerGotoLabel(Node *h, int *p);
 void MovieSetRange(Owner *o, int v, Node *seed);
-void f_15c104(Owner *o, int v, Node *handler, void *provider);
-void f_15c13c(Owner *o, unsigned char *p, Node *handler, void *provider);
-Node *f_15e168(Node *n, int id, int a);
-Node *f_15bfe4(Owner *o, int id);
+void MovieCallFunction(Owner *o, int v, Node *handler, void *provider) __asm__("_ZN3swg5Movie12CallFunctionEv");
+void MoviePassActionData(Owner *o, unsigned char *p, Node *handler, void *provider) __asm__("_ZN3swg5Movie14PassActionDataEv");
+Node *MovieControllerFindChild(Node *n, int id, int a) __asm__("_ZN3swg15MovieController9FindChildEib");
+Node *MovieFindController(Owner *o, int id) __asm__("_ZN3swg5Movie14FindControllerEi");
 int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
 }
 
@@ -441,9 +441,9 @@ extern "C" void ReplayOpSetTarget(Replay *self)
                 self->handler = self->owner->root;
             } else {
                 if (self->handler)
-                    self->handler = f_15e168(self->handler, v, 1);
+                    self->handler = MovieControllerFindChild(self->handler, v, 1);
                 if (!self->handler)
-                    self->handler = f_15bfe4(self->owner, v);
+                    self->handler = MovieFindController(self->owner, v);
             }
         }
     }
@@ -691,18 +691,18 @@ extern "C" void ReplayOpSetRange(Replay *self)
 }
 
 /* @implements 0x1633b8 us ReplayOpMovieCallFunction
-   WHAT IT DOES: reads a 32 bit value and calls f_15c104 with the owner, the value, the
+   WHAT IT DOES: reads a 32 bit value and calls MovieCallFunction with the owner, the value, the
    handler and the provider.
    WAITS: no
    entry: a0 = replayer */
 extern "C" void ReplayOpMovieCallFunction(Replay *self)
 {
     int v = ReadReplayInt(&self->cursor);
-    f_15c104(self->owner, v, self->handler, self->provider);
+    MovieCallFunction(self->owner, v, self->handler, self->provider);
 }
 
 /* @implements 0x1633f4 us ReplayOpMovieActionData
-   WHAT IT DOES: reads a 32 bit length, skips that many bytes and calls f_15c13c with the
+   WHAT IT DOES: reads a 32 bit length, skips that many bytes and calls MoviePassActionData with the
    owner, the start of the skipped bytes, the handler and the provider.
    WAITS: no
    entry: a0 = replayer */
@@ -711,7 +711,7 @@ extern "C" void ReplayOpMovieActionData(Replay *self)
     int n = ReadReplayInt(&self->cursor);
     unsigned char *p = self->cursor;
     self->cursor = p + n;
-    f_15c13c(self->owner, p, self->handler, self->provider);
+    MoviePassActionData(self->owner, p, self->handler, self->provider);
 }
 
 /* @implements 0x163438 us ReplayOpEndFunction

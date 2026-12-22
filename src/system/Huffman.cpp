@@ -8,8 +8,8 @@
    emitted out of line. */
 
 extern "C" {
-void f_131e60(void *);
-void f_131ee4(void *);
+void ios_baseInit_ctor(void *) __asm__("_ZNSt8ios_base4InitC1Ev");
+void ios_baseInit_dtor(void *) __asm__("_ZNSt8ios_base4InitD1Ev");
 }
 
 /* A symbol's code: the code left-aligned or right-aligned in 16 bits and its length. When
@@ -197,8 +197,8 @@ public:
 
 /* The object made by the library at startup. */
 struct CLibObject {
-    CLibObject() { f_131e60(this); }
-    ~CLibObject() { f_131ee4(this); }
+    CLibObject() { ios_baseInit_ctor(this); }
+    ~CLibObject() { ios_baseInit_dtor(this); }
     char m0[1024];
 };
 

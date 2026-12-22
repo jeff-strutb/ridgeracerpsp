@@ -1479,7 +1479,7 @@ Mat44 *Mat44Invert(Mat44 *a) __asm__("_ZN5Mat446InvertEv");
 void Mat43pFromMat44(Mat44 *d, const Mat44 *s) __asm__("_ZN6Mat43pC1ERK5Mat44");
 
 /* @implements 0x0a2e98 us Mat43pInverse
-   WHAT IT DOES: Builds a 4x4 matrix with f_0a2e44, runs it through Invert on a copy, and passes the result to f_0a2c70 to fill the destination. */
+   WHAT IT DOES: Builds a 4x4 matrix with Mat44::Mat44, runs it through Invert on a copy, and passes the result to Mat43p::Mat43p to fill the destination. */
 Mat44 *Mat43pInverse(Mat44 *d)
 {
     Mat44 t1;

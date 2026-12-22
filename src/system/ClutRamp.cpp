@@ -7,8 +7,8 @@ extern "C" {
 void *sceGeEdramGetAddr(void);
 }
 
-unsigned char *f_021b38(unsigned int size);
-unsigned int f_021d38(void);
+unsigned char *AllocFrameData(unsigned int size);
+unsigned int GetDrawBufferOffset(void);
 
 /* The pixel format (owned by the graphics system). */
 extern int g_pixelFormat;
@@ -59,7 +59,7 @@ extern "C" unsigned int *WriteClutRamp(const RampPoint *pts, int limit, const Ra
     int n = 0;
     while (pts[n].x != -1)
         n++;
-    RampVert *v = (RampVert *)f_021b38((n + 1) * 2 * sizeof(RampVert));
+    RampVert *v = (RampVert *)AllocFrameData((n + 1) * 2 * sizeof(RampVert));
     int done = 0;
     int nv = 0;
     int x = 0;
@@ -99,7 +99,7 @@ extern "C" unsigned int *WriteClutRamp(const RampPoint *pts, int limit, const Ra
     *p++ = ((unsigned int)v & 0xffffff) | 0x01000000;
     *p++ = nv | 0x04010000;
     *p++ = g_pixelFormat | 0xd2000000;
-    unsigned int r = f_021d38();
+    unsigned int r = GetDrawBufferOffset();
     *p++ = (r & 0xffffff) | 0x9c000000;
     *p++ = ((r >> 24) << 16) | 0x9d000200;
     *p++ = 0xe7000000;

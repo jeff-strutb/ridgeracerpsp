@@ -50,7 +50,7 @@ struct TrailVertex {
 } __attribute__((packed));
 
 extern "C" {
-void *f_021b38(int size);
+void *AllocFrameData(int size) __asm__("_Z14AllocFrameDataj");
 unsigned int *WriteDitherAlternating(unsigned int *p);
 unsigned int *WriteDither(unsigned int *p);
 }
@@ -88,7 +88,7 @@ unsigned int *DrawLightTrails(LightTable *t, const Mat *m, signed char visible, 
             s = &t->step[(t->phase - 1) / 2];
         else
             s = &t->step[7];
-        buf = v = (TrailVertex *)f_021b38(256);
+        buf = v = (TrailVertex *)AllocFrameData(256);
         alpha = 0;
         n = 0;
         for (j = 0; j < 8; j++) {

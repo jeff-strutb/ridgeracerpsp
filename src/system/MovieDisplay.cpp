@@ -21,8 +21,8 @@ void free(void *p);
 }
 
 void *f_125c4c(unsigned int align, unsigned int size);
-void f_021e20(int psm, unsigned int fill);
-void f_022ac8(int psm, int sx, int sy, int height, int width, int srcw, void *src, int dx, int dy);
+void SwitchPixelFormat(int psm, unsigned int fill);
+void CopyImageToDrawBuffer(int psm, int sx, int sy, int height, int width, int srcw, void *src, int dx, int dy);
 
 extern int D_242ba4;
 extern int D_242ba8;
@@ -66,7 +66,7 @@ public:
    WHAT IT DOES: The same constructor (complete object version). */
 CMovieDisplay::CMovieDisplay(int size, int n, SceUID s)
 {
-    f_021e20(3, 0);
+    SwitchPixelFormat(3, 0);
     start = sceKernelCreateSema("start_sema", 0, 0, 1, 0);
     lock = sceKernelCreateSema("lock_sema", 0, 1, 1, 0);
     wait = sceKernelCreateSema("display_wait_sema", 0, 0, 1, 0);
@@ -153,7 +153,7 @@ int CMovieDisplay::Show()
 {
     void *buf = bufs[(*write + 1) % *count];
     BeginCallList();
-    f_022ac8(3, 0, 0, 272, 480, 512, buf, 0, 0);
+    CopyImageToDrawBuffer(3, 0, 0, 272, 480, 512, buf, 0, 0);
     EndCallList();
     D_1d47a8 = !D_1d47a8;
     if (D_1d47a8) {

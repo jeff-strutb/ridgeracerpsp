@@ -9,9 +9,9 @@ extern "C" {
 void *sceGeEdramGetAddr(void);
 }
 
-unsigned char *f_021b38(unsigned int size);
-void *f_021d5c(void);
-unsigned int f_021d38(void);
+unsigned char *AllocFrameData(unsigned int size);
+void *GetDrawBufferAddress(void);
+unsigned int GetDrawBufferOffset(void);
 
 /* The vertex layouts written into the list buffer, packed: 16 bit screen coordinates, and the
    same with 16 bit texture coordinates first. */
@@ -87,7 +87,7 @@ unsigned int *SampleScreenAreaToTarget(const Pos16 *pos, unsigned int fb, int mo
     *p++ = 0xdcffff01;
     *p++ = 0xdd020101;
     *p++ = 0xe8ffffff;
-    marker = (SVert *)f_021b38(12);
+    marker = (SVert *)AllocFrameData(12);
     marker[0].x = pos->x - off;
     marker[0].y = pos->y - off;
     marker[0].z = pos->z;
@@ -102,7 +102,7 @@ unsigned int *SampleScreenAreaToTarget(const Pos16 *pos, unsigned int fb, int mo
     *p++ = 0xc2000000;
     *p++ = 0xc3000000 | g_pixelFormat;
     {
-        unsigned int src = (unsigned int)f_021d5c();
+        unsigned int src = (unsigned int)GetDrawBufferAddress();
 
         *p++ = 0xa0000000 | (src & 0xffffff);
         *p++ = 0xa8000200 | (((src >> 24) & 0xf) << 16);
@@ -146,7 +146,7 @@ unsigned int *SampleScreenAreaToTarget(const Pos16 *pos, unsigned int fb, int mo
         y1 = 0;
     else if (y1 > 272)
         y1 = 272;
-    pts = (STVert *)f_021b38(count * 10);
+    pts = (STVert *)AllocFrameData(count * 10);
     n = 0;
     d = pts;
     for (y = y0; y < y1; y += step) {
@@ -201,7 +201,7 @@ unsigned int *SampleScreenAreaToTarget(const Pos16 *pos, unsigned int fb, int mo
     *p++ = 0x04060002;
     *p++ = 0xd2000000 | g_pixelFormat;
     {
-        unsigned int dst = f_021d38();
+        unsigned int dst = GetDrawBufferOffset();
 
         *p++ = 0x9c000000 | (dst & 0xffffff);
         *p++ = 0x9d000200 | ((dst >> 24) << 16);
@@ -262,7 +262,7 @@ unsigned int *WriteScreenSampleSum(const Pos16 *pos, int mode, unsigned int *p)
     *p++ = 0xdcffff01;
     *p++ = 0xdd020101;
     *p++ = 0xe8ffffff;
-    marker = (SVert *)f_021b38(12);
+    marker = (SVert *)AllocFrameData(12);
     marker[0].x = pos->x - off;
     marker[0].y = pos->y - off;
     marker[0].z = pos->z;
@@ -277,7 +277,7 @@ unsigned int *WriteScreenSampleSum(const Pos16 *pos, int mode, unsigned int *p)
     *p++ = 0xc2000000;
     *p++ = 0xc3000000 | g_pixelFormat;
     {
-        unsigned int src = (unsigned int)f_021d5c();
+        unsigned int src = (unsigned int)GetDrawBufferAddress();
 
         *p++ = 0xa0000000 | (src & 0xffffff);
         *p++ = 0xa8000200 | (((src >> 24) & 0xf) << 16);
@@ -321,7 +321,7 @@ unsigned int *WriteScreenSampleSum(const Pos16 *pos, int mode, unsigned int *p)
         y1 = 0;
     else if (y1 > 272)
         y1 = 272;
-    pts = (STVert *)f_021b38(count * 10);
+    pts = (STVert *)AllocFrameData(count * 10);
     n = 0;
     d = pts;
     for (y = y0; y < y1; y += step) {
@@ -351,7 +351,7 @@ unsigned int *WriteScreenSampleSum(const Pos16 *pos, int mode, unsigned int *p)
     *p++ = 0xb8000000;
     *p++ = 0xd2000000 | g_pixelFormat;
     {
-        unsigned int dst = f_021d38();
+        unsigned int dst = GetDrawBufferOffset();
 
         *p++ = 0x9c000000 | (dst & 0xffffff);
         *p++ = 0x9d000200 | ((dst >> 24) << 16);

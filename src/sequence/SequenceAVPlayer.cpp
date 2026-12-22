@@ -54,7 +54,7 @@ public:
     virtual int Step();
     virtual void End();
     int IsEndRequested();
-    int f_039588();
+    int GetResult() __asm__("_ZN7RacePSP13CSequenceBase9GetResultEv");
     int m4;
     int m8;
     int m12;

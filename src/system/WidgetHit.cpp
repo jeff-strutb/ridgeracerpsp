@@ -33,7 +33,7 @@ struct Widget {
     WidgetOwner *owner;
 };
 
-extern "C" void f_15f3bc(WidgetOwner *owner, float *x, float *y, char *mat, int a, int b);
+extern "C" void MovieControllerToPlaced(WidgetOwner *owner, float *x, float *y, char *mat, int a, int b) __asm__("_ZN3swg15MovieController8ToPlacedEPfS1_PKNS_6MatrixEPKNS_6RecordES7_");
 
 struct EventEntry {
     unsigned flags;
@@ -107,7 +107,7 @@ int WidgetContains(Widget *w, float x, float y)
     float pt[2];
     pt[0] = x;
     pt[1] = y;
-    f_15f3bc(w->owner, &pt[0], &pt[1], w->owner->base->mats + (w->shape->index << 6), w->command, w->cursor);
+    MovieControllerToPlaced(w->owner, &pt[0], &pt[1], w->owner->base->mats + (w->shape->index << 6), w->command, w->cursor);
     if (pt[0] >= 0 && pt[0] < w->shape->width && pt[1] >= 0 && pt[1] < w->shape->height)
         return 1;
     return 0;

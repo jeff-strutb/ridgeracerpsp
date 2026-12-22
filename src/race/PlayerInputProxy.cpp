@@ -5,8 +5,8 @@
    recorded run (a ghost) drives exactly as it was driven. */
 
 extern "C" {
-void f_043fa4(void *);
-void f_043fdc(void *);
+void Huffman_ctor(void *) __asm__("_ZN2Is8CHuffmanC1Ev");
+void Huffman_dtor(void *) __asm__("_ZN2Is8CHuffmanD1Ev");
 void Printf(void *log, int level, const char *fmt, ...);
 }
 extern char g_logBuffer[];
@@ -18,23 +18,23 @@ struct CCustomController {
     signed char port;
     signed char mode;
     char m6[114];
-    int f_043aa0(int ch);
-    int f_043a0c(int ch);
-    int f_043498();
-    int f_04361c(int ch);
-    int f_0434f0();
-    int f_042f40();
-    int f_0432f8();
-    int f_0436d0(int ch);
-    int f_0437cc(int ch);
+    int AssignmentKindWord(int ch) __asm__("_ZN10Controller17CCustomController18AssignmentKindWordEi");
+    int AssignmentKind(int ch) __asm__("_ZN10Controller17CCustomController14AssignmentKindEi");
+    int GasLevel() __asm__("_ZN10Controller17CCustomController8GasLevelEv");
+    int ActionHeld(int ch) __asm__("_ZN10Controller17CCustomController10ActionHeldEi");
+    int BrakeLevel() __asm__("_ZN10Controller17CCustomController10BrakeLevelEv");
+    int HeldHandle() __asm__("_ZN10Controller17CCustomController10HeldHandleEv");
+    int HandleAnalog() __asm__("_ZN10Controller17CCustomController12HandleAnalogEv");
+    int ActionDirectionPressed(int ch) __asm__("_ZN10Controller17CCustomController22ActionDirectionPressedEi");
+    int ActionPressed(int ch) __asm__("_ZN10Controller17CCustomController13ActionPressedEi");
 };
 extern CCustomController g_pad[];
 
 /* The packer's dictionary (made and destroyed by the packer code). */
 struct CodecDict {
     char m0[16];
-    CodecDict() { f_043fa4(this); }
-    ~CodecDict() { f_043fdc(this); }
+    CodecDict() { Huffman_ctor(this); }
+    ~CodecDict() { Huffman_dtor(this); }
 };
 
 /* Three counters of a packer channel. */
@@ -86,13 +86,13 @@ struct Codec {
     CodecChannel ch[16];
     CodecDict dict;
 
-    void f_0449c0(int i, int byte);
-    void f_044a28(int i);
-    int f_044a68(int i);
-    void f_044aa4(void *work, int n);
-    void f_044b44(int i, int a);
-    void f_044c3c(int i);
-    void f_044cd4(int i);
+    void PutByte(int i, int byte) __asm__("_ZN6CCodec7PutByteEih");
+    void EndFrame(int i) __asm__("_ZN6CCodec8EndFrameEi");
+    int GetByte(int i) __asm__("_ZN6CCodec7GetByteEi");
+    void SetUp(void *work, int n) __asm__("_ZN6CCodec5SetUpEPhi");
+    void OpenChannel(int i, int a) __asm__("_ZN6CCodec11OpenChannelEii");
+    void CloseChannel(int i) __asm__("_ZN6CCodec12CloseChannelEi");
+    void RewindChannel(int i) __asm__("_ZN6CCodec13RewindChannelEi");
 };
 
 /* The inputs of one frame. */
@@ -139,7 +139,7 @@ enum { NO_DEVICE = 255 };
    hands the packer the proxy's work buffer. */
 CPlayerInputProxy::CPlayerInputProxy()
 {
-    codec.f_044aa4(work, 512);
+    codec.SetUp(work, 512);
 }
 
 /* @implements 0x037c34 us _ZN17CPlayerInputProxyC1Ev
@@ -184,24 +184,24 @@ void CPlayerInputProxy::Open(int m, int mirrored)
     mode = m;
     switch (m) {
     case 0:
-        codec.f_044c3c(0);
-        codec.f_044c3c(1);
-        codec.f_044c3c(2);
-        codec.f_044c3c(3);
-        codec.f_044c3c(4);
-        codec.f_044c3c(5);
-        codec.f_044c3c(6);
-        codec.f_044c3c(7);
-        codec.f_044c3c(8);
-        codec.f_044b44(0, 1);
-        codec.f_044b44(1, 1);
-        codec.f_044b44(2, 1);
-        codec.f_044b44(3, 1);
-        codec.f_044b44(4, 1);
-        codec.f_044b44(5, 1);
-        codec.f_044b44(6, 1);
-        codec.f_044b44(7, 1);
-        codec.f_044b44(8, 1);
+        codec.CloseChannel(0);
+        codec.CloseChannel(1);
+        codec.CloseChannel(2);
+        codec.CloseChannel(3);
+        codec.CloseChannel(4);
+        codec.CloseChannel(5);
+        codec.CloseChannel(6);
+        codec.CloseChannel(7);
+        codec.CloseChannel(8);
+        codec.OpenChannel(0, 1);
+        codec.OpenChannel(1, 1);
+        codec.OpenChannel(2, 1);
+        codec.OpenChannel(3, 1);
+        codec.OpenChannel(4, 1);
+        codec.OpenChannel(5, 1);
+        codec.OpenChannel(6, 1);
+        codec.OpenChannel(7, 1);
+        codec.OpenChannel(8, 1);
         last.gas = 0;
         last.brake = 0;
         last.handle = 0;
@@ -214,15 +214,15 @@ void CPlayerInputProxy::Open(int m, int mirrored)
         last.buttons = 0;
         break;
     case 1:
-        codec.f_044cd4(0);
-        codec.f_044cd4(1);
-        codec.f_044cd4(2);
-        codec.f_044cd4(3);
-        codec.f_044cd4(4);
-        codec.f_044cd4(5);
-        codec.f_044cd4(6);
-        codec.f_044cd4(7);
-        codec.f_044cd4(8);
+        codec.RewindChannel(0);
+        codec.RewindChannel(1);
+        codec.RewindChannel(2);
+        codec.RewindChannel(3);
+        codec.RewindChannel(4);
+        codec.RewindChannel(5);
+        codec.RewindChannel(6);
+        codec.RewindChannel(7);
+        codec.RewindChannel(8);
         last.gas = 0;
         last.brake = 0;
         last.handle = 0;
@@ -258,15 +258,15 @@ void CPlayerInputProxy::Do()
     case 0: {
         InputFrame s;
 
-        s.rawGas = pad->f_043aa0(2);
+        s.rawGas = pad->AssignmentKindWord(2);
         if (s.rawGas == NO_DEVICE)
             s.gas = 0;
         else switch (s.rawGas & 15) {
         case 2:
-            s.gas = pad->f_043498();
+            s.gas = pad->GasLevel();
             break;
         case 0:
-            s.gas = pad->f_04361c(2) * 255;
+            s.gas = pad->ActionHeld(2) * 255;
             break;
         case NO_DEVICE:
             s.gas = 0;
@@ -277,15 +277,15 @@ void CPlayerInputProxy::Do()
             break;
         }
 
-        s.rawBrake = pad->f_043aa0(3);
+        s.rawBrake = pad->AssignmentKindWord(3);
         if (s.rawBrake == NO_DEVICE)
             s.brake = 0;
         else switch (s.rawBrake & 15) {
         case 2:
-            s.brake = pad->f_0434f0();
+            s.brake = pad->BrakeLevel();
             break;
         case 0:
-            s.brake = pad->f_04361c(3) * 255;
+            s.brake = pad->ActionHeld(3) * 255;
             break;
         case NO_DEVICE:
             s.brake = 0;
@@ -296,19 +296,19 @@ void CPlayerInputProxy::Do()
             break;
         }
 
-        s.rawHandle = pad->f_043aa0(0);
+        s.rawHandle = pad->AssignmentKindWord(0);
         if (s.rawHandle == NO_DEVICE)
             s.handle = 0;
         else switch (s.rawHandle & 15) {
         case 1: {
-            int turn = pad->f_042f40();
+            int turn = pad->HeldHandle();
             if (mirror)
                 turn = -turn;
             s.handle = turn;
             break;
         }
         case 3:
-            s.handle = pad->f_0432f8();
+            s.handle = pad->HandleAnalog();
             break;
         case NO_DEVICE:
             s.handle = 0;
@@ -321,10 +321,10 @@ void CPlayerInputProxy::Do()
             break;
         }
 
-        int shiftKind = pad->f_043a0c(4);
+        int shiftKind = pad->AssignmentKind(4);
         switch (shiftKind) {
         case 1:
-            s.shift = pad->f_0436d0(4);
+            s.shift = pad->ActionDirectionPressed(4);
             break;
         case NO_DEVICE:
             s.shift = 0;
@@ -335,10 +335,10 @@ void CPlayerInputProxy::Do()
             break;
         }
 
-        int sideKind = pad->f_043a0c(6);
+        int sideKind = pad->AssignmentKind(6);
         switch (sideKind) {
         case 0:
-            s.sideBrake = pad->f_0437cc(6);
+            s.sideBrake = pad->ActionPressed(6);
             break;
         case NO_DEVICE:
             s.sideBrake = 0;
@@ -359,60 +359,60 @@ void CPlayerInputProxy::Do()
         d = s.gas - last.gas;
         if (d < 0)
             d += 256;
-        codec.f_0449c0(0, d & 0xff);
+        codec.PutByte(0, d & 0xff);
         e = s.brake - last.brake;
         if (e < 0)
             e += 256;
-        codec.f_0449c0(1, e & 0xff);
+        codec.PutByte(1, e & 0xff);
         d = s.handle - last.handle;
         if (d < 0)
             d += 0x10000;
         e = d / 256;
-        codec.f_0449c0(2, d & 0xff);
-        codec.f_0449c0(3, e & 0xff);
+        codec.PutByte(2, d & 0xff);
+        codec.PutByte(3, e & 0xff);
         e = s.rawGas - last.rawGas;
         if (e < 0)
             e += 256;
-        codec.f_0449c0(4, e & 0xff);
+        codec.PutByte(4, e & 0xff);
         d = s.rawBrake - last.rawBrake;
         if (d < 0)
             d += 256;
-        codec.f_0449c0(5, d & 0xff);
+        codec.PutByte(5, d & 0xff);
         e = s.rawHandle - last.rawHandle;
         if (e < 0)
             e += 256;
-        codec.f_0449c0(6, e & 0xff);
+        codec.PutByte(6, e & 0xff);
         d = s.gear - last.gear;
         if (d < 0)
             d += 256;
-        codec.f_0449c0(7, d & 0xff);
+        codec.PutByte(7, d & 0xff);
         d = s.buttons - last.buttons;
         if (d < 0)
             d += 256;
-        codec.f_0449c0(8, d & 0xff);
+        codec.PutByte(8, d & 0xff);
         last = s;
         break;
     }
     case 1: {
-        d = codec.f_044a68(0) + last.gas;
+        d = codec.GetByte(0) + last.gas;
         last.gas = d % 256;
-        e = codec.f_044a68(1) + last.brake;
+        e = codec.GetByte(1) + last.brake;
         last.brake = e % 256;
-        d = codec.f_044a68(2);
-        e = codec.f_044a68(3);
+        d = codec.GetByte(2);
+        e = codec.GetByte(3);
         d += e << 8;
         if (d > 32767)
             d -= 0x10000;
         last.handle += d;
-        e = codec.f_044a68(4) + last.rawGas;
+        e = codec.GetByte(4) + last.rawGas;
         last.rawGas = e % 256;
-        d = codec.f_044a68(5) + last.rawBrake;
+        d = codec.GetByte(5) + last.rawBrake;
         last.rawBrake = d % 256;
-        e = codec.f_044a68(6) + last.rawHandle;
+        e = codec.GetByte(6) + last.rawHandle;
         last.rawHandle = e % 256;
-        d = codec.f_044a68(7) + last.gear;
+        d = codec.GetByte(7) + last.gear;
         last.gear = d % 256;
-        e = codec.f_044a68(8) + last.buttons;
+        e = codec.GetByte(8) + last.buttons;
         last.buttons = e % 256;
         int shift = last.buttons & 3;
         if (shift == 3)
@@ -430,15 +430,15 @@ void CPlayerInputProxy::Do()
 void CPlayerInputProxy::PlayerInputProxyEndFrame()
 {
     if (mode == 0) {
-        codec.f_044a28(0);
-        codec.f_044a28(1);
-        codec.f_044a28(2);
-        codec.f_044a28(3);
-        codec.f_044a28(4);
-        codec.f_044a28(5);
-        codec.f_044a28(6);
-        codec.f_044a28(7);
-        codec.f_044a28(8);
+        codec.EndFrame(0);
+        codec.EndFrame(1);
+        codec.EndFrame(2);
+        codec.EndFrame(3);
+        codec.EndFrame(4);
+        codec.EndFrame(5);
+        codec.EndFrame(6);
+        codec.EndFrame(7);
+        codec.EndFrame(8);
     }
 }
 
@@ -446,15 +446,15 @@ void CPlayerInputProxy::PlayerInputProxyEndFrame()
    WHAT IT DOES: Resets the nine packer channels. */
 void CPlayerInputProxy::ResetChannels()
 {
-    codec.f_044c3c(0);
-    codec.f_044c3c(1);
-    codec.f_044c3c(2);
-    codec.f_044c3c(3);
-    codec.f_044c3c(4);
-    codec.f_044c3c(5);
-    codec.f_044c3c(6);
-    codec.f_044c3c(7);
-    codec.f_044c3c(8);
+    codec.CloseChannel(0);
+    codec.CloseChannel(1);
+    codec.CloseChannel(2);
+    codec.CloseChannel(3);
+    codec.CloseChannel(4);
+    codec.CloseChannel(5);
+    codec.CloseChannel(6);
+    codec.CloseChannel(7);
+    codec.CloseChannel(8);
 }
 
 /* @implements 0x038734 us _ZN17CPlayerInputProxy12SetLastFrameERK10InputFrame

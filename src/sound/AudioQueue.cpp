@@ -15,8 +15,8 @@ int sceKernelExitThread(int status);
 
 int AudioSetDataLength(int channel, int samples);
 int AudioOutputPannedBlocking(int channel, int left, int right, void *buf);
-void *f_08c334(void *heap, int size);
-void *f_08c378(void *heap, int align, int size);
+void *MovieVplAlloc(void *heap, int size) __asm__("_ZN9CMovieVpl5AllocEi");
+void *MovieVplAllocAligned(void *heap, int align, int size) __asm__("_ZN9CMovieVpl12AllocAlignedEii");
 extern void *g_movieVpl;
 
 extern int g_movieAudioQuit;
@@ -58,10 +58,10 @@ CAudioQueue::CAudioQueue(int size, int n, int arg)
 {
     AudioSetDataLength(1, 2048);
     sema = sceKernelCreateSema("sound_lock_sema", 0, 1, 1, 0);
-    bufs = (void **)f_08c334(g_movieVpl, n * 4);
+    bufs = (void **)MovieVplAlloc(g_movieVpl, n * 4);
     for (int i = 0; i < n; i++) {
         void **slot = (void **)(i * 4 + (int)bufs);
-        *slot = f_08c378(g_movieVpl, 64, size);
+        *slot = MovieVplAllocAligned(g_movieVpl, 64, size);
     }
     quit = &g_movieAudioQuit;
     write = &g_movieAudioWrite;

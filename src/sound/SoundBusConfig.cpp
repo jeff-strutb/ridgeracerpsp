@@ -15,9 +15,9 @@ double atof(const char *s) throw();
 
 void f_114d6c(void *r, const char *text, const char *end);
 void f_114dac(void *r);
-int f_114db4(void *r, const char *key);
-int f_114dd4(void *r, const char *key);
-const char *f_114e00(void *r, const char *key, int i);
+int ReaderHasRow(void *r, const char *key) __asm__("_ZN7CReader6HasRowEPKc");
+int ReaderValueCount(void *r, const char *key) __asm__("_ZN7CReader10ValueCountEPKc");
+const char *ReaderGetString(void *r, const char *key, int i) __asm__("_ZN7CReader9GetStringEPKci");
 int f_114f04(void *r, const char *key, int i);
 }
 
@@ -27,9 +27,9 @@ struct CReader {
 
     CReader(const char *text, const char *end) { f_114d6c(this, text, end); }
     ~CReader() { f_114dac(this); }
-    int Find(const char *key) { return f_114db4(this, key); }
-    int Count(const char *key) { return f_114dd4(this, key); }
-    const char *Get(const char *key, int i) { return f_114e00(this, key, i); }
+    int Find(const char *key) { return ReaderHasRow(this, key); }
+    int Count(const char *key) { return ReaderValueCount(this, key); }
+    const char *Get(const char *key, int i) { return ReaderGetString(this, key, i); }
     int GetInt(const char *key, int i) { return f_114f04(this, key, i); }
 };
 

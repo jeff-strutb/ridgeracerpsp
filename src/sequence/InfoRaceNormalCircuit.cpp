@@ -18,7 +18,7 @@ void MarkPlayerFinished(void *, int, int) __asm__("_ZN9Component13CCheckRanking1
 int CrossingStep(void *pos, float *at, int a, int b, int c);
 void FinishRecording(void *) __asm__("_ZN17CPlayerInputProxy15FinishRecordingEv");
 void StepInput(void *) __asm__("_ZN17CPlayerInputProxy2DoEv");
-int f_094254(void *);
+int RadioInterfaceHasFinishedPendingCondition(void *) __asm__("_ZN5Radio10CInterface27HasFinishedPendingConditionEv");
 float SectorDistanceToTime(int count, int n, float x);
 }
 extern char g_radioInterface[];
@@ -763,7 +763,7 @@ int CInfoRaceNormalCircuit::NormalCircuitResultState()
     g_raceInfoOwner->clock += 50;
     lapKind = 0;
     if (replay == 0 && endFrame < 0) {
-        if (f_094254(g_radioInterface) == 1) {
+        if (RadioInterfaceHasFinishedPendingCondition(g_radioInterface) == 1) {
             endFrame = frameCount + 120;
             fadeOutFrame = frameCount + 60;
         } else if (finishFrame + 480 < frameCount) {
@@ -910,7 +910,7 @@ void CInfoRaceNormalCircuit::NormalCircuitFinalLapsStep()
             if (finishFrame < 0)
                 finishFrame = frameCount + 120;
             if (endFrame < 0) {
-                if (f_094254(g_radioInterface) == 1) {
+                if (RadioInterfaceHasFinishedPendingCondition(g_radioInterface) == 1) {
                     endFrame = frameCount + 120;
                     fadeOutFrame = frameCount + 60;
                 } else if (finishFrame + 480 < frameCount) {
