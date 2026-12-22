@@ -21,7 +21,7 @@ void _ZN3swg5Movie9ApplyModeEPNS_5Obj96ES2_i(void *, const void *, const void *,
 namespace swg {
 
 struct Matrix {
-    float a, b, m2, depth, c, d, m6, m7, m8, m9, m10, m11, tx, ty, m14, m15;
+    float a, b, xz, depth, c, d, yz, yw, zx, zy, zz, zw, tx, ty, tz, ww;
     Matrix Inverse() const
     {
         float det = a * d - c * b;
@@ -34,10 +34,10 @@ struct Matrix {
             r.b = -b / det;
             r.c = -c / det;
             r.d = a / det;
-            r.m10 = 1.0f;
+            r.zz = 1.0f;
             r.tx = (c * ty - tx * d) / det;
             r.ty = (tx * b - a * ty) / det;
-            r.m15 = 1.0f;
+            r.ww = 1.0f;
         }
         return r;
     }
@@ -55,8 +55,8 @@ static inline void Mul(Matrix &dst, const Matrix &p, const Matrix &q)
     dst.a = p.a * q.a + p.c * q.b;
     dst.c = p.a * q.c + p.c * q.d;
     dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
-    dst.m15 = 1.0f;
-    dst.m10 = 1.0f;
+    dst.ww = 1.0f;
+    dst.zz = 1.0f;
     dst.b = p.b * q.a + p.d * q.b;
     dst.d = p.b * q.c + p.d * q.d;
     dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
@@ -72,10 +72,10 @@ static inline void Invert(Matrix &dst, const Matrix &p)
         dst.b = -p.b / det;
         dst.c = -p.c / det;
         dst.d = p.a / det;
-        dst.m10 = 1.0f;
+        dst.zz = 1.0f;
         dst.tx = (p.c * p.ty - p.tx * p.d) / det;
         dst.ty = (p.tx * p.b - p.a * p.ty) / det;
-        dst.m15 = 1.0f;
+        dst.ww = 1.0f;
     }
 }
 struct Cxform {

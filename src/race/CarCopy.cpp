@@ -82,7 +82,7 @@ struct CarHit {
 /* The car model (2729 bytes). */
 struct CarModel {
     int m0[682];
-    bool m2728;
+    bool inJump;
     CarModel();
 } __attribute__((aligned(16)));
 
@@ -147,16 +147,16 @@ namespace Car {
 /* The base object of the race car (7680 bytes). */
 struct CCarBufferPSP {
     virtual ~CCarBufferPSP();
-    int m4[4];
-    int m20;
-    int m24[4];
+    int slide[4];
+    int puff;
+    int dist[4];
     unsigned char m40;
-    float m44;
-    unsigned char m48;
-    float m52;
-    unsigned char m56, m57;
-    short m58[2];
-    short m62[4];
+    float dustDist;
+    unsigned char dustWheel;
+    float exhaustDist;
+    unsigned char flameOn, flameWait;
+    short skid[2];
+    short skidWait[4];
     float m72;
     int active;             /* 76 */
     int carType;
@@ -166,7 +166,7 @@ struct CCarBufferPSP {
     int linkId;
     CarColours colours;     /* 104 */
     char playerName[14];    /* 110 */
-    int m124, m128;
+    int replayState, hidden;
     CarVec pos;             /* 144 */
     CarVec vel;             /* 160 */
     CarVec accel;           /* 176 */
@@ -174,49 +174,49 @@ struct CCarBufferPSP {
     CarQuat rot;            /* 208 */
     CarVec angAccel;        /* 224 */
     CarVec angVel;          /* 240 */
-    CarVec m256[4];
-    CarVec m320[4];
-    CarEuler m384[4];
-    CarVec m448[4];
-    CarEuler m512[4];
-    char m576[576];
-    CarMtx m1152[9];
-    int m1728[2];
-    float m1736, m1740, m1744, m1748;
-    int m1752;
-    float m1756, m1760;
-    CarTriple m1764;
-    int m1776[4];           /* read as the wheels' slip ratios (float) in RidgeCarBase.cpp, but its
+    CarVec wheelPos[4];
+    CarVec wheel[4];
+    CarEuler wheelRot[4];
+    CarVec wheelBasePos[4];
+    CarEuler wheelBaseRot[4];
+    char world[576];
+    CarMtx bodyMat[9];
+    int brakeDiscGlow[2];
+    float brakeGlow, braking, brake, throttle;
+    int gear;
+    float rpm, m1760;
+    CarTriple wallOffset;
+    int slip[4];           /* read as the wheels' slip ratios (float) in RidgeCarBase.cpp, but its
                                copy does not hold back the float at +1792 */
-    float m1792;
-    int m1796, m1800, m1804;
+    float boostShare;
+    int jumpEvent, jumpIndex, startGrade;
     float m1808, m1812;
-    int m1816;
-    float m1820, m1824;
-    int m1828;
-    float m1832;
+    int meterGear;
+    float meterRpm, m1824;
+    int wrongWay;
+    float boostPressure;
     CarTriple boostGauge;   /* 1836 */
-    CarVec m1856;
-    CarVec m1872;
-    int m1888, m1892;
-    CarAngle m1896;
-    float m1900;
-    CarVec m1904;
-    CarVec m1920;
-    CarVec m1936;
-    int m1952, m1956;
+    CarVec wallPush;
+    CarVec contactPush;
+    int hitKind, m1892;
+    CarAngle wallHitAngle;
+    float wallHitDamage;
+    CarVec wallDirection;
+    CarVec pushSum;
+    CarVec push;
+    int carHit, m1956;
     CarAngle hitTurn;       /* 1960 */
     float hitStrength;
     int m1968, m1972, m1976;
     CarAngle m1980;
     float m1984;
-    CarVec m2000[4];
+    CarVec prevWheelPos[4];
     float wheelSlip[4];     /* 2064 */
     float wheelTravel[4];   /* 2080 */
-    float m2096, m2100;
-    int m2104, m2108, m2112;
-    float m2116;
-    int m2120, m2124;
+    float rearBottomed, groundClearance;
+    int skidState, boostState, lamp;
+    float wheelTurn;
+    int shiftState, effectFlags;
     CarCourse course;       /* 2128 */
     void *hit;              /* 2752 */
     CarHit hitState;        /* 2756 */
@@ -230,55 +230,55 @@ struct CCarBufferPSP {
 /* The race car (10116 bytes of data). */
 struct CRidgeCar : CCarBufferPSP {
     virtual ~CRidgeCar();
-    int m7680[2] A16;
-    int m7688, m7692;
-    char m7696[80];
-    char m7776[40];
-    char m7816[180];
+    int body[2] A16;
+    int spec, input;
+    char dims[80];
+    char nitro[40];
+    char follower[180];
     CarLimits limits;       /* 7996 */
     CarWheels wheels;       /* 8064 */
     int m9568;
-    float m9572, m9576;
-    int m9580, m9584, m9588;
+    float startDist, startSide;
+    int startIndex, jumpPointCount, jumpPoint;
     int zoneCourse[4];      /* 9592: the zones that change the grip: course position, */
     int zoneSide[4];        /* 9608: lateral position */
     float zoneValue[4];     /* 9624: and the value */
-    int m9640;
-    int m9644[2];
-    int m9652[2];
-    int m9660[2];
-    float m9668;
-    int m9672;
-    int m9676[2];
-    int m9684[2];
-    int m9692, m9696, m9700, m9704, m9708;
-    float m9712, m9716;
-    int m9720;
-    float m9724;
+    int steerPointCount;
+    int steerStart[2];
+    int steerEnd[2];
+    int steerRatio[2];
+    float steerScale;
+    int headLightPointCount;
+    int headLightStart[2];
+    int headLightEnd[2];
+    int lampDelay, driftType, grade, nitroFreq, nitroTrigger;
+    float boostTime, boostFactor;
+    int paceOn;
+    float corneringLossRatio;
     CarVec bodyOffset;      /* 9728 */
     CarPair axleHeight;     /* 9744 */
     float wheelHeight[4];   /* 9752 */
-    float m9768, m9772;
-    int m9776;
+    float wheelSpin, keptRpm;
+    int keptGear;
     char m9792[48] A16;
     char m9840[48];
-    float m9888, m9892, m9896, m9900;
-    int m9904, m9908, m9912, m9916;
-    float m9920, m9924, m9928, m9932, m9936, m9940, m9944, m9948;
+    float invMass, steerRate, groundDrop, gripFactor;
+    int m9904, wrongWayFrames, replayState, lastReplayState;
+    float timeScaleBase, speedFactor, timeScale, timeScaleInv, stepTime, stepRate, stepTimeInv, rubberBandEase;
     CarVec frameVel;        /* 9952 */
     CarVec frameAccel;      /* 9968 */
     CarVec frameAngVel;     /* 9984 */
     CarVec frameAngAccel;   /* 10000 */
-    float m10016, m10020;
-    float m10024, m10028, m10032, m10036, m10040;
-    int m10044;
-    float m10048;
-    int m10052;
-    float m10056, m10060, m10064, m10068;
+    float wheelbase, frontRadius;
+    float rearRadius, frontTrack, rearTrack, boostLevel, nitroFactor;
+    int nitroState;
+    float boostCharge;
+    int boostSlot;
+    float boostHold, boostHoldStep, boostFallStep, boostFallScale;
     int m10072;
-    float m10076, m10080, m10084;
-    int m10088;
-    float m10092, m10096, m10100, m10104, m10108, m10112;
+    float boostRiseStep, gripSpeedGain, boostFallGain;
+    int nitroSupply;
+    float slipRatio, brakeHeat, m10100, jumpScore, airTime, peakHitSpeed;
 };
 
 }
@@ -287,7 +287,7 @@ struct CRidgeCar : CCarBufferPSP {
    CarJobCtrl.cpp); it is here only so the compiler emits the race car's copy constructor. */
 struct CarCopyUser : Car::CRidgeCar {
     virtual ~CarCopyUser();
-    int m10116;
+    int inputProxy;
 };
 
 void CarCopyUse(CarCopyUser *d, const CarCopyUser &s)

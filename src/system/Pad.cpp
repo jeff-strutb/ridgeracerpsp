@@ -39,7 +39,7 @@ struct CDebugText {
     int m0;
     int m4;
     int m8;
-    CDebugColor m12;
+    CDebugColor colour;
 };
 
 CDebugText g_debugText;

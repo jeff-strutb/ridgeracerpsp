@@ -21,12 +21,12 @@ struct MovieController {
 };
 
 struct MovieCommandBase {
-    int m4;
-    bool m8;
+    int commandId;
+    bool immediate;
     MovieCommandBase(int id, bool imm)
     {
-        m4 = id;
-        m8 = imm;
+        commandId = id;
+        immediate = imm;
     }
     virtual ~MovieCommandBase() {}
     virtual void Execute(MovieController *target) = 0;

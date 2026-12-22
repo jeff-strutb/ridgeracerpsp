@@ -10,13 +10,13 @@ extern float g_degToRad;
 /* A camera lens setting (52 bytes). */
 struct CamLens {
     float fov;
-    float m4;
+    float lensParam;
     float m8;
-    int m12;
+    int keepLevel;
     int m16;
     int m20;
     float m24;
-    int m28;
+    int lens;
     float m32;
     int m36;
     float m40;
@@ -35,8 +35,8 @@ struct CamView {
     char p672[4];
     int m676;
     char p680[32];
-    float m712;
-    int m716;
+    float lensParam;
+    int keepLevel;
     int m720;
     int m724;
     float m728;
@@ -57,17 +57,17 @@ extern "C" void SetLensSetting(int n, CamView *__restrict v)
     v->m676 = 0;
     v->halfFov = l->fov * 0.5f;
     float zoom = 1.0f / TanRational(v->halfFov);
-    float a4 = l->m4;
-    int a12 = l->m12;
+    float a4 = l->lensParam;
+    int a12 = l->keepLevel;
     int a48 = l->m48;
     int a16 = l->m16;
     float a24 = l->m24;
-    int a28 = l->m28;
+    int a28 = l->lens;
     int a44 = l->m44;
     float a40 = l->m40; /* read last: sched1 issues the lens pointer's last use first */
     v->m736 = a40;
-    v->m712 = a4;
-    v->m716 = a12;
+    v->lensParam = a4;
+    v->keepLevel = a12;
     v->m720 = a48;
     v->m724 = a16;
     v->m728 = a24;

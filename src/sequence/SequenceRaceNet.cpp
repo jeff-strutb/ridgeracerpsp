@@ -118,9 +118,9 @@ struct SeqArgs {
     int useMiles;
     SectorTimes recordSplits[3];
     int mirrored;
-    int m640;
-    int m644;
-    int m648;
+    int showGhost;
+    int customTourMinutes;
+    int customTourRace;
 };
 
 /* What the race information is made from (src/sequence/InfoRaceNormalCircuit.cpp). */
@@ -140,9 +140,9 @@ struct InfoSetup {
     int replayLength;
     SectorTimes targetTimes[3];
     int mirrored;
-    int m96;
-    int m100;
-    int m104;
+    int showGhost;
+    int customTourMinutes;
+    int customTourRace;
 };
 
 /* One view of the race. */
@@ -150,11 +150,11 @@ struct View {
     char m0[656];
     int m656;
     char m660[8];
-    int m668;
+    int lens;
     char m672[80];
     void Set(int a, int b)
     {
-        m668 = a;
+        lens = a;
         m656 = b;
     }
 };
@@ -315,9 +315,9 @@ void CSequenceRaceNet::Start(SeqArgs *a)
         }
         s.replayLength = FindRecordedReplay(camera);
         s.mirrored = a->mirrored;
-        s.m96 = a->m640;
-        s.m100 = a->m644;
-        s.m104 = a->m648;
+        s.showGhost = a->showGhost;
+        s.customTourMinutes = a->customTourMinutes;
+        s.customTourRace = a->customTourRace;
         created->Setup(&s);
     }
     info = created;

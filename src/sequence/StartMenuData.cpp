@@ -10,15 +10,15 @@ struct CMenuData {
     CMenuData();
     virtual ~CMenuData();
     virtual void Init() = 0;
-    int m4;
+    int type;
 };
 
 struct CStartMenuData : CMenuData {
     CStartMenuData();
     ~CStartMenuData();
     void Init();
-    int m8;
-    bool m12;
+    int notice;
+    bool titleMenuFlag;
 };
 
 /* @implements 0x07ab80 us _ZN6Select14CStartMenuDataD2Ev
@@ -36,9 +36,9 @@ CStartMenuData::~CStartMenuData()
    WHAT IT DOES: Resets the settings: both words cleared and the flag at +12 set. */
 void CStartMenuData::Init()
 {
-    m4 = 0;
-    m8 = 0;
-    m12 = 1;
+    type = 0;
+    notice = 0;
+    titleMenuFlag = 1;
 }
 
 }

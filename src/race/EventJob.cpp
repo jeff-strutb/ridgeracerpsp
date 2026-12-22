@@ -69,7 +69,7 @@ struct MapClass {
 
 /* The map manager (src/race/MapManager.cpp), holding the event data at +12144. */
 struct MapMgr {
-    MapClass *Classes() { return &m12976; }
+    MapClass *Classes() { return &mapClass; }
     EvData *Events() { return &eventData; }
     EvObject &Object(int i) { return eventData.objs[i]; }
     int Rand()
@@ -88,7 +88,7 @@ struct MapMgr {
     char m12152[96];
     int length;         /* +12248: the course's length */
     char m12252[724];
-    MapClass m12976;    /* the course's model classes */
+    MapClass mapClass;    /* the course's model classes */
     int m12992;
     int m12996;
     char valid;
@@ -244,7 +244,7 @@ struct EvShared {
     int m112[256];
     int animTime;
     int animSpeed[2];
-    int m1148;          /* the camera it was last set up for */
+    int lapsDone;       /* the view's lap count it was last set up for */
     int rotorAngle;         /* a turning angle, 65536 to the turn */
 };
 
@@ -870,8 +870,8 @@ float CEvent06::Eval(EventWork *w)
     if (w->frames == 0) {
         if (++sh->ref == 1)
             sh->vt->Init(sh);
-        if (*(int *)((char *)g_eventView + 572) != sh->m1148) {
-            sh->m1148 = *(int *)((char *)g_eventView + 572);
+        if (*(int *)((char *)g_eventView + 572) != sh->lapsDone) {
+            sh->lapsDone = *(int *)((char *)g_eventView + 572);
             sh->animTime = 0;
         }
     }

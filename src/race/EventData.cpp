@@ -49,7 +49,7 @@ struct EventList {
 
 /* The event file: a count and the offsets of its events, from +16. */
 struct EventFile {
-    int m0;
+    int magic;
     int count;
     int m8[2];
     int offs[1];
@@ -158,7 +158,7 @@ int *PackEventGroup(EventList *l, EventFile *f, int group)
     size += (size + 15) & ~15;
     out = (EventFile *)new int[size / 4];
     out->count = count;
-    out->m0 = 0x455645;
+    out->magic = 0x455645;
     off = table + 16;
     o = out->offs;
     for (i = 0; i < f->count; i++) {

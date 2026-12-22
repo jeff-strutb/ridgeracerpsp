@@ -170,12 +170,12 @@ public:
     char m288[4];
     int m292;
     char m296[24];
-    int m320;
+    int carLevel;
 
     void SetRace(Name row, int level)
     {
         course.Set(row);
-        m320 = level;
+        carLevel = level;
     }
     void SetSequenceNumber(int v);
     void SetRival(int i, Pair p);
@@ -189,13 +189,13 @@ extern "C" void _ZN9CSequence9SetCourseE4Pair(CSequence *, RowRef course);
 /* The two players' cars; their setup code is in the next object file. */
 struct Cars {
     Slot e[2];
-    Cars() { f_017968(); }
+    Cars() { PlayerCarsSetupStub(); }
     void Set(int i, const Pair &car)
     {
         e[i].a = car.a;
         e[i].b = car.b;
     }
-    void f_017968();
+    void PlayerCarsSetupStub();
 };
 
 /* Three options kept together. */
@@ -239,9 +239,9 @@ struct RaceSetup {
     int useMiles;
     Choice3 opt[3];
     int reverse;
-    int m640;
-    int m644;
-    int m648;
+    int showGhost;
+    int customTourMinutes;
+    int customTourRace;
 
     RaceSetup() {}
     inline void SetOptions();
@@ -388,31 +388,31 @@ struct CodecCount {
 
 /* One channel of the packer. */
 struct CodecChannel {
-    int m0;
-    int m4;
+    int mode;
+    int firstBlock;
     CodecCount in;
     CodecCount out;
-    int m32;
-    int m36;
-    int m40;
-    int m44;
+    int size;
+    int putCount;
+    int getCount;
+    int frameOpen;
     char m48;
-    int m52;
+    int zeroRun;
     int m56;
-    int m60;
+    int ahead;
     CodecChannel()
     {
-        m0 = 0;
-        m4 = 0;
-        m32 = 1;
-        m36 = 0;
-        m40 = 0;
-        m44 = 0;
+        mode = 0;
+        firstBlock = 0;
+        size = 1;
+        putCount = 0;
+        getCount = 0;
+        frameOpen = 0;
         m48 = 0;
-        m52 = 0;
+        zeroRun = 0;
         in.Clear();
         out.Clear();
-        m60 = 0;
+        ahead = 0;
     }
 };
 
@@ -432,7 +432,7 @@ struct Codec {
     void f_044aa4(void *work, int n);
     void f_044b44(int i, int a);
     void f_044c3c(int i);
-    void f_044d98();
+    void CodecEmptyHook();
 };
 
 extern "C" {
@@ -493,12 +493,12 @@ struct RaceCars {
     int m0[4];
     int count;
     Slot cars[13];
-    int m124[13];
-    int m176[13];
-    int m228[13];
-    int m280[13];
-    int m332;
-    int m336;
+    int colour565[13];
+    int colour555[13];
+    int nameIndex[13];
+    int linkId[13];
+    int hostNameIndex;
+    int hostLinkId;
     char name[20];
     char names[13][20];
 
@@ -526,7 +526,7 @@ struct LinkEntry {
 /* The wireless link. */
 struct CNetSession {
     int m0;
-    int m4;
+    int mode;
     char m8[85];
     signed char memberState; /* this console's state: 6 started, 5 stopped */
     char m94[74];
@@ -560,9 +560,9 @@ extern int g_chosenCarColour[2];
 extern int g_chosenCarOption[2];
 extern int g_chosenUseMiles;
 extern int g_chosenEmblem[2];
-extern int D_1d1640;
-extern int D_1d1644;
-extern int D_1d1648;
+extern int g_chosenMenuAnswer109;
+extern int g_chosenCustomTourMinutes;
+extern int g_chosenCustomTourRace;
 
 int GetBodyColourPacked(int);
 int GetLightColourPacked(int);
@@ -865,9 +865,9 @@ void BuildRaceSetup()
     }
     setup.seed = g_chosenSeed;
     setup.rivalSeed = g_chosenRivalSeed;
-    setup.m640 = D_1d1640;
-    setup.m644 = D_1d1644;
-    setup.m648 = D_1d1648;
+    setup.showGhost = g_chosenMenuAnswer109;
+    setup.customTourMinutes = g_chosenCustomTourMinutes;
+    setup.customTourRace = g_chosenCustomTourRace;
     int player = 0;
     void *laps = g_raceDataBase.Get("Laps", (const char *)seq.a, 0);
     int size = s_cellSize[1];
@@ -961,14 +961,14 @@ void BuildWirelessRaceSetup()
                     car.a = 0;
                 rival = car;
             }
-            g_raceSetup.rivalId[i] = g_raceRivals.m228[i];
-            g_raceSetup.rivalNameIndex[i] = g_raceRivals.m280[i];
+            g_raceSetup.rivalId[i] = g_raceRivals.nameIndex[i];
+            g_raceSetup.rivalNameIndex[i] = g_raceRivals.linkId[i];
             void *kind = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
             memcpy(g_cellValue, kind, s_cellSize[1]);
             if (IsMode(3))
                 strcpy(g_raceSetup.name[i + 1], g_raceRivals.names[i]);
-            g_raceSetup.rivalBodyColour[i] = g_raceRivals.m124[i];
-            g_raceSetup.rivalLightColour[i] = g_raceRivals.m176[i];
+            g_raceSetup.rivalBodyColour[i] = g_raceRivals.colour565[i];
+            g_raceSetup.rivalLightColour[i] = g_raceRivals.colour555[i];
             g_sequence.SetRival(i, g_raceSetup.rival[i]);
             int next = i + 1;
             more = next < n;
@@ -976,8 +976,8 @@ void BuildWirelessRaceSetup()
             k = next;
         } while (more);
     }
-    g_raceSetup.playerId[0] = g_raceRivals.m332;
-    g_raceSetup.playerNameIndex[0] = g_raceRivals.m336;
+    g_raceSetup.playerId[0] = g_raceRivals.hostNameIndex;
+    g_raceSetup.playerNameIndex[0] = g_raceRivals.hostLinkId;
     void *kind = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
     memcpy(g_cellValue, kind, s_cellSize[1]);
     if (IsMode(3)) {
@@ -1005,7 +1005,7 @@ void BuildWirelessRaceSetup()
    marks the local player ready when the message came. */
 extern "C" int WaitLinkPlayers()
 {
-    int busy = g_netSession.m4;
+    int busy = g_netSession.mode;
     LinkEntry *e = g_netSession.entry;
 
     if (busy == 0 && g_startingGridDue) {
@@ -1019,7 +1019,7 @@ extern "C" int WaitLinkPlayers()
         g_startingGrid.DealPositions();
         g_startingGridDue = 0;
     }
-    if (g_netSession.MemberState() != 6 && g_netSession.m4 == 0) {
+    if (g_netSession.MemberState() != 6 && g_netSession.mode == 0) {
         int ready = 1;
         for (int i = 1; i < 8; i++) {
             if (!e[i].used)
@@ -1039,7 +1039,7 @@ extern "C" int WaitLinkPlayers()
         }
         return 0;
     }
-    if (g_netSession.MemberState() != 6 && g_netSession.MemberState() != 5 && g_netSession.m4 == 1) {
+    if (g_netSession.MemberState() != 6 && g_netSession.MemberState() != 5 && g_netSession.mode == 1) {
         if (g_netRacePacket.TakeStartingGrid(&g_startingGrid) == -1) {
             g_netSession.AnnounceMemberState();
         } else {
@@ -1059,9 +1059,9 @@ void MarkSetupFromReplay()
     g_raceSetup.replay = 1;
 }
 
-/* @implements 0x015ed0 us f_015ed0
+/* @implements 0x015ed0 us RaceSetupEmptyHook
    WHAT IT DOES: Nothing. */
-void f_015ed0()
+void RaceSetupEmptyHook()
 {
 }
 
@@ -1412,7 +1412,7 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
         *total = st.pos;
     }
 done:
-    codec.f_044d98();
+    codec.CodecEmptyHook();
     delete[] work;
     void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)g_raceSetup.seq.a, 0);
     memcpy(g_cellValue, rec, s_cellSize[1]);
@@ -1533,7 +1533,7 @@ int LoadSetup(unsigned char *data, unsigned int total)
         delete[] blk;
     }
 done:
-    codec.f_044d98();
+    codec.CodecEmptyHook();
     delete[] work;
     return status;
 }
@@ -1690,7 +1690,7 @@ int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int total)
     g_raceSetup.lightColour[1] = rs.lightColour[0];
     g_sequence.SetPlayerCar(1, rs.car.e[0]);
 done:
-    codec.f_044d98();
+    codec.CodecEmptyHook();
     delete[] work;
     return status;
 }

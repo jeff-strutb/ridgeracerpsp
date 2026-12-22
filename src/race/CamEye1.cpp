@@ -146,8 +146,8 @@ struct E1View {
     float nearDistance;    /* far distance */
     float farDistance;
     float lensScale;    /* lens scale */
-    int m500, width, height, screenX, screenY;
-    float halfWidth, halfHeight, m528, m532;
+    int widthSign, width, height, screenX, screenY;
+    float halfWidth, halfHeight, clipHalfWidth, clipHalfHeight;
     char p536[36];
     int lapsDone;
     char p576[32];
@@ -176,21 +176,21 @@ inline void SetEye(E1View *v, const Vec4 &eye)
 /* The camera's second parameter block, as the step reads it. */
 struct E1Aux {
     char p0[20];
-    float m20;
+    float hitPos;
     char p24[12];
-    float m36;
+    float landPos;
 };
 
 /* The screen set up. */
 struct E1Screen {
     char p0[12];
-    int m12, m16, m20;
-    float m24, m28, m32, m36, m40, m44;
+    int w, h, y;
+    float pitch, nearDistance, farDistance, fov, lift, aspect;
 };
 
 }
 
-extern CamCtrl::E1Screen D_23fefc;
+extern CamCtrl::E1Screen g_mapReflect;
 
 namespace CamCtrl {
 
@@ -313,9 +313,9 @@ void CCamEye1::ApplyToView()
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
     rot = *(ce101_Euler *)&out;
-    rot.r[2].a.f += ((E1Aux *)aux)->m20 * 1.5f * 9.5873e-05f * 1.5f;
+    rot.r[2].a.f += ((E1Aux *)aux)->hitPos * 1.5f * 9.5873e-05f * 1.5f;
     WrapAngleSplitTurn(&rot.r[2].a);
-    rot.r[0].a.f += ((E1Aux *)aux)->m36 * 0.00026844439f * 1.75f;
+    rot.r[0].a.f += ((E1Aux *)aux)->landPos * 0.00026844439f * 1.75f;
     WrapAngleSplitTurn(&rot.r[0].a);
     E1View *v = View();
     v->angleX = rot.r[0].a.f;
@@ -344,11 +344,11 @@ void CCamEye1::ApplyToView()
     w->followDistance = c->courseDistance;
     if (prev) {
         E1View *p = (E1View *)prev;
-        E1Screen *g = &D_23fefc;
-        p->angleX = g->m24 / 180.0f * 3.14159f - w->angleX;
+        E1Screen *g = &g_mapReflect;
+        p->angleX = g->pitch / 180.0f * 3.14159f - w->angleX;
         p->angleY = w->angleY + 3.14159f;
         p->angleZ = -w->angleZ;
-        float lift = g->m40 * 1000.0f;
+        float lift = g->lift * 1000.0f;
         E1Pos a = w->eye;
         E1Pos b = w->eye;
         float y = b.y + lift;
@@ -365,23 +365,23 @@ void CCamEye1::ApplyToView()
         q->followDistance = c->courseDistance;
         d = q->eye;
         q->eyeKept = d;
-        q->aspect = (float)g->m12 / (float)g->m16 * g->m44;
-        q->nearDistance = g->m28 * 1000.0f;
-        q->farDistance = g->m32 * 1000.0f;
-        q->halfFov = g->m36 / 180.0f * 3.14159f * half;
+        q->aspect = (float)g->w / (float)g->h * g->aspect;
+        q->nearDistance = g->nearDistance * 1000.0f;
+        q->farDistance = g->farDistance * 1000.0f;
+        q->halfFov = g->fov / 180.0f * 3.14159f * half;
         q->lensScale = 1.0f / TanRational(q->halfFov);
         E1View *r = Prev();
-        int across = -g->m12;
-        int down = g->m16;
-        int top = g->m20 + down / 2 + 1912;
-        r->width = across * r->m500;
+        int across = -g->w;
+        int down = g->h;
+        int top = g->y + down / 2 + 1912;
+        r->width = across * r->widthSign;
         r->screenX = 2048;
         r->screenY = top;
         r->height = down;
         r->halfWidth = (float)across * half;
         r->halfHeight = (float)down * half;
-        r->m528 = (float)(g->m12 / 2 + 5);
-        r->m532 = (float)(g->m16 / 2 + 5);
+        r->clipHalfWidth = (float)(g->w / 2 + 5);
+        r->clipHalfHeight = (float)(g->h / 2 + 5);
     }
 }
 

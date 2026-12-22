@@ -38,12 +38,12 @@ void UpdateSound(void *p);
 const char *AddLanguageSuffix(const char *name);
 void f_095f9c(void *p);
 void f_095854(void *p, int a, void *data);
-void f_096334(void *p);
+void BgmInit(void *p);
 void DeleteStreamManager(void *p);
 void f_093fe0(void *p, void *a, void *b);
 void DeleteRadioInterface(void *p);
-void f_02c870(void);
-void f_0451b4(int size);
+void SelectReflectionScenery(void);
+void SwgHeapInit(int size);
 void f_017d94(void *p);
 void CountDitherFrame(void);
 void ClearScreen(int n);
@@ -73,7 +73,7 @@ struct DisplayTimingSettings {
 struct CDisplayTiming : DisplayTimingSettings {
     /* Inline: the store goes through this, so it is not moved past the stores to other globals. */
     void Reset() { m60 = -1; }
-    void f_099354(int a, int b);
+    void DisplayTimingSetStub(int a, int b);
     int m60;
 };
 
@@ -106,20 +106,20 @@ public:
 /* A data package: one archive file from the disc, whose entries are looked up by name. */
 class CPackage {
 public:
-    CPackage() { m0 = -1; }
+    CPackage() { package = -1; }
     ~CPackage() { Release(); }
     void Allocate(const char *name, void *heap, int fromTop);
     void Release();
-    void f_002734(int a);
+    void LoadPackage(int a);
     void *FindFile(const char *name);
-    int m0;
+    int package;
     int m4[69];
 };
 
 /* The streamed music player. */
 struct CStream {
     void *m0;
-    void *m4;
+    void *data;
 };
 
 /* A table read from the database package. */
@@ -150,8 +150,8 @@ public:
     bool m8;
     bool m9;
     bool m10;
-    bool m11;
-    bool m12;
+    bool pauseMenuOpen;
+    bool paused;
     bool m13;
     bool catchUp;
     Ng::CJob *job;
@@ -178,10 +178,10 @@ extern char g_radioInterface[];
 extern CTable g_courseDataBase;
 extern CTable g_carDataBase;
 extern CTable D_2407d0;
-extern CTable D_24504c;
+extern CTable g_menuBgmDataBase;
 extern char g_screenManager[];
 extern CPackage g_menuPackage;
-extern int D_24517c;
+extern int g_debugText;
 extern int g_logBuffer;
 extern CPad g_padReader;
 
@@ -189,11 +189,11 @@ CDisplayTiming X;
 CMemoryStats g_memoryStats;
 Controller::CCustomController g_pad[1];
 CPackage g_soundCommonPackage;
-CPackage D_1d8aa0;
-CPackage D_1d8bb8;
-CPackage D_1d8cd0;
-CPackage D_1d8de8;
-CPackage D_1d8f00;
+CPackage g_engineSoundPackage;
+CPackage g_rallyXCommonPackage;
+CPackage g_rallyXBgmPackage;
+CPackage g_dataBasePackage;
+CPackage g_streamCommonPackage;
 
 /* @implements 0x000810 us _ZN6System12CMainLoopJob10InitSystemEv
    WHAT IT DOES: The first setup when the game starts. It records the heap statistics, sets up
@@ -241,16 +241,16 @@ void System::CMainLoopJob::Begin()
     m8 = true;
     m9 = true;
     m10 = true;
-    m11 = false;
-    m12 = false;
+    pauseMenuOpen = false;
+    paused = false;
     m13 = false;
     catchUp = false;
     g_pad[0].f_0425b0(0, 10, 5);
-    D_24517c = -1;
+    g_debugText = -1;
     g_logBuffer = -1;
     X.Reset();
     g_padReader.InitPad(10, 5);
-    X.f_099354(256, 8);
+    X.DisplayTimingSetStub(256, 8);
     f_006040();
     f_0058b4(g_sequence);
     g_startupFlags.loaded = false;
@@ -264,7 +264,7 @@ void System::CMainLoopJob::Begin()
     case 5: g_soundCommonPackage.Allocate("SoundCommonHD_It", 0, 0); break;
     default: g_soundCommonPackage.Allocate("SoundCommonHD_En", 0, 0); break;
     }
-    g_soundCommonPackage.f_002734(0);
+    g_soundCommonPackage.LoadPackage(0);
     f_01c2cc(g_sound, g_soundCommonPackage.FindFile("SndCnfg"));
     {
         CPackage bd;
@@ -275,7 +275,7 @@ void System::CMainLoopJob::Begin()
         case 5: bd.Allocate("SoundCommonBD_It", 0, 0); break;
         default: bd.Allocate("SoundCommonBD_En", 0, 0); break;
         }
-        bd.f_002734(0);
+        bd.LoadPackage(0);
         f_01c458(g_sound, g_soundCommonPackage.FindFile("System"), bd.FindFile("System"), 0, 0);
         f_01c458(g_sound, g_soundCommonPackage.FindFile("RallyX"), bd.FindFile("RallyX"), 0, 0);
         f_01c458(g_sound, g_soundCommonPackage.FindFile("M_PLAYER"), bd.FindFile("M_PLAYER"), 0, 0);
@@ -283,26 +283,26 @@ void System::CMainLoopJob::Begin()
     }
     g_startupStage = 3;
     f_005a1c(g_sequence, &g_soundCommonPackage);
-    D_1d8aa0.Allocate("EngineSoundData", 0, 0);
+    g_engineSoundPackage.Allocate("EngineSoundData", 0, 0);
     f_095f9c(&g_streamManager);
-    D_1d8f00.Allocate("StreamCommon", 0, 0);
-    D_1d8f00.f_002734(0);
-    f_095854(g_streamManager.m4, 0, D_1d8f00.FindFile("BgmHeader"));
-    f_096334(g_bgm);
-    void *tbl = D_1d8f00.FindFile("DjTbl");
-    f_093fe0(g_radioInterface, tbl, D_1d8f00.FindFile("DjDrive"));
+    g_streamCommonPackage.Allocate("StreamCommon", 0, 0);
+    g_streamCommonPackage.LoadPackage(0);
+    f_095854(g_streamManager.data, 0, g_streamCommonPackage.FindFile("BgmHeader"));
+    BgmInit(g_bgm);
+    void *tbl = g_streamCommonPackage.FindFile("DjTbl");
+    f_093fe0(g_radioInterface, tbl, g_streamCommonPackage.FindFile("DjDrive"));
     g_startupStage = 4;
-    D_1d8de8.Allocate("DB", 0, 0);
-    D_1d8de8.f_002734(0);
-    g_courseDataBase.f_03680c(D_1d8de8.FindFile("Course"));
-    g_carDataBase.f_03680c(D_1d8de8.FindFile("Car"));
-    D_2407d0.f_03680c(D_1d8de8.FindFile("Race"));
-    D_24504c.f_03680c(D_1d8de8.FindFile("MenuBgm"));
-    f_02c870();
-    f_0451b4(0x100000);
+    g_dataBasePackage.Allocate("DB", 0, 0);
+    g_dataBasePackage.LoadPackage(0);
+    g_courseDataBase.f_03680c(g_dataBasePackage.FindFile("Course"));
+    g_carDataBase.f_03680c(g_dataBasePackage.FindFile("Car"));
+    D_2407d0.f_03680c(g_dataBasePackage.FindFile("Race"));
+    g_menuBgmDataBase.f_03680c(g_dataBasePackage.FindFile("MenuBgm"));
+    SelectReflectionScenery();
+    SwgHeapInit(0x100000);
     f_017d94(g_screenManager);
-    D_1d8bb8.Allocate("RallyXCommon", 0, 0);
-    D_1d8cd0.Allocate("RallyX_BGM", 0, 0);
+    g_rallyXCommonPackage.Allocate("RallyXCommon", 0, 0);
+    g_rallyXBgmPackage.Allocate("RallyX_BGM", 0, 0);
     g_menuPackage.Allocate(AddLanguageSuffix("MainMenuSwg"), 0, 0);
     g_startupFlags.loaded = true;
     job->Begin();

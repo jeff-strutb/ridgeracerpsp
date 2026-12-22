@@ -133,7 +133,7 @@ struct SView {
     };
     float coursePos;
     float fov;
-    float m712;
+    float lensParam;
     char p716[20];
     int m736;
 };
@@ -317,7 +317,7 @@ void CCamScenery::Start(int *arg)
     if (o)
         o->cameraMode = -1;
     t->m736 = 0;
-    t->m712 = cur->lensParam;
+    t->lensParam = cur->lensParam;
 }
 
 /* @implements 0x0f4c7c us _ZN7CamCtrl11CCamScenery11ApplyToViewEv

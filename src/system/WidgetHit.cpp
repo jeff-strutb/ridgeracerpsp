@@ -23,8 +23,8 @@ struct WidgetOwner {
 
 struct Widget {
     int p0;
-    int m4;
-    int m8;
+    int command;
+    int cursor;
     WidgetShape *shape;
     int m16;
     int m20;
@@ -66,20 +66,20 @@ struct EventTable {
     EventTarget *target;
 };
 
-extern "C" void f_161e6c(void *a, int b, EventTable *c);
+extern "C" void RunReplayProviderScript(void *a, int b, EventTable *c);
 
 /* @implements 0x16089c us _Z14FireEventEntryP10EventTableP10EventEntryj
    WHAT IT DOES: fires one event table entry when the mask selects it.
    HOW: the entry fires when its flags share a bit with the mask and, if the mask has bit 0x1000,
    when its low byte also equals the mask's low byte; it then asks the target's source for its
-   current object and passes it, the entry's value and the table to f_161e6c.
+   current object and passes it, the entry's value and the table to RunReplayProviderScript.
    WAITS: no
    entry: a0 = table, a1 = entry, a2 = mask; exit: nothing */
 void FireEventEntry(EventTable *t, EventEntry *e, unsigned mask)
 {
     if (e->flags & mask) {
         if (!(mask & 0x1000) || (e->flags & 0xff) == (mask & 0xff))
-            f_161e6c(t->target->source->Current(), e->value, t);
+            RunReplayProviderScript(t->target->source->Current(), e->value, t);
     }
 }
 
@@ -96,18 +96,18 @@ void FireEventTable(EventTable *t, unsigned mask)
         FireEventEntry(t, e, mask);
 }
 
-/* @implements 0x160980 us f_160980
+/* @implements 0x160980 us WidgetContains
    WHAT IT DOES: tells whether the screen point (x, y) lies inside the widget.
    HOW: converts the point into the widget's own space with the owner's matrix for the widget's
    index (64 bytes each), then compares it with the shape's width and height.
    WAITS: no
    entry: a0 = widget, f12 = x, f13 = y; exit: v0 = 1 inside, 0 outside */
-int f_160980(Widget *w, float x, float y)
+int WidgetContains(Widget *w, float x, float y)
 {
     float pt[2];
     pt[0] = x;
     pt[1] = y;
-    f_15f3bc(w->owner, &pt[0], &pt[1], w->owner->base->mats + (w->shape->index << 6), w->m4, w->m8);
+    f_15f3bc(w->owner, &pt[0], &pt[1], w->owner->base->mats + (w->shape->index << 6), w->command, w->cursor);
     if (pt[0] >= 0 && pt[0] < w->shape->width && pt[1] >= 0 && pt[1] < w->shape->height)
         return 1;
     return 0;

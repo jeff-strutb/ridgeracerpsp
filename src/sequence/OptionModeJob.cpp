@@ -118,7 +118,7 @@ public:
     int soundVolumeCh0;
     int soundVolumeCh2;
     int autoSave;
-    int m456;
+    int titleMenuFlag;
     bool m460;
     int useMiles;
     int padLayout;
@@ -155,7 +155,7 @@ extern MainLoopJobView *g_mainLoopJob;
    (v10). */
 struct LayerSub {
     void *p;
-    void f_04b290();
+    void SwgMovieStep();
 };
 class CLayer {
 public:
@@ -172,14 +172,14 @@ public:
     virtual int v10(int what);
     void Restart()
     {
-        m453 = 1;
-        LayerSub *t = &m4;
+        restartRequested = 1;
+        LayerSub *t = &movie;
         if (t->p)
-            t->f_04b290();
+            t->SwgMovieStep();
     }
-    LayerSub m4;
+    LayerSub movie;
     char m8[453 - 8];
-    bool m453;
+    bool restartRequested;
 };
 struct ScreenMgr {
     CLayer *layer;
@@ -200,7 +200,7 @@ struct GameState {
     int rallyXScore1;
     int rallyXBonus;
     char p24[15476 - 24];
-    int m15476;
+    int gameCompleted;
     char p15480[15676 - 15480];
     int bonusUnlocked;
     char p15680[15688 - 15680];
@@ -209,7 +209,7 @@ struct GameState {
     int soundVolumeCh2;
     int gamesWon;
     int autoSave;
-    int m15708;
+    int titleMenuFlag;
     int m15712;
     unsigned char name[8];
     int padLayout;
@@ -357,7 +357,7 @@ struct Options {
     int gamesPlayed;
     int gamesWon;
     bool autoSave;
-    bool m29;
+    bool titleMenuFlag;
     bool m30;
     unsigned char name[8];
     char p39[75 - 39];
@@ -461,7 +461,7 @@ void Sequence::COptionModeJob::Begin()
     soundVolumeCh2 = g_gameSaveData.soundVolumeCh2;
     gamesWon = g_gameSaveData.gamesWon;
     autoSave = g_gameSaveData.autoSave;
-    m456 = g_gameSaveData.m15708;
+    titleMenuFlag = g_gameSaveData.titleMenuFlag;
     m460 = g_gameSaveData.m15712 != 0;
     for (int i = 0; i < 8; i++)
         name[i] = g_gameSaveData.name[i];
@@ -538,7 +538,7 @@ void Sequence::COptionModeJob::StoreSettings()
     g_gameSaveData.soundVolumeCh2 = soundVolumeCh2;
     g_gameSaveData.gamesWon = gamesWon;
     g_gameSaveData.autoSave = autoSave;
-    g_gameSaveData.m15708 = m456;
+    g_gameSaveData.titleMenuFlag = titleMenuFlag;
     g_gameSaveData.m15712 = m460;
     for (int i = 0; i < 8; i++)
         g_gameSaveData.name[i] = name[i];
@@ -622,7 +622,7 @@ void Sequence::COptionModeJob::StateMenu()
     soundVolumeCh2 = o.soundVolumeCh2;
     gamesWon = o.gamesWon;
     autoSave = o.autoSave;
-    m456 = o.m29;
+    titleMenuFlag = o.titleMenuFlag;
     m460 = o.m30;
     for (int i = 0; i < 8; i++)
         name[i] = o.name[i];
@@ -638,7 +638,7 @@ void Sequence::COptionModeJob::StateMenu()
     bool one = 1;
     if (g_rallyXBonusEarned)
         rallyXBonus = one;
-    if (rallyXBonus && g_gameSaveData.m15476)
+    if (rallyXBonus && g_gameSaveData.gameCompleted)
         bonusUnlocked = one;
     StoreSettings();
     GameSaveDataApplySettings(&g_gameSaveData);

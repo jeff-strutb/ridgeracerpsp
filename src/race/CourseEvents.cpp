@@ -15,17 +15,17 @@ struct EventHeader {
     int nEntries;
     int sections;       /* offset of the section table */
     int nSections;
-    int m24;
+    int firstRefsOffset;
     int m28;
-    int m32;
+    int boxedRefsOffset;
     int m36;
-    int m40;
+    int orderOffset;
     int m44;
     int m48;
     int names;          /* offset of the object names */
     int groups;         /* offset of the group records */
     int nGroups;
-    int m64;
+    int innerRefsOffset;
     int m68;
     float cellW;
     float cellD;
@@ -42,7 +42,7 @@ struct EventObject {
     int m4[3];
     void *data;
     int m20;
-    char *m24;
+    char *boxes;
     int m28[7];
     int loaded;
     int m60;
@@ -66,10 +66,10 @@ struct EventSection {
 
 /* A group: four offsets fixed up into pointers, the last a list of further offsets. */
 struct EventGroup {
-    int m0;
-    int m4;
-    int m8;
-    int m12;
+    int firstOffset;
+    int innerOffset;
+    int boxedOffset;
+    int runsOffset;
     char *p0;
     char *p4;
     char *p8;
@@ -79,7 +79,7 @@ struct EventGroup {
 class CourseEvents {
 public:
     void Setup(EventHeader *h, void *pack);
-    void f_0d5f70();
+    void UnusedEventHook();
     int FindSection(int dist);
     int Locate(int dist, int *out, int start, float x, float z, int def);
     int FindCell(int section, int x, int z);
@@ -93,10 +93,10 @@ public:
     EventHeader *header;
     EventObject *objects;
     EventEntry *entries;
-    char *m12;
-    char *m16;
-    char *m20;
-    char *m24;
+    char *firstRefs;
+    char *innerRefs;
+    char *boxedRefs;
+    char *order;
     EventSection *sections;
     char *names;
     EventGroup *groups;
@@ -121,10 +121,10 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
     objects = (EventObject *)((char *)h + h->objects);
     entries = (EventEntry *)((char *)h + h->entries);
     sections = (EventSection *)((char *)h + h->sections);
-    m12 = (char *)h + h->m24;
-    m16 = (char *)h + h->m64;
-    m20 = (char *)h + h->m32;
-    m24 = (char *)h + h->m40;
+    firstRefs = (char *)h + h->firstRefsOffset;
+    innerRefs = (char *)h + h->innerRefsOffset;
+    boxedRefs = (char *)h + h->boxedRefsOffset;
+    order = (char *)h + h->orderOffset;
     names = (char *)h + h->names;
     groups = (EventGroup *)((char *)h + h->groups);
     s = names;
@@ -138,23 +138,23 @@ void CourseEvents::Setup(EventHeader *h, void *pack)
         else
             objects[i].data = 0;
         objects[i].loaded = 1;
-        objects[i].m24 = (char *)h + (int)objects[i].m24;
+        objects[i].boxes = (char *)h + (int)objects[i].boxes;
     }
     for (i = 0; i < header->nGroups; i++) {
         EventGroup *g = &groups[i];
         int j;
-        g->p0 = (char *)h + g->m0;
-        g->p4 = (char *)h + g->m4;
-        g->p8 = (char *)h + g->m8;
-        g->list = (int *)((char *)h + g->m12);
+        g->p0 = (char *)h + g->firstOffset;
+        g->p4 = (char *)h + g->innerOffset;
+        g->p8 = (char *)h + g->boxedOffset;
+        g->list = (int *)((char *)h + g->runsOffset);
         for (j = 0; j < header->nEntries; j++)
             g->list[j] = (int)((char *)h + g->list[j]);
     }
 }
 
-/* @implements 0x0d5f70 us _ZN12CourseEvents8f_0d5f70
+/* @implements 0x0d5f70 us _ZN12CourseEvents15UnusedEventHook
    WHAT IT DOES: Nothing. */
-void CourseEvents::f_0d5f70()
+void CourseEvents::UnusedEventHook()
 {
 }
 

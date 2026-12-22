@@ -61,13 +61,13 @@ extern "C" void _ZN6Select23CWirelessRaceResultDataD1Ev(void *);
 /* A data package: one archive file from the disc, whose entries are looked up by name. */
 class CPackage {
 public:
-    CPackage() { m0 = -1; }
+    CPackage() { package = -1; }
     ~CPackage() { Release(); }
     void Allocate(const char *name, void *heap, int fromTop);
     void Release();
     void Load(unsigned char nowait);
     void *FindFile(const char *name);
-    int m0;
+    int package;
     int m4[69];
 };
 
@@ -163,125 +163,125 @@ struct VtPtr {
    a base whose only field is a word every one of them carries. */
 struct MenuData {
     VtPtr vt;
-    int m4;
+    int type;
 };
 struct StartMenuData : MenuData {
     StartMenuData() { _ZN6Select14CStartMenuDataC1Ev(this); }
     ~StartMenuData() { _ZN6Select14CStartMenuDataD1Ev(this); }
-    int m8;
-    bool m12;
+    int notice;
+    bool titleMenuFlag;
 };
 struct MainMenuData : MenuData {
     MainMenuData() { _ZN6Select13CMainMenuDataC1Ev(this); }
     ~MainMenuData() { _ZN6Select13CMainMenuDataD1Ev(this); }
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    int m32[24];
-    int m128;
-    int m132;
-    int m136[12];
-    int m184[15];
-    bool m244[26];
-    bool m270[10];
-    int m280;
-    int m284;
-    bool m288;
-    bool m289;
-    bool m290;
-    bool m291;
+    int mode;
+    int car;
+    int course;
+    int carColor;
+    int tour;
+    int race;
+    int customCourse[24];
+    int customCourseCount;
+    int customTourMinutes;
+    int tourFinishShown[12];
+    int carUnlockShown[15];
+    bool courseUnlockShown[26];
+    bool distancePrizeShown[10];
+    int startPage;
+    int bgmMenuNo;
+    bool query12Answered;
+    bool gameCompleted;
+    bool showGhost;
+    bool nitroEndless;
 };
 struct MainMenuSetData : MenuData {
     MainMenuSetData() { _ZN6Select16CMainMenuSetDataC1Ev(this); }
     ~MainMenuSetData() { _ZN6Select16CMainMenuSetDataD1Ev(this); }
-    int m8[12];
-    bool m56;
-    float m60;
-    int m64;
+    int tourProgress[12];
+    bool bonusUnlocked;
+    float distanceMiles;
+    int gamesPlayed;
 };
 struct WirelessLanSwitchData : MenuData {
     WirelessLanSwitchData() { _ZN6Select22CWirelessLanSwitchDataC1Ev(this); }
     ~WirelessLanSwitchData() { _ZN6Select22CWirelessLanSwitchDataD1Ev(this); }
-    bool m8;
+    bool linkUsable;
 };
 struct OptionMenuData : MenuData {
     OptionMenuData() { _ZN6Select15COptionMenuDataC1Ev(this); }
     ~OptionMenuData() { _ZN6Select15COptionMenuDataD1Ev(this); }
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    bool m28;
-    bool m29;
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesPlayed;
+    int gamesWon;
+    bool autoSave;
+    bool titleMenuFlag;
     bool m30;
-    char m31[8];
+    char playerName[8];
     char m39[18];
     char m57[18];
-    bool m75;
-    int m76;
+    bool useMiles;
+    int padLayout;
     int m80;
     int m84[60];
 };
 struct MusicPlayerData : MenuData {
     MusicPlayerData() { _ZN6Select16CMusicPlayerDataC1Ev(this); }
     ~MusicPlayerData() { _ZN6Select16CMusicPlayerDataD1Ev(this); }
-    int m8;
-    int m12;
+    int disc;
+    int track;
 };
 struct SaveMenuData : MenuData {
     SaveMenuData() { _ZN6Select13CSaveMenuDataC1Ev(this); }
     ~SaveMenuData() { _ZN6Select13CSaveMenuDataD1Ev(this); }
-    bool m8;
-    bool m9;
+    bool dataPresent;
+    bool stickInserted;
 };
 struct PauseMenuData : MenuData {
     PauseMenuData() { _ZN6Select14CPauseMenuDataC1Ev(this); }
     ~PauseMenuData() { _ZN6Select14CPauseMenuDataD1Ev(this); }
-    int m8;
+    int answer;
     int m12;
     bool m16;
-    int m20;
+    int role;
 };
 struct ResultMenuData : MenuData {
     ResultMenuData() { _ZN6Select15CResultMenuDataC1Ev(this); }
     ~ResultMenuData() { _ZN6Select15CResultMenuDataD1Ev(this); }
-    bool m8;
-    int m12;
-    unsigned char m16;
-    bool m17;
-    bool m18;
+    bool isClient;
+    int mode;
+    unsigned char useMiles;
+    bool finished;
+    bool ghostSavable;
     int m20;
 };
 struct RaceResultData : MenuData {
     RaceResultData() { _ZN6Select15CRaceResultDataC1Ev(this); }
     ~RaceResultData() { _ZN6Select15CRaceResultDataD1Ev(this); }
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
+    int place;
+    int car;
+    int course;
+    int tour;
+    int race;
+    int raceTime;
     int laps[6];
     int average;
     int lapMs[6];
-    int m84;
-    int m88;
-    bool m92;
-    char m93[16];
-    int m112;
-    int m116;
-    int m120;
+    int record;
+    int bestLap;
+    bool newRecord;
+    char text[16];
+    int tourOutcome;
+    int customTourMinutes;
+    int customTourRaces;
     int m124;
 };
 struct WirelessRaceResultData : MenuData {
     WirelessRaceResultData() { _ZN6Select23CWirelessRaceResultDataC1Ev(this); }
     ~WirelessRaceResultData() { _ZN6Select23CWirelessRaceResultDataD1Ev(this); }
-    int m8;
-    int m12[56];
+    int count;
+    int rows[56];
 };
 
 /* The staff roll (EndRoll.cpp), created while the result menu of kind 14 is open. */

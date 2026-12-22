@@ -80,14 +80,14 @@ struct CoursePart {
 };
 
 struct EventRecord {
-    int m0;
+    int name;
     int m4[15];
 };
 
 struct CourseEvents {
     CourseEvents() { reverseLength = -1; }
     int m0;
-    EventRecord *m4;
+    EventRecord *objects;
     int m8[8];
     int group;
     int reverseLength;
@@ -214,8 +214,8 @@ void MapManager::Allocate(void *motionPack, void *classPack, int eventArg, int s
     for (i = 0; i < PackEntryCount(cls); i++)
         InitTexture(PackEntryData(cls, i), PackEntrySize(cls, i), -1);
     for (i = 0; i < PackEntryCount(motion); i++) {
-        EventRecord *r = &ev->m4[i];
-        SetCurrentMotionId(r->m0);
+        EventRecord *r = &ev->objects[i];
+        SetCurrentMotionId(r->name);
         InitModel(PackEntryData(motion, i), cls);
     }
     Printf(g_logBuffer, 1024, "Motion init\n");

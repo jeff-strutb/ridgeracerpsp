@@ -51,7 +51,7 @@ struct Engine {
     float grip;             /* 24 */
     float gas;              /* 28 */
     int m32;
-    float m36;
+    float pedal;
     float rpm;              /* 40 */
     float tach;             /* 44 */
     float omega;            /* 48: radians a second */
@@ -73,20 +73,20 @@ struct Engine {
     int mode;               /* 132 */
     int m136;
     float scale;            /* 140: stretches the torque curve */
-    float m144;
-    float m148;
-    float m152;
-    float m156;
-    float m160;
+    float boostPressure;
+    float boostPressureVel;
+    float boostTorqueSpan;
+    float throttleHeld;
+    float boostPressureMax;
 };
 
 extern "C" {
-float f_0bbc1c(Engine *e, float rpm);
-void f_0bc138(Obj *o, float x);
-void f_0bb480(Engine *e, int up, int down, int state);
-void f_0bb840(Engine *e, int up, int down, int state);
-void f_0bc3e0(Engine *e, float speed, float a);
-void f_0bbcb0(Engine *e, int locked, float a, float b);
+float CarEngineTorqueAt(Engine *e, float rpm);
+void CarEngineStepBackfire(Obj *o, float x);
+void ComcarEngineStepGear(Engine *e, int up, int down, int state);
+void CarEngineStepGear(Engine *e, int up, int down, int state);
+void CarSpeedCurveFollow(Engine *e, float speed, float a);
+void CarEngineStep(Engine *e, int locked, float a, float b);
 }
 
 static inline float FAbs(float x)
@@ -94,7 +94,7 @@ static inline float FAbs(float x)
     return x < 0.0f ? -x : x;
 }
 
-/* @implements 0x0bb480 us f_0bb480
+/* @implements 0x0bb480 us ComcarEngineStepGear
    WHAT IT DOES: Chooses the gear for a frame. During a shift it closes the clutch once the wheel
    and the engine turn at nearly the same speed (or have passed each other in the direction of
    the shift), and ends the shift when its time runs out. Otherwise the gear goes up or down on
@@ -105,7 +105,7 @@ static inline float FAbs(float x)
    gear is read from the record again after every change.
    WAITS: no
    entry: e, up, down requests, state (4: driving); exit: none */
-extern "C" void f_0bb480(Engine *e, int up, int down, int state)
+extern "C" void ComcarEngineStepGear(Engine *e, int up, int down, int state)
 {
     int old = e->gear;
     EngineSpec *c = e->spec;
@@ -136,16 +136,16 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
     } else {
         if (!e->manual) {
             if (e->clutch > 0.0f) {
-                if (e->m36 > 0.01f) {
+                if (e->pedal > 0.01f) {
                     if (e->rpm >= c->upRpm[old]) {
                         if (state == 4 && e->slip > -1500.0f && e->grip > 0.95f)
                             e->gear = old + 1;
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(e, e->rpm);
+                        float torque = CarEngineTorqueAt(e, e->rpm);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e, e->rpm) < torque)
+                            if (CarEngineTorqueAt(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -156,9 +156,9 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(e, lower);
+                        float torque = CarEngineTorqueAt(e, lower);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e, e->rpm) < torque)
+                            if (CarEngineTorqueAt(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -183,14 +183,14 @@ extern "C" void f_0bb480(Engine *e, int up, int down, int state)
     }
 }
 
-/* @implements 0x0bb840 us f_0bb840
-   WHAT IT DOES: Chooses the gear as f_0bb480 does, with other rules for the automatic gearbox: the
+/* @implements 0x0bb840 us CarEngineStepGear
+   WHAT IT DOES: Chooses the gear as ComcarEngineStepGear does, with other rules for the automatic gearbox: the
    grip is asked for the second look down instead of the way up, and a car below the lowest
    shift point goes down at once.
-   HOW: laid out as f_0bb480.
+   HOW: laid out as ComcarEngineStepGear.
    WAITS: no
    entry: e, up, down requests, state (4: driving); exit: none */
-extern "C" void f_0bb840(Engine *e, int up, int down, int state)
+extern "C" void CarEngineStepGear(Engine *e, int up, int down, int state)
 {
     int old = e->gear;
     EngineSpec *c = e->spec;
@@ -221,7 +221,7 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
     } else {
         if (!e->manual) {
             if (e->clutch > 0.0f) {
-                if (e->m36 > 0.01f) {
+                if (e->pedal > 0.01f) {
                     if (e->rpm >= c->upRpm[old]) {
                         if (state == 4 && e->slip > -1500.0f)
                             e->gear = old + 1;
@@ -230,9 +230,9 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(e, e->rpm);
+                        float torque = CarEngineTorqueAt(e, e->rpm);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e, e->rpm) < torque)
+                            if (CarEngineTorqueAt(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -243,9 +243,9 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
                     } else if (old > 0) {
                         omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                         lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                        float torque = f_0bbc1c(e, lower);
+                        float torque = CarEngineTorqueAt(e, lower);
                         if (lower < c->upRpm[e->gear] - 500.0f) {
-                            if (f_0bbc1c(e, e->rpm) < torque)
+                            if (CarEngineTorqueAt(e, e->rpm) < torque)
                                 e->gear--;
                         }
                     }
@@ -270,7 +270,7 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
     }
 }
 
-/* @implements 0x0bbc1c us f_0bbc1c
+/* @implements 0x0bbc1c us CarEngineTorqueAt
    WHAT IT DOES: Returns the engine's torque at the given speed: finds the first point of the
    torque curve at or above it (the curve is stretched by the engine's scale) and goes back
    from there towards the point before by the engine's own speed.
@@ -278,7 +278,7 @@ extern "C" void f_0bb840(Engine *e, int up, int down, int state)
    the first two points have nothing before them.
    WAITS: no
    entry: e, rpm; exit: the torque times the scale */
-extern "C" float f_0bbc1c(Engine *e, float rpm)
+extern "C" float CarEngineTorqueAt(Engine *e, float rpm)
 {
     float scale = e->scale;
     float wanted = rpm / scale;
@@ -314,23 +314,23 @@ static inline void SetAxle(Engine *e, const EngineSpec *c)
     e->slip = (e->wheelSpeed - e->axleSpeed) / 0.016666668f;
 }
 
-/* @implements 0x0bbcb0 us f_0bbcb0
+/* @implements 0x0bbcb0 us CarEngineStep
    WHAT IT DOES: Runs the engine for a frame. The torque is the curve's (none at the speed limit)
    times the gas, less the engine's drag when it is off the gas or over the limit. With the
    clutch closed the wheel's speed pulls the engine along (or, when not locked, the engine only
    turns itself); with it open the engine runs free. The engine's speed is then kept between
-   idle and the limit, the limiter f_0bc138 is run and the tachometer set.
+   idle and the limit, the limiter CarEngineStepBackfire is run and the tachometer set.
    HOW: the engine's speed is read from the record each time; it is only written once the new
    turning speed is known.
    WAITS: no
    entry: e, locked, a (slip angle), b (speed); exit: none */
-extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
+extern "C" void CarEngineStep(Engine *e, int locked, float a, float b)
 {
     EngineSpec *c = e->spec;
     float last = e->rpm;
     float limit = c->maxRpm * e->scale;
 
-    e->curveTorque = e->torque = f_0bbc1c(e, last);
+    e->curveTorque = e->torque = CarEngineTorqueAt(e, last);
     if (e->rpm >= limit)
         e->torque = 0.0f;
     if (e->rpm > 0.0f && (e->gas < 0.01f || e->rpm >= limit)) {
@@ -386,11 +386,11 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
     }
     if (e->rpm < c->idleRpm)
         e->rpm = c->idleRpm;
-    f_0bc138((Obj *)e, last);
+    CarEngineStepBackfire((Obj *)e, last);
     e->tach = e->rpm * c->tachScale;
 }
 
-/* @implements 0x0bc138 us f_0bc138
+/* @implements 0x0bc138 us CarEngineStepBackfire
    WHAT IT DOES: the per-frame ramp of the state record: while the mode gate holds, it tracks
    the lateral offset, accumulates a clamped step into word 43, and counts word 42 down to
    zero, raising word 41 every eighth step.
@@ -401,7 +401,7 @@ extern "C" void f_0bbcb0(Engine *e, int locked, float a, float b)
    eighth-step test is written `<= 0` (retail's blez).
    WAITS: no
    entry: o state record, x lateral offset; exit: none, writes words 41 to 44 */
-extern "C" void f_0bc138(Obj *o, float x) {
+extern "C" void CarEngineStepBackfire(Obj *o, float x) {
     Curve *c = (Curve *)o->w[0].p;
     float k = c->w[31].f * o->w[35].f;
     o->w[41].i = 0;
@@ -438,7 +438,7 @@ extern "C" void f_0bc138(Obj *o, float x) {
     }
 }
 
-/* @implements 0x0bc240 us f_0bc240
+/* @implements 0x0bc240 us CarEngineStepTurboPressure
    WHAT IT DOES: Moves the smoothed pair at +144 and +148 (a value and its speed, like a spring)
    towards a target made from the torque in reserve and from a counter that runs up to seven
    while the count is above zero and no shift is on.
@@ -446,52 +446,52 @@ extern "C" void f_0bc138(Obj *o, float x) {
    becomes a share between 0 and 1 with a round end, blended with the counter's share.
    WAITS: no
    entry: e, count; exit: none */
-extern "C" void f_0bc240(Engine *e, int count)
+extern "C" void CarEngineStepTurboPressure(Engine *e, int count)
 {
     if (e->shift != GEAR_IN)
         count = 0;
     if (count > 0) {
-        float held = e->m156 + 1.0f;
-        e->m156 = held < 7.0f ? held : 7.0f;
+        float held = e->throttleHeld + 1.0f;
+        e->throttleHeld = held < 7.0f ? held : 7.0f;
     } else {
-        e->m156 = 0.0f;
+        e->throttleHeld = 0.0f;
     }
 
     float share;
-    float pull = f_0bbc1c(e, e->rpm) - (float)(7 - count) * 15.0f;
+    float pull = CarEngineTorqueAt(e, e->rpm) - (float)(7 - count) * 15.0f;
     if (pull > 0.0f) {
-        pull = pull / e->m152;
+        pull = pull / e->boostTorqueSpan;
         share = 1.0f;
         if (pull > share)
             pull = share;
         pull = share - pull;
         pull = share - pull * pull;
     } else {
-        pull = pull * 0.6f / e->m152;
+        pull = pull * 0.6f / e->boostTorqueSpan;
     }
 
-    share = (e->m156 / 7.0f - 0.5f) * 2.0f;
+    share = (e->throttleHeld / 7.0f - 0.5f) * 2.0f;
     if (share > 0.0f)
         pull = pull * 0.3f + share * 0.7f;
     else
         pull = pull * 0.3f + share * 0.49f;
     if (pull > 0.0f)
-        pull *= e->m160;
+        pull *= e->boostPressureMax;
 
-    e->m148 += (pull - e->m144) * 0.24f;
-    e->m148 -= e->m148 * 0.3f;
-    e->m144 += e->m148;
+    e->boostPressureVel += (pull - e->boostPressure) * 0.24f;
+    e->boostPressureVel -= e->boostPressureVel * 0.3f;
+    e->boostPressure += e->boostPressureVel;
 }
 
-/* @implements 0x0bc3e0 us f_0bc3e0
+/* @implements 0x0bc3e0 us CarSpeedCurveFollow
    WHAT IT DOES: Runs the gearbox of a car whose speed is given (a car driven by another console):
    the engine's speed follows from the wheel's in the current gear, the gear goes up at its
-   shift point and down as f_0bb480 has it, and the engine's speed and the tachometer are set
+   shift point and down as ComcarEngineStepGear has it, and the engine's speed and the tachometer are set
    from the new gear.
-   HOW: the gear is first read for the engine's speed and kept from there; the rest as f_0bb480.
+   HOW: the gear is first read for the engine's speed and kept from there; the rest as ComcarEngineStepGear.
    WAITS: no
    entry: e, speed, a (both in units of 0.32); exit: none */
-extern "C" void f_0bc3e0(Engine *e, float speed, float a)
+extern "C" void CarSpeedCurveFollow(Engine *e, float speed, float a)
 {
     EngineSpec *c = e->spec;
 
@@ -515,15 +515,15 @@ extern "C" void f_0bc3e0(Engine *e, float speed, float a)
             }
         }
     } else if (e->clutch > 0.0f) {
-        if (e->m36 > 0.01f) {
+        if (e->pedal > 0.01f) {
             if (rpm >= c->upRpm[old]) {
                 e->gear = old + 1;
             } else if (old > 0) {
                 omega = e->wheelSpeed * (c->ratio[old - 1] * c->finalRatio);
                 lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                float torque = f_0bbc1c(e, rpm);
+                float torque = CarEngineTorqueAt(e, rpm);
                 if (lower < c->upRpm[e->gear] - 500.0f) {
-                    if (f_0bbc1c(e, rpm) < torque)
+                    if (CarEngineTorqueAt(e, rpm) < torque)
                         e->gear--;
                 }
             }
@@ -534,9 +534,9 @@ extern "C" void f_0bc3e0(Engine *e, float speed, float a)
             } else if (old > 0) {
                 omega = e->axleSpeed * (c->ratio[old - 1] * c->finalRatio);
                 lower = omega * 60.0f / 6.2831855f + c->idleRpm;
-                float torque = f_0bbc1c(e, lower);
+                float torque = CarEngineTorqueAt(e, lower);
                 if (lower < c->upRpm[e->gear] - 500.0f) {
-                    if (f_0bbc1c(e, rpm) < torque)
+                    if (CarEngineTorqueAt(e, rpm) < torque)
                         e->gear--;
                 }
             }

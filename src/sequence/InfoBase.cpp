@@ -26,39 +26,39 @@ struct InfoPair2 {
 /* The player car as the record reads it. */
 struct InfoCar {
     char m0[192];
-    float m192;
+    float speed;
     char m196[1612];
     float m1808;
     float m1812;
-    int m1816;
-    float m1820;
+    int meterGear;
+    float meterRpm;
     int m1824;
-    int m1828;
-    float m1832;
-    float m1836;
-    float m1840;
-    float m1844;
+    int wrongWay;
+    float boostPressure;
+    float boostGauge0;
+    float boostGauge1;
+    float boostGauge2;
     char m1848[296];
-    float m2144;
-    float m2148;
+    float courseDistance;
+    float courseSide;
 };
 
 /* The player car's state as recorded. */
 struct InfoCarState {
     int m0[11];
-    float m44;
-    float m48;
-    float m52;
-    float m56;
+    float speed;
+    float courseDistance;
+    float courseSide;
+    float rpm;
     int m60[2];
-    int m68;
+    int gear;
     float m72;
     float m76;
-    float m80;
-    float m84;
-    float m88;
-    float m92;
-    int m96;
+    float boostPressure;
+    float boostGauge0;
+    float boostGauge1;
+    float boostGauge2;
+    int wrongWay;
     InfoCar *car;
 };
 
@@ -322,18 +322,18 @@ void RacePSP::CInfoBase::CopyCarState()
     InfoCarState *s = &g_raceInfoOwner->carState;
     InfoCar *c = s->car;
 
-    s->m44 = c->m192;
-    s->m68 = c->m1816;
-    s->m48 = c->m2144;
-    s->m52 = c->m2148;
-    s->m96 = c->m1828;
-    s->m56 = c->m1820;
+    s->speed = c->speed;
+    s->gear = c->meterGear;
+    s->courseDistance = c->courseDistance;
+    s->courseSide = c->courseSide;
+    s->wrongWay = c->wrongWay;
+    s->rpm = c->meterRpm;
     s->m72 = c->m1808;
     s->m76 = c->m1812;
-    s->m80 = c->m1832;
-    s->m84 = c->m1836;
-    s->m88 = c->m1840;
-    s->m92 = c->m1844;
+    s->boostPressure = c->boostPressure;
+    s->boostGauge0 = c->boostGauge0;
+    s->boostGauge1 = c->boostGauge1;
+    s->boostGauge2 = c->boostGauge2;
 }
 
 /* @implements 0x038af4 us _ZN7RacePSP9CInfoBase10RandomTimeEv

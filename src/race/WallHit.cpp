@@ -20,15 +20,15 @@ namespace WallHit {
 struct PolySet {
     PolySet()
     {
-        m0 = 0;
-        m4 = 0;
-        m8 = 0;
-        m12 = 0;
-        m16 = 0;
-        m20 = 0;
+        type = 0;
+        data = 0;
+        hdr = 0;
+        node = 0;
+        block = 0;
+        ids = 0;
     }
     ~PolySet() { PolyTreeFree(this); }
-    int m0, m4, m8, m12, m16, m20;
+    int type, data, hdr, node, block, ids;
 };
 
 struct Point {

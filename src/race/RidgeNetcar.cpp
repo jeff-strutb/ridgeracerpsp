@@ -123,16 +123,16 @@ struct CRidgeComcarBase {
 
 /* The car's physics record (+5792, 1888 bytes). */
 struct Phys {
-    Vec4 m0;               /* 0: position */
-    AVec m16;              /* 16: orientation */
-    Vec4 m32;              /* 32: previous position */
-    AVec m48;              /* 48: previous orientation */
+    Vec4 pos;               /* 0: position */
+    AVec rot;              /* 16: orientation */
+    Vec4 prevPos;              /* 32: previous position */
+    AVec prevRot;              /* 48: previous orientation */
     char p64[128];
     Vec4 worldVel;             /* 192: velocity per second */
     char p208[16];
     Vec4 localVel;             /* 224: velocity */
     char p240[736];
-    char m976[120];        /* 976 */
+    char bodyOffset[120];        /* 976 */
     float speed;           /* 1096: speed */
     char p1100[8];
     float lean;
@@ -701,24 +701,24 @@ void CRidgeNetcar::ApplyReceivedState()
         input.throttle = 0;
     else
         input.throttle = 7;
-    p->m0 = pos;
-    Vec3ScaleSelf(&p->m0, 0.001f);
-    p->m0.y = -p->m0.y;
-    p->m0.z = -p->m0.z;
-    p->m0.w = 1.0f;
-    Vec3AddSelf(&p->m0, p->m976);
+    p->pos = pos;
+    Vec3ScaleSelf(&p->pos, 0.001f);
+    p->pos.y = -p->pos.y;
+    p->pos.z = -p->pos.z;
+    p->pos.w = 1.0f;
+    Vec3AddSelf(&p->pos, p->bodyOffset);
     Vec4 t;
-    Vec3SubInl(&t, &p->m0, &p->m32);
+    Vec3SubInl(&t, &p->pos, &p->prevPos);
     p->worldVel = t;
     Vec3ScaleSelf(&p->worldVel, 60.0f);
-    p->m32 = p->m0;
+    p->prevPos = p->pos;
     AVec r;
     QuatToEulerDup(&r, rot, 4);
-    p->m16 = r;
+    p->rot = r;
     Angle a;
-    a.a = -p->m16.x.a;
+    a.a = -p->rot.x.a;
     WrapAngleSplitTurn(&a);
-    p->m16.x = a;
+    p->rot.x = a;
     t.x = 0.0f;
     t.y = 1.0f;
     t.z = 0.0f;
@@ -733,14 +733,14 @@ void CRidgeNetcar::ApplyReceivedState()
     p->slipAngle = -Atan2Poly(p->localVel.x, p->localVel.z);
     CarSpeedCurveFollow(f, p->speed, p->localVel.z);
     Angle b;
-    b.a = p->m16.y.a - p->m48.y.a;
+    b.a = p->rot.y.a - p->prevRot.y.a;
     WrapAngleSplitTurn(&b);
     input.steer = 0;
     if (b.a < -0.005f)
         input.steer = 127;
     else if (0.005f < b.a)
         input.steer = -127;
-    p->m48 = p->m16;
+    p->prevRot = p->rot;
     NetcarLeanStep(this, &input);
     CarBlockApplySteering(wheels, p->localVel.z, p->speed, f->driveGate, p->slipAngle, p->speed, p->lean, p->localVel.z);
 }

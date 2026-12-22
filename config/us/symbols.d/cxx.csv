@@ -11,3 +11,11 @@ addr,name,evidence
 0x08206c,_ZN15ReplayCameraSetC1Ev,"the same as a complete object"
 0x0992fc,_ZN21DisplayTimingSettingsC2Ev,"base of CDisplayTiming: fifteen words, five of them set here (248, 4, 480, 128, 5)"
 0x099328,_ZN21DisplayTimingSettingsC1Ev,"the same as a complete object"
+0x04b290,_ZN8LayerSub12SwgMovieStepEv,SwgMovieStep as the sources that declare it as a C++ function call it
+0x044d98,_ZN5Codec14CodecEmptyHookEv,CodecEmptyHook as the sources that declare it as a C++ function call it
+0x017968,_ZN4Cars19PlayerCarsSetupStubEv,PlayerCarsSetupStub as the sources that declare it as a C++ function call it
+0x002734,_ZN8CPackage11LoadPackageEi,LoadPackage as the sources that declare it as a C++ function call it
+0x099354,_ZN14CDisplayTiming20DisplayTimingSetStubEii,DisplayTimingSetStub as the sources that declare it as a C++ function call it
+0x096334,_Z7BgmInitPv,BgmInit as the sources that declare it as a C++ function call it
+0x02c870,_Z23SelectReflectionSceneryv,SelectReflectionScenery as the sources that declare it as a C++ function call it
+0x0451b4,_Z11SwgHeapIniti,SwgHeapInit as the sources that declare it as a C++ function call it

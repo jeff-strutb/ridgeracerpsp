@@ -161,7 +161,7 @@ struct Wheel {
 struct CarWheels {
     Wheel wheel[4];
     int mode;              /* 1472 */
-    W m1476;
+    W driveState;
     W steer;               /* 1480 */
     Rot3 rot;              /* 1484 */
     CarWheels();
@@ -182,13 +182,13 @@ CarWheels::CarWheels() : rot(0.0f, 0.0f, 0.0f)
 {
 }
 
-/* @implements 0x0bc884 us f_0bc884
+/* @implements 0x0bc884 us CarWheelsDestructBase
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bc884(void) {}
+extern "C" void CarWheelsDestructBase(void) {}
 
-/* @implements 0x0bc88c us f_0bc88c
+/* @implements 0x0bc88c us CarWheelsDestruct
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bc88c(void) {}
+extern "C" void CarWheelsDestruct(void) {}
 
 /* @implements 0x0bc894 us _ZN9CarWheels5ResetEv
    WHAT IT DOES: resets the wheel block: clears each wheel record, zeroes the steering angle,
@@ -198,7 +198,7 @@ extern "C" void f_0bc88c(void) {}
    the mode change, so it is reloaded); the triple is set through Rot3::Set with three Angle
    temporaries (RidgeCarBase's Euler::Set).
    WAITS: no
-   entry: this; exit: wheels cleared, mode, m1476, steer zero, rot reset */
+   entry: this; exit: wheels cleared, mode, driveState, steer zero, rot reset */
 void CarWheels::Reset()
 {
     memset(&wheel[0], 0, sizeof(Wheel));
@@ -208,13 +208,13 @@ void CarWheels::Reset()
     steer.i = 0;
     float z = steer.f;
     mode = 0;
-    m1476.i = 0;
+    driveState.i = 0;
     rot.Set(Angle(z), Angle(z), Angle(z));
 }
 
-/* @implements 0x0bd064 us f_0bd064
+/* @implements 0x0bd064 us CarWheelsNothing
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bd064(void) {}
+extern "C" void CarWheelsNothing(void) {}
 
 /* @implements 0x0bd06c us _ZN5WheelC1Ev
    WHAT IT DOES: constructs one wheel record: its three angle triples, each three wrapped zero
@@ -225,21 +225,21 @@ Wheel::Wheel() : rot(0.0f, 0.0f, 0.0f), rotB(0.0f, 0.0f, 0.0f), rotC(0.0f, 0.0f,
 {
 }
 
-/* @implements 0x0bd1bc us f_0bd1bc
+/* @implements 0x0bd1bc us CarLimitsConstructBase
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bd1bc(void) {}
+extern "C" void CarLimitsConstructBase(void) {}
 
-/* @implements 0x0bd1c4 us f_0bd1c4
+/* @implements 0x0bd1c4 us CarLimitsConstruct
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bd1c4(void) {}
+extern "C" void CarLimitsConstruct(void) {}
 
-/* @implements 0x0bd1cc us f_0bd1cc
+/* @implements 0x0bd1cc us CarLimitsDestructBase
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bd1cc(void) {}
+extern "C" void CarLimitsDestructBase(void) {}
 
-/* @implements 0x0bd1d4 us f_0bd1d4
+/* @implements 0x0bd1d4 us CarLimitsDestruct
    WHAT IT DOES: an empty routine (returns at once). */
-extern "C" void f_0bd1d4(void) {}
+extern "C" void CarLimitsDestruct(void) {}
 
 /* @implements 0x0bd1dc us CarBlockClearUnit
    WHAT IT DOES: zeroes the unit's first word and copies that zero float into the other

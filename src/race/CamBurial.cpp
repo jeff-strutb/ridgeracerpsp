@@ -139,9 +139,9 @@ struct CourseAreas {
     int m0;
 };
 struct MapMgr {
-    CourseAreas *Areas() { return &m12240; }
+    CourseAreas *Areas() { return &areas; }
     char m0[12240];
-    CourseAreas m12240;
+    CourseAreas areas;
 };
 
 }

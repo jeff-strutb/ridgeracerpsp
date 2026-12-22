@@ -15,8 +15,8 @@ extern signed char g_portTable[];
 /* The controller (made elsewhere). */
 struct CCustomController {
     int m0;
-    signed char m4;
-    signed char m5;
+    signed char port;
+    signed char mode;
     char m6[114];
     int f_043aa0(int ch);
     int f_043a0c(int ch);
@@ -52,31 +52,31 @@ struct CodecCount {
 
 /* One channel of the packer. */
 struct CodecChannel {
-    int m0;
-    int m4;
+    int mode;
+    int firstBlock;
     CodecCount in;
     CodecCount out;
-    int m32;
-    int m36;
-    int m40;
-    int m44;
+    int size;
+    int putCount;
+    int getCount;
+    int frameOpen;
     char m48;
-    int m52;
+    int zeroRun;
     int m56;
-    int m60;
+    int ahead;
     CodecChannel()
     {
-        m0 = 0;
-        m4 = 0;
-        m32 = 1;
-        m36 = 0;
-        m40 = 0;
-        m44 = 0;
+        mode = 0;
+        firstBlock = 0;
+        size = 1;
+        putCount = 0;
+        getCount = 0;
+        frameOpen = 0;
         m48 = 0;
-        m52 = 0;
+        zeroRun = 0;
         in.Clear();
         out.Clear();
-        m60 = 0;
+        ahead = 0;
     }
 };
 
@@ -122,11 +122,11 @@ public:
     ~CPlayerInputProxy();
     void SetController(CCustomController *p);
     void SetControllerNumber(int n, int a);
-    void f_037d50();
-    void f_037d6c(int m, int mirrored);
+    void FinishRecording();
+    void Open(int m, int mirrored);
     void Do();
-    void f_038604();
-    void f_0386a8();
+    void PlayerInputProxyEndFrame();
+    void ResetChannels();
     void SetLastFrame(const InputFrame &f);
 };
 
@@ -168,17 +168,17 @@ void CPlayerInputProxy::SetControllerNumber(int n, int a)
     pad = &g_pad[n];
 }
 
-/* @implements 0x037d50 us f_037d50
-   WHAT IT DOES: Finishes a recording (see f_038604). */
-void CPlayerInputProxy::f_037d50()
+/* @implements 0x037d50 us FinishRecording
+   WHAT IT DOES: Finishes a recording (see PlayerInputProxyEndFrame). */
+void CPlayerInputProxy::FinishRecording()
 {
-    f_038604();
+    PlayerInputProxyEndFrame();
 }
 
-/* @implements 0x037d6c us f_037d6c
+/* @implements 0x037d6c us Open
    WHAT IT DOES: Starts recording (mode 0) or playing back (mode 1): opens the nine packer
    channels for writing or reading and clears the last frame's inputs. */
-void CPlayerInputProxy::f_037d6c(int m, int mirrored)
+void CPlayerInputProxy::Open(int m, int mirrored)
 {
     mirror = mirrored;
     mode = m;
@@ -350,7 +350,7 @@ void CPlayerInputProxy::Do()
         }
 
         CCustomController *c = pad;
-        s.gear = g_portTable[c->m4] != -1 ? c->m5 : 3;
+        s.gear = g_portTable[c->port] != -1 ? c->mode : 3;
         int shift = 3;
         if (s.shift >= 0)
             shift = s.shift;
@@ -425,9 +425,9 @@ void CPlayerInputProxy::Do()
     }
 }
 
-/* @implements 0x038604 us f_038604
+/* @implements 0x038604 us PlayerInputProxyEndFrame
    WHAT IT DOES: When recording, flushes the nine packer channels. */
-void CPlayerInputProxy::f_038604()
+void CPlayerInputProxy::PlayerInputProxyEndFrame()
 {
     if (mode == 0) {
         codec.f_044a28(0);
@@ -442,9 +442,9 @@ void CPlayerInputProxy::f_038604()
     }
 }
 
-/* @implements 0x0386a8 us f_0386a8
+/* @implements 0x0386a8 us ResetChannels
    WHAT IT DOES: Resets the nine packer channels. */
-void CPlayerInputProxy::f_0386a8()
+void CPlayerInputProxy::ResetChannels()
 {
     codec.f_044c3c(0);
     codec.f_044c3c(1);

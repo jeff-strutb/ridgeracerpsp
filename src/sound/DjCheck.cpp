@@ -53,7 +53,7 @@ struct CCar {
     char pad1968[140];
     int boostState;
     char pad2112[8];
-    int m2120;
+    int shiftState;
 };
 
 struct CRaceInfo {
@@ -327,14 +327,14 @@ void CDjCheck::DjCheckCarSound3()
    being 1 (set from the network packet's sixth flag). */
 void CDjCheck::DjCheckCarSound4()
 {
-    if (DjGetPlayerCar()->m2120 == 1) {
+    if (DjGetPlayerCar()->shiftState == 1) {
         CSndHandle s;
         DjPlayFlatCheckSound(4, 1.3f, 0.0f, 0.0f, &s);
     }
     if (DjIsRaceMode2())
         return;
     for (int i = 0; i < DjCountRaceCars(); i++) {
-        if (DjGetNthRaceCar(i)->m2120 != 1)
+        if (DjGetNthRaceCar(i)->shiftState != 1)
             continue;
         if (DjGetNthRaceCar(i) == DjGetPlayerCar())
             continue;

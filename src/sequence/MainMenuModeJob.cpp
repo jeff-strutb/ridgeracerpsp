@@ -95,7 +95,7 @@ extern MainLoopJobView *g_mainLoopJob;
    object that is given settings (v2) and asked for them (v3). */
 struct LayerSub {
     void *p;
-    void f_04b290();
+    void SwgMovieStep();
 };
 class CLayer {
 public:
@@ -112,14 +112,14 @@ public:
     virtual int v10(int what);
     void Restart()
     {
-        m453 = 1;
-        LayerSub *t = &m4;
+        restartRequested = 1;
+        LayerSub *t = &movie;
         if (t->p)
-            t->f_04b290();
+            t->SwgMovieStep();
     }
-    LayerSub m4;
+    LayerSub movie;
     char m8[453 - 8];
-    bool m453;
+    bool restartRequested;
 };
 struct ScreenMgr {
     CLayer *layer;
@@ -132,32 +132,32 @@ extern ScreenMgr g_screenManager;
 /* The game's settings and progress, as far as this object file reads and writes them. */
 struct GameState {
     char p0[14812];
-    unsigned int m14812;
-    int m14816[2];
-    int m14824[3];
-    int m14836[3];
-    int m14848[3];
-    int m14860;
-    int m14864;
-    int m14868;
-    int m14872[48];
-    int m15064[60];
-    int m15304[28];
-    int m15416[10];
-    int m15456[4];
-    int m15472;
-    int m15476;
-    int m15480;
-    int m15484[48];
-    int m15676;
-    unsigned int m15680;
+    unsigned int selectedMode;
+    int tourChoice[2];
+    int singleRaceChoice[3];
+    int timeAttackChoice[3];
+    int wirelessChoice[3];
+    int tourNumber;
+    int tourRace;
+    int customTourMinutes;
+    int tourFinishShown[48];
+    int carUnlockShown[60];
+    int courseUnlockShown[28];
+    int distancePrizeShown[10];
+    int bgmMenuNos[4];
+    int query12Answered;
+    int gameCompleted;
+    int showGhost;
+    int tourProgress[48];
+    int bonusUnlocked;
+    unsigned int distanceDriven;
     int gamesPlayed;
     int soundVolumeCh1;
     int soundVolumeCh0;
     int soundVolumeCh2;
     int gamesWon;
     int autoSave;
-    int m15708;
+    int titleMenuFlag;
     int m15712;
     unsigned char name[8];
     int padLayout;
@@ -215,23 +215,23 @@ struct Settings {
     ~Settings() { f_07a390(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
+    int mode;
+    int car;
+    int course;
+    int carColor;
+    int tour;
+    int race;
     char p32[132 - 32];
-    int m132;
-    unsigned char m136[48];
-    unsigned char m184[60];
-    unsigned char m244[26];
-    unsigned char m270[10];
-    int m280;
-    int m284;
-    unsigned char m288;
-    unsigned char m289;
-    unsigned char m290;
+    int customTourMinutes;
+    unsigned char tourFinishShown[48];
+    unsigned char carUnlockShown[60];
+    unsigned char courseUnlockShown[26];
+    unsigned char distancePrizeShown[10];
+    int startPage;
+    int bgmMenuNo;
+    unsigned char query12Answered;
+    unsigned char gameCompleted;
+    unsigned char showGhost;
     char p291[304 - 291];
 };
 
@@ -241,10 +241,10 @@ struct Records {
     ~Records() { f_078c74(this); }
     void *vt;
     int m4;
-    unsigned char m8[48];
-    unsigned char m56;
-    float m60;
-    int m64;
+    unsigned char tourProgress[48];
+    unsigned char bonusUnlocked;
+    float distanceMiles;
+    int gamesPlayed;
     char p68[80 - 68];
 };
 
@@ -254,7 +254,7 @@ struct FlagMsg {
     ~FlagMsg() { f_0794f4(this); }
     void *vt;
     int m4;
-    unsigned char m8;
+    unsigned char linkUsable;
 };
 
 /* The machine and display settings exchanged with the screen. */
@@ -269,7 +269,7 @@ struct Options {
     int gamesPlayed;
     int gamesWon;
     unsigned char autoSave;
-    unsigned char m29;
+    unsigned char titleMenuFlag;
     unsigned char m30;
     unsigned char name[8];
     char p39[75 - 39];
@@ -423,72 +423,72 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
 
     if (g_screenManager.Ready()) {
         g_screenManager.layer->v3(&a, 0);
-        g_selectedMode = a.m8;
+        g_selectedMode = a.mode;
         g_selectedCourse = -1;
     }
-    a.m8 = g_selectedMode;
-    a.m280 = g_selectedCourse;
-    switch (a.m8) {
+    a.mode = g_selectedMode;
+    a.startPage = g_selectedCourse;
+    switch (a.mode) {
     case 1:
-        a.m12 = g_gameSaveData.m14816[0];
-        a.m20 = g_gameSaveData.m14816[1];
+        a.car = g_gameSaveData.tourChoice[0];
+        a.carColor = g_gameSaveData.tourChoice[1];
         break;
     case 2:
-        a.m12 = g_gameSaveData.m14824[0];
-        a.m16 = g_gameSaveData.m14824[1];
-        a.m20 = g_gameSaveData.m14824[2];
+        a.car = g_gameSaveData.singleRaceChoice[0];
+        a.course = g_gameSaveData.singleRaceChoice[1];
+        a.carColor = g_gameSaveData.singleRaceChoice[2];
         break;
     case 3:
-        a.m12 = g_gameSaveData.m14836[0];
-        a.m16 = g_gameSaveData.m14836[1];
-        a.m20 = g_gameSaveData.m14836[2];
+        a.car = g_gameSaveData.timeAttackChoice[0];
+        a.course = g_gameSaveData.timeAttackChoice[1];
+        a.carColor = g_gameSaveData.timeAttackChoice[2];
         break;
     case 4:
-        a.m12 = g_gameSaveData.m14848[0];
-        a.m16 = g_gameSaveData.m14848[1];
-        a.m20 = g_gameSaveData.m14848[2];
+        a.car = g_gameSaveData.wirelessChoice[0];
+        a.course = g_gameSaveData.wirelessChoice[1];
+        a.carColor = g_gameSaveData.wirelessChoice[2];
         break;
     }
-    a.m24 = g_gameSaveData.m14860;
-    a.m28 = g_gameSaveData.m14864;
-    a.m132 = g_gameSaveData.m14868;
+    a.tour = g_gameSaveData.tourNumber;
+    a.race = g_gameSaveData.tourRace;
+    a.customTourMinutes = g_gameSaveData.customTourMinutes;
     for (unsigned int i = 0; i < 48; i++)
-        a.m136[i] = g_gameSaveData.m14872[i];
+        a.tourFinishShown[i] = g_gameSaveData.tourFinishShown[i];
     for (unsigned int i = 0; i < 60; i++)
-        a.m184[i] = g_gameSaveData.m15064[i] != 0;
+        a.carUnlockShown[i] = g_gameSaveData.carUnlockShown[i] != 0;
     for (unsigned int i = 0; i < 28; i++)
-        a.m244[i] = g_gameSaveData.m15304[i] != 0;
+        a.courseUnlockShown[i] = g_gameSaveData.courseUnlockShown[i] != 0;
     for (unsigned int i = 0; i < 10; i++)
-        a.m270[i] = g_gameSaveData.m15416[i] != 0;
-    switch (g_gameSaveData.m14812) {
+        a.distancePrizeShown[i] = g_gameSaveData.distancePrizeShown[i] != 0;
+    switch (g_gameSaveData.selectedMode) {
     case 1:
-        a.m284 = g_gameSaveData.m15456[0];
+        a.bgmMenuNo = g_gameSaveData.bgmMenuNos[0];
         break;
     case 2:
-        a.m284 = g_gameSaveData.m15456[1];
+        a.bgmMenuNo = g_gameSaveData.bgmMenuNos[1];
         break;
     case 3:
-        a.m284 = g_gameSaveData.m15456[2];
+        a.bgmMenuNo = g_gameSaveData.bgmMenuNos[2];
         break;
     case 4:
-        a.m284 = g_gameSaveData.m15456[3];
+        a.bgmMenuNo = g_gameSaveData.bgmMenuNos[3];
         break;
     }
-    a.m288 = g_gameSaveData.m15472 != 0;
-    a.m289 = g_gameSaveData.m15476 != 0;
-    a.m290 = g_gameSaveData.m15480 != 0;
+    a.query12Answered = g_gameSaveData.query12Answered != 0;
+    a.gameCompleted = g_gameSaveData.gameCompleted != 0;
+    a.showGhost = g_gameSaveData.showGhost != 0;
     f_017e40(&g_screenManager, &a);
 
     Records r;
     for (int i = 0; i < 48; i++)
-        r.m8[i] = g_gameSaveData.m15484[i];
-    r.m56 = g_gameSaveData.m15676 != 0;
-    r.m60 = g_gameSaveData.m15680 / 1609.34f;
-    r.m64 = g_gameSaveData.gamesPlayed;
+        r.tourProgress[i] = g_gameSaveData.tourProgress[i];
+    r.bonusUnlocked = g_gameSaveData.bonusUnlocked != 0;
+    r.distanceMiles = g_gameSaveData.distanceDriven / 1609.34f;
+    r.gamesPlayed = g_gameSaveData.gamesPlayed;
     f_018004(&g_screenManager, &r);
 
     FlagMsg f;
-    f.m8 = 1;
+    f.linkUsable = 1;
     f_018070(&g_screenManager, &f);
 
     Options o;
@@ -498,7 +498,7 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
     o.gamesPlayed = g_gameSaveData.gamesPlayed;
     o.gamesWon = g_gameSaveData.gamesWon;
     o.autoSave = g_gameSaveData.autoSave != 0;
-    o.m29 = g_gameSaveData.m15708 != 0;
+    o.titleMenuFlag = g_gameSaveData.titleMenuFlag != 0;
     o.m30 = g_gameSaveData.m15712 != 0;
     for (int i = 0; i < 8; i++)
         o.name[i] = g_gameSaveData.name[i];
@@ -536,7 +536,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
         int b = g_gameSaveData.soundVolumeCh0;
         int c = g_gameSaveData.soundVolumeCh2;
         int d = g_gameSaveData.autoSave;
-        int e = g_gameSaveData.m15708;
+        int e = g_gameSaveData.titleMenuFlag;
         int f = g_gameSaveData.m15712;
         int g = g_gameSaveData.useMiles;
         int h = g_gameSaveData.padLayout;
@@ -545,7 +545,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
         g_gameSaveData.soundVolumeCh0 = b;
         g_gameSaveData.soundVolumeCh2 = c;
         g_gameSaveData.autoSave = d;
-        g_gameSaveData.m15708 = e;
+        g_gameSaveData.titleMenuFlag = e;
         g_gameSaveData.m15712 = f;
         g_gameSaveData.useMiles = g;
         g_gameSaveData.padLayout = h;
@@ -577,8 +577,8 @@ void Sequence::CMainMenuModeJob::StateMenu()
         return;
     Settings s;
     g_screenManager.layer->v3(&s, 0);
-    g_selectedMode = s.m8;
-    g_selectedCourse = s.m280;
+    g_selectedMode = s.mode;
+    g_selectedCourse = s.startPage;
     {
         ScreenMsg n;
         n.dataPresent = 1;

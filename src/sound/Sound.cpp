@@ -37,16 +37,16 @@ extern char g_logBuffer[];
 
 /* A sound bank's header and sample data addresses, as the bank stack records them. */
 struct CBankInfo {
-    int m0;
-    short m4;
-    short m6;
-    int m8;
+    int ch;
+    short idx;
+    short bank;
+    int key;
     int m12;
-    int m16;
-    short m20;
-    int m24;
-    short m28;
-    short m30;
+    int vol;
+    short pan;
+    int delay;
+    short pitch;
+    short bus;
     int m32;
 };
 
@@ -179,16 +179,16 @@ void CSound::PopAllBanks()
    WHAT IT DOES: Clears a bank description. */
 void CSound::ClearBankInfo(CBankInfo *info)
 {
-    info->m0 = 0;
-    info->m4 = 0;
-    info->m6 = 0;
-    info->m8 = 0;
+    info->ch = 0;
+    info->idx = 0;
+    info->bank = 0;
+    info->key = 0;
     info->m12 = 0;
-    info->m16 = 0;
-    info->m20 = 0;
-    info->m24 = 0;
-    info->m28 = 0;
-    info->m30 = 0;
+    info->vol = 0;
+    info->pan = 0;
+    info->delay = 0;
+    info->pitch = 0;
+    info->bus = 0;
     info->m32 = 0;
 }
 

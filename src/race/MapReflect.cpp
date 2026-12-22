@@ -38,37 +38,37 @@ class MapReflect {
 public:
     MapReflect();
     Rec scenery;        /* the reflected scenery's record */
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    float m24;
-    float m28;
-    float m32;
-    float m36;
-    int m40;
-    float m44;
-    int m48;
+    int drawMirrored;
+    int w;
+    int h;
+    int y;
+    float pitch;
+    float nearDistance;
+    float farDistance;
+    float fov;
+    int lift;
+    float aspect;
+    int depth;
     int m52;
     int m56;
-    int m60;
-    float m64;
-    float m68;
-    float m72;
-    float m76;
-    float m80;
-    int m84;
-    float m88;
-    int m92;
+    int maskMode;
+    float textureFov;
+    float textureNear;
+    float textureFar;
+    float textureClipPush;
+    float textureScale;
+    int ringAlpha;
+    float ringInnerRadius;
+    int drawRing;
     float m96;
-    float m100;
+    float viewDistance;
     int m104;
     float m108;
     float m112;
     void *m116;         /* cleared on the global settings by the constructor */
     int m120;
-    int m124;
-    int m128;
+    int texBiasOn;
+    int texBias;
     int m132;
     int m136;
     int m140;
@@ -94,7 +94,7 @@ struct RingList {
     unsigned int cmd[13];
     RingVert v[66];
 };
-extern RingList D_23fbb0;
+extern RingList g_reflectionRingList;
 
 /* @implements 0x02bbc0 us BuildReflectionRing
    WHAT IT DOES: Builds the ring display list once per course: render state (blending on,
@@ -108,26 +108,26 @@ extern RingList D_23fbb0;
    entry: nothing; exit: the list built */
 void BuildReflectionRing(void)
 {
-    RingList *l = &D_23fbb0;
+    RingList *l = &g_reflectionRingList;
     int a = (int)l->v;
 
-    D_23fbb0.cmd[0] = 0x21000001;
-    D_23fbb0.cmd[1] = 0xe0000000;
-    D_23fbb0.cmd[2] = 0xdf00006a;
-    D_23fbb0.cmd[3] = 0x23000000;
-    D_23fbb0.cmd[4] = 0x1d000000;
-    D_23fbb0.cmd[5] = 0x22000000;
-    D_23fbb0.cmd[6] = 0x17000000;
-    D_23fbb0.cmd[7] = 0x1e000000;
-    D_23fbb0.cmd[8] = 0x1280011c;
-    D_23fbb0.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    D_23fbb0.cmd[10] = (a & 0xffffff) | 0x01000000;
-    D_23fbb0.cmd[11] = 0x04040042;
-    D_23fbb0.cmd[12] = 0x0b000000;
+    g_reflectionRingList.cmd[0] = 0x21000001;
+    g_reflectionRingList.cmd[1] = 0xe0000000;
+    g_reflectionRingList.cmd[2] = 0xdf00006a;
+    g_reflectionRingList.cmd[3] = 0x23000000;
+    g_reflectionRingList.cmd[4] = 0x1d000000;
+    g_reflectionRingList.cmd[5] = 0x22000000;
+    g_reflectionRingList.cmd[6] = 0x17000000;
+    g_reflectionRingList.cmd[7] = 0x1e000000;
+    g_reflectionRingList.cmd[8] = 0x1280011c;
+    g_reflectionRingList.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
+    g_reflectionRingList.cmd[10] = (a & 0xffffff) | 0x01000000;
+    g_reflectionRingList.cmd[11] = 0x04040042;
+    g_reflectionRingList.cmd[12] = 0x0b000000;
     for (int i = 0; i < 33; i++) {
         float r0 = 33.0f;
         float c = 32.0f;
-        float r1 = g_mapReflect.m88;
+        float r1 = g_mapReflect.ringInnerRadius;
         float t = (float)i / 32.0f * 2.0f * 3.24159f;
         RingVert *v = &l->v[i * 2];
         v[0].x = (int)(cosf(t) * r0 + c);
@@ -136,7 +136,7 @@ void BuildReflectionRing(void)
         v[0].r = 255;
         v[0].g = 255;
         v[0].b = 255;
-        v[0].a = g_mapReflect.m84;
+        v[0].a = g_mapReflect.ringAlpha;
         v[1].x = (int)(cosf(t) * r1 + c);
         v[1].y = (int)(sinf(t) * r1 + c);
         v[1].z = 0;
@@ -232,8 +232,8 @@ union TexMtx {
 };
 
 /* The two texture matrices the reflection uses. */
-extern TexMtx D_1d1a1c;
-extern TexMtx D_1d1a4c;
+extern TexMtx g_reflectEyeWorldMatrix;
+extern TexMtx g_reflectFixedWorldMatrix;
 
 struct Vec4 {
     float x, y, z, w;
@@ -296,7 +296,7 @@ static inline int FloatBits(float f)
    The texture matrix is written as plain floats: as a union it moves the first five commands.
    DIFFERS: 210 words, 256 bytes short: retail keeps both matrix uploads whole (list pointer in a0
    for the second matrix, a1 for the first). Here the second matrix's address takes a0 (v0 in
-   retail), so both lists are in a1 and the tails are merged. The first m80 load is also early.
+   retail), so both lists are in a1 and the tails are merged. The first textureScale load is also early.
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
@@ -317,17 +317,17 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
     *p++ = 0x19000000;
     *p++ = 0x1a000000;
     *p++ = 0x1b000000;
-    tm = (float *)((int)&D_1d1a1c | 0x40000000);
+    tm = (float *)((int)&g_reflectEyeWorldMatrix | 0x40000000);
     pos = *view;
-    tm[9] = pos.x * g_mapReflect.m80;
+    tm[9] = pos.x * g_mapReflect.textureScale;
     tm[10] = 0.0f;
     pos = *view;
-    tm[11] = pos.z * g_mapReflect.m80;
+    tm[11] = pos.z * g_mapReflect.textureScale;
     c = (unsigned short *)(part + 20);
     lastTex = -1;
     group = -1;
     reflect = 0;
-    if (g_mapReflect.m60 == 3) {
+    if (g_mapReflect.maskMode == 3) {
         *p++ = 0x20000000;
         *p++ = 0xe90000ff;
     }
@@ -348,14 +348,14 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                 *p++ = 0xe7000001;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000000;
-                TEX_MATRIX(p, D_1d1a1c);
+                TEX_MATRIX(p, g_reflectEyeWorldMatrix);
                 reflect = 1;
                 break;
             case 2:
                 *p++ = 0xe7000000;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000001;
-                TEX_MATRIX(p, D_1d1a4c);
+                TEX_MATRIX(p, g_reflectFixedWorldMatrix);
                 reflect = 0;
                 break;
             }
@@ -408,8 +408,8 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
         }
         c += step;
     }
-    if (g_mapReflect.m92)
-        GE_CALL(p, (int)&D_23fbb0);
+    if (g_mapReflect.drawRing)
+        GE_CALL(p, (int)&g_reflectionRingList);
     *p++ = 0xc9000100;
     *p++ = 0x9b000001;
     *p++ = 0xe9000000;
@@ -428,30 +428,30 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
    WAITS: no */
 MapReflect::MapReflect()
 {
-    m12 = 180;
-    m16 = 38;
-    m20 = 10;
-    m24 = -6.0f;
-    m28 = 0.9f;
-    m32 = 2000.0f;
-    m36 = 45.0f;
-    m40 = 0;
-    m44 = 0.9f;
-    m48 = 300;
+    w = 180;
+    h = 38;
+    y = 10;
+    pitch = -6.0f;
+    nearDistance = 0.9f;
+    farDistance = 2000.0f;
+    fov = 45.0f;
+    lift = 0;
+    aspect = 0.9f;
+    depth = 300;
     m52 = 64;
     m56 = 64;
-    m64 = 100.0f;
-    m68 = 1.0f;
-    m72 = 4000.0f;
-    m76 = 0.9f;
-    m80 = 1.0f;
-    m84 = 255;
-    m88 = 28.0f;
-    m92 = 1;
+    textureFov = 100.0f;
+    textureNear = 1.0f;
+    textureFar = 4000.0f;
+    textureClipPush = 0.9f;
+    textureScale = 1.0f;
+    ringAlpha = 255;
+    ringInnerRadius = 28.0f;
+    drawRing = 1;
     m96 = 1000.0f;
-    m60 = 0;
-    m124 = 0;
-    m128 = 0;
+    maskMode = 0;
+    texBiasOn = 0;
+    texBias = 0;
     m136 = 10;
     m140 = 0;
     m144 = 11;
@@ -460,12 +460,12 @@ MapReflect::MapReflect()
     m156 = 0;
     m160 = 11;
     m164 = 0;
-    m100 = 1.0f;
+    viewDistance = 1.0f;
     m104 = 0;
     m108 = 1.0f;
     m112 = -1.0f;
     g_mapReflect.m116 = 0;
-    m8 = 0;
+    drawMirrored = 0;
 }
 
 /* @implements 0x02c760 us _ZN10MapReflectC1Ev

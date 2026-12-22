@@ -29,7 +29,7 @@ struct MainLoopJobView {
     bool pauseMenuOpen;
     bool paused;
     unsigned char m13;
-    bool m14;
+    bool catchUp;
     bool Paused() { return pauseMenuOpen || paused; }
 };
 extern MainLoopJobView *g_mainLoopJob;
@@ -114,7 +114,7 @@ public:
     int ReplayState();
     void Cameras()
     {
-        if (!g_mainLoopJob->m14 && state) {
+        if (!g_mainLoopJob->catchUp && state) {
             f_0eba3c(0, views, &views[1], carCtrl, f_03b518(carCtrl, 0));
             f_0ec1cc();
         }

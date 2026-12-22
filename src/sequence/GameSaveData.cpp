@@ -212,7 +212,7 @@ public:
     int wirelessBgmMenuNo;
     int query12Answered;
     int gameCompleted;
-    int m15480;
+    int showGhost;
     int tourProgress[48];
     int bonusUnlocked;
     unsigned int distanceDriven;
@@ -222,7 +222,7 @@ public:
     int soundVolumeCh2;
     int gamesWon;
     int autoSave;
-    int m15708;
+    int titleMenuFlag;
     int m15712;
     unsigned char name[8];
     int padLayout;
@@ -565,7 +565,7 @@ void Sequence::CGameSaveData::InitNewGame()
     wirelessBgmMenuNo = 1;
     query12Answered = 0;
     gameCompleted = 0;
-    m15480 = 1;
+    showGhost = 1;
     for (int i = 0; i < 48; i++)
         tourProgress[i] = 0;
     bonusUnlocked = 0;
@@ -576,7 +576,7 @@ void Sequence::CGameSaveData::InitNewGame()
     soundVolumeCh2 = 100;
     gamesWon = 0;
     autoSave = 0;
-    m15708 = 1;
+    titleMenuFlag = 1;
     m15712 = 1;
     int idx = g_gameModeJob.Rand() % 10;
     SetName(g_defaultPlayerNames[idx]);
@@ -665,7 +665,7 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     s->Put8(wirelessBgmMenuNo);
     s->Put8(query12Answered);
     s->Put8(gameCompleted);
-    s->Put8(m15480);
+    s->Put8(showGhost);
     for (int i = 0; i < 48; i++)
         s->Put8(tourProgress[i]);
     s->Put8(bonusUnlocked);
@@ -676,7 +676,7 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     s->Put8(soundVolumeCh2);
     s->Put32(gamesWon);
     s->Put8(autoSave);
-    s->Put8(m15708);
+    s->Put8(titleMenuFlag);
     s->Put8(m15712);
     for (int i = 0; i < 8; i++)
         *s->cur++ = name[i];
@@ -748,7 +748,7 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     wirelessBgmMenuNo = *s->cur++;
     query12Answered = *s->cur++;
     gameCompleted = *s->cur++;
-    m15480 = *s->cur++;
+    showGhost = *s->cur++;
     for (int i = 0; i < 48; i++)
         tourProgress[i] = *s->cur++;
     bonusUnlocked = *s->cur++;
@@ -759,7 +759,7 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     soundVolumeCh2 = *s->cur++;
     s->Get32(gamesWon);
     autoSave = *s->cur++;
-    m15708 = *s->cur++;
+    titleMenuFlag = *s->cur++;
     m15712 = *s->cur++;
     for (int i = 0; i < 8; i++)
         name[i] = *s->cur++;

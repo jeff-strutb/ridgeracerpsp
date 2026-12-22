@@ -104,7 +104,7 @@ public:
     int m28;
     CMotion motion;
     char p656[104];
-    Euler m760;
+    Euler look;
     char p776[344];
 };
 
@@ -123,19 +123,19 @@ public:
     virtual void Set(const CamParam *p);
     CCamCarCheck()
     {
-        m28 = 5000.0f;
+        dist = 5000.0f;
         rot[0] = g_degToRad * 0.0f;
         rot[1] = g_degToRad * 45.0f;
         rot[2] = g_degToRad * 48.0f;
-        m44 = 1;
-        m48 = 0.005f;
+        spin = 1;
+        spinRate = 0.005f;
         m52 = 1;
     }
 
-    float m28;
+    float dist;
     float rot[3];
-    int m44;
-    float m48;
+    int spin;
+    float spinRate;
     int m52;
 };
 
@@ -180,10 +180,10 @@ public:
     CamSway sway;
     CamSway sway2;
     char p448[48];
-    Euler m496;
+    Euler aim;
     char p512[180];
-    Angle m692;
-    Angle m696;
+    Angle turnAngleA;
+    Angle turnAngleB;
     char p700[84];
 };
 
@@ -205,8 +205,8 @@ public:
 }
 
 /* The replay cameras and the table of them (3104 bytes). */
-struct f_08206c_t {
-    f_08206c_t();
+struct ReplayCameraSet {
+    ReplayCameraSet();
     CamCtrl::CCamEye1 eye1;
     CamCtrl::CCamEye3 eye3;
     CamCtrl::CCamDammy dammy1184;
@@ -219,13 +219,13 @@ struct f_08206c_t {
     CamCtrl::CCamProto *cam[11];
 };
 
-/* @implements 0x081dcc us _ZN10f_08206c_tC2Ev
+/* @implements 0x081dcc us _ZN15ReplayCameraSetC2Ev
    WHAT IT DOES: Builds every replay camera in place (base object constructor) and fills the
    camera table: the first and third person eyes, the burial, on board, TV and scenery
    cameras, the second dummy, the car check camera and the first dummy. */
-/* @implements 0x08206c us _ZN10f_08206c_tC1Ev
+/* @implements 0x08206c us _ZN15ReplayCameraSetC1Ev
    WHAT IT DOES: Same as the base object constructor (complete object constructor). */
-f_08206c_t::f_08206c_t()
+ReplayCameraSet::ReplayCameraSet()
 {
     cam[0] = &eye1;
     cam[1] = &eye3;

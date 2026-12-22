@@ -104,7 +104,7 @@ struct CarRow {
     int m0;
     CarParam param;
     char p364[28];
-    float m392;
+    float gripTime;
 };
 
 /* A spec record. */
@@ -136,19 +136,19 @@ struct Phys {
     int section;              /* 428: section */
     int prevSection;              /* 432: previous section */
     int sectionChanged;              /* 436: section changed */
-    float m440;
-    float m444;
-    float m448;
+    float roadMetres;
+    float sideMetres;
+    float segmentShare;
     float m452;
-    float m456;            /* 456 */
+    float roomShare;            /* 456 */
     char p460[12];
     int courseDistance;              /* 472: distance in 1/100 */
-    float m476;
-    int m480;
-    int m484;
-    int m488;
+    float roadMetresCopy;
+    int courseHundredths;
+    int distanceHundredths;
+    int prevDistanceHundredths;
     int totalDistance;              /* 492: total distance */
-    int m496;
+    int odometerDistance;
     char p500[268];
     Mat43p bodyMat;           /* 768: body matrix */
     char p832[148];
@@ -157,20 +157,20 @@ struct Phys {
     float mass;           /* 1060 */
     char p1064[32];
     float speed;           /* 1096: speed */
-    float m1100;           /* 1100 */
+    float courseRate;           /* 1100 */
     char p1104[168];
     char random[616];       /* 1272 */
 };
 
 /* The driving record (+7092). */
 struct Drive {
-    int m0;
-    int m4;
+    int mode;
+    int computerDriven;
     char p8[8];
-    float m16;
-    float m20;
+    float roomShareTarget;
+    float roomShare;
     char p24[4];
-    float m28;
+    float idleTime;
     char p32[48];
     float m80;
     char p84[40];
@@ -178,23 +178,23 @@ struct Drive {
     int headingWaveOn;     /* 128: the heading wave (slot 63) runs */
     char p132[16];
     float pendingSteer;
-    float m152;
+    float gripTime;
     CarParam *paramInUse;        /* the parameter block in use */
     ParamCopy paramCopy;        /* 160 */
     char p556[20];
-    float m576;
+    float startRpm;
 };
 
 struct Lane {
     char p0[128];
-    float m128;
+    float idleRpm;
 };
 
 /* The course follower (+7816). */
 struct Follow {
-    Lane *m0;
+    Lane *spec;
     char p4[20];
-    float m24;
+    float grip;
 };
 
 /* The second base: clears the shared catch-up flag before the vtable pointer is set. */
@@ -340,11 +340,11 @@ public:
     char p10088[28];
     CourseLine *courseLine;    /* 10116: the course line */
     int m10120;
-    float m10124;
-    float m10128;
-    int m10132;
-    int m10136;
-    int m10140;
+    float pace;
+    float catchUpTime;
+    int catchUp;
+    int lastStateTime;
+    int waitingFirstState;
 };
 
 }
@@ -362,8 +362,8 @@ CRidgeComcar::CRidgeComcar()
 {
     g_playerCar = 0;
     m10120 = 0;
-    m10136 = -1;
-    m10140 = 1;
+    lastStateTime = -1;
+    waitingFirstState = 1;
 }
 
 /* @implements 0x0c0834 us _ZN3RRP12CRidgeComcarD2Ev
@@ -428,7 +428,7 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
     CarParam *prm = &r->param;
     RidgeCarApplySpec(this, prm);
     d->paramInUse = prm;
-    d->m152 = r->m392;
+    d->gripTime = r->gripTime;
     d->m80 = 2.0f;
     *(WrappedAngle *)&phys.cur.heading = WrappedAngle(heading);
     WrappedAngle across(phys.cur.heading + 1.5707964f);
@@ -437,18 +437,18 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
         d->targetHeading = across.v.a - 6.2831855f;
     else if (across.v.a < -3.1415927f)
         d->targetHeading = across.v.a + 6.2831855f;
-    d->m4 = 1;
-    d->m0 = 1;
-    d->m16 = d->m20 = p->m456;
-    d->m28 = RandomStepFloat(p->random) * 3.0f + 5.0f;
-    Lane *l = f->m0;
+    d->computerDriven = 1;
+    d->mode = 1;
+    d->roomShareTarget = d->roomShare = p->roomShare;
+    d->idleTime = RandomStepFloat(p->random) * 3.0f + 5.0f;
+    Lane *l = f->spec;
     float g = RandomStepFloat(p->random);
     g_comcarCatchUp = 0;
-    d->m576 = l->m128 + g * 3000.0f;
-    f->m24 = 1.0f;
-    m10124 = 0.0f;
-    m10128 = 0.0f;
-    m10132 = 0;
+    d->startRpm = l->idleRpm + g * 3000.0f;
+    f->grip = 1.0f;
+    pace = 0.0f;
+    catchUpTime = 0.0f;
+    catchUp = 0;
 }
 
 /* @implements 0x0c0b3c us _ZN3RRP12CRidgeComcar13SetupFromSpecEP4Spec
@@ -465,7 +465,7 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     memset(p, 0, sizeof(Phys));
     RidgeCarApplySpec(this, &s->param);
     LoadSpec(s);
-    d->m152 = 0.0f;
+    d->gripTime = 0.0f;
     d->m80 = 2.0f;
     spec = s;
     *(WrappedAngle *)&phys.cur.heading = WrappedAngle(g_mapManager.Areas()->GetPointHeading((int)startDist));
@@ -475,20 +475,20 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
         d->targetHeading = across.v.a - 6.2831855f;
     else if (across.v.a < -3.1415927f)
         d->targetHeading = across.v.a + 6.2831855f;
-    d->m16 = d->m20 = p->m456;
-    d->m4 = 1;
-    d->m0 = 1;
-    d->m28 = RandomStepFloat(p->random) * 3.0f + 5.0f;
-    Lane *l = f->m0;
+    d->roomShareTarget = d->roomShare = p->roomShare;
+    d->computerDriven = 1;
+    d->mode = 1;
+    d->idleTime = RandomStepFloat(p->random) * 3.0f + 5.0f;
+    Lane *l = f->spec;
     float g = RandomStepFloat(p->random);
     g_comcarCatchUp = 0;
-    d->m576 = l->m128 + g * 3000.0f;
-    f->m24 = 1.0f;
-    m10124 = 0.0f;
-    m10128 = 0.0f;
-    m10132 = 0;
-    m10136 = -1;
-    m10140 = 1;
+    d->startRpm = l->idleRpm + g * 3000.0f;
+    f->grip = 1.0f;
+    pace = 0.0f;
+    catchUpTime = 0.0f;
+    catchUp = 0;
+    lastStateTime = -1;
+    waitingFirstState = 1;
 }
 
 /* @implements 0x0c0d00 us _ZN3RRP12CRidgeComcar8LoadSpecEP4Spec
@@ -840,7 +840,7 @@ void CRidgeComcar::TrackCourse()
         if (d < -(n >> 1))
             d += n;
         int pos = p->courseDistance + d * 102;
-        int a = pos - p->m496;
+        int a = pos - p->odometerDistance;
         if (a < 0)
             a = -a;
         p->sectionChanged = 1;
@@ -849,25 +849,25 @@ void CRidgeComcar::TrackCourse()
             p->totalDistance += a;
             if (p->totalDistance > 1999999999)
                 p->totalDistance = 2000000000;
-            p->m496 = p->courseDistance;
+            p->odometerDistance = p->courseDistance;
         }
     }
     p->m452 = 0.0f;
-    p->m456 = 0.0f;
+    p->roomShare = 0.0f;
     float share = courseDist - (float)(int)courseDist;
-    p->m488 = p->m484;
-    p->m448 = share;
+    p->prevDistanceHundredths = p->distanceHundredths;
+    p->segmentShare = share;
     float metres = share * 1.024f;
-    p->m444 = courseSide * 1.024f;
-    p->m440 = metres;
-    p->m476 = metres;
-    p->m484 = p->courseDistance + (int)(metres * 100.0f);
-    p->m480 = (int)(courseDist * 100.0f);
-    p->m1100 = (courseDist - prevCourseDist) / 0.016666668f;
+    p->sideMetres = courseSide * 1.024f;
+    p->roadMetres = metres;
+    p->roadMetresCopy = metres;
+    p->distanceHundredths = p->courseDistance + (int)(metres * 100.0f);
+    p->courseHundredths = (int)(courseDist * 100.0f);
+    p->courseRate = (courseDist - prevCourseDist) / 0.016666668f;
     UpdateDirection();
 }
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 typedef char check_drive[sizeof(Drive) == 580 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeComcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(spec) == 7688 && OFS(follow) == 7816 && OFS(startDist) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(courseLine) == 10116 && OFS(m10140) == 10140 && OFS(wheels) == 8064 && OFS(effectScale) == 7956 && OFS(directionX) == 2128 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(spec) == 7688 && OFS(follow) == 7816 && OFS(startDist) == 9572 && OFS(replayState) == 9912 && OFS(boostLevel) == 10036 && OFS(courseLine) == 10116 && OFS(waitingFirstState) == 10140 && OFS(wheels) == 8064 && OFS(effectScale) == 7956 && OFS(directionX) == 2128 ? 1 : -1];

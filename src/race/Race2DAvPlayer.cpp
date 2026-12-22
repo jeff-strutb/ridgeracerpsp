@@ -27,16 +27,16 @@ struct CMovie {
 struct C2DList {
     C2DList()
     {
-        m128 = 0;
-        m132 = 0;
+        count = 0;
+        owner = 0;
     }
     int Build(int kind, COwner *o);
     int FreePieces();
     int StepPieces();
     void DrawPieces();
     char m0[128];
-    int m128;
-    int m132;
+    int count;
+    int owner;
     char m136[20];
 };
 

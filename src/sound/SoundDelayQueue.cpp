@@ -1,8 +1,8 @@
 /* The delayed sound start queue (retail 0x10e788 to 0x10ed74): up to 64 pending sound
    requests, each started through the voice code (0x1104ec) when its delay runs out, plus the
    immediate start path that copies a request, reads the voice's length and starts it while
-   fewer than 16 starts are in progress. One global queue (D_280a90) is reached through
-   D_280a8c while it is open. Error 0x80000000 means the queue is closed, already open or the
+   fewer than 16 starts are in progress. One global queue (g_delayQueue) is reached through
+   g_openDelayQueue while it is open. Error 0x80000000 means the queue is closed, already open or the
    request is invalid. */
 
 /* A sound request (36 bytes). */
@@ -13,10 +13,10 @@ struct SoundReq {
     int key;
     int m12;
     float vol;
-    short m20;
+    short pan;
     short pad22;
     int delay;              /* ticks left */
-    short m28;
+    short pitch;
     short pad30;
     int m32;
 };
@@ -31,7 +31,7 @@ struct SoundQEntry {
 struct SoundVoice {
     int id;                 /* -1 or 255 when none */
     int kind;               /* 0 any, 2 or 3 by the start's flag */
-    int m8;
+    int delay;
 };
 
 /* What the voice code reports about a sound. */
@@ -42,10 +42,10 @@ struct SoundInfo {
 };
 
 extern "C" {
-int f_1104ec(unsigned short bank, unsigned short idx, SoundReq *r);
-int f_110390(unsigned short bank, unsigned short idx, SoundReq *r);
-int f_11041c(unsigned short bank, unsigned short idx, SoundInfo *info);
-extern int D_281494; /* starts in progress */
+int StartRequestedTone(unsigned short bank, unsigned short idx, SoundReq *r);
+int ReadToneDelay(unsigned short bank, unsigned short idx, SoundReq *r);
+int ReadToneLink(unsigned short bank, unsigned short idx, SoundInfo *info);
+extern int g_linkedStartsInProgress; /* starts in progress */
 }
 
 class CSoundDelayQueue {
@@ -55,23 +55,23 @@ public:
 
     CSoundDelayQueue();
     ~CSoundDelayQueue() {}
-    int f_10e7a8(int n);
-    int f_10e7d8();
-    int f_10e7e8(int dt);
-    int f_10e898(SoundReq *r);
-    int f_10e8e4();
-    int f_10e918(int key);
-    int f_10e958(SoundReq *r);
-    int f_10e9e8(SoundReq *r);
+    int OpenQueue(int n);
+    int CloseQueue();
+    int StepQueue(int dt);
+    int DropRequests(SoundReq *r);
+    int DropAllRequests();
+    int CountRequests(int key);
+    int AddRequest(SoundReq *r);
+    int UpdateRequest(SoundReq *r);
 };
 
-CSoundDelayQueue *D_280a8c;
-CSoundDelayQueue D_280a90;
+CSoundDelayQueue *g_openDelayQueue;
+CSoundDelayQueue g_delayQueue;
 
 extern "C" {
-/* @implements 0x10e788 us f_10e788
+/* @implements 0x10e788 us DelayQueueNothing
    WHAT IT DOES: Does nothing and returns 0. */
-int f_10e788(void)
+int DelayQueueNothing(void)
 {
     return 0;
 }
@@ -86,9 +86,9 @@ CSoundDelayQueue::CSoundDelayQueue()
     count = -1;
 }
 
-/* @implements 0x10e7a8 us _ZN16CSoundDelayQueue8f_10e7a8Ei
+/* @implements 0x10e7a8 us _ZN16CSoundDelayQueue9OpenQueueEi
    WHAT IT DOES: Opens the queue with n free entries. */
-int CSoundDelayQueue::f_10e7a8(int n)
+int CSoundDelayQueue::OpenQueue(int n)
 {
     int i;
 
@@ -98,18 +98,18 @@ int CSoundDelayQueue::f_10e7a8(int n)
     return 0;
 }
 
-/* @implements 0x10e7d8 us _ZN16CSoundDelayQueue8f_10e7d8Ev
+/* @implements 0x10e7d8 us _ZN16CSoundDelayQueue10CloseQueueEv
    WHAT IT DOES: Closes the queue. */
-int CSoundDelayQueue::f_10e7d8()
+int CSoundDelayQueue::CloseQueue()
 {
     count = -1;
     return 0;
 }
 
-/* @implements 0x10e7e8 us _ZN16CSoundDelayQueue8f_10e7e8Ei
+/* @implements 0x10e7e8 us _ZN16CSoundDelayQueue9StepQueueEi
    WHAT IT DOES: Counts every pending request down by dt ticks; one whose delay runs out is
    started (0x1104ec) with its queue key and freed. */
-int CSoundDelayQueue::f_10e7e8(int dt)
+int CSoundDelayQueue::StepQueue(int dt)
 {
     int i;
 
@@ -123,16 +123,16 @@ int CSoundDelayQueue::f_10e7e8(int dt)
         } else {
             q->r.delay = 0;
             q->r.key = q->qkey;
-            f_1104ec(q->r.bank, q->r.idx, &q->r);
+            StartRequestedTone(q->r.bank, q->r.idx, &q->r);
             q->r.state = -1;
         }
     }
     return 0;
 }
 
-/* @implements 0x10e898 us _ZN16CSoundDelayQueue8f_10e898EP8SoundReq
+/* @implements 0x10e898 us _ZN16CSoundDelayQueue12DropRequestsEP8SoundReq
    WHAT IT DOES: Drops every pending request with r's key. */
-int CSoundDelayQueue::f_10e898(SoundReq *r)
+int CSoundDelayQueue::DropRequests(SoundReq *r)
 {
     int i;
 
@@ -142,9 +142,9 @@ int CSoundDelayQueue::f_10e898(SoundReq *r)
     return 0;
 }
 
-/* @implements 0x10e8e4 us _ZN16CSoundDelayQueue8f_10e8e4Ev
+/* @implements 0x10e8e4 us _ZN16CSoundDelayQueue15DropAllRequestsEv
    WHAT IT DOES: Drops every request. */
-int CSoundDelayQueue::f_10e8e4()
+int CSoundDelayQueue::DropAllRequests()
 {
     int i;
 
@@ -153,9 +153,9 @@ int CSoundDelayQueue::f_10e8e4()
     return 0;
 }
 
-/* @implements 0x10e918 us _ZN16CSoundDelayQueue8f_10e918Ei
+/* @implements 0x10e918 us _ZN16CSoundDelayQueue13CountRequestsEi
    WHAT IT DOES: Returns how many pending requests have the key. */
-int CSoundDelayQueue::f_10e918(int key)
+int CSoundDelayQueue::CountRequests(int key)
 {
     int i;
     int n = 0;
@@ -166,10 +166,10 @@ int CSoundDelayQueue::f_10e918(int key)
     return n;
 }
 
-/* @implements 0x10e958 us _ZN16CSoundDelayQueue8f_10e958EP8SoundReq
+/* @implements 0x10e958 us _ZN16CSoundDelayQueue10AddRequestEP8SoundReq
    WHAT IT DOES: Queues a copy of r in the first free entry, pending, under r's key; returns
    -1 when the queue is full. */
-int CSoundDelayQueue::f_10e958(SoundReq *r)
+int CSoundDelayQueue::AddRequest(SoundReq *r)
 {
     int i;
 
@@ -184,18 +184,18 @@ int CSoundDelayQueue::f_10e958(SoundReq *r)
     return -1;
 }
 
-/* @implements 0x10e9e8 us _ZN16CSoundDelayQueue8f_10e9e8EP8SoundReq
+/* @implements 0x10e9e8 us _ZN16CSoundDelayQueue13UpdateRequestEP8SoundReq
    WHAT IT DOES: Updates the first pending request queued under r's key with r's volume and
    the two settings at +20 and +28. */
-int CSoundDelayQueue::f_10e9e8(SoundReq *r)
+int CSoundDelayQueue::UpdateRequest(SoundReq *r)
 {
     int i;
 
     for (i = 0; i < count; i++) {
         if (e[i].r.state == 0 && e[i].qkey == r->key) {
             e[i].r.vol = r->vol;
-            e[i].r.m20 = r->m20;
-            e[i].r.m28 = r->m28;
+            e[i].r.pan = r->pan;
+            e[i].r.pitch = r->pitch;
             break;
         }
     }
@@ -203,51 +203,51 @@ int CSoundDelayQueue::f_10e9e8(SoundReq *r)
 }
 
 extern "C" {
-/* @implements 0x10ea3c us f_10ea3c
+/* @implements 0x10ea3c us OpenDelayQueue
    WHAT IT DOES: Opens the global queue with n entries; 0x80000000 if it is already open. */
-int f_10ea3c(int n)
+int OpenDelayQueue(int n)
 {
-    if (D_280a8c)
+    if (g_openDelayQueue)
         return 0x80000000;
-    D_280a8c = &D_280a90;
-    D_280a90.f_10e7a8(n);
+    g_openDelayQueue = &g_delayQueue;
+    g_delayQueue.OpenQueue(n);
     return 0;
 }
 
-/* @implements 0x10ea80 us f_10ea80
+/* @implements 0x10ea80 us CloseDelayQueue
    WHAT IT DOES: Closes the global queue; 0x80000000 if it is not open. */
-int f_10ea80(void)
+int CloseDelayQueue(void)
 {
-    if (!D_280a8c)
+    if (!g_openDelayQueue)
         return 0x80000000;
-    int r = D_280a8c->f_10e7d8();
-    D_280a8c = 0;
+    int r = g_openDelayQueue->CloseQueue();
+    g_openDelayQueue = 0;
     return r;
 }
 
-/* @implements 0x10eac8 us f_10eac8
+/* @implements 0x10eac8 us StepDelayQueue
    WHAT IT DOES: Advances the global queue by dt ticks. */
-int f_10eac8(int dt)
+int StepDelayQueue(int dt)
 {
-    return D_280a8c->f_10e7e8(dt);
+    return g_openDelayQueue->StepQueue(dt);
 }
 
-/* @implements 0x10eaec us f_10eaec
+/* @implements 0x10eaec us QueueDelayedSound
    WHAT IT DOES: Queues a delayed request on the global queue; 0x80000000 if it has no
    delay. */
-int f_10eaec(SoundReq *r)
+int QueueDelayedSound(SoundReq *r)
 {
     if (!r->delay)
         return 0x80000000;
-    return D_280a8c->f_10e958(r);
+    return g_openDelayQueue->AddRequest(r);
 }
 
-/* @implements 0x10eb28 us f_10eb28
+/* @implements 0x10eb28 us StartLinkedSound
    WHAT IT DOES: Starts request q on a voice now: rejects a missing voice or one of the
    wrong kind for the flag, builds a copy of the request for that voice, takes the sound's
    length off its delay and starts it (0x1104ec) while fewer than 16 starts are in progress,
    keeping the start's setting at +12. Returns the start's result or 0x80000000. */
-int f_10eb28(SoundReq *q, SoundVoice *v, int flag)
+int StartLinkedSound(SoundReq *q, SoundVoice *v, int flag)
 {
     int ret = 0x80000000;
     SoundReq r;
@@ -258,51 +258,51 @@ int f_10eb28(SoundReq *q, SoundVoice *v, int flag)
             r.bank = q->bank;
             r.idx = v->id;
             r.vol = q->vol;
-            r.m20 = q->m20;
-            r.m28 = q->m28;
+            r.pan = q->pan;
+            r.pitch = q->pitch;
             r.m12 = q->m12;
             r.key = q->key;
-            r.delay = v->m8;
-            f_110390(q->bank, v->id, &r);
-            f_11041c(q->bank, q->idx, &info);
+            r.delay = v->delay;
+            ReadToneDelay(q->bank, v->id, &r);
+            ReadToneLink(q->bank, q->idx, &info);
             r.delay -= info.length;
-            D_281494++;
-            if (D_281494 < 16) {
-                ret = f_1104ec(q->bank, v->id, &r);
+            g_linkedStartsInProgress++;
+            if (g_linkedStartsInProgress < 16) {
+                ret = StartRequestedTone(q->bank, v->id, &r);
                 q->m12 = r.m12;
             }
-            D_281494--;
+            g_linkedStartsInProgress--;
         }
     }
     return ret;
 }
 
-/* @implements 0x10ec60 us f_10ec60
+/* @implements 0x10ec60 us UpdateDelayedSound
    WHAT IT DOES: Updates a pending request on the global queue (0x10e9e8). */
-int f_10ec60(SoundReq *r)
+int UpdateDelayedSound(SoundReq *r)
 {
-    return D_280a8c->f_10e9e8(r);
+    return g_openDelayQueue->UpdateRequest(r);
 }
 
-/* @implements 0x10ec84 us f_10ec84
+/* @implements 0x10ec84 us DropDelayedSounds
    WHAT IT DOES: Drops the global queue's requests with r's key. */
-int f_10ec84(SoundReq *r)
+int DropDelayedSounds(SoundReq *r)
 {
-    return D_280a8c->f_10e898(r);
+    return g_openDelayQueue->DropRequests(r);
 }
 
-/* @implements 0x10eca8 us f_10eca8
+/* @implements 0x10eca8 us DropAllDelayedSounds
    WHAT IT DOES: Drops every request on the global queue. */
-int f_10eca8(void)
+int DropAllDelayedSounds(void)
 {
-    return D_280a8c->f_10e8e4();
+    return g_openDelayQueue->DropAllRequests();
 }
 
-/* @implements 0x10ecc8 us f_10ecc8
+/* @implements 0x10ecc8 us CountDelayedSounds
    WHAT IT DOES: Returns how many requests on the global queue share r's key. */
-int f_10ecc8(SoundReq *r)
+int CountDelayedSounds(SoundReq *r)
 {
-    return D_280a8c->f_10e918(r->key);
+    return g_openDelayQueue->CountRequests(r->key);
 }
 }
 

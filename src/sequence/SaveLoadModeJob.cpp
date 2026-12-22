@@ -116,7 +116,7 @@ extern MainLoopJobView *g_mainLoopJob;
    (v10). */
 struct LayerSub {
     void *p;
-    void f_04b290();
+    void SwgMovieStep();
 };
 class CLayer {
 public:
@@ -133,14 +133,14 @@ public:
     virtual int v10(int what);
     void Restart()
     {
-        m453 = 1;
-        LayerSub *t = &m4;
+        restartRequested = 1;
+        LayerSub *t = &movie;
         if (t->p)
-            t->f_04b290();
+            t->SwgMovieStep();
     }
-    LayerSub m4;
+    LayerSub movie;
     char m8[453 - 8];
-    bool m453;
+    bool restartRequested;
 };
 struct ScreenMgr {
     CLayer *layer;
@@ -157,7 +157,7 @@ struct GameState {
     int soundVolumeCh2;
     int gamesWon;
     int autoSave;
-    int m15708;
+    int titleMenuFlag;
     int m15712;
     unsigned char name[8];
     int padLayout;
@@ -206,7 +206,7 @@ struct Options {
     int gamesPlayed;
     int gamesWon;
     unsigned char autoSave;
-    unsigned char m29;
+    unsigned char titleMenuFlag;
     unsigned char m30;
     unsigned char name[8];
     char p39[75 - 39];
@@ -483,7 +483,7 @@ void Sequence::CSaveLoadModeJob::StateLoadDone()
         o.gamesPlayed = g_gameSaveData.gamesPlayed;
         o.gamesWon = g_gameSaveData.gamesWon;
         o.autoSave = g_gameSaveData.autoSave != 0;
-        o.m29 = g_gameSaveData.m15708 != 0;
+        o.titleMenuFlag = g_gameSaveData.titleMenuFlag != 0;
         o.m30 = g_gameSaveData.m15712 != 0;
         for (int i = 0; i < 8; i++)
             o.name[i] = g_gameSaveData.name[i];
