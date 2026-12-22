@@ -1,7 +1,106 @@
 # Ridge Racer (PSP) decompilation
 
 A decompilation of *Ridge Racer* for the PSP (USA, `BOOT.BIN`) to C and C++ that compiles
-back to the original bytes.
+back to the original bytes, and the native game made from it for macOS, Windows and Linux.
+
+## The native game: Ridge Racer Remastered
+
+[`native/`](native/PORT.md) is the whole game as a native 64-bit program: races, menus, World Tours, replays,
+movies, music and saves, in about 143,000 lines of C ported from the decompiled source. No processor instructions
+run, and there is no imitated memory, graphics chip or system software. The game's own logic is the original's;
+everything below is added round it.
+
+| ![The Ridge Racer title](docs/native/shots/title.png)<br>The title | ![A red car on the machine selection screen](docs/native/shots/machines.png)<br>Machine selection |
+|---|---|
+| ![Racing past palm trees and huts under an orange sky](docs/native/shots/sunset-drive.png)<br>Sunset Drive | ![Side by side with a green car on a boulevard in an old town](docs/native/shots/union-hill.png)<br>Union Hill District |
+| ![Racing toward a bridge and a skyline at night](docs/native/shots/rave-city.png)<br>Downtown Rave City | ![The list of keys and controller buttons](docs/native/shots/controls.png)<br>The controls page |
+
+The window's shape sets how much of the game is seen. This is 21:9:
+
+![Crystal Coast Highway in a very wide window, the sea on one side and cliffs on the other](docs/native/shots/ultrawide.png)
+
+*Pictures the native game drew on Metal, run without a window on December 22, 2026: 16:9 at 1280 x 720, the last at
+2560 x 1080 and scaled down. The races were started at their course, and the car steered, by a test entry to the same
+code.*
+
+### What it adds
+
+- **A true 60 Hz tick.** The game steps exactly 60 times a second, whatever the display does.
+- **Pictures at the display's refresh rate.** Each is blended between the last two ticks: cars, cameras, particles and
+  the menus' animations. There is no other limit.
+- **The window's own pixels.** Everything is drawn at the window's resolution, not at the console's 480 x 272.
+- **Any window, any shape, any field of view.** A wider or taller window shows more of the course, and the race display
+  moves out with the window's edges. `[` and `]` narrow and widen the lens, `\` puts it back.
+- **High-resolution lettering.** The menus' two fonts are drawn anew, fitted to the original's shapes, weights and
+  widths, on true baselines, in all five languages.
+- **Controllers.** Xbox, PlayStation and Switch controllers, with gas and brake on the triggers. The one used last
+  plays, and the game's texts name its buttons, or the keys when the keyboard was used last.
+- **A controls page,** opened anywhere with F1 or both sticks pressed in, that changes the keys and buttons.
+- **The original movies.** Their H.264 pictures are the disc's own, bit for bit. Music, voices and sounds are converted
+  without loss.
+- **macOS (Metal), Windows (Direct3D 12, or Direct3D 11 without it) and Linux (Vulkan)** from one source.
+
+### Not done
+
+- **Testing by hand.** The game has been run by machine: the menus, all 24 courses, and a World Tour race to its replay
+  and results. It has not been played through, and the credits have not been looked at.
+- **Controllers** are written but have not been tried with a real one. There is no rumble: the PSP has no motor and the
+  game no signal for one.
+- **Sound** has not yet been listened to through speakers.
+- **Races against other players** run over the local network in place of the PSP's wireless, and are untried.
+- **Saves from a PSP** have not been tried.
+- **Linux** builds, but has not yet run on a Linux machine.
+- **Smoothness on Windows.** In a virtual machine with a 64 Hz display the game kept its 60 ticks a second, but showed
+  about 57 pictures a second and many came late. It has not been measured on a PC of its own.
+- **Lettering:** the logos and the race display are still the disc's own pictures.
+- **There is no builder or download yet:** the game is built from source.
+
+### Building it from source
+
+The build takes the game's data from your own disc image of Ridge Racer (USA) and puts it in `rrdata.bin`, about 2 GB,
+beside the program. The image is not needed after that, and nothing made from it is ever committed. Put it at
+`references/Ridge Racer (USA) (En,Fr,De,Es,It).iso`, then:
+
+```sh
+mkdir -p orig/us
+python3 tools/common/isoget.py "references/Ridge Racer (USA) (En,Fr,De,Es,It).iso" PSP_GAME/SYSDIR/BOOT.BIN orig/us/BOOT.BIN
+native/package_app.sh            # build/native/Ridge Racer.app
+native/build.sh                  # or without the app, for this system: build/native/<system>/
+native/build.sh windows          # or linux: a cross build
+```
+
+It needs `clang`, CMake, Ninja, Python 3 and `ffmpeg`. Windows is built with mingw-w64. Windows and Linux also need
+SDL 3, and Linux built on another system a sysroot: both are looked for in
+[Boss Rally's](https://github.com/jeff-strutb/brally) `tools/toolchains`, in a checkout beside this one, or where
+`RR_TOOLCHAINS` says; the `setup.sh` in its `linux` and `windows` folders makes them. `ridgeracer --help` lists the
+options.
+
+| | Controller | Keyboard |
+|---|---|---|
+| Steer | left stick or D-pad | arrows |
+| Gas | RT or A | X |
+| Brake | LT or X | S |
+| Nitrous | RB | W |
+| View | LB | Q |
+| Gears, with manual transmission | B and Y | Z and A |
+| Start | Menu | Enter |
+| Controls page | both sticks pressed in | F1 |
+| Full screen | | F11 or Alt+Enter |
+
+These are the usual keys with the game's first button layout. Yours are kept in `keys.cfg`, beside the saves.
+
+### Checks
+
+- **Nothing left out.** Each of the 5,963 functions of the game's parts is accounted for: 5,494 are ported, and 469 are
+  replaced by the port's own graphics, sound, files and network or are not needed. `native/dropped/` says why, one by
+  one, and `native/tools/coverage.py` counts them.
+- **Same layout.** The records' sizes and field places are checked against the PSP's own by
+  `native/tools/layout32.sh`.
+- **Every course.** All 24 load and race.
+- **On Windows.** Direct3D 12 and Direct3D 11 each ran 8,001 ticks in a window on a Radeon RX 6950 XT in a virtual
+  machine: menus, movies and the start of a race.
+
+How the port is made: [native/PORT.md](native/PORT.md).
 
 ## Progress
 
@@ -58,4 +157,5 @@ The compilers are 32-bit Linux programs: on a Mac they run in a local Lima VM
 - [docs/WRITER.md](docs/WRITER.md): how each function is written
 - [docs/HANDBOOK.md](docs/HANDBOOK.md): compiler findings, one rule per finding
 - [docs/COMPILER.md](docs/COMPILER.md): the compiler, flags and how they were settled
+- [native/PORT.md](native/PORT.md): how the native port is made
 - [docs/DENOMINATOR.md](docs/DENOMINATOR.md): the static map of the binary
