@@ -119,7 +119,7 @@ TexBucket *CTexGroupTable::Get(TexGroup *g, int *key)
     return &g->b[g->n - 1];
 }
 
-/* @implements 0x0cb8e8 us _ZN14CTexGroupTable5Reset
+/* @implements 0x0cb8e8 us _ZN14CTexGroupTable5ResetEv
    WHAT IT DOES: Empties every bucket and rewinds the draw record pool. */
 void CTexGroupTable::Reset()
 {
@@ -133,7 +133,7 @@ void CTexGroupTable::Reset()
     g_nextDrawRecord = g_drawRecords;
 }
 
-/* @implements 0x0cb940 us _ZN14CTexGroupTable3Add
+/* @implements 0x0cb940 us _ZN14CTexGroupTable3AddEP7TexDrawii
    WHAT IT DOES: Takes a record from the pool and appends it to the draw's bucket. */
 void CTexGroupTable::Add(TexDraw *d, int a, int b)
 {

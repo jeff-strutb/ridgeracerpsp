@@ -328,7 +328,7 @@ unsigned int *CView::Put(unsigned int *p)
     return p;
 }
 
-/* @implements 0x0cc8a0 us _ZN5CView8LoadClip
+/* @implements 0x0cc8a0 us _ZN5CView8LoadClipEv
    WHAT IT DOES: Loads the second plane set into VFPU matrix 5 and the first into matrix 6
    (as rows). */
 void CView::LoadClip()
@@ -363,7 +363,7 @@ int CView::InSphereNear(const Vec4 *c, float r)
     return d.x > 0.0f && d.y > 0.0f && d.z > 0.0f && d.w > 0.0f;
 }
 
-/* @implements 0x0cc9b8 us _ZN5CView9InsideFar
+/* @implements 0x0cc9b8 us _ZN5CView9InsideFarEPK4Vec4f
    WHAT IT DOES: Whether a sphere lies wholly inside the four second planes. */
 int CView::InsideFar(const Vec4 *c, float r)
 {

@@ -46,11 +46,11 @@ extern Vec4 kReflectMapConstants;
 struct LightSetup {
     char p0[32];
     Vec4 diffuse;
-    Vec4 m48;
-    Vec4 m64;
-    Vec4 m80;
+    Vec4 diffDir;
+    Vec4 shadowDir;
+    Vec4 mapDiffuse;
     Vec4 ambient;
-    Vec4 m112;
+    Vec4 mapSpecular;
     Vec4 specular;
     char p144[144];
     Colour4 shadow;
@@ -63,7 +63,7 @@ struct LightSetup {
 };
 struct MapMgr {
     char p0[12248];
-    int m12248;
+    int length;
     char p12252[260];
     LightSetup light;
 };
@@ -310,15 +310,15 @@ int PolyTreeGather(void *set, void **found, int max, float x, float z);
 struct PolySet {
     PolySet()
     {
-        m0 = 0;
-        m4 = 0;
-        m8 = 0;
-        m12 = 0;
-        m16 = 0;
-        m20 = 0;
+        type = 0;
+        data = 0;
+        header = 0;
+        node = 0;
+        block = 0;
+        ids = 0;
     }
     ~PolySet() { PolyTreeFree(this); }
-    int m0, m4, m8, m12, m16, m20;
+    int type, data, header, node, block, ids;
 };
 struct ShadowSet : PolySet {
     ~ShadowSet() { PolyTreeFree(this); }
@@ -333,15 +333,15 @@ public:
     ShadowSet lightSet;   /* the light polygons (their corner colours give the light) */
     char hasShadow;
     char hasLight;
-    unsigned int m52[6];
-    unsigned int m76;
-    Vec4 m80;
-    float m96;
-    float m100;
-    float m104;
-    float m108;
-    Vec4 m112;
-    int m128;
+    unsigned int colours[6];
+    unsigned int shadowColour;
+    Vec4 diffDir;
+    float upX;
+    float upY;
+    float upZ;
+    float upW;
+    Vec4 shadowDir;
+    int activeLights;
 };
 
 /* @implements 0x02cec4 us LoadLightPolygons
@@ -537,19 +537,19 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     lit = r.x * d.x + r.y * d.y + r.z * d.z;
     spec = Smooth(lit, ls->specLo, ls->specHi);
     shadow = Smooth(lit, ls->shadowLo, ls->shadowHi);
-    const Vec4 &first = ls->m48;
-    l->m80 = first;
+    const Vec4 &first = ls->diffDir;
+    l->diffDir = first;
     spc.x = spc.x * spec;
     spc.y = spc.y * spec;
     spc.z = spc.z * spec;
     shd.w = shd.w * shadow;
-    l->m100 = 1.0f;
-    l->m96 = 0;
-    l->m104 = 0;
-    const Vec4 &second = ls->m64;
-    l->m112 = second;
-    l->m76 = PackColour4(&shd);
-    rate = MapEnvFogAt(ls, dir, (float)ManagerOf(ls)->m12248);
+    l->upY = 1.0f;
+    l->upX = 0;
+    l->upZ = 0;
+    const Vec4 &second = ls->shadowDir;
+    l->shadowDir = second;
+    l->shadowColour = PackColour4(&shd);
+    rate = MapEnvFogAt(ls, dir, (float)ManagerOf(ls)->length);
     rest = 1.0f - rate;
     Vec3Scale(&t0, &amb, rest);
     Vec3Scale(&t1, &amb, rate);
@@ -557,23 +557,23 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     Vec3Scale(&t3, &dif, rate);
     Vec3Scale(&t4, &spc, rest);
     Vec3Scale(&t5, &spc, rate);
-    l->m52[0] = PackColour3(&t0) & 0xffffff;
-    l->m52[2] = PackColour3(&t2) & 0xffffff;
-    l->m52[4] = PackColour3(&t4) & 0xffffff;
-    l->m52[1] = PackColour3(&t1) & 0xffffff;
-    l->m52[3] = PackColour3(&t3) & 0xffffff;
-    l->m52[5] = PackColour3(&t5) & 0xffffff;
+    l->colours[0] = PackColour3(&t0) & 0xffffff;
+    l->colours[2] = PackColour3(&t2) & 0xffffff;
+    l->colours[4] = PackColour3(&t4) & 0xffffff;
+    l->colours[1] = PackColour3(&t1) & 0xffffff;
+    l->colours[3] = PackColour3(&t3) & 0xffffff;
+    l->colours[5] = PackColour3(&t5) & 0xffffff;
     if (rate < 0.01f)
-        l->m128 = 1;
+        l->activeLights = 1;
     else if (0.99f < rate)
-        l->m128 = 2;
+        l->activeLights = 2;
     else
-        l->m128 = 3;
+        l->activeLights = 3;
     DebugPrint(g_debugText, 1024, 32, 20, -1, "Intensity : %5.2f%5.2f%5.2f", r.x, r.y, r.z);
     DebugPrint(g_debugText, 1024, 32, 21, -1, "Lit       : %5.2f", lit);
     DebugPrint(g_debugText, 1024, 32, 22, -1, "Specular  : %5.2f", spec);
     DebugPrint(g_debugText, 1024, 32, 23, -1, "Shadow    : %5.2f", shadow);
-    DebugPrint(g_debugText, 1024, 32, 24, -1, "DirRate   : %5.2f %d", rate, l->m128);
+    DebugPrint(g_debugText, 1024, 32, 24, -1, "DirRate   : %5.2f %d", rate, l->activeLights);
 }
 
 MapLight g_mapLight;

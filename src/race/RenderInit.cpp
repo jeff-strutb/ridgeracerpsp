@@ -134,16 +134,16 @@ extern Mat12 g_clipEyeWorldMatrix;
 extern Mat12 g_clipFixedWorldMatrix;
 extern DrawFn g_eventRunHandlers[];
 int puts(const char *fmt, ...);
-void f_0cc8a0(void *view);
+void CViewLoadClip(void *view) __asm__("_ZN5CView8LoadClipEv");
 int CViewInSphere(void *view, void *c, float r);
-int f_0cc9b8(void *view, void *c, float r);
-void *f_021b38(unsigned int size);
+int CViewInsideFar(void *view, void *c, float r) __asm__("_ZN5CView9InsideFarEPK4Vec4f");
+void *AllocFrameData(unsigned int size) __asm__("_Z14AllocFrameDataj");
 u32 *WriteDither(u32 *p);
 u32 *WriteDither2(u32 *p);
 void SetClipPlanes(void *planes);
-void f_02b714(void *planes, float d);
-void f_0cb8e8(void *group);
-void f_0cb940(void *group, void *obj, signed char a, signed char b);
+void OffsetClipPlanes(void *planes, float d) __asm__("_Z16OffsetClipPlanesPK8PlaneSetf");
+void TexGroupTableReset(void *group) __asm__("_ZN14CTexGroupTable5ResetEv");
+void TexGroupTableAdd(void *group, void *obj, signed char a, signed char b) __asm__("_ZN14CTexGroupTable3AddEP7TexDrawii");
 void ResetLastMeshState(void);
 int RelocatePackage(void *self);
 void *EnterTextureFile(void *file, int id);
@@ -212,12 +212,12 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     V4 p;
 
     g_clipListDrawMask = g_clipDrawMask;
-    f_0cc8a0(v);
+    CViewLoadClip(v);
     scis = 0;
     cyl = 0;
     if (!(cullA | resume)) {
-        scis = (char *)f_021b38(0x35000);
-        cyl = (u32 *)f_021b38(8192);
+        scis = (char *)AllocFrameData(0x35000);
+        cyl = (u32 *)AllocFrameData(8192);
     }
     if (resume) {
         scis = self->scis;
@@ -310,7 +310,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
             else
                 *dl++ = 0x1f000000;
             pend = models->Get(idx)->holder->group;
-            f_0cb8e8(pend);
+            TexGroupTableReset(pend);
         } else if (*cmd == 0x8006) {
             step = 2;
             kind = cmd[1];
@@ -403,7 +403,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
             Holder *holder = models->Get(idx)->holder;
             if (!cull) {
                 mode = 0;
-            } else if (f_0cc9b8(v, &models->Get(idx)->spheres[*cmd],
+            } else if (CViewInsideFar(v, &models->Get(idx)->spheres[*cmd],
                                 models->Get(idx)->spheres[*cmd].w)) {
                 mode = 0;
             } else {
@@ -418,7 +418,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 if (models->Get(idx)->type == 5) {
                     p = v->pos;
                     mode = 3;
-                    f_02b714(&v->planeB[0], p.y);
+                    OffsetClipPlanes(&v->planeB[0], p.y);
                 } else {
                     SetClipPlanes(&v->planeB[0]);
                 }
@@ -438,7 +438,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                             if ((pt->info->w0 == 2) & (cullA == 0))
                                 plain = 1;
                         }
-                        f_0cb940(pend, s, mode, plain);
+                        TexGroupTableAdd(pend, s, mode, plain);
                     }
                 }
             }
