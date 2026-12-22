@@ -47,14 +47,14 @@ public:
     virtual char *Data() { return (char *)m36; }
     virtual void Clear();
     char *Get(const char *col, const char *row, int colAdd, int rowAdd);
-    int Find(const char *name, int names, int n);
+    int Find(const char *name, int *names, unsigned n);
 
     int cols;
     int rows;
     int type;
     int offset;
-    int colName;
-    int rowName;
+    int *colName;
+    int *rowName;
     int m28;
     int m32;
     int m36;
