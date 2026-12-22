@@ -172,12 +172,12 @@ TexGroup *CTexGroupTable::Open(void *owner, int idx, int count)
     return &groups[idx];
 }
 
-/* @draft 0x0cbaa0 us _Z14BuildTexGroupsP8TexModel
+/* @implements 0x0cbaa0 us _Z14BuildTexGroupsP8TexModel
    WHAT IT DOES: Builds a model's texture group table: one group per group number used by
    its parts, each sized for the distinct textures of that group's draws, and gives every
    draw its texture's bucket.
-   DIFFERS: 10 words: s4 and s5 swapped (the second pass's part pointer and the texture count);
-   the scope of the loop variables does not decide it. */
+   HOW: a part of another group is skipped with `continue`. That makes the body rarer than under
+   an `if`, so the part pointer is served before the texture count and gets s4. */
 void BuildTexGroups(TexModel *m)
 {
     int texs[256];
@@ -202,16 +202,16 @@ void BuildTexGroups(TexModel *m)
             TexPartList *l = m->lists[i];
             for (j = 0; j < l->n; j++) {
                 TexPart *p = l->parts[j];
-                if (p->group == k) {
-                    for (d = 0; d < p->nDraws; d++) {
-                        TexDraw *dr = p->draws[d];
-                        for (t = 0; t < nTex; t++) {
-                            if (texs[t] == dr->texKey[0])
-                                break;
-                        }
-                        if (t == nTex)
-                            texs[nTex++] = dr->texKey[0];
+                if (p->group != k)
+                    continue;
+                for (d = 0; d < p->nDraws; d++) {
+                    TexDraw *dr = p->draws[d];
+                    for (t = 0; t < nTex; t++) {
+                        if (texs[t] == dr->texKey[0])
+                            break;
                     }
+                    if (t == nTex)
+                        texs[nTex++] = dr->texKey[0];
                 }
             }
         }
@@ -220,13 +220,13 @@ void BuildTexGroups(TexModel *m)
             TexPartList *l = m->lists[i];
             for (j = 0; j < l->n; j++) {
                 TexPart *p = l->parts[j];
-                if (p->group == k) {
-                    if (g == 0)
-                        g = table->Open(p, k, nTex);
-                    for (d = 0; d < p->nDraws; d++) {
-                        TexDraw *dr = p->draws[d];
-                        dr->bucket = table->Get(g, dr->texKey);
-                    }
+                if (p->group != k)
+                    continue;
+                if (g == 0)
+                    g = table->Open(p, k, nTex);
+                for (d = 0; d < p->nDraws; d++) {
+                    TexDraw *dr = p->draws[d];
+                    dr->bucket = table->Get(g, dr->texKey);
                 }
             }
         }

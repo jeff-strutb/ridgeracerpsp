@@ -662,8 +662,10 @@ static inline void mvp01WaitForPackets()
    entry: rb is the ring buffer, s the registered streams; exit: the other threads are told to
    quit, unless the decoder failed.
    DRAFT: 21 words, size equal: this and the high half of g_movieDisplay have each other's register
-   (s4, s5): their priorities are 62.6 and 61.9, retail's the other way round. Early returns, helpers
-   and one exit for the errors leave both as they are. */
+   (s4, s5). Their priorities are 203.7 and 202.2; retail needs them the other way round, by two
+   more instructions in the sound part (where only this is live) or a loop about 6% rarer against
+   the code after it. The same flag for the sound part as for the picture, the error code as a
+   local, and the error code as the result's first value do not do it. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;
@@ -692,6 +694,8 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
         } else {
             mvp01WaitForPackets();
         }
+        bool decoded = false;
+
         if (g_movieDisplay->Space() > 0) {
             int r = sceMpegGetAvcAu(this, s->video, s->videoAu, &vattr);
 
@@ -704,14 +708,13 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
                 }
                 if (n == 1)
                     g_movieDisplay->Push();
-            } else {
-                if (r != (int)0x80618001)
-                    return -1;
-                mvp01WaitForPackets();
+                decoded = true;
+            } else if (r != (int)0x80618001) {
+                return -1;
             }
-        } else {
-            mvp01WaitForPackets();
         }
+        if (!decoded)
+            mvp01WaitForPackets();
         bool idle = *g_mpegFeeder->state == 1 || sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) == 0;
 
         if (idle)

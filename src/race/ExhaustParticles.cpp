@@ -451,7 +451,7 @@ static inline unsigned int Bits(float f)
     return x.u;
 }
 
-/* @draft 0x032c20 us _ZN10CParticles12DrawParticleEP8ParticlePj
+/* @implements 0x032c20 us _ZN10CParticles12DrawParticleEP8ParticlePj
    WHAT IT DOES: Draws one particle as a sprite: places it at its view position, takes its look
    for its age, and writes a four vertex strip with its colour and opacity.
    HOW: the position goes into the world matrix's last row as 24 bit floats. The cell of the
@@ -461,10 +461,9 @@ static inline unsigned int Bits(float f)
    in two steps, is the one that goes to the stack.
    WAITS: no
    entry: the particle and the display list; exit: the display list's new end
-   Remaining difference (6 of 125 words): the left texture column and the lower row have s7 and
-   s8 swapped; neither the order in which the two are declared, nor that in which the corners are
-   read, nor the place of the mask changes it. By priority the left column (live over 38 insns) goes ahead of the lower row
-   (39); retail has the left column live at least two insns longer. */
+   The corners are read first, in the cell's order, and the opacity is shifted down where it is
+   worked out: both put the lower row's load last before the call, so the left column (40
+   instructions) lives longer than the lower row (39) and gets s8. */
 unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
 {
     *p++ = 0x3a000009;
@@ -477,10 +476,10 @@ unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
     unsigned char u0 = c->u0;
     unsigned char v0 = c->v0;
     unsigned char u1 = c->u1;
-    int alpha = c->alpha * e->scale;
+    unsigned char v1 = c->v1;
+    int alpha = (c->alpha * e->scale) >> 8;
     signed char s = c->size;
     signed char ns = -c->size;
-    unsigned char v1 = c->v1;
     Vtx *q = (Vtx *)AllocFrameDataCall(4 * sizeof(Vtx));
     Vtx *v = q;
     q->u = u0;
@@ -507,7 +506,7 @@ unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
     q->y = 0;
     q->z = 0;
     *p++ = e->color | 0x55000000;
-    *p++ = (alpha >> 8) | 0x58000000;
+    *p++ = alpha | 0x58000000;
     *p++ = ((((unsigned int)v >> 24) & 0xf) << 16) | 0x10000000;
     *p++ = ((unsigned int)v & mask) | 0x01000000;
     *p++ = 0x04040004;

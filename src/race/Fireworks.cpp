@@ -405,17 +405,17 @@ unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
 #define BASE_COMMAND(address) ((((address) >> 24) & 0xf) << 16 | 0x10000000)
 #define VERTEX_COMMAND(address) (((address) & 0xffffff) | 0x01000000)
 
-/* @draft 0x0e4d28 us FireworksDraw
+/* @implements 0x0e4d28 us FireworksDraw
    WHAT IT DOES: Draws the fireworks into the display list: loads the settings' sphere scale,
    sets up the quad and the spark texture, then for each shell that has burst places a
    billboard (the inverse of the view turned to face the viewer, at the shell's position) and
    draws the quad scaled to the shell's size in its colour, counting the shell on and
    starting it over when it is done. The sum of the shells' colours, scaled and kept to 1, is
    left as the manager's colour. Returns the end of the list.
-   HOW: one pointer (scale) gives the scale commands, first of the settings, then of the shell.
-   DIFFERS: 6 of 411 words, only registers: x, y and z have f23, f24, f25 in retail and f24, f25,
-   f23 here; z's live length (310) sits on a step of the priority formula. One more insn in or before the
-   loop makes it 311, ties the three and gives retail's registers. */
+   HOW: one pointer (scale) gives the scale commands, first of the settings, then of the shell;
+   another (place) stands for the billboard's matrix. Passing it to StoreTransform is one more
+   copy in the loop until registers are given out: z's live length goes from 310 to 311, x, y
+   and z then tie and get f23, f24, f25 in order. */
 unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, float y, float z)
 {
     Setup *c = &m->cfg;
@@ -466,6 +466,7 @@ unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, 
             continue;
         {
             Matrix inv, out;
+            Matrix *place = &out;
             float size;
 
             WriteRotationTranspose(vm, &inv);
@@ -474,21 +475,21 @@ unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, 
             MultiplyTransform(vm);
             Translate(x + sh->pos.x, y + sh->pos.y, z + sh->pos.z);
             MultiplyTransform(&inv);
-            StoreTransform(&out);
+            StoreTransform(place);
             PopTransform();
             *p++ = 0x3c000000;
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[0]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[1]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[2]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[4]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[5]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[6]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[8]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[9]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[10]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[12]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[13]);
-            *p++ = FLOAT_COMMAND(0x3d000000, out.m[14]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[0]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[1]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[2]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[4]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[5]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[6]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[8]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[9]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[10]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[12]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[13]);
+            *p++ = FLOAT_COMMAND(0x3d000000, place->m[14]);
             size = CurveValueAt(m, 0, sh->age) * sh->size;
             p = WriteShellColour(m, sh, p);
             r += sh->col[0];

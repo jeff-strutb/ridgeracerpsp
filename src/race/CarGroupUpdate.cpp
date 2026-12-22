@@ -30,7 +30,7 @@ struct CTable {
 };
 extern CTable g_raceDataBase;
 extern unsigned char g_cellCopy[];
-extern const int s_cellSizeByte;
+extern const int s_cellSize[]; /* the database's field sizes by type; [1] is a byte's */
 extern int D_240900;
 
 /* A position or velocity vector. */
@@ -261,25 +261,28 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
     }
 }
 
-/* @draft 0x0c32f0 us LevelGroupedCars
+/* @implements 0x0c32f0 us LevelGroupedCars
    WHAT IT DOES: Decides which of n cars are in the leveling state: the game database says
    whether the race mode levels cars ("CCar_Each", then "CCar_Level"). A car that is not in
    use is flagged, one that is not a normal car is cleared, and for the others the angle to
    the player car, in proportion to its speed (at least 42.667), is compared to a threshold
    pair for each side to set or clear the flag at +128.
    HOW: the threshold pair is chosen by the angle's side, then one test serves both sides.
-   DIFFERS: 6 of 137 words, s2 and s3 swapped: retail has the cell size in s2 and the address of
-   the cell value in s3; here the address lives shorter and takes s2 first.
+   The cell found and the size of a byte cell are locals, the size read once after the first
+   lookup and used for both copies: that puts it in s2, ahead of the cell value's address.
    WAITS: no
    entry: n, player, c (n cars); exit: none */
 void LevelGroupedCars(int n, CCar *player, CCar *c)
 {
     int i;
     const char *row = (const char *)D_240900;
-    memcpy(g_cellCopy, ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Each", row, 0, 0), s_cellSizeByte);
+    void *each = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Each", row, 0, 0);
+    int size = s_cellSize[1];
+    memcpy(g_cellCopy, each, size);
     if (g_cellCopy[0]) {
         const char *mode = (const char *)D_240900;
-        memcpy(g_cellCopy, ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", mode, 0, 0), s_cellSizeByte);
+        void *level = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", mode, 0, 0);
+        memcpy(g_cellCopy, level, size);
         if (!g_cellCopy[0]) {
             for (i = 0; i < n; i++)
                 c[i].hidden = 0;
@@ -494,7 +497,7 @@ struct BufState : CarState {
     BufState() { Init(); }
 };
 
-/* @draft 0x0c38f8 us SyncRemoteCars
+/* @implements 0x0c38f8 us SyncRemoteCars
    WHAT IT DOES: Keeps the states of the remote cars of a wireless race, for n cars (at most
    8; logs an error otherwise). The three static buffers hold the newest state received for each
    car (newest), the one before it (previous) and the smoothed state the car is driven from
@@ -504,8 +507,9 @@ struct BufState : CarState {
    down a 60 frame timer (g_carMovedFrames) restarted whenever the car's position changed.
    HOW: the two positions are compared by an inline test that takes them by reference; the two
    speeds are worked out and not used.
-   DIFFERS: 4 words, order: retail sets the high half of g_remoteStatesReceived after the loop's
-   counters, as if only the second loop pass had moved it out of the loop; here the first does.
+   The last call names the car as &cars[i], not by the local: the car's size is then used twice in
+   the loop and is moved out first, which leaves the high half of g_remoteStatesReceived to the
+   second loop pass, after the loop's counters.
    WAITS: no
    entry: n, cars, flag (send); exit: none */
 void SyncRemoteCars(int n, CCar *cars, int flag)
@@ -543,7 +547,7 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
                 }
                 if (!car->waitingFirstState) {
                     current[i].StepTowardsState(&newest[i]);
-                    current[i].ApplyToCar(car);
+                    current[i].ApplyToCar(&cars[i]);
                 }
             }
         }

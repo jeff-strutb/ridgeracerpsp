@@ -108,6 +108,7 @@ public:
     ~CCheckRanking();
     void InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single, float f);
     void RefreshAll();
+    bool HasRecords() { return m_pSortBuffers != 0; }
     void SortFirstOrder(int from);
     void SortSecondOrder();
     void WriteResult();
@@ -312,20 +313,19 @@ void CCheckRanking::RefreshAll()
         m_pSortBuffers[i].Refresh();
 }
 
-/* @draft 0x0ee1d8 us _ZN9Component13CCheckRanking14SortFirstOrderEi
+/* @implements 0x0ee1d8 us _ZN9Component13CCheckRanking14SortFirstOrderEi
    WHAT IT DOES: Insertion-sorts the records after index from into the first order, from the
    back: each record moves down past the records it is ahead of (records of cars not taking
    part stop the move), then copies the sorted cars into the standing table.
-   Remaining difference (8 of 125 words): this and the kept address of the record in front of the
-   inner loop have s6 and s5, in retail s5 and s6. The address is served first by a hair (339
-   against 333: 2 uses over 34 instructions, 6 over 78); an early `continue` or the whole body
-   under the test of the records does not turn it. */
+   HOW: the test for the records goes through a member that returns bool. A bare pointer test
+   counts as "probably not null", which makes the entry rarer against the loop; with the bool
+   this is served before the kept address of the record and gets s5. */
 void CCheckRanking::SortFirstOrder(int from)
 {
     Entry *e = m_pSortBuffers;
     int i, j;
 
-    if (!e)
+    if (!HasRecords())
         return;
     for (i = count - 1; from < i; i--) {
         j = i;
@@ -497,8 +497,9 @@ void CCheckRanking::UpdateTimeAttack()
    given the clock's remainder by 3 as the step within its interval.
    Remaining difference (1200 of 1196 bytes): in the first arm the finishing time and the record's
    address are swapped between a0 and a1; in the last lap's loop the record offset's step is moved
-   up over the test for a car past the line, where retail keeps it at the loop's end. In the first arm
-   the address (7 uses) is given its register before the time (3 uses).
+   up over the store of the time, where retail keeps it at the loop's end. In the first arm the
+   address (7 uses) is given its register before the time (3 uses); in the last lap's loop the
+   step has priority 1 in the first scheduling pass and the store, last before the branch, 0.
    WAITS: no
    entry: this; exit: nothing */
 void CCheckRanking::UpdateRaceRanking()
@@ -547,11 +548,7 @@ void CCheckRanking::UpdateRaceRanking()
                         times->sector = 0;
                         times->lap = race->laps;
                     }
-                    m_pSortBuffers[i].done = 1;
-                    m_pSortBuffers[i].time = t;
-                    m_pSortBuffers[i].time2 = t;
-                    m_pSortBuffers[i].dist = 0;
-                    m_pSortBuffers[i].car->finishRecorded = 1;
+                    m_pSortBuffers[i].Finish(t);
                     carFinished = 1;
                 }
             }
