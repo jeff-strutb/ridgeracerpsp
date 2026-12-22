@@ -15,6 +15,7 @@
 #include "race/Race2DBase.h"
 #include "race/RaceEffects.h"
 #include "rr/rr_math.h"
+#include "rr/rr_os.h"
 #include "sequence/FadeStateReaders.h"
 #include "sequence/InfoBase.h"
 #include "system/Graphics.h"
@@ -391,6 +392,7 @@ void DrawSubScreen(RaceView *mirror, RaceView *view, int unused)
     };
 
     (void)unused;
+    os_touch_below((float)(bottom + border));
     gfx_object(l, NULL, 0);
     gfx_anchor(l, GFX_ANCHOR_TOP);
     gfx_disable(l, GFX_DEPTH_TEST);

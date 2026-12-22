@@ -27,13 +27,24 @@
  * cache, and the keys met so far, whose pipelines are built at the start.
  *
  * The window's surface is the one part that differs by system: the host's window handle is an
- * SDL_Window on Linux and a CAMetalLayer on macOS. Without a window frames are drawn and can be
- * read back, and nothing is shown. */
+ * SDL_Window on Linux, a CAMetalLayer on macOS and an ANativeWindow on Android, where it comes and
+ * goes with the app: the surface is let go of when the host says so and made again on the next
+ * window. Without a window frames are drawn and can be read back, and nothing is shown.
+ *
+ * A phone's GPU draws in tiles: what a pass loads and stores is what costs, four samples a pixel most
+ * of all. There (s_tiled) the draws of a pass on a multisampled target are recorded apart and the pass
+ * is opened when it ends, once it is known what has to be kept of it: the copy is resolved within the
+ * pass, and of the screen's last pass in a frame nothing else is written. RR_VK_TILED=1 does the same
+ * elsewhere, and RR_VK_BASIC=1 does without everything a device may lack: both for tests. */
 #if defined(__APPLE__)
 #define VK_USE_PLATFORM_METAL_EXT
+#elif defined(__ANDROID__)
+#define VK_USE_PLATFORM_ANDROID_KHR
 #endif
 #include <vulkan/vulkan.h>
-#if defined(__linux__)
+#if defined(__ANDROID__)
+#include <android/native_window.h>
+#elif defined(__linux__)
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_vulkan.h>
 #endif
@@ -44,6 +55,11 @@
 #include "render/rdr.h"
 #include "rdr_vk_spv.h"
 
+#if defined(__ANDROID__)
+#define WINDOW_MAY_BE_AWAY 1            /* the surface is made when the window is back */
+#else
+#define WINDOW_MAY_BE_AWAY 0
+#endif
 #define FRAMES          2               /* in flight */
 #define COLOR_FORMAT    VK_FORMAT_R8G8B8A8_UNORM
 #define CHUNK_SIZE      (4u << 20)      /* one piece of a frame's stream */
@@ -92,6 +108,8 @@ typedef struct Junk {
 typedef struct Frame {
     VkCommandPool pool;
     VkCommandBuffer up, cmd;            /* the uploads, run first; the drawing */
+    VkCommandBuffer *part;              /* s_tiled: the draws of one pass each */
+    int npart, cappart, partused;
     int up_open, up_used;
     VkFence fence;
     int submitted;                      /* the fence is still to be waited for */
@@ -132,6 +150,7 @@ struct Target {
     Mem color_mem, depth_mem;
     VkImageView color_view, depth_view;
     VkFramebuffer fb;
+    VkFramebuffer fb_resolve;           /* s_tiled: the same and the copy, which the pass resolves into */
     RdrTex tex;                         /* the single-sampled copy */
     int fresh;                          /* what is in the attachments is not wanted */
     int dirty;                          /* drawn to since the copy was made */
@@ -162,6 +181,7 @@ static uint32_t s_target_losses;                        /* times the targets' pi
 static int s_lost;                                      /* the device is gone: the next frame makes a new one */
 static VkFormat s_depth_format;
 static VkSampleCountFlagBits s_samples;                 /* of a target that scales with the window */
+static int s_tiled;                                     /* see above */
 
 static Block *s_block;
 static int s_nblock;
@@ -178,7 +198,9 @@ static VkDescriptorSetLayout s_uni_layout, s_tex_layout;
 static VkPipelineLayout s_draw_layout, s_quad_layout;
 static VkSampler s_sampler[2 * 2 * 2 * 2 * 3];
 
+enum { KEEP, RESOLVE, RESOLVE_ONLY };                   /* what a pass leaves: its samples, the copy too, only that */
 static VkRenderPass s_pass[2][2][8];                    /* [one sample][depth buffer][GFX_CLEAR_* to clear] */
+static VkRenderPass s_rpass[2][8][2];                   /* s_tiled: [depth buffer][to clear][RESOLVE_ONLY] */
 
 static Tex **s_tex;                                     /* [0] is the white texel */
 static uint32_t s_ntex, s_captex;
@@ -195,7 +217,9 @@ static VkSwapchainKHR s_swap;
 static VkFormat s_swap_format;
 static VkRenderPass s_swap_pass;
 static VkPipeline s_swap_pipe;
-static uint32_t s_nswap, s_swap_w, s_swap_h;
+static uint32_t s_nswap, s_swap_w, s_swap_h;            /* the size as the player sees it */
+static uint32_t s_image_w, s_image_h;                   /* that of the images, as the display is built */
+static int s_swap_turn;                                 /* quarter turns clockwise from the first to the second */
 static VkImageView *s_swap_view;
 static VkFramebuffer *s_swap_fb;
 static VkSemaphore *s_swap_done;                        /* one an image: a present may still hold it */
@@ -568,6 +592,7 @@ static void frame_open(void)
     frame_wait(f);
     junk_empty(f);
     vkResetCommandPool(s_dev, f->pool, 0);
+    f->partused = 0;
     f->up_open = 0;
     f->nquery = 0;
     for (int i = 0; i < f->nchunk; i++) {
@@ -940,6 +965,12 @@ void rdr_mesh_free(RdrBuf h)
 /* ---- targets ------------------------------------------------------------------------------- */
 static Target *s_cur;                                   /* drawn to now */
 static int s_in_pass;
+static VkCommandBuffer s_rec;                           /* what is drawn in the pass is recorded here */
+static int s_late;                                      /* the pass is opened when it ends (s_tiled) */
+static int s_reads_self;                                /* the pass has drawn with its target's own copy */
+static VkRenderPassBeginInfo s_begin;                   /* how it is opened then */
+static VkClearValue s_begin_clear[2];
+static int s_begin_flags;                               /* GFX_CLEAR_* */
 
 /* What the command buffer has bound; zeroed when it holds nothing we can count on. */
 static struct {
@@ -965,6 +996,8 @@ static void target_drop(Target *t)
 {
     if (t->fb)
         junk((Junk){ .kind = JUNK_FRAMEBUFFER, .h.fb = t->fb });
+    if (t->fb_resolve)
+        junk((Junk){ .kind = JUNK_FRAMEBUFFER, .h.fb = t->fb_resolve });
     if (t->color_view)
         junk((Junk){ .kind = JUNK_VIEW, .h.view = t->color_view });
     if (t->depth_view)
@@ -973,7 +1006,7 @@ static void target_drop(Target *t)
         junk((Junk){ .kind = JUNK_IMAGE, .h.image = t->color, .mem = t->color_mem });
     if (t->depth)
         junk((Junk){ .kind = JUNK_IMAGE, .h.image = t->depth, .mem = t->depth_mem });
-    t->fb = VK_NULL_HANDLE;
+    t->fb = t->fb_resolve = VK_NULL_HANDLE;
     t->color_view = t->depth_view = VK_NULL_HANDLE;
     t->color = t->depth = VK_NULL_HANDLE;
     if (tex_get(t->tex))
@@ -1012,25 +1045,34 @@ static VkRenderPass pass_of(const Target *t, int clear)
     return s_pass[t->samples == VK_SAMPLE_COUNT_1_BIT][t->zbuf][clear];
 }
 
+/* The passes on this target are opened when they end. */
+static int is_late(const Target *t)
+{
+    return s_tiled && t->samples != VK_SAMPLE_COUNT_1_BIT;
+}
+
 /* Makes the images at pw x ph, nothing in them. */
 static int target_make(Target *t, int pw, int ph)
 {
     Tex *x = tex_get(t->tex);
     VkFramebufferCreateInfo fi = { VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO };
-    VkImageView views[2];
+    VkImageView views[3];
     VkCommandBuffer c;
+    int late;
     target_drop(t);
     t->pw = x->w = pw;
     t->ph = x->h = ph;
     t->samples = t->fixed ? VK_SAMPLE_COUNT_1_BIT : s_samples;
+    late = is_late(t);
     x->levels = 1;
     if (!image_new(pw, ph, 1, COLOR_FORMAT, t->samples,
-                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (late ? 0 : VK_IMAGE_USAGE_TRANSFER_SRC_BIT),
                    VK_IMAGE_ASPECT_COLOR_BIT, &t->color, &t->color_mem, &t->color_view) ||
         (t->zbuf && !image_new(pw, ph, 1, s_depth_format, t->samples, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
                                depth_aspects(), &t->depth, &t->depth_mem, &t->depth_view)) ||
         !image_new(pw, ph, 1, COLOR_FORMAT, VK_SAMPLE_COUNT_1_BIT,
-                   VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                   VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                       (late ? VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT : VK_IMAGE_USAGE_TRANSFER_DST_BIT),
                    VK_IMAGE_ASPECT_COLOR_BIT, &x->image, &x->mem, &x->view))
         return 0;
     views[0] = t->color_view;
@@ -1044,6 +1086,14 @@ static int target_make(Target *t, int pw, int ph)
     if (!VK_OK(vkCreateFramebuffer(s_dev, &fi, NULL, &t->fb))) {
         t->fb = VK_NULL_HANDLE;
         return 0;
+    }
+    if (late) {
+        views[fi.attachmentCount++] = x->view;
+        fi.renderPass = s_rpass[t->zbuf][0][0];
+        if (!VK_OK(vkCreateFramebuffer(s_dev, &fi, NULL, &t->fb_resolve))) {
+            t->fb_resolve = VK_NULL_HANDLE;
+            return 0;
+        }
     }
     c = up_begin();
     barrier(c, t->color, VK_IMAGE_ASPECT_COLOR_BIT, 1, VK_IMAGE_LAYOUT_UNDEFINED,
@@ -1063,19 +1113,21 @@ static int target_make(Target *t, int pw, int ph)
     return 1;
 }
 
-static VkRenderPass pass_new(VkSampleCountFlagBits samples, int zbuf, int clear)
+static VkRenderPass pass_new(VkSampleCountFlagBits samples, int zbuf, int clear, int leaves)
 {
-    VkAttachmentDescription at[2] = { 0 };
+    VkAttachmentDescription at[3] = { 0 };
     VkAttachmentReference color = { 0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
     VkAttachmentReference depth = { 1, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL };
+    VkAttachmentReference copy = { zbuf ? 2 : 1, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
     VkSubpassDescription sub = { 0 };
-    VkSubpassDependency dep = { 0 };
+    VkSubpassDependency dep[2] = { 0 };
     VkRenderPassCreateInfo ri = { VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO };
     VkRenderPass pass;
     at[0].format = COLOR_FORMAT;
     at[0].samples = at[1].samples = samples;
     at[0].loadOp = clear & GFX_CLEAR_COLOR ? VK_ATTACHMENT_LOAD_OP_CLEAR : VK_ATTACHMENT_LOAD_OP_LOAD;
-    at[0].storeOp = at[1].storeOp = at[1].stencilStoreOp = VK_ATTACHMENT_STORE_OP_STORE;
+    at[0].storeOp = at[1].storeOp = at[1].stencilStoreOp =
+        leaves == RESOLVE_ONLY ? VK_ATTACHMENT_STORE_OP_DONT_CARE : VK_ATTACHMENT_STORE_OP_STORE;
     at[0].stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
     at[0].stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
     at[0].initialLayout = at[0].finalLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
@@ -1088,27 +1140,95 @@ static VkRenderPass pass_new(VkSampleCountFlagBits samples, int zbuf, int clear)
     sub.pColorAttachments = &color;
     sub.pDepthStencilAttachment = zbuf ? &depth : NULL;
     /* a pass goes on where the one before it on the same images stopped */
-    dep.srcSubpass = VK_SUBPASS_EXTERNAL;
-    dep.srcStageMask = dep.dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
-                                          VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
-                                          VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
-    dep.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
-    dep.dstAccessMask = dep.srcAccessMask | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
-                        VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
+    dep[0].srcSubpass = VK_SUBPASS_EXTERNAL;
+    dep[0].srcStageMask = dep[0].dstStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT |
+                                                VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT |
+                                                VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
+    dep[0].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+    dep[0].dstAccessMask = dep[0].srcAccessMask | VK_ACCESS_COLOR_ATTACHMENT_READ_BIT |
+                           VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT;
     ri.attachmentCount = zbuf ? 2 : 1;
     ri.pAttachments = at;
     ri.subpassCount = 1;
     ri.pSubpasses = &sub;
     ri.dependencyCount = 1;
-    ri.pDependencies = &dep;
+    ri.pDependencies = dep;
+    if (s_tiled) {                                      /* the same in all of them: they share their pipelines */
+        dep[0].srcStageMask |= VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dep[1].dstSubpass = VK_SUBPASS_EXTERNAL;
+        dep[1].srcStageMask = VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        dep[1].srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+        dep[1].dstStageMask = VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+        dep[1].dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+        ri.dependencyCount = 2;
+    }
+    if (leaves != KEEP) {
+        VkAttachmentDescription *a = &at[ri.attachmentCount++];
+        a->format = COLOR_FORMAT;
+        a->samples = VK_SAMPLE_COUNT_1_BIT;
+        a->loadOp = a->stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+        a->storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+        a->stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+        a->initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        a->finalLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        sub.pResolveAttachments = &copy;
+    }
     return VK_OK(vkCreateRenderPass(s_dev, &ri, NULL, &pass)) ? pass : VK_NULL_HANDLE;
+}
+
+/* The command buffer for the draws of a pass that is opened later. */
+static VkCommandBuffer part_begin(VkRenderPass pass)
+{
+    VkCommandBufferInheritanceInfo in = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO };
+    VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+    Frame *f = s_fr;
+    if (f->partused == f->npart) {
+        VkCommandBufferAllocateInfo ai = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO };
+        VkCommandBuffer c;
+        ai.commandPool = f->pool;
+        ai.level = VK_COMMAND_BUFFER_LEVEL_SECONDARY;
+        ai.commandBufferCount = 1;
+        if (!VK_OK(vkAllocateCommandBuffers(s_dev, &ai, &c)))
+            return VK_NULL_HANDLE;
+        f->part = grow(f->part, f->npart, &f->cappart, sizeof *f->part);
+        f->part[f->npart++] = c;
+    }
+    in.renderPass = pass;
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT | VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
+    bi.pInheritanceInfo = &in;
+    return VK_OK(vkBeginCommandBuffer(f->part[f->partused], &bi)) ? f->part[f->partused++] : VK_NULL_HANDLE;
+}
+
+/* Ends the pass on s_cur. leaves counts for a late one only. */
+static void pass_close(int leaves)
+{
+    Target *t = s_cur;
+    if (!s_in_pass)
+        return;
+    s_in_pass = 0;
+    if (!s_late) {
+        vkCmdEndRenderPass(s_fr->cmd);
+        return;
+    }
+    if (leaves == KEEP && t != s_target[0] && !s_reads_self)
+        leaves = RESOLVE;                               /* it is drawn to be looked at: that costs little now */
+    if (leaves != KEEP) {
+        s_begin.renderPass = s_rpass[t->zbuf][s_begin_flags][leaves == RESOLVE_ONLY];
+        s_begin.framebuffer = t->fb_resolve;
+        t->dirty = 0;
+    }
+    VK_OK(vkEndCommandBuffer(s_rec));
+    vkCmdBeginRenderPass(s_fr->cmd, &s_begin, VK_SUBPASS_CONTENTS_SECONDARY_COMMAND_BUFFERS);
+    vkCmdExecuteCommands(s_fr->cmd, 1, &s_rec);
+    vkCmdEndRenderPass(s_fr->cmd);
+    s_late = 0;
+    s_rec = s_fr->cmd;
+    memset(&s_bound, 0, sizeof s_bound);
 }
 
 static void pass_end(void)
 {
-    if (s_in_pass)
-        vkCmdEndRenderPass(s_fr->cmd);
-    s_in_pass = 0;
+    pass_close(KEEP);
 }
 
 /* Opens a pass on the current target, with the clears asked for since the last one. */
@@ -1116,6 +1236,7 @@ static int pass_begin(void)
 {
     VkRenderPassBeginInfo rb = { VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO };
     VkClearValue cv[2] = { 0 };
+    VkCommandBuffer part = VK_NULL_HANDLE;
     Target *t = s_cur;
     if (s_in_pass)
         return 1;
@@ -1135,12 +1256,39 @@ static int pass_begin(void)
     rb.renderArea.extent = (VkExtent2D){ (uint32_t)t->pw, (uint32_t)t->ph };
     rb.clearValueCount = t->zbuf ? 2 : 1;
     rb.pClearValues = cv;
-    vkCmdBeginRenderPass(s_fr->cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
+    s_late = is_late(t);
+    s_reads_self = 0;
+    if (s_late) {
+        if (!(part = part_begin(rb.renderPass)))
+            return s_late = 0;
+        memcpy(s_begin_clear, cv, sizeof cv);
+        s_begin = rb;
+        s_begin.pClearValues = s_begin_clear;
+        s_begin_flags = t->clear;
+        memset(&s_bound, 0, sizeof s_bound);
+    } else {
+        vkCmdBeginRenderPass(s_fr->cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
+    }
+    s_rec = s_late ? part : s_fr->cmd;
     t->clear = 0;
     t->fresh = 0;
     t->dirty = 1;
     s_in_pass = 1;
     return 1;
+}
+
+/* The same for a target whose passes are late. last: only the copy is wanted from now on. */
+static void target_resolve(Target *t, int last)
+{
+    Target *cur = s_cur;
+    if (s_in_pass && (cur != t || s_reads_self))
+        pass_end();
+    if (!t->dirty)
+        return;
+    s_cur = t;
+    if (pass_begin())                                   /* the one that is open, or an empty one */
+        pass_close(last ? RESOLVE_ONLY : RESOLVE);
+    s_cur = cur;
 }
 
 /* Brings the copy that shaders read up to what has been drawn. */
@@ -1150,6 +1298,10 @@ static void target_sync(Target *t)
     Tex *x = tex_get(t->tex);
     if (!s_recording || !t->dirty || !t->fb)
         return;
+    if (is_late(t)) {
+        target_resolve(t, 0);
+        return;
+    }
     pass_end();
     if (t->clear || t->fresh) {
         Target *cur = s_cur;
@@ -1322,7 +1474,7 @@ void rdr_clear(int flags, const float rgb[3], int stencil, float depth, const in
         cr.rect.offset = (VkOffset2D){ r[0], r[1] };
         cr.rect.extent = (VkExtent2D){ (uint32_t)r[2], (uint32_t)r[3] };
         cr.layerCount = 1;
-        vkCmdClearAttachments(s_fr->cmd, (uint32_t)n, ca, 1, &cr);
+        vkCmdClearAttachments(s_rec, (uint32_t)n, ca, 1, &cr);
     }
 }
 
@@ -1794,16 +1946,18 @@ static VkPipeline quad_pipe(VkRenderPass pass, VkSampleCountFlagBits samples, in
 }
 
 /* ---- drawing ------------------------------------------------------------------------------- */
+typedef struct Push { float depth; int32_t linear, turn; } Push;    /* what quad.vert and quad.frag are told */
+
 static void viewport_set(float x, float y, float w, float h)
 {
     VkViewport v = { x, y, w, h, 0.0f, 1.0f };
-    vkCmdSetViewport(s_fr->cmd, 0, 1, &v);
+    vkCmdSetViewport(s_rec, 0, 1, &v);
 }
 
 static void scissor_set(const int r[4])
 {
     VkRect2D v = { { r[0], r[1] }, { (uint32_t)r[2], (uint32_t)r[3] } };
-    vkCmdSetScissor(s_fr->cmd, 0, 1, &v);
+    vkCmdSetScissor(s_rec, 0, 1, &v);
 }
 
 void rdr_draw(const RdrDraw *d)
@@ -1862,7 +2016,8 @@ void rdr_draw(const RdrDraw *d)
     }
     if (!pass_begin())
         return;
-    c = s_fr->cmd;
+    c = s_rec;
+    s_reads_self |= x->target == t;
     if (indexed)
         vkCmdBindIndexBuffer(c, s.buf, s.off, VK_INDEX_TYPE_UINT32);
     vkCmdBindVertexBuffers(c, 0, d->key.skinned ? 2 : 1, vb, vo);
@@ -1928,7 +2083,7 @@ void rdr_visibility(float x, float y, float size, float depth, float *result)
 {
     Target *t = s_cur;
     int single, x0, y0, x1, y1, all[4], q;
-    struct { float depth; int32_t linear; } push = { fminf(fmaxf(depth, 0.0f), 1.0f), 0 };
+    Push push = { fminf(fmaxf(depth, 0.0f), 1.0f), 0, 0 };
     float sx, sy;
     if (!s_recording || s_lost || !t || !t->fb || !result || s_fr->nquery == MAX_QUERIES)
         return;
@@ -1959,24 +2114,38 @@ void rdr_visibility(float x, float y, float size, float depth, float *result)
     s_fr->query[q].result = result;
     s_fr->query[q].total = (float)(x1 - x0) * (float)(y1 - y0) * (float)t->samples;
     rect_pixels(t, NULL, all);
-    vkCmdBindPipeline(s_fr->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, s_probe[single]);
-    vkCmdPushConstants(s_fr->cmd, s_quad_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+    vkCmdBindPipeline(s_rec, VK_PIPELINE_BIND_POINT_GRAPHICS, s_probe[single]);
+    vkCmdPushConstants(s_rec, s_quad_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                        sizeof push, &push);
     viewport_set((float)x0, (float)y0, (float)(x1 - x0), (float)(y1 - y0));
     scissor_set(all);
-    vkCmdBeginQuery(s_fr->cmd, s_fr->queries, (uint32_t)q,
+    vkCmdBeginQuery(s_rec, s_fr->queries, (uint32_t)q,
                     s_feat.occlusionQueryPrecise ? VK_QUERY_CONTROL_PRECISE_BIT : 0);
-    vkCmdDraw(s_fr->cmd, 4, 1, 0, 0);
-    vkCmdEndQuery(s_fr->cmd, s_fr->queries, (uint32_t)q);
+    vkCmdDraw(s_rec, 4, 1, 0, 0);
+    vkCmdEndQuery(s_rec, s_fr->queries, (uint32_t)q);
     memset(&s_bound, 0, sizeof s_bound);
 }
 
 /* ---- the window ---------------------------------------------------------------------------- */
+#if defined(__ANDROID__)
+static ANativeWindow *s_held;                           /* the window s_surface is on */
+#endif
+
 static int surface_make(void)
 {
     if (!s_window)
         return 0;
-#if defined(__APPLE__)
+#if defined(__ANDROID__)
+    VkAndroidSurfaceCreateInfoKHR si = { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
+    if (!(si.window = s_held = host_window_take()))
+        return 0;                                       /* the app is not to be seen now */
+    if (VK_OK(vkCreateAndroidSurfaceKHR(s_inst, &si, NULL, &s_surface)))
+        return 1;
+    s_surface = VK_NULL_HANDLE;
+    s_held = NULL;
+    host_window_give();
+    return 0;
+#elif defined(__APPLE__)
     VkMetalSurfaceCreateInfoEXT si = { VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT };
     si.pLayer = s_window;
     return VK_OK(vkCreateMetalSurfaceEXT(s_inst, &si, NULL, &s_surface));
@@ -2068,14 +2237,52 @@ static int swap_pass_make(VkFormat format)
     return s_swap_pipe != VK_NULL_HANDLE;
 }
 
+static void surface_drop(void)
+{
+    swap_destroy();
+    if (s_surface)
+        vkDestroySurfaceKHR(s_inst, s_surface, NULL);
+#if defined(__ANDROID__)
+    if (s_surface) {
+        s_held = NULL;
+        host_window_give();
+    }
+#endif
+    s_surface = VK_NULL_HANDLE;
+}
+
+#if defined(__ANDROID__)
+/* The window is going; the host asks on the thread that draws. */
+static void window_lost(void)
+{
+    if (s_surface && !s_recording)
+        surface_drop();
+}
+#endif
+
+/* How the display is turned against the way the player holds it, in quarter turns clockwise. The images are made as
+   the display wants them and the picture is drawn into them turned, which spares the system a pass over each. */
+static int turn_of(const VkSurfaceCapabilitiesKHR *caps)
+{
+#if defined(__ANDROID__)
+    switch (caps->currentTransform) {
+    case VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR:    return 1;
+    case VK_SURFACE_TRANSFORM_ROTATE_180_BIT_KHR:   return 2;
+    case VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR:   return 3;
+    default:                                        return 0;
+    }
+#else
+    (void)caps;
+    return 0;
+#endif
+}
+
 /* The size the window's images have to have; 0 when it is minimised or cannot be asked. */
 static int swap_extent(VkSurfaceCapabilitiesKHR *caps, VkExtent2D *e)
 {
     VkResult r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(s_phys, s_surface, caps);
     if (r == VK_ERROR_SURFACE_LOST_KHR) {
-        swap_destroy();
-        vkDestroySurfaceKHR(s_inst, s_surface, NULL);
-        s_surface = VK_NULL_HANDLE;
+        surface_drop();
         if (!surface_make())
             return 0;
         r = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(s_phys, s_surface, caps);
@@ -2116,7 +2323,7 @@ static int swap_make(void)
     VkSwapchainKHR swap;
     VkImage *image;
     uint32_t n = 0;
-    int best = -1, ok = 1;
+    int best = -1, ok = 1, turn;
 
     vkDeviceWaitIdle(s_dev);
     if (!swap_extent(&caps, &size)) {
@@ -2144,11 +2351,12 @@ static int swap_make(void)
     ci.minImageCount = caps.minImageCount > 3 ? caps.minImageCount : 3; /* one shown, two queued */
     if (caps.maxImageCount && ci.minImageCount > caps.maxImageCount)
         ci.minImageCount = caps.maxImageCount;
-    ci.imageExtent = size;
+    turn = turn_of(&caps);
+    ci.imageExtent = turn & 1 ? (VkExtent2D){ size.height, size.width } : size;
     ci.imageArrayLayers = 1;
     ci.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     ci.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-    ci.preTransform = caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
+    ci.preTransform = !turn && caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
                           ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR : caps.currentTransform;
     ci.compositeAlpha = caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
                             ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
@@ -2167,6 +2375,9 @@ static int swap_make(void)
     s_present_id = 0;
     s_swap_w = size.width;
     s_swap_h = size.height;
+    s_image_w = ci.imageExtent.width;
+    s_image_h = ci.imageExtent.height;
+    s_swap_turn = turn;
     if (!swap_pass_make(ci.imageFormat)) {
         swap_destroy();
         return 0;
@@ -2191,8 +2402,8 @@ static int swap_make(void)
         fi.renderPass = s_swap_pass;
         fi.attachmentCount = 1;
         fi.pAttachments = &s_swap_view[i];
-        fi.width = s_swap_w;
-        fi.height = s_swap_h;
+        fi.width = s_image_w;
+        fi.height = s_image_h;
         fi.layers = 1;
         ok = ok && VK_OK(vkCreateFramebuffer(s_dev, &fi, NULL, &s_swap_fb[i])) &&
              VK_OK(vkCreateSemaphore(s_dev, &si, NULL, &s_swap_done[i]));
@@ -2213,6 +2424,10 @@ static int swap_ready(int win_w, int win_h)
         s_ask_h = win_h;
         s_swap_stale = 2;
     }
+#if defined(__ANDROID__)
+    if (s_surface && host_window_handle() != (void *)s_held)
+        surface_drop();
+#endif
     if (!s_surface && !surface_make())
         return 0;
     if (s_swap && s_swap_stale == 1) {
@@ -2220,7 +2435,7 @@ static int swap_ready(int win_w, int win_h)
         VkExtent2D e;
         if (!swap_extent(&caps, &e))
             return 0;                                   /* minimised */
-        s_swap_stale = e.width == s_swap_w && e.height == s_swap_h ? 0 : 2;
+        s_swap_stale = e.width == s_swap_w && e.height == s_swap_h && turn_of(&caps) == s_swap_turn ? 0 : 2;
     }
     return s_swap && !s_swap_stale ? 1 : swap_make();
 }
@@ -2244,19 +2459,19 @@ static VkDescriptorSet copy_set(const Target *t)
 }
 
 /* Draws it over a rectangle of the open pass. */
-static void copy_draw(VkPipeline pipe, VkDescriptorSet set, int x, int y, int w, int h, int linear)
+static void copy_draw(VkPipeline pipe, VkDescriptorSet set, int x, int y, int w, int h, int linear, int turn)
 {
-    struct { float depth; int32_t linear; } push = { 0, linear };
+    Push push = { 0, linear, turn };
     const int r[4] = { x, y, w, h };
     if (!pipe || !set)
         return;
-    vkCmdBindPipeline(s_fr->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
-    vkCmdBindDescriptorSets(s_fr->cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, s_quad_layout, 0, 1, &set, 0, NULL);
-    vkCmdPushConstants(s_fr->cmd, s_quad_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
+    vkCmdBindPipeline(s_rec, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
+    vkCmdBindDescriptorSets(s_rec, VK_PIPELINE_BIND_POINT_GRAPHICS, s_quad_layout, 0, 1, &set, 0, NULL);
+    vkCmdPushConstants(s_rec, s_quad_layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0,
                        sizeof push, &push);
     viewport_set((float)x, (float)y, (float)w, (float)h);
     scissor_set(r);
-    vkCmdDraw(s_fr->cmd, 4, 1, 0, 0);
+    vkCmdDraw(s_rec, 4, 1, 0, 0);
     memset(&s_bound, 0, sizeof s_bound);
 }
 
@@ -2281,7 +2496,7 @@ static void target_resize(Target *t, int pw, int ph)
         s_stretch[t->zbuf] = quad_pipe(pass_of(t, 0), t->samples, 0);
     s_cur = t;
     if (pass_begin())
-        copy_draw(s_stretch[t->zbuf], old, 0, 0, pw, ph, 0);
+        copy_draw(s_stretch[t->zbuf], old, 0, 0, pw, ph, 0, 0);
     pass_end();
     s_cur = cur;
 }
@@ -2372,7 +2587,8 @@ int rdr_frame_begin(int win_w, int win_h, float view_w, float view_h)
     vkCmdResetQueryPool(s_fr->cmd, s_fr->queries, 0, MAX_QUERIES);
     memset(&s_bound, 0, sizeof s_bound);
     s_recording = 1;
-    s_in_pass = 0;
+    s_in_pass = s_late = 0;
+    s_rec = s_fr->cmd;
     s_cur = s_target[0];
     s_cur->fresh = 1;                                   /* every frame starts black */
     s_cur->clear = 0;
@@ -2419,11 +2635,13 @@ static void picture_draw(uint32_t image)
     cv.color.float32[3] = 1.0f;
     rb.renderPass = s_swap_pass;
     rb.framebuffer = s_swap_fb[image];
-    rb.renderArea.extent = (VkExtent2D){ s_swap_w, s_swap_h };
+    rb.renderArea.extent = (VkExtent2D){ s_image_w, s_image_h };
     rb.clearValueCount = 1;
     rb.pClearValues = &cv;
     vkCmdBeginRenderPass(s_fr->cmd, &rb, VK_SUBPASS_CONTENTS_INLINE);
-    copy_draw(s_swap_pipe, copy_set(s_target[0]), 0, 0, (int)s_swap_w, (int)s_swap_h, format_is_srgb(s_swap_format));
+    s_rec = s_fr->cmd;
+    copy_draw(s_swap_pipe, copy_set(s_target[0]), 0, 0, (int)s_image_w, (int)s_image_h, format_is_srgb(s_swap_format),
+              s_swap_turn);
     vkCmdEndRenderPass(s_fr->cmd);
 }
 
@@ -2439,8 +2657,12 @@ void rdr_frame_end(void)
         s_recording = s_in_pass = s_open = 0;
         return;
     }
-    pass_end();
-    target_sync(s_target[0]);
+    if (is_late(s_target[0])) {
+        target_resolve(s_target[0], 1);
+    } else {
+        pass_end();
+        target_sync(s_target[0]);
+    }
     if (s_show)
         image = swap_acquire();
     if (image != UINT32_MAX)
@@ -2590,7 +2812,10 @@ static int instance_make(void)
     ext = zalloc((n + 1) * sizeof *ext);
     vkEnumerateInstanceExtensionProperties(NULL, &n, ext);
     if (s_window) {
-#if defined(__APPLE__)
+#if defined(__ANDROID__)
+        want[nw++] = VK_KHR_SURFACE_EXTENSION_NAME;
+        want[nw++] = VK_KHR_ANDROID_SURFACE_EXTENSION_NAME;
+#elif defined(__APPLE__)
         want[nw++] = VK_KHR_SURFACE_EXTENSION_NAME;
         want[nw++] = VK_EXT_METAL_SURFACE_EXTENSION_NAME;
 #elif defined(__linux__)
@@ -2624,7 +2849,8 @@ static VkSampleCountFlagBits samples_for(VkPhysicalDevice pd, VkFormat depth)
     VkImageFormatProperties c, d;
     if (vkGetPhysicalDeviceImageFormatProperties(pd, COLOR_FORMAT, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
                                                  VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-                                                     VK_IMAGE_USAGE_TRANSFER_SRC_BIT, 0, &c) != VK_SUCCESS ||
+                                                     (s_tiled ? 0 : VK_IMAGE_USAGE_TRANSFER_SRC_BIT), 0,
+                                                 &c) != VK_SUCCESS ||
         vkGetPhysicalDeviceImageFormatProperties(pd, depth, VK_IMAGE_TYPE_2D, VK_IMAGE_TILING_OPTIMAL,
                                                  VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT, 0, &d) != VK_SUCCESS)
         return VK_SAMPLE_COUNT_1_BIT;
@@ -2677,7 +2903,7 @@ static int device_choose(int *portability)
         swap = has_ext(ext, ne, VK_KHR_SWAPCHAIN_EXTENSION_NAME);
         port = has_ext(ext, ne, "VK_KHR_portability_subset");
         free(ext);
-        if (fam == UINT32_MAX || (s_surface && !swap) || pr.apiVersion < VK_API_VERSION_1_1 ||
+        if (fam == UINT32_MAX || (s_window && !swap) || pr.apiVersion < VK_API_VERSION_1_1 ||
             depth_format_for(pd[i]) == VK_FORMAT_UNDEFINED)
             continue;
         score = pr.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 4 :
@@ -2724,7 +2950,7 @@ static int device_make(void)
     int portability = 0, waits = 0;
     if (!device_choose(&portability))
         return 0;
-    if (s_surface && device_has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && device_has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME)) {
+    if (s_window && device_has(VK_KHR_PRESENT_ID_EXTENSION_NAME) && device_has(VK_KHR_PRESENT_WAIT_EXTENSION_NAME)) {
         VkPhysicalDeviceFeatures2 f2 = { VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2 };
         f2.pNext = &pid;
         pid.pNext = &pwait;
@@ -2735,13 +2961,21 @@ static int device_make(void)
     vkGetPhysicalDeviceMemoryProperties(s_phys, &s_memprops);
     vkGetPhysicalDeviceFeatures(s_phys, &have);
     memset(&s_feat, 0, sizeof s_feat);
-    s_feat.depthClamp = have.depthClamp;
-    s_feat.shaderClipDistance = have.shaderClipDistance;
+    if (getenv("RR_VK_BASIC"))
+        memset(&have, 0, sizeof have);
+    /* the two go together: without them, as on many phones, the vertex shader keeps what is too far within reach,
+       and the near side is cut where the depth range ends */
+    s_feat.depthClamp = s_feat.shaderClipDistance = have.depthClamp && have.shaderClipDistance;
     s_feat.dualSrcBlend = have.dualSrcBlend;
     s_feat.occlusionQueryPrecise = have.occlusionQueryPrecise;
+#if defined(__ANDROID__)
+    s_tiled = 1;
+#else
+    s_tiled = getenv("RR_VK_TILED") != NULL;
+#endif
     s_depth_format = depth_format_for(s_phys);
     s_samples = samples_for(s_phys, s_depth_format);
-    if (s_surface)
+    if (s_window)
         want[nw++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     if (portability)
         want[nw++] = "VK_KHR_portability_subset";
@@ -2781,7 +3015,7 @@ static int layouts_make(void)
     VkDescriptorSetLayoutBinding b = { 0 };
     VkDescriptorSetLayoutCreateInfo li = { VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
     VkPipelineLayoutCreateInfo pl = { VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO };
-    VkPushConstantRange pc = { VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 8 };
+    VkPushConstantRange pc = { VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push) };
     VkDescriptorSetLayout sets[3];
     int clip = s_feat.shaderClipDistance != 0;
     li.bindingCount = 1;
@@ -2848,8 +3082,13 @@ static int frames_make(void)
     for (int i = 0; i < 2; i++)
         for (int zbuf = 0; zbuf < 2; zbuf++)
             for (int clear = 0; clear < 8; clear++)
-                if (!(s_pass[i][zbuf][clear] = pass_new(i ? VK_SAMPLE_COUNT_1_BIT : s_samples, zbuf, clear)))
+                if (!(s_pass[i][zbuf][clear] = pass_new(i ? VK_SAMPLE_COUNT_1_BIT : s_samples, zbuf, clear, KEEP)))
                     return 0;
+    if (s_tiled && s_samples != VK_SAMPLE_COUNT_1_BIT)
+        for (int i = 0; i < 32; i++)
+            if (!(s_rpass[i / 16][i / 2 % 8][i % 2] =
+                      pass_new(s_samples, i / 16, i / 2 % 8, i % 2 ? RESOLVE_ONLY : RESOLVE)))
+                return 0;
     return 1;
 }
 
@@ -2882,6 +3121,7 @@ static void gpu_down(void)
                 chunk_destroy(f->chunk[j]);
             free(f->chunk);
             free(f->junk);
+            free(f->part);
             if (f->queries)
                 vkDestroyQueryPool(s_dev, f->queries, NULL);
             if (f->acquired)
@@ -2891,7 +3131,7 @@ static void gpu_down(void)
             if (f->pool)
                 vkDestroyCommandPool(s_dev, f->pool, NULL);
         }
-        swap_destroy();
+        surface_drop();
         if (s_swap_pipe)
             vkDestroyPipeline(s_dev, s_swap_pipe, NULL);
         if (s_swap_pass)
@@ -2913,6 +3153,9 @@ static void gpu_down(void)
             for (int j = 0; j < 16; j++)
                 if (s_pass[i][j / 8][j % 8])
                     vkDestroyRenderPass(s_dev, s_pass[i][j / 8][j % 8], NULL);
+            for (int j = 0; j < 16; j++)
+                if (s_rpass[i][j / 2][j % 2])
+                    vkDestroyRenderPass(s_dev, s_rpass[i][j / 2][j % 2], NULL);
         }
         if (s_fs)
             vkDestroyShaderModule(s_dev, s_fs, NULL);
@@ -2942,8 +3185,8 @@ static void gpu_down(void)
             }
         vkDestroyDevice(s_dev, NULL);
     }
-    if (s_surface)
-        vkDestroySurfaceKHR(s_inst, s_surface, NULL);
+    if (s_surface)                                      /* the device after it could not be made */
+        surface_drop();
     if (s_inst)
         vkDestroyInstance(s_inst, NULL);
     free(s_dpool);
@@ -2965,6 +3208,7 @@ static void gpu_down(void)
     memset(s_frame, 0, sizeof s_frame);
     memset(s_sampler, 0, sizeof s_sampler);
     memset(s_pass, 0, sizeof s_pass);
+    memset(s_rpass, 0, sizeof s_rpass);
     memset(s_probe, 0, sizeof s_probe);
     memset(s_stretch, 0, sizeof s_stretch);
     memset(s_vs, 0, sizeof s_vs);
@@ -2972,7 +3216,7 @@ static void gpu_down(void)
     s_fr = s_frame;
     s_cur = NULL;
     s_warm = 0;
-    s_open = s_recording = s_in_pass = s_shown = s_show = 0;
+    s_open = s_recording = s_in_pass = s_late = s_shown = s_show = 0;
     s_swap_stale = s_starved = 0;
 }
 
@@ -2981,7 +3225,7 @@ static void gpu_down(void)
 static int gpu_up(void)
 {
     s_lost = 0;
-    if (!instance_make() || (s_window && !surface_make()) || !device_make() || !layouts_make() || !frames_make())
+    if (!instance_make() || (s_window && !surface_make() && !WINDOW_MAY_BE_AWAY) || !device_make() || !layouts_make() || !frames_make())
         return 0;
     for (uint32_t i = 0; i < s_ntex && !s_lost; i++)
         if (s_tex[i] && s_tex[i]->pixels)
@@ -3017,6 +3261,9 @@ int rdr_init(void *window)
     static const uint32_t white = 0xffffffffu;
     static const uint32_t *const level[1] = { &white };
     s_window = window;
+#if defined(__ANDROID__)
+    host_window_on_lost(window_lost);
+#endif
     keys_load();
     if (gpu_up()) {
         s_started = 1;

@@ -61,6 +61,8 @@ static uint32_t *s_idx;
 static int s_target;                                    /* S.target's number in the tick */
 static float s_viewW = SCREEN_W, s_viewH = SCREEN_H;    /* the window in game pixels (rr_view) */
 static float s_viewX, s_viewY;                          /* where the original's 0, 0 is in it */
+static float s_safe[4];                                 /* what of its edges is hidden: left, top, right, bottom */
+static float s_footX, s_footK = 1.0f;                   /* RrView.foot_x, foot_k */
 
 static int s_open;                                      /* 1 the renderer runs, -1 it cannot */
 static int s_live;                                      /* this tick is drawn */
@@ -127,13 +129,18 @@ static Place PlaceOf(int anchor)
         p.oy = (s_viewH - SCREEN_H * p.sy) * 0.5f;
     } else {
         if (anchor & GFX_ANCHOR_LEFT)
-            p.ox = 0.0f;
+            p.ox = s_safe[0];
         else if (anchor & GFX_ANCHOR_RIGHT)
-            p.ox = s_viewW - SCREEN_W;
+            p.ox = s_viewW - SCREEN_W - s_safe[2];
         if (anchor & GFX_ANCHOR_TOP)
-            p.oy = 0.0f;
+            p.oy = s_safe[1];
         else if (anchor & GFX_ANCHOR_BOTTOM)
-            p.oy = s_viewH - SCREEN_H;
+            p.oy = s_viewH - SCREEN_H - s_safe[3];
+        if (s_footX > 0.0f && anchor == (GFX_ANCHOR_LEFT | GFX_ANCHOR_BOTTOM)) {    /* beside the pedals */
+            p.sx = p.sy = s_footK;
+            p.ox = s_footX;
+            p.oy = s_viewH - SCREEN_H * s_footK - s_safe[3];
+        }
     }
     return p;
 }
@@ -1431,6 +1438,12 @@ void gfx_submit(void)
     s_viewH = view->h;
     s_viewX = -view->x0;
     s_viewY = -view->y0;
+    s_safe[0] = view->safe_x0 - view->x0;
+    s_safe[1] = view->safe_y0 - view->y0;
+    s_safe[2] = view->x1 - view->safe_x1;
+    s_safe[3] = view->y1 - view->safe_y1;
+    s_footX = view->foot_x;
+    s_footK = view->foot_k;
     /* the state goes on from the last tick, but for what it pointed at */
     S.target = NULL;
     S.tex = NULL;

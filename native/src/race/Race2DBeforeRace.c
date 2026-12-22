@@ -4,9 +4,11 @@
 
 #include <stdio.h>
 
+#include "rr/rr_os.h"
 #include "rr/rr_view.h"
 #include "sequence/InfoBase.h"
 #include "sequence/MenuMovie.h"
+#include "sequence/MenuTouch.h"
 #include "sequence/ScreenManager.h"
 #include "sequence/SwgOverlay.h"
 #include "sound/AvPlayerManager.h"
@@ -174,6 +176,16 @@ int32_t C2DBeforeRace_StepPiece(C2DDecorationBase *base)
         uint32_t b = g_padReader.repeat;
         int ud = CCustomController_RepeatVertical(&g_pad[0]);
         int lr = CCustomController_RepeatHorizontal(&g_pad[0]);
+
+        os_touch_value_row();           /* up and down change the track */
+        /* A tap on the line of the disc or of the track: the first of its two signs goes back, all the rest on. */
+        for (int32_t i = 0; i < 4; i++) {
+            static const uint32_t press[4] = { OS_PAD_LEFT, OS_PAD_RIGHT, OS_PAD_UP, OS_PAD_DOWN };
+            float x0 = i & 1 ? 21.0f : 0.0f, x1 = i & 1 ? 300.0f : 21.0f;
+
+            if (TouchTapped(x0, i < 2 ? 0.0f : 17.0f, x1, i < 2 ? 17.0f : 38.0f, GFX_ANCHOR_LEFT | GFX_ANCHOR_TOP))
+                os_touch_press(press[i]);
+        }
 
         if ((b & PAD_LEFT) || lr < 0) {
             if (--self->track <= 0)
@@ -347,10 +359,58 @@ int32_t C2DAvPlayer_BindPiece(C2DDecorationBase *self, SwgPlayer *group, C2DList
     return 1;
 }
 
+/* Where the language's texts lie. */
+static const OverlayText *AvPlayerTexts(void)
+{
+    switch (GetLanguage()) {
+    case 2: return g_avPlayerTextsLanguage2;
+    case 3: return g_avPlayerTextsLanguage3;
+    case 4: return g_avPlayerTextsLanguage4;
+    case 5: return g_avPlayerTextsLanguage5;
+    }
+    return g_avPlayerTextsEnglish;
+}
+
+/* A tap on what a sign stands for, from it to the next one on its line, presses its button; beside them it does
+   nothing. */
+static void TapAvPlayer(void)
+{
+    static const struct {
+        int32_t text;
+        uint32_t press;
+    } sign[7] = {
+        { 0, OS_PAD_UP }, { 1, OS_PAD_DOWN }, { 2, OS_PAD_LEFT }, { 3, OS_PAD_RIGHT }, { 4, OS_PAD_CROSS },
+        { 6, OS_PAD_TRIANGLE }, { 7, OS_PAD_SQUARE },
+    };
+    const OverlayText *it = AvPlayerTexts();
+    float x, y;
+
+    if (!os_touch_tap(&x, &y))
+        return;
+    for (int32_t i = 0; i < RR_COUNT(sign); i++) {
+        const OverlayText *t = &it[sign[i].text];
+        float x0 = t->x < 20 ? 0.0f : t->x - 1.0f, x1 = 480.0f;
+
+        for (int32_t k = 0; k < RR_COUNT(sign); k++) {
+            const OverlayText *next = &it[sign[k].text];
+            if (next->y == t->y && next->x > t->x && next->x - 1.0f < x1)
+                x1 = next->x - 1.0f;
+        }
+        if (TouchTapped(x0, t->y < 250 ? 226.0f : 251.0f, x1, t->y < 250 ? 251.0f : 273.0f,
+                        CornerOf((float)t->x, (float)t->y))) {
+            os_touch_press(sign[i].press);
+            return;
+        }
+    }
+    os_touch_take();
+}
+
 /* @from 0x10a774 */
 int32_t C2DAvPlayer_StepPiece(C2DDecorationBase *self)
 {
     (void)self;
+    os_touch_value_row();               /* up and down change the track */
+    TapAvPlayer();
     return 0;
 }
 
@@ -359,22 +419,13 @@ int32_t C2DAvPlayer_StepPiece(C2DDecorationBase *self)
    the names of the buttons. */
 void C2DAvPlayer_DrawOverlay(C2DDecorationBase *self)
 {
-    const OverlayText *it = g_avPlayerTextsEnglish;
-    int language = GetLanguage();
+    const OverlayText *it = AvPlayerTexts();
     GfxList *l = gfx_frame();
     CMenuLayer *s = (CMenuLayer *)GetMainMenu();
     int32_t track = g_avPlayer.curTrack;
     int32_t title = g_avPlayer.trackNumber;
 
     (void)self;
-    if (language == 2)
-        it = g_avPlayerTextsLanguage2;
-    if (language == 3)
-        it = g_avPlayerTextsLanguage3;
-    if (language == 4)
-        it = g_avPlayerTextsLanguage4;
-    if (language == 5)
-        it = g_avPlayerTextsLanguage5;
     for (int32_t i = 0; i < 5; i++)
         DrawWideBar(&g_avPlayerBars[i], g_avPlayerBarColours[i]);
     for (int32_t i = 0; i < 16; i++, it++) {

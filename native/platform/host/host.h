@@ -8,6 +8,8 @@
  *   host/macos    a Cocoa window and input, Core Audio, GameController pads
  *   host/windows  a Win32 window and input, WASAPI
  *   host/linux    a window, input and audio over SDL 3
+ *   host/ios      an iPhone's or iPad's screen, touch, RemoteIO, GameController pads
+ *   host/android  an activity's surface, touch, AAudio, controllers
  *   host/sdl      game controllers through SDL 3 (host/windows, host/linux)
  *   host/null     no window, input or audio device: runs without a screen
  *
@@ -23,7 +25,20 @@
 #include <stdint.h>
 #include <stdio.h>
 
+/* 1: a phone or tablet. The system starts the app and owns its screen, the host runs os_main on a thread of its
+   own, and fingers can play. */
+#if defined(__ANDROID__)
+#define HOST_MOBILE 1
+#elif defined(__APPLE__)
+#include <TargetConditionals.h>
+#define HOST_MOBILE TARGET_OS_IPHONE
+#else
+#define HOST_MOBILE 0
+#endif
+
 /* ---- process ---- */
+/* the program (platform/os/main.c): main calls it, and on a phone the host does. What it returns is the exit status. */
+int  os_main(int argc, char **argv);
 /* the program's name, before host_init: dir names the save folder, title the menus and dialogs */
 void host_set_app_name(const char *dir, const char *title);
 /* folders made, the window system started */
@@ -81,12 +96,16 @@ enum {
     HOST_EV_KEY,        /* vk (a Win32 virtual key), down */
     HOST_EV_CHAR,       /* ch: a character typed, Unicode; 8 backspace, 13 return, 27 escape */
     HOST_EV_FOCUS,      /* down: 1 gained, 0 lost */
-    HOST_EV_CLOSE
+    HOST_EV_CLOSE,
+    HOST_EV_TOUCH       /* id, phase, x, y: a finger on the screen */
 };
 typedef struct host_event {
     int type;
     int vk, down, ch;
+    int id, phase;      /* id: the same from a finger's landing until it is lifted; HOST_TOUCH_* */
+    float x, y;         /* across the drawing area, 0 to 1 from its top left */
 } host_event;
+enum { HOST_TOUCH_DOWN, HOST_TOUCH_MOVE, HOST_TOUCH_UP, HOST_TOUCH_CANCEL };
 
 /* A window with a drawing area of width x height (points on macOS; made to fit the display). The player
    gives it any size and shape. */
@@ -97,7 +116,9 @@ void host_window_fullscreen(int on);    /* also the player's: Alt+Enter, F11, th
 int  host_window_is_fullscreen(void);
 /* the refresh rate of the display the window is on now, its highest when it varies; 0 unknown */
 double host_display_hz(void);
-/* the next event, waiting up to wait_ms for one; 1 when *ev was filled */
+/* the next event, waiting up to wait_ms for one; 1 when *ev was filled. On a phone it hands on HOST_EV_FOCUS lost
+   when the app leaves the front, and then does not return while the app is in the background: nothing is drawn or
+   played there. */
 int  host_poll_event(host_event *ev, uint32_t wait_ms);
 void host_message_box(const char *text, const char *caption);
 /* what a renderer draws into: the window's HWND on Windows, its CAMetalLayer on macOS, its
@@ -106,8 +127,30 @@ void *host_window_handle(void);
 /* the drawing area in the display's own pixels, high-density displays too, the layer kept to it on
    macOS (0 x 0 without a window) */
 void host_window_pixels(int *w, int *h);
+#if HOST_MOBILE
+/* how much of each edge of the drawing area, in its pixels, a finger or the eye cannot use: the camera's housing,
+   round corners, the system's own bars. The picture goes under them, what must be read or touched does not. */
+void host_safe_area(float *left, float *top, float *right, float *bottom);
+/* pixels in a point, 1/160 inch or near it: the size of what a finger aims at */
+float host_window_scale(void);
+/* The phone's own keyboard comes up (1) or goes (0). What is typed comes as HOST_EV_CHAR, its return as 13, its delete
+   as 8; put away by the player, it sends 27. host_safe_area's bottom covers it while it is up. */
+void host_text_input(int on);
+/* a short tap of the phone's own motor under a finger, where it has one */
+void host_touch_feedback(void);
+#endif
 
-#ifdef __linux__
+#ifdef __ANDROID__
+/* rrdata.bin inside the package, stored as it is: a descriptor, and where in it the file lies. -1: none */
+int host_data_open(int64_t *offset, int64_t *size);
+/* The surface comes and goes with the app. The renderer holds the window (an ANativeWindow) while it has a VkSurfaceKHR
+   on it: take gives it or NULL; the host keeps the window alive until give is called. A renderer that finds
+   host_window_handle different from what it holds lets go of its surface first. */
+void *host_window_take(void);
+void  host_window_give(void);
+/* let_go is called when the window is about to go, on the thread that calls host_poll_event */
+void  host_window_on_lost(void (*let_go)(void));
+#elif defined(__linux__)
 /* Vulkan on SDL's window: the instance extensions it needs, and a VkSurfaceKHR for window
    (host_window_handle) in instance into *surface. 1 when done. */
 int host_linux_vk_extensions(const char *const **names, uint32_t *n);

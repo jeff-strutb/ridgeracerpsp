@@ -203,6 +203,9 @@ static void send_near_and_far(int type)
     host_udp_send(s_own, &a, p, HEAD);
     a.ip = 0xFFFFFFFFu;
     host_udp_send(s_own, &a, p, HEAD);
+    for (i = 0; i < PEERS; i++)         /* an iPhone hears nothing that is sent to everybody */
+        if (s_peers[i].heard)
+            host_udp_send(s_own, &s_peers[i].at, p, HEAD);
     a.ip = 0x7F000001u;
     for (i = 1; i <= NEAR_PORTS; i++) {
         a.port = (uint16_t)(s_base + i);

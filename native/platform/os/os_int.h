@@ -3,6 +3,7 @@
 #define RR_OS_INT_H
 
 #include <stdio.h>
+#include "host/host.h"
 #include "rr/rr_os.h"
 
 /* ---- args.c: the command line and the environment ---- */
@@ -40,6 +41,7 @@ void os_view_init(void);            /* reads the settings */
 int  os_view_fullscreen(void);      /* the setting: the window opens so */
 void os_view_update(void);          /* between ticks: rr_view follows the window and the setting */
 void os_view_fov_step(int dir);     /* 1 wider, -1 narrower, 0 the original's */
+float os_view_fov(void);            /* a multiple of the original's */
 void os_view_save(void);            /* writes what the player has changed */
 
 /* ---- input.c ---- */
@@ -49,11 +51,31 @@ void os_input_char(int ch);
 void os_input_focus_lost(void);
 void os_input_frame(void);          /* the state for the tick that begins */
 
+/* ---- touch.c: fingers ---- */
+void os_touch_event(const host_event *e);
+void os_touch_reset(void);          /* all fingers are off */
+void os_touch_frame(void);          /* once a tick, before the pad is read */
+/* what the fingers hold down this tick: OS_PAD_*, and the steering, -1 to 1 */
+uint32_t os_touch_buttons(float *steer);
+void os_touch_draw(GfxList *l);     /* the wheel, pedals and buttons, over the game's picture */
+int  os_touch_screen(void);         /* there is one, or RR_TOUCH stands for it */
+void os_touch_begin(void);          /* touch is what plays until something else is used */
+void os_touch_leave(void);          /* a controller or key was used */
+int  os_touch_controls(void);       /* three fingers asked for the page of the controls */
+void os_touch_keyboard(int on);     /* the phone's own keyboard */
+int  os_touch_typing(void);         /* it is up */
+void os_touch_escape(void);         /* the phone's back, outside the dialogs */
+void os_touch_safe_area(float edge[4]);     /* host_safe_area: left, top, right, bottom */
+void os_touch_foot(float *x, float *k);     /* rr_view_foot, for the pedals */
+void os_touch_hints(GfxList *l, const char *text, float y);     /* os_ui_hints as buttons to tap */
+void os_pad_drive_buttons(uint32_t *gas, uint32_t *brake);      /* os_pad_set_drive_buttons' */
+
 /* What the dialogs hear: the buttons that went down this frame, directions again while held. */
 enum { OS_UI_CONFIRM = 1 << 16, OS_UI_CANCEL = 1 << 17 };   /* Enter and Escape */
 uint32_t os_ui_pressed(void);           /* OS_PAD_* of keyboard and controller, and OS_UI_* */
 uint32_t os_ui_pressed_typing(void);    /* the same with the letters of the keyboard left out */
 int  os_ui_char(void);                  /* the next character typed, 0: none */
+int  os_ui_tap(float *x, float *y);     /* a finger tapped there, and is done with; the game hears no taps meanwhile */
 void os_ui_flush(void);                 /* a dialog opens: what was pressed before is not for it */
 
 /* What is assigned, for the page of the controls: act is 0 .. os_bind_count() - 1. */

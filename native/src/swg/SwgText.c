@@ -4,6 +4,7 @@
  * last twenty are kept by their place in that order (the ring). */
 #include "swg_int.h"
 #include "rr/rr_os.h"
+#include "system/PromptText.h"
 
 SwgTextDrawer g_swgTextDrawer;
 
@@ -176,6 +177,8 @@ typedef struct TextRun {
     float r, g, b, a;
     float px[2], py[2], u[2], v[2];     /* the glyph in hand */
     uint32_t look;                      /* what the text shows, for its name */
+    int named;                          /* the buttons it names (system/PromptText.h) */
+    float x0, y0, x1, y1;               /* and where it is on the screen */
 } TextRun;
 
 /* All that makes the text look as it does: another text of the same place gets another name. */
@@ -206,12 +209,17 @@ static void run_begin(TextRun *t, const SwgTextRecord *rec, void *const *texture
     t->a = a;
     SwgSetBlendMode(-1);
     SwgSendTexture(textures[page]);
+    t->named = rec->groups > 0 && rec->group[0].count > 0 ? (uint16_t)(rec->group[0].glyph[0].unk_0c >> 16) : 0;
+    t->x0 = t->y0 = 1e9f;
+    t->x1 = t->y1 = -1e9f;
     t->look = g_swgNaming.owner ? text_look(rec, page) : 0;
     swg_name(t->list, t->look);
 }
 
 static int run_end(TextRun *t)
 {
+    if (t->named && t->x1 >= t->x0)
+        PromptTextDrawn(t->named, t->x0, t->y0, t->x1, t->y1);
     swg_name_end(t->list);
     return 1;
 }
@@ -239,6 +247,12 @@ static void run_draw(TextRun *t)
     const RrView *view = rr_view();
     float left = t->px[0] + n->fx, right = t->px[1] + n->fx;
     swg_covers(left, t->py[0] + n->fy, right, t->py[1] + n->fy);
+    if (t->named && t->a > 0.2f && right > view->x0 && left < view->x1) {
+        t->x0 = rr_minf(t->x0, left);
+        t->y0 = rr_minf(t->y0, t->py[0]);
+        t->x1 = rr_maxf(t->x1, right);
+        t->y1 = rr_maxf(t->y1, t->py[1]);
+    }
     if (!n->owner && (left > view->x1 || right < view->x0))
         return;
     GfxVtx *q = gfx_vtx(2);

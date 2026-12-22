@@ -3,6 +3,7 @@
 
 #include "rr/rr_gfx.h"
 #include "rr/rr_os.h"
+#include "system/Language.h"
 
 /* Both fonts' capitals begin 2 pixels below the top of a glyph; the menu font's are 9 high. */
 enum { MENU_FONT, WIDE_FONT, FONTS };
@@ -44,16 +45,16 @@ static const DiscMsgGlyph *glyph_in(int font, uint32_t c)
     return NULL;
 }
 
-/* The pad's buttons are in the wide font only. */
-static const DiscMsgGlyph *find_glyph(uint32_t c, int *font)
+/* In the font first or, when that has none, in the other: the pad's buttons are in the wide font only. */
+static const DiscMsgGlyph *find_glyph(uint32_t c, int first, int *font)
 {
     static const uint16_t button[4] = { 0x2573, 0x25cb, 0x25a1, 0x25b3 };      /* cross circle square triangle */
     const DiscMsgGlyph *g;
 
     if (c >= 0xe000 && c < 0xe004)
         c = button[c - 0xe000];
-    for (*font = 0; *font < FONTS; ++*font)
-        if ((g = glyph_in(*font, c)) != NULL)
+    for (int i = 0; i < FONTS; i++)
+        if ((g = glyph_in(*font = (first + i) % FONTS, c)) != NULL)
             return g;
     *font = MENU_FONT;
     return glyph_in(MENU_FONT, '?');
@@ -62,28 +63,26 @@ static const DiscMsgGlyph *find_glyph(uint32_t c, int *font)
 /* The dialogs' own font has capitals of 7/12 of a line, from 2/12 on. */
 static float scale_of(int font, float size) { return size * (7.0f / 12.0f) / kCapital[font]; }
 
-static float dialog_width(void *user, const char *text, float size)
+static float text_width(const char *text, int first, float size)
 {
     float w = 0;
     uint32_t c;
     int font;
 
-    (void)user;
     while ((c = next_char(&text)) != 0 && c != '\n') {
-        const DiscMsgGlyph *g = find_glyph(c, &font);
+        const DiscMsgGlyph *g = find_glyph(c, first, &font);
         if (g)
             w += (float)(g->x1 - g->x0) * scale_of(font, size);
     }
     return w;
 }
 
-static void dialog_draw(void *user, GfxList *l, float x, float y, float size, GfxColor color, const char *text)
+static void draw_text(GfxList *l, float x, float y, int first, float size, GfxColor color, const char *text)
 {
     float left = x;
     int now = -1, font;
     uint32_t c;
 
-    (void)user;
     gfx_enable(l, GFX_TEXTURE);
     gfx_tex_func(l, GFX_TF_MODULATE, 1);
     gfx_tex_filter(l, GFX_LINEAR_MIP_LINEAR, GFX_LINEAR);
@@ -97,7 +96,7 @@ static void dialog_draw(void *user, GfxList *l, float x, float y, float size, Gf
             y += size;
             continue;
         }
-        if ((g = find_glyph(c, &font)) == NULL)
+        if ((g = find_glyph(c, first, &font)) == NULL)
             continue;
         if (font != now)
             gfx_texture(l, s_dialog.page[now = font]);
@@ -110,6 +109,87 @@ static void dialog_draw(void *user, GfxList *l, float x, float y, float size, Gf
                          .color = color };
         gfx_draw_2d(l, GFX_SPRITES, GFX_V_COLOR | GFX_V_UV, v, 2);
     }
+}
+
+static float dialog_width(void *user, const char *text, float size)
+{
+    (void)user;
+    return text_width(text, MENU_FONT, size);
+}
+
+static void dialog_draw(void *user, GfxList *l, float x, float y, float size, GfxColor color, const char *text)
+{
+    (void)user;
+    draw_text(l, x, y, MENU_FONT, size, color, text);
+}
+
+/* ---- the title's words ---- */
+static struct {
+    const TexFile *picture;
+    float left, top, right, bottom;     /* what the letters fill of it, in the disc's pixels */
+} s_start;
+
+void SetStartPicture(const TexFile *picture)
+{
+    const GfxTexture *t = picture && picture->count > 0 ? &picture->tex[0] : NULL;
+    int x0 = 1 << 16, x1 = 0, y0 = -1, y1 = 0, w, h, most = 0;
+    float k;
+
+    if (picture && picture == s_start.picture)
+        return;
+    s_start.picture = NULL;
+    if (!t || t->format != GFX_TEX_IDX8 || !t->pal)
+        return;
+    w = t->w << t->scale;
+    h = t->h << t->scale;
+    for (int pass = 0; pass < 2; pass++)        /* a row of a few points only is of an accent, or below the line */
+        for (int y = 0; y < h; y++) {
+            const uint8_t *row = (const uint8_t *)t->pixels[0] + y * w;
+            int ink = 0;
+
+            for (int x = 0; x < w; x++)
+                if (t->pal->color[row[x]] >> 24 > 127) {
+                    x0 = x < x0 ? x : x0;
+                    x1 = x >= x1 ? x + 1 : x1;
+                    ink++;
+                }
+            if (!pass)
+                most = ink > most ? ink : most;
+            else if (ink * 4 > most) {
+                y0 = y0 < 0 ? y : y0;
+                y1 = y + 1;
+            }
+        }
+    if (x1 <= x0)
+        return;
+    k = 1.0f / (float)(1 << t->scale);
+    s_start.left = (float)x0 * k;
+    s_start.right = (float)x1 * k;
+    s_start.top = (float)y0 * k;
+    s_start.bottom = (float)y1 * k;
+    s_start.picture = picture;
+}
+
+int DrawStartWords(GfxList *l, const void *picture, float x0, float y0, float kx, float ky, GfxColor color)
+{
+    const char *text;
+    float size, x, y;
+
+    if (!s_start.picture || picture != s_start.picture || !os_touch_active()
+        || !s_dialog.page[MENU_FONT] || !s_dialog.page[WIDE_FONT])
+        return 0;
+    switch (GetLanguage()) {
+    case LANG_FRENCH:  text = "TOUCHEZ POUR JOUER"; break;
+    case LANG_SPANISH: text = "TOCA PARA EMPEZAR"; break;
+    case LANG_GERMAN:  text = "TIPPE ZUM STARTEN"; break;
+    case LANG_ITALIAN: text = "TOCCA PER INIZIARE"; break;
+    default:           text = "TAP TO START"; break;
+    }
+    size = ky * (s_start.bottom - s_start.top) * (12.0f / 7.0f);
+    x = x0 + kx * (s_start.left + s_start.right) * 0.5f;
+    y = y0 + ky * s_start.top - size * (2.0f / 12.0f);
+    draw_text(l, x - text_width(text, WIDE_FONT, size) * 0.5f, y, WIDE_FONT, size, color, text);
+    return 1;
 }
 
 void SetDialogFont(const DiscMessageFile *text, const TexPack *textures)

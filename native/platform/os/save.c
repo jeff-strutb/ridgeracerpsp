@@ -385,7 +385,8 @@ int os_save_shutdown(void) { return os_dialog_shutdown(OS_DLG_SAVE); }
 int os_save_update(void)
 {
     uint32_t b;
-    int yes, no;
+    int yes, no, i;
+    float x, y;
     if (!os_dialog_running(OS_DLG_SAVE))
         return -1;
     if (is_silent(s_req)) {
@@ -399,6 +400,19 @@ int os_save_update(void)
     b = os_ui_pressed();
     yes = (b & (OS_PAD_CROSS | OS_UI_CONFIRM)) != 0;
     no = (b & (OS_PAD_CIRCLE | OS_UI_CANCEL)) != 0;
+    if (os_ui_tap(&x, &y)) {            /* on the thing itself; beside them all it does nothing */
+        for (i = s_top; s_state == ST_LIST && i < s_nslots && i < s_top + 4; i++)
+            if (x >= 40 && x < 440 && y >= 51 + (float)(i - s_top) * 47 && y < 98 + (float)(i - s_top) * 47) {
+                s_cur = i;
+                yes = 1;
+            }
+        if (s_state == ST_ASK && y > 150 && y < 204 && x > 140 && x < 340) {
+            s_yes = x < 240;
+            yes = 1;
+        }
+        if (s_state == ST_TELL)
+            yes = 1;
+    }
     switch (s_state) {
     case ST_LIST:
         if (b & OS_PAD_UP)

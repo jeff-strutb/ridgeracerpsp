@@ -34,7 +34,8 @@ RR_OFF32(CMessageText, wrapLimit, 0x198);
 /* One glyph in its place. SwgGlyph (swg/SwgPlayer.h) is the same record. */
 typedef struct MsgGlyph {
     int16_t x, y;                       /* y is always 0 */
-    int16_t texel[6];                   /* its rectangle in the font (x0, y0, x1, y1), its code, unused */
+    int16_t texel[6];                   /* its rectangle in the font (x0, y0, x1, y1), its code, and in a text's
+                                           first glyph the buttons it names (PromptTextNamed) */
 } MsgGlyph;
 RR_SIZE32(MsgGlyph, 0x10);
 typedef struct MsgLine {

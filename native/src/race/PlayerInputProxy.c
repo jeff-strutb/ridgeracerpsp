@@ -5,6 +5,10 @@
 
 #include <string.h>
 
+#include "race/RidgeCarBase.h"
+#include "rr/rr_os.h"
+#include "sequence/InfoBase.h"
+
 enum { NO_DEVICE = 255 };       /* CCustomController_AssignmentKind: nothing is assigned */
 /* The controller's actions, */
 enum { ACTION_HANDLE = 0, ACTION_GAS = 2, ACTION_BRAKE = 3, ACTION_SHIFT = 4, ACTION_NITRO = 6 };
@@ -109,6 +113,15 @@ static InputFrame ReadInputs(const CPlayerInputProxy *self)
     return s;
 }
 
+/* A touch screen shows its wheel and pedals from the countdown until the player is over the line. */
+static void SayDriving(void)
+{
+    const RaceInfo *r = g_raceInfoOwner;
+
+    if (r && r->playerCar && !r->replay && r->phase != RACE_FINISHED && r->phase != RACE_RESULT)
+        os_touch_driving(r->playerCar->engine.manual == TRANSMISSION_MANUAL);
+}
+
 static void PutChange(CPlayerInputProxy *self, int ch, int32_t now, int32_t before)
 {
     CCodec_PutByte(&self->codec, ch, (uint8_t)(now - before));
@@ -130,6 +143,7 @@ void CPlayerInputProxy_Do(CPlayerInputProxy *self)
         InputFrame s = ReadInputs(self);
         int32_t turn = s.handle - last->handle;
 
+        SayDriving();
         if (turn < 0)
             turn += 0x10000;
         PutChange(self, CH_GAS, s.gas, last->gas);

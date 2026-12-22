@@ -188,11 +188,17 @@ int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
     const int16_t *s;
 
     room.used = 0;
+    PromptTextNamed();
     s = PromptText(m, FindMessageText(m, id), &room);
     if (!s)
         return -1;
     font = s[0];
     s++;
+    if (PromptTextIsSign(id)) {
+        static const int16_t blank[] = { 1, 0 };
+
+        s = blank;
+    }
     for (;; s++) {
         while (*s == 0 && depth > 0)
             s = stack[--depth];
@@ -219,6 +225,7 @@ int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
                 g->texel[2] = (int16_t)e->x1;
                 g->texel[3] = (int16_t)e->y1;
                 g->texel[4] = *s;
+                g->texel[5] = 0;
             }
             x += e->x1 - e->x0;
         } else if (*s == MSG_CENTRE) {
@@ -250,6 +257,8 @@ int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
     }
     align_line(m, &out->line[line], n, width - x, centre, right);
     out->nlines = line + 1;
+    if (out->line[0].n > 0)
+        out->line[0].g[0].texel[5] = (int16_t)PromptTextNamed();       /* for who draws it: PromptTextDrawn */
     return font;
 }
 

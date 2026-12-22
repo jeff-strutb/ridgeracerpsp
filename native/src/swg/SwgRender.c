@@ -1,6 +1,7 @@
 /* SwgRender.c: how the player draws: its quads, and the two renderers, the sound controller and the
  * callback object a movie is given. */
 #include "swg_int.h"
+#include "system/DialogFont.h"
 
 /* ---- drawing state ---- */
 /* No texture sent yet: also different from a quad that has none. */
@@ -315,7 +316,6 @@ static void draw_fitted(const SwgRenderer *r, void *texture, float x[4], float y
     if (!swg_has_file(texture))
         return;
     GfxList *l = gfx_frame();
-    SendTextureToGe(texture, 0);
     for (int i = 0; i < 4; i++) {
         if (!moves) {
             x[i] = (int16_t)rr_f2i(x[i]);
@@ -324,8 +324,14 @@ static void draw_fitted(const SwgRenderer *r, void *texture, float x[4], float y
         x[i] = (x[i] - 240.0f) * f.scale + 240.0f + f.dx;
         y[i] = (y[i] - 136.0f) * f.scale + 136.0f + f.dy;
     }
-    gfx_color(l, swg_color(c->rm, c->gm, c->bm, c->am));
     swg_name(l, texture_look(texture));
+    if (DrawStartWords(l, texture, x[0], y[0], (x[2] - x[0]) / (float)w, (y[2] - y[0]) / (float)h,
+                       swg_color(c->rm, c->gm, c->bm, c->am))) {
+        swg_name_end(l);
+        return;
+    }
+    SendTextureToGe(texture, 0);
+    gfx_color(l, swg_color(c->rm, c->gm, c->bm, c->am));
     if (f.edges)
         draw_extended(l, x, y, (float)w, (float)h, f.edges);
     else {

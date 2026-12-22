@@ -91,6 +91,46 @@ void os_pad_set_drive_buttons(uint32_t gas, uint32_t brake);
 void os_pad_set_stick_range(float from, float to);
 
 /* ============================================================================================
+   Fingers on the screen (phones and tablets; elsewhere nothing ever comes)
+   ============================================================================================ */
+
+/* 1: the screen was touched last, not a controller or keyboard */
+int  os_touch_active(void);
+/* The race says each tick whether the player drives: then the fingers steer and hold pedals. Not said for a tick:
+   they tap and swipe. manual: with gears to change. */
+void os_touch_driving(int manual);
+/* The race has something at the middle of the upper edge, down to y of its 272 (each tick): pause and view go below. */
+void os_touch_below(float y);
+/* A tap that no one has taken yet this tick, in the game's 480 x 272 (rr_view.h: also beyond its edges); 1 when there
+   is one. Whoever knows what lies there takes it and acts. One that nobody takes presses OS_PAD_CROSS. */
+int  os_touch_tap(float *x, float *y);
+void os_touch_take(void);
+/* Presses buttons for the next tick, as if on the pad. Presses given together or one after the other are played one a
+   tick, with a tick between them. */
+void os_touch_press(uint32_t buttons);
+/* This screen can go back (called each tick it can), and this button does it there: while touch is in use there is a
+   round button with an arrow in the lower right corner that presses it. Never while the player drives. */
+void os_touch_back(uint32_t button);
+/* What a phone's own back presses on a screen of the race that shows no such button (called each tick). It is START
+   while the player drives anyway, and circle where nothing is said. */
+void os_touch_escape_is(uint32_t button);
+/* A text on the screen now names this button (called each tick it is drawn). Where that is START and nothing else, a
+   tap that nobody takes is START instead of cross. */
+void os_touch_named(uint32_t button);
+/* The same for a text that is a button itself, drawn there in the game's 480 x 272: a tap on it presses that. */
+void os_touch_box(uint32_t button, float x0, float y0, float x1, float y1);
+/* What is chosen takes up and down as a value (called each tick): it goes up with the finger, where a list's content
+   would follow it. */
+void os_touch_value_row(void);
+/* The page is of settings that take left and right as values (called each tick): these go with the finger too. */
+void os_touch_value_across(void);
+/* A swipe steers something (called each tick): every direction is the finger's own, and counts while it moves. */
+void os_touch_swipe_steers(void);
+/* The buttons that the game's layout has for the nitrous, the view and the gears: what the touch controls press for
+   them, beside those of os_pad_set_drive_buttons. */
+void os_touch_set_drive_buttons(uint32_t nitro, uint32_t view, uint32_t gear_up, uint32_t gear_down);
+
+/* ============================================================================================
    The player's settings of the machine
    ============================================================================================ */
 

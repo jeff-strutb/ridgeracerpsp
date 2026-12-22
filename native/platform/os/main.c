@@ -62,7 +62,7 @@ void os_after_tick(void)
         os_request_quit();
 }
 
-int main(int argc, char **argv)
+int os_main(int argc, char **argv)
 {
     char msg[1600];
     int status = 0, w, h;
@@ -116,3 +116,7 @@ int main(int argc, char **argv)
     os_shutdown();
     return status;
 }
+
+#if !HOST_MOBILE                       /* there the host calls os_main */
+int main(int argc, char **argv) { return os_main(argc, argv); }
+#endif

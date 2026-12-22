@@ -218,6 +218,19 @@ void SwgMovieAttachMessageText(SwgPlayer *self, void *file);
 SwgTextDrawer *SwgMovieGetTextDrawer(SwgPlayer *self);
 void SwgMovieStep(SwgPlayer *self);
 void SwgMovieDraw(SwgPlayer *self);
+/* What the movie drew last, in its order, for whoever wants to know what lies where: valid until the movie's next
+   step. text is a text's name ("TEXT003001004"), NULL for a sprite; what is not known to be seen has no size. */
+typedef struct SwgDrawn {
+    const MovieController *clip;
+    const char *text;
+    int32_t sprite;                     /* -1: a text */
+    float alpha;
+    float x0, y0, x1, y1;               /* on the screen: beside 480 x 272 in a window of another shape */
+} SwgDrawn;
+int SwgMovieDrawnCount(const SwgPlayer *self);
+void SwgMovieGetDrawn(const SwgPlayer *self, int i, SwgDrawn *out);
+const char *SwgClipName(const MovieController *clip);      /* "" when it has none */
+const MovieController *SwgMovieKeyClip(const SwgPlayer *self, char key);     /* whose button waits for the key now */
 /* A movie is fitted to a window of any shape around the original's screen in its middle. Say 1 when it
    is to be drawn under a gfx_anchor of the caller's instead: then it is left as it is laid out. */
 void SwgMovieSetAnchored(SwgPlayer *self, int anchored);

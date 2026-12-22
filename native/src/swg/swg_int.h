@@ -36,6 +36,8 @@ int SwgLayout_Item(SwgLayout *self, MovieController *clip, const SwgPlace *comma
                    SwgPlacement *p);
 void SwgLayout_ItemEnd(SwgLayout *self, const SwgPlacement *p);
 SwgFit SwgLayout_Fit(const SwgLayout *self, int *moves);
+int SwgLayout_Count(const SwgLayout *self);
+void SwgLayout_Get(const SwgLayout *self, const Movie *movie, int i, SwgDrawn *out);
 void swg_cut(MovieController *clip);
 int swg_draws_itself(const SwgRenderer *r);     /* its drawSprite is the player's own */
 

@@ -1,6 +1,7 @@
 /* dialog.c: the course every system dialog takes, the message with an OK button, and typing a
  * text. Saves have theirs in save.c; overlay.c draws them. */
 #include "os/os_int.h"
+#include "rr/rr_view.h"
 
 /* ---- the common course ---- */
 static int s_kind, s_status, s_visible;
@@ -111,6 +112,15 @@ static char s_rows[8][COLS + 1];
 static int s_nrows, s_row, s_col;       /* s_row == s_nrows: the two wide keys, delete and done */
 static int s_by_arrows;                 /* the cursor was moved last: Enter means the key under it */
 static int s_blink;
+static int s_keyboard;                  /* the phone's own is up */
+static int s_touch;                     /* fingers were it a tick ago */
+
+static void keyboard(int on)
+{
+    if (on != s_keyboard)
+        os_touch_keyboard(on);
+    s_keyboard = on;
+}
 
 static int allowed(int c)
 {
@@ -148,6 +158,7 @@ int os_text_begin(OsTextRequest *r)
         s_buf[s_len] = r->initial[s_len];
     memset(s_rows, 0, sizeof s_rows);
     s_nrows = s_row = s_col = s_by_arrows = s_blink = 0;
+    keyboard(s_touch = os_touch_active());
     if (r->allowed & OS_TEXT_UPPER)
         add_rows("ABCDEFGHIJKLMNOPQRSTUVWXYZ");
     if (r->allowed & OS_TEXT_LOWER)
@@ -181,12 +192,14 @@ static void text_done(void)
     memcpy(s_text->out, s_buf, sizeof s_buf[0] * (size_t)s_len);
     s_text->out[s_len] = 0;
     s_text->result = OS_TEXT_CHANGED;   /* a suggested name taken as it is counts too: the game goes back on anything else */
+    keyboard(0);
     os_dialog_finish(OS_DLG_TEXT);
 }
 
 static void text_cancel(void)
 {
     s_text->result = OS_TEXT_CANCELLED;
+    keyboard(0);
     os_dialog_finish(OS_DLG_TEXT);
 }
 
@@ -220,6 +233,36 @@ static void move_cursor(uint32_t b)
         s_col = (s_col + 1) % n;
 }
 
+/* With fingers the phone's keyboard types: there are no keys here to choose from. */
+static void touch_update(void)
+{
+    uint32_t b = os_ui_pressed_typing();
+    float x, y;
+    int c;
+
+    if (!s_touch)
+        keyboard(1);
+    s_touch = 1;
+    while (os_dialog_running(OS_DLG_TEXT) && (c = os_ui_char()) != 0) {
+        if (c == 8)
+            erase_char();
+        else if (c == 13)
+            text_done();
+        else if (c == 27)
+            keyboard(0);                /* the player has put it away */
+        else
+            type_char(c);
+    }
+    if (!os_dialog_running(OS_DLG_TEXT))
+        return;
+    if (os_ui_tap(&x, &y))              /* anywhere but on a button: it is wanted again */
+        keyboard(1);
+    if (b & (OS_PAD_CIRCLE | OS_UI_CANCEL))
+        text_cancel();
+    else if (b & (OS_PAD_START | OS_UI_CONFIRM))
+        text_done();
+}
+
 int os_text_update(void)
 {
     uint32_t b;
@@ -231,6 +274,13 @@ int os_text_update(void)
         text_cancel();
         return 0;
     }
+    if (os_touch_active()) {
+        touch_update();
+        return 0;
+    }
+    if (s_touch)
+        keyboard(0);
+    s_touch = 0;
     /* The keyboard types; its keys that stand for the pad's buttons are letters here. */
     while ((c = os_ui_char()) != 0) {
         if (c == 8)
@@ -265,6 +315,31 @@ static void utf8_of(const uint16_t *s, char *out, size_t cap)
     out[o] = 0;
 }
 
+/* The title and the text in what the phone's keyboard leaves of the screen, and below them what ends it. */
+static void touch_draw(GfxList *l)
+{
+    static const char *const hint[5] = {
+        OS_CH_CIRCLE " Cancel   " OS_CH_START " Done", OS_CH_CIRCLE " Annuler   " OS_CH_START " Terminer",
+        OS_CH_CIRCLE " Cancelar   " OS_CH_START " Aceptar", OS_CH_CIRCLE " Abbrechen   " OS_CH_START " Fertig",
+        OS_CH_CIRCLE " Annulla   " OS_CH_START " Fine"
+    };
+    const GfxColor white = GFX_RGBA(255, 255, 255, 255);
+    const RrView *v = rr_view();
+    float mid = (v->safe_y0 + v->safe_y1) / 2, w;
+    char b[TEXT_MAX * 4 + 8];
+
+    os_ui_panel(l, 90, mid - 50, 300, 100);
+    utf8_of(s_text->title, b, sizeof b);
+    os_ui_center(l, 240, mid - 44, 15, white, b);
+    utf8_of(s_buf, b, sizeof b);
+    w = os_ui_width(b, 22);
+    os_ui_rect(l, 110, mid - 22, 260, 28, GFX_RGBA(255, 255, 255, 40));
+    os_ui_text(l, 240 - w / 2, mid - 18, 22, white, b);
+    if (s_len < s_text->limit && (s_blink / 30 & 1) == 0)
+        os_ui_rect(l, 240 + w / 2 + 3, mid - 17, 1.5f, 18, white);
+    os_touch_hints(l, hint[os_dialog_lang(s_text->language)], mid + 29);
+}
+
 void os_text_draw(GfxList *l)
 {
     static const char *const del[5] = { "Delete", "Effacer", "Borrar", "Löschen", "Cancella" };
@@ -282,6 +357,10 @@ void os_text_draw(GfxList *l)
     char b[TEXT_MAX * 4 + 8];
     float x, y, w;
 
+    if (os_touch_active()) {
+        touch_draw(l);
+        return;
+    }
     os_ui_panel(l, 50, 22, 380, 222);
     utf8_of(s_text->title, b, sizeof b);
     os_ui_center(l, 240, 30, 15, white, b);

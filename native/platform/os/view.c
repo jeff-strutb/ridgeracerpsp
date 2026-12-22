@@ -56,6 +56,13 @@ void os_view_update(void)
         s_h = h;
     }
     rr_view_update(s_w, s_h, s_fov);
+    if (os_touch_screen()) {
+        float edge[4], x, k;
+        os_touch_safe_area(edge);
+        rr_view_safe(edge[0], edge[1], edge[2], edge[3]);
+        os_touch_foot(&x, &k);
+        rr_view_foot(x, k);
+    }
 }
 
 void os_view_fov_step(int dir)
@@ -65,6 +72,8 @@ void os_view_fov_step(int dir)
     s_fov = dir ? powf(1.05f, n) : 1.0f;
     s_fov_changed = 1;
 }
+
+float os_view_fov(void) { return s_fov; }
 
 void os_view_save(void)
 {

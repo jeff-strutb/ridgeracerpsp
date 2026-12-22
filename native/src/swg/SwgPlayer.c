@@ -160,6 +160,46 @@ void SwgMovieSetAnchored(SwgPlayer *self, int anchored)
         SwgLayout_SetAnchored(r->layout, anchored);
 }
 
+/* ---- what lies where ---- */
+static const SwgLayout *layout_of(const SwgPlayer *self)
+{
+    return self->movie && self->movie->renderer ? self->movie->renderer->layout : NULL;
+}
+
+int SwgMovieDrawnCount(const SwgPlayer *self) { return layout_of(self) ? SwgLayout_Count(layout_of(self)) : 0; }
+
+void SwgMovieGetDrawn(const SwgPlayer *self, int i, SwgDrawn *out)
+{
+    SwgLayout_Get(layout_of(self), self->movie, i, out);
+}
+
+const char *SwgClipName(const MovieController *clip)
+{
+    const char *name = clip->id >= 0 ? Movie_GetString(clip->owner, SWG_NAMES_CLIP, clip->id) : NULL;
+    return name ? name : "";
+}
+
+/* As the key would find it (MovieController_OnEvent). */
+static const MovieController *key_clip(const MovieController *clip, unsigned key)
+{
+    const MovieController *found = NULL;
+    for (const ButtonController *b = clip->buttons; b; b = b->next)
+        for (int i = 0; i < b->ntriggers; i++)
+            if ((b->triggers[i].event & 0x1000) && (b->triggers[i].event & 0xff) == (int)key)
+                return clip;
+    for (const MovieController *c = clip->children; c && !found; c = c->next)
+        found = key_clip(c, key);
+    const ASMovieClip *o = clip->attachment ? ASVariable_AsMovieClip(clip->attachment) : NULL;
+    for (int i = 0; o && i < o->nlevels && !found; i++)
+        found = o->levels[i] ? key_clip(o->levels[i], key) : NULL;
+    return found || !clip->child ? found : key_clip(clip->child->root, key);
+}
+
+const MovieController *SwgMovieKeyClip(const SwgPlayer *self, char key)
+{
+    return self->movie ? key_clip(self->movie->root, (uint8_t)key) : NULL;
+}
+
 /* @from 0x04b2d4 */
 void SwgMovieSetPaused(SwgPlayer *self, int paused) { self->movie->paused = paused != 0; }
 

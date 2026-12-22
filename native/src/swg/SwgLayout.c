@@ -426,3 +426,24 @@ SwgFit SwgLayout_Fit(const SwgLayout *self, int *moves)
     *moves = it && it->moves;
     return it ? it->fit : (SwgFit){ .scale = 1.0f };
 }
+
+/* ---- what was drawn ---- */
+int SwgLayout_Count(const SwgLayout *self) { return self->count; }
+
+void SwgLayout_Get(const SwgLayout *self, const Movie *movie, int i, SwgDrawn *out)
+{
+    const Item *it = &self->items[i];
+    const SwgItem *item = &movie->data->items[it->part >> 8 & 0x3fff];
+    const Box *b = &it->box;
+    float s = it->fit.scale;
+
+    *out = (SwgDrawn){ .clip = it->clip, .sprite = it->sprite, .alpha = it->clip->world.cxform.am };
+    if (it->sprite < 0 && item->kind == SWG_ITEM_PICTURES)
+        out->text = Movie_GetString(it->clip->owner, SWG_NAMES_PICTURE, item->u.picture->index);
+    if (!it->known || it->hidden || it->kind == SWG_DRAWN_NOTHING)
+        return;
+    out->x0 = (b->x0 - STAGE_W / 2) * s + STAGE_W / 2 + it->fit.dx;
+    out->x1 = (b->x1 - STAGE_W / 2) * s + STAGE_W / 2 + it->fit.dx;
+    out->y0 = (b->y0 - STAGE_H / 2) * s + STAGE_H / 2 + it->fit.dy;
+    out->y1 = (b->y1 - STAGE_H / 2) * s + STAGE_H / 2 + it->fit.dy;
+}

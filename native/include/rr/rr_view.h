@@ -21,12 +21,22 @@ typedef struct RrView {
     float kx, ky;               /* w / 480, h / 272: each 1 or more, one of them 1 */
     float lens;                 /* the field-of-view setting: tan of the half angle times this */
     int win_w, win_h;           /* the window's drawing area in real pixels */
+    /* within these edges a phone's camera, its round corners and its own bars hide nothing: x0, y0, x1, y1 where
+       there are none. The picture goes to the window's edges all the same; what gfx_anchor puts by an edge keeps
+       to these. */
+    float safe_x0, safe_y0, safe_x1, safe_y1;
+    /* the touch controls' pedals lie in the lower left corner: what is anchored there moves this far from the
+       window's left edge and is drawn this much smaller; 0 and 1 without them */
+    float foot_x, foot_k;
 } RrView;
 
 /* This frame's view. It changes only between frames. */
 const RrView *rr_view(void);
 /* The platform's: the window's size and the setting for the next frame. */
 void rr_view_update(int win_w, int win_h, float lens);
+/* The same for how much of each edge is hidden, in the window's pixels, and for the pedals' corner. */
+void rr_view_safe(float left, float top, float right, float bottom);
+void rr_view_foot(float x, float k);
 
 /* A full-screen camera's lens. fov is the full vertical angle in radians and aspect is w / h, as the
    game gives them; both are changed to what this window and setting show. Any result short of a

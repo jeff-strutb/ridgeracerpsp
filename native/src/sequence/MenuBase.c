@@ -4,6 +4,7 @@
 
 #include "MenuInt.h"
 #include "rr/rr_gfx.h"
+#include "sequence/MenuTouch.h"
 #include "sound/SeBank.h"
 #include "system/MainLoopJob.h"
 #include "system/Pad.h"
@@ -144,6 +145,7 @@ int CBaseMenu_Step(CBaseMenu *self)
         return 0;
     if (g_mainLoopJob->catchUp) {
         g_menuScrollStep += 1.0f;
+        MenuTouchHold();
         return 0;
     }
     if (self->vt->StepTakeover(self))
@@ -155,6 +157,8 @@ int CBaseMenu_Step(CBaseMenu *self)
     gfx_anchor(l, GFX_ANCHOR_CENTRE);
     g_menuFrames++;
     SwgMovieDraw(p);
+    if (!g_mainLoopJob->paused)
+        MenuTouchStep(self);
     g_menuScrollStep = 1.0f;
     gfx_anchor(l, GFX_ANCHOR_CENTRE);
     gfx_enable(l, GFX_DEPTH_TEST);

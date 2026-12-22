@@ -1,7 +1,7 @@
 # Ridge Racer: the native port
 
-The decompiled game (`src/`) as a native 64-bit C program for macOS (Metal), Linux (Vulkan) and
-Windows (Direct3D 12, falling back to Direct3D 11). Nothing of the PSP is emulated: no
+The decompiled game (`src/`) as a native 64-bit C program for macOS, iPhone and iPad (Metal), Linux and
+Android (Vulkan) and Windows (Direct3D 12, falling back to Direct3D 11). Nothing of the PSP is emulated: no
 instruction set, no GE command words, no kernel calls, no memory map, no Sony codec at run time.
 
 ## Principles
@@ -9,7 +9,8 @@ instruction set, no GE command words, no kernel calls, no memory map, no Sony co
 1. **The original game first.** The game logic is the decompilation's own logic, function by
    function: same arithmetic, same order, same tables. The platform layer only draws, plays,
    stores and reads what the game asks for. Enhancements come later and stay switchable.
-2. **Proper C.** Everything under `native/` is C17 (Objective-C only where Cocoa and Metal need it).
+2. **Proper C.** Everything under `native/` is C17 (Objective-C only where Cocoa, UIKit and Metal need
+   it, and one Java file for what Android gives to Java alone).
    The decompiled C++ becomes structs and functions. No C++ and no inline assembly.
 3. **Native objects, native pointers.** Every record is one C struct, declared once, in one header.
    Pointers are pointers. No raw offsets (`*(int *)(p + 20)`), no pointer kept in an `int`, no
@@ -37,6 +38,7 @@ instruction set, no GE command words, no kernel calls, no memory map, no Sony co
 | `platform/audio/`, `platform/movie/` | voice mixer, streamed music, video playback |
 | `platform/os/` | threads, time, input, saves, dialogs, text entry, network, start-up |
 | `platform/host/` | one small interface per OS (window, input, audio out, files, UDP) |
+| `ios/`, `android/` | the two phone builds: packaging, signing, icon |
 | `convert/` | the disc converter, run by the build |
 | `tools/` | `viewdb.py` (what the decomp knows of each record), `liftdata.py` (tables out of BOOT.BIN), `coverage.py` |
 
@@ -144,6 +146,31 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 - The game steers by the stick from a quarter to about four fifths of its way, for the PSP's loose nub. The
   controller's own dead zone (0.08) ends where that range begins, so the car answers from the first movement.
 - The PSP has no motor and the game no signal for one, so there is no rumble.
+
+## Touch
+
+`platform/os/touch.c` turns fingers into the wheel, the pedals, taps and swipes; its head says how each behaves.
+`src/sequence/MenuTouch.c` finds what a tap in a menu is for.
+
+- The menus are movies without buttons, so a tap is matched with what the movie drew: rows, arrows, squares, the main
+  menu's names. The way there is walked by the game's own presses, so no menu needed a second logic.
+- A tap while the main menu turns waits until it stands.
+- Settings with a value between two arrows go with the finger; everything else is content that follows it.
+- `system/PromptText.c` words the game's texts for touch while it is in use, in all five languages, and the title's
+  PRESS START BUTTON picture is replaced by words in the same lettering (`DrawStartWords`).
+- The round back button is on every full menu page that can go back. A race, its pause menu, replays, Rally-X and the
+  movies have none; each has its own way out on the screen. Android's own back pauses a race.
+- `rr_view_safe` says what a phone's camera and corners hide. The picture still fills the screen; what
+  `gfx_anchor` puts by an edge keeps clear, and a tap on it must be looked for from the same edges (`TouchTapped`).
+- The signs for pause and view stand below the rear mirror where there is one (`os_touch_below`).
+- A controller or keyboard takes over when it is used, and the touch controls go until the next touch.
+
+## Phones
+
+- The host runs `os_main` on a thread of its own; the system's thread only passes events on. Out of sight the game
+  stands still, and Android's surface is made anew on return.
+- `rrdata.bin` lies in the app, uncompressed in the APK, and is mapped from there: nothing is unpacked.
+- iPhones find other players by asking the nearest 254 addresses, since broadcast needs Apple's entitlement.
 
 ## Arithmetic
 

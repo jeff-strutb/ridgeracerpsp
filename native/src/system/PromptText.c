@@ -125,12 +125,221 @@ static int write_name(int16_t *out, int cap, uint32_t button, int font)
     return n;
 }
 
+/* ---- the words for fingers ---- */
+/* What the disc's texts say, and what they say on a touch screen; the longer of two that begin alike comes first.
+   (o) and (x) stand for the signs. The gas and the brake are the pedals of platform/os/touch.c. */
+static const struct { const char *from, *to; int named; } kTouch[] = {
+    /* English */
+    { "PRESS START BUTTON", "TAP TO START", OS_PAD_START | PROMPT_TAP },
+    { "SELECT BUTTON : CHANGE COLOR", "TAP TO CHANGE COLOR", OS_PAD_SELECT | PROMPT_TAP },
+    { "(o) (x) EXIT", "TAP TO EXIT", OS_PAD_CROSS | PROMPT_TAP },
+    { "Press the START button to start race.", "Tap to start race.", OS_PAD_START | PROMPT_TAP },
+    { "START button: Game Start", "Tap to start the game", OS_PAD_START | PROMPT_TAP },
+    { "Press the SELECT button to continue", "Tap to continue", OS_PAD_SELECT | PROMPT_TAP },
+    { "Up/down/left/right button: car movement / (o) button: smoke screen / SELECT button: quit game",
+      "Swipe to steer the car / Tap for a smoke screen / Tap here to quit the game", OS_PAD_SELECT | PROMPT_TAP },
+    { "Press left/right buttons", "Swipe left or right", 0 },
+    { "by pressing the left/right buttons", "by swiping left or right", 0 },
+    { "Use the directional buttons to pick", "Swipe to pick", 0 },
+    { "Choose course while pressing the SELECT button.",
+      "Choose course while holding another finger on the screen.", 0 },
+    { "Press OK while pressing the SELECT button on the request",
+      "Tap OK while holding another finger on the request", 0 },
+    { "Press OK", "Tap OK", 0 },
+    { "Press CANCEL", "Tap CANCEL", 0 },
+    { "Up/Down directional buttons", "Swipe up or down", 0 },
+    { "Left/Right directional buttons", "Swipe left or right", 0 },
+    { "R button - Accelerate", "GAS - Accelerate", 0 },
+    { "L button - Brake", "BRAKE - Brake", 0 },
+    { "Analog Key -", "Drag -", 0 },
+
+    /* French */
+    { "Appuyez sur START", "Touchez pour jouer", OS_PAD_START | PROMPT_TAP },
+    { "TOUCHE SELECT : CHANGER COULEUR", "TOUCHEZ POUR CHANGER DE COULEUR", OS_PAD_SELECT | PROMPT_TAP },
+    { "(o) (x) QUITTER", "TOUCHEZ POUR QUITTER", OS_PAD_CROSS | PROMPT_TAP },
+    { "Appuyez sur la touche START pour", "Touchez pour", OS_PAD_START | PROMPT_TAP },
+    { "Touche START : commencer partie", "Touchez pour commencer la partie", OS_PAD_START | PROMPT_TAP },
+    { "Appuyez sur la touche SELECT pour", "Touchez pour", OS_PAD_SELECT | PROMPT_TAP },
+    { "Touches haut, bas, droite et gauche : déplacement voiture / Touche (o) : écran de fumée / Touche "
+      "SELECT : quitter le jeu",
+      "Balayez pour diriger la voiture / Touchez pour lâcher un écran de fumée / Touchez ici pour quitter le jeu",
+      OS_PAD_SELECT | PROMPT_TAP },
+    { "Utilisez les touches gauche ou droite", "Balayez vers la gauche ou la droite", 0 },
+    { "à l'aide des touches gauche ou droite", "en balayant vers la gauche ou la droite", 0 },
+    { "Utilisez les touches directionnelles", "Balayez l'écran", 0 },
+    { "Choisissez le circuit en appuyant sur la touche SELECT.",
+      "Choisissez le circuit en gardant un autre doigt sur l'écran.", 0 },
+    { "Sélectionnez OK tout en maintenant la touche SELECT", "Sélectionnez OK en gardant un autre doigt", 0 },
+    { "enfoncée sur l'écran de confirmation.", "posé sur l'écran de confirmation.", 0 },
+    { "Touches directionnelles haut/bas", "Balayer vers le haut ou le bas", 0 },
+    { "Touches directionnelles droite/gauche", "Balayer vers la gauche ou la droite", 0 },
+    { "Touche R - Accélérer", "GAS - Accélérer", 0 },
+    { "Touche L - Freiner", "BRAKE - Freiner", 0 },
+    { "Touche analogique -", "Glisser le doigt -", 0 },
+
+    /* Spanish */
+    { "PULSA EL BOTÓN START", "TOCA PARA EMPEZAR", OS_PAD_START | PROMPT_TAP },
+    { "BOTÓN SELECT: CAMBIAR COLOR", "TOCA PARA CAMBIAR EL COLOR", OS_PAD_SELECT | PROMPT_TAP },
+    { "(o) (x) SALIR", "TOCA PARA SALIR", OS_PAD_CROSS | PROMPT_TAP },
+    { "Pulsa el botón START para", "Toca para", OS_PAD_START | PROMPT_TAP },
+    { "Botón START: inicio del juego", "Toca para empezar el juego", OS_PAD_START | PROMPT_TAP },
+    { "Pulsa el botón SELECT para", "Toca para", OS_PAD_SELECT | PROMPT_TAP },
+    { "Botones hacia abajo, hacia arriba, hacia la derecha, hacia la izquierda: mover el coche/ Botón (o): "
+      "pantalla de humo/ Botón SELECT: salir del juego",
+      "Desliza el dedo para mover el coche / Toca para lanzar una pantalla de humo / Toca aquí para salir del juego",
+      OS_PAD_SELECT | PROMPT_TAP },
+    { "Pulsa el botón hacia la izquierda o el botón hacia la derecha",
+      "Desliza el dedo a la izquierda o a la derecha", 0 },
+    { "pulsando el botón hacia la izquierda o el botón hacia la derecha",
+      "deslizando el dedo a la izquierda o a la derecha", 0 },
+    { "Pulsa los botones hacia la izquierda o hacia la derecha", "Desliza el dedo a la izquierda o a la derecha", 0 },
+    { "Usa los botones de dirección", "Desliza el dedo", 0 },
+    { "Elige el circuito mientras pulsas el botón SELECT.",
+      "Elige el circuito mientras mantienes otro dedo en la pantalla.", 0 },
+    { "Pulsa Aceptar mientras pulsas el botón SELECT en", "Toca Aceptar mientras mantienes otro dedo en", 0 },
+    { "Pulsa Aceptar", "Toca Aceptar", 0 },
+    { "Pulsa ACEPTAR", "Toca ACEPTAR", 0 },
+    { "Pulsa CANCELAR", "Toca CANCELAR", 0 },
+    { "Pulsa VER PREMIOS", "Toca VER PREMIOS", 0 },
+    { "Botones de dirección hacia arriba o hacia abajo:", "Deslizar arriba o abajo:", 0 },
+    { "Botones de dirección hacia la izquierda o hacia la derecha:", "Deslizar a la izquierda o a la derecha:", 0 },
+    { "Botón R: acelerador", "GAS: acelerador", 0 },
+    { "Botón L: freno", "BRAKE: freno", 0 },
+    { "Pad analógico:", "Arrastrar el dedo:", 0 },
+
+    /* German */
+    { "DRÜCKE DIE START-TASTE", "TIPPE ZUM STARTEN", OS_PAD_START | PROMPT_TAP },
+    { "SELECT-TASTE: FARBE ÄNDERN", "TIPPEN, UM FARBE ZU ÄNDERN", OS_PAD_SELECT | PROMPT_TAP },
+    { "(o) (x) BEENDEN", "TIPPEN ZUM BEENDEN", OS_PAD_CROSS | PROMPT_TAP },
+    { "Mit der START-Taste startest du das Rennen.", "Tippe, um das Rennen zu starten.", OS_PAD_START | PROMPT_TAP },
+    { "START-Taste: Spielstart", "Tippe, um das Spiel zu starten", OS_PAD_START | PROMPT_TAP },
+    { "Mit der SELECT-Taste gelangst du zu \"Ridge Racer\".",
+      "Tippe, um zu \"Ridge Racer\" zu gelangen.", OS_PAD_SELECT | PROMPT_TAP },
+    { "Oben-, Unten-, Links-, Rechts-Taste: Fahrzeugbewegung / (o)-Taste: Rauchspur legen / SELECT-Taste: "
+      "Spiel beenden",
+      "Wische, um das Fahrzeug zu lenken / Tippe, um eine Rauchspur zu legen / Tippe hier, um das Spiel zu beenden",
+      OS_PAD_SELECT | PROMPT_TAP },
+    { "Mit der Links- und Rechts-Taste", "Durch Wischen nach links oder rechts", 0 },
+    { "Wähle mit den Richtungstasten", "Wähle durch Wischen", 0 },
+    { "Wähle bei gedrückter SELECT-Taste eine Strecke.",
+      "Halte einen Finger auf das Display und wähle eine Strecke.", 0 },
+    { "Betätige bei gedrückter SELECT-Taste mit O.K.", "Halte einen Finger auf das Display und tippe auf O.K.", 0 },
+    { "Drücke O.K. um", "Tippe auf O.K., um", 0 },
+    { "Richtungstasten hoch/runter", "Nach oben oder unten wischen", 0 },
+    { "Richtungstasten links/rechts", "Nach links oder rechts wischen", 0 },
+    { "R-Taste - Beschleunigen", "GAS - Beschleunigen", 0 },
+    { "L-Taste - Bremsen", "BRAKE - Bremsen", 0 },
+    { "Analog-Taste -", "Finger ziehen -", 0 },
+
+    /* Italian */
+    { "PREMI IL TASTO START", "TOCCA PER INIZIARE", OS_PAD_START | PROMPT_TAP },
+    { "TASTO SELECT: CAMBIA COLORE", "TOCCA PER CAMBIARE COLORE", OS_PAD_SELECT | PROMPT_TAP },
+    { "(o) (x) ESCI", "TOCCA PER USCIRE", OS_PAD_CROSS | PROMPT_TAP },
+    { "Premi il tasto START per", "Tocca per", OS_PAD_START | PROMPT_TAP },
+    { "Tasto START: avvia il gioco", "Tocca per avviare il gioco", OS_PAD_START | PROMPT_TAP },
+    { "Premi il tasto SELECT per", "Tocca per", OS_PAD_SELECT | PROMPT_TAP },
+    { "Tasti su, giù, sinistra, destra: controlla l'auto / Tasto (o): cortina fumogena / Tasto SELECT: esci dal gioco",
+      "Scorri per controllare l'auto / Tocca per lanciare una cortina fumogena / Tocca qui per uscire dal gioco",
+      OS_PAD_SELECT | PROMPT_TAP },
+    { "Premi il tasto sinistra o il tasto destra", "Scorri a sinistra o a destra", 0 },
+    { "con il tasto sinistra o il tasto destra", "scorrendo a sinistra o a destra", 0 },
+    { "Usa i tasti direzionali", "Scorri", 0 },
+    { "Scegli il circuito con il tasto SELECT.", "Scegli il circuito tenendo un altro dito sullo schermo.", 0 },
+    { "Premi OK mentre premi il tasto SELECT", "Tocca OK tenendo un altro dito sullo schermo", 0 },
+    { "Premi OK", "Tocca OK", 0 },
+    { "Premi ANNULLA", "Tocca ANNULLA", 0 },
+    { "Premi DATI FANTASMA", "Tocca DATI FANTASMA", 0 },
+    { "Tasti direzionali su/giù", "Scorri in su o in giù", 0 },
+    { "Tasti direzionali sinistra/destra", "Scorri a sinistra o a destra", 0 },
+    { "Tasto R - Acceleratore", "GAS - Acceleratore", 0 },
+    { "Tasto L - Freno", "BRAKE - Freno", 0 },
+    { "Tasto analogico -", "Trascina -", 0 },
+};
+/* Texts that are a sign by itself, beside the word for what it does; with fingers the word is all there is. */
+static const int32_t kSignTexts[] = { 4012010, 4012011, 4012012, 4012013, 5008004, 5008005, 10001008, 10001009 };
+
+/* The glyph of the text's next character; 0: at its end, or the font has none. */
+static int16_t next_glyph(const char **text, int font)
+{
+    const char *p = *text;
+    uint32_t c;
+
+    if (p[0] == '(' && (p[1] == 'o' || p[1] == 'x') && p[2] == ')') {
+        *text += 3;
+        return s_code.sign[font][p[1] == 'x'];
+    }
+    c = (uint8_t)*(*text)++;
+    if (c >= 0xC0)                      /* UTF-8, and none of it is beyond Latin-1's two bytes */
+        c = (c & 3) << 6 | ((uint8_t)*(*text)++ & 0x3F);
+    return s_code.glyph[font][c];
+}
+
+/* What stands at s in the words for fingers; returns how many codes it takes the place of, 0 for none. */
+static int write_touch(int16_t *out, int cap, const int16_t *s, int font, int *wrote, int *named)
+{
+    const int16_t *glyph = s_code.glyph[font];
+
+    for (int i = 0; i < RR_COUNT(kTouch); i++) {
+        const char *p = kTouch[i].from;
+        int len = 0, n = 0;
+
+        while (*p && s[len] > 0) {
+            const char *q = p;
+
+            if (s[len] != next_glyph(&q, font))
+                break;
+            p = q;
+            len++;
+        }
+        if (*p || !len || (s[len] > 0 && is_letter(s[len - 1], glyph) && is_letter(s[len], glyph)))
+            continue;
+        for (p = kTouch[i].to; *p && n < cap; n++)
+            if (!(out[n] = next_glyph(&p, font)))
+                break;
+        if (*p)
+            return 0;                   /* the font cannot write it */
+        *wrote = n;
+        *named = kTouch[i].named;
+        return len;
+    }
+    return 0;
+}
+
+int PromptTextIsSign(int id)
+{
+    for (int i = 0; i < RR_COUNT(kSignTexts); i++)
+        if (kSignTexts[i] == id)
+            return os_touch_active();
+    return 0;
+}
+
+static int s_named;
+
+int PromptTextNamed(void)
+{
+    int r = s_named;
+
+    s_named = 0;
+    return r;
+}
+
+void PromptTextDrawn(int named, float x0, float y0, float x1, float y1)
+{
+    const uint32_t buttons = (uint32_t)named & (OS_PAD_START | OS_PAD_SELECT | OS_PAD_L | OS_PAD_R | OS_PAD_CROSS
+                                                | OS_PAD_CIRCLE | OS_PAD_SQUARE | OS_PAD_TRIANGLE);
+
+    if (named & PROMPT_TAP)
+        os_touch_box(buttons, x0, y0, x1, y1);
+    else
+        os_touch_named(buttons);
+}
+
 const int16_t *PromptText(const CMessageText *m, const int16_t *s, PromptRoom *room)
 {
     const int cap = RR_COUNT(room->code);
     const int16_t *text, *p;
     int16_t *out = &room->code[room->used];
-    int font = s ? s[0] : -1, n = 0, found = 0;
+    int font = s ? s[0] : -1, n = 0, found = 0, touch = os_touch_active(), alone;
 
     if (!s || !m->hdr || font < 0 || font >= FONTS || font >= m->nfont)
         return s;
@@ -140,11 +349,12 @@ const int16_t *PromptText(const CMessageText *m, const int16_t *s, PromptRoom *r
         return s;
     out[n++] = (int16_t)font;
     text = s + 1;
+    alone = text[0] && !text[1];        /* a sign by itself: no sentence to tap */
     for (p = text; *p;) {
         uint32_t button;
-        int len, got;
+        int len, got, named;
 
-        if (room->used + n + 24 >= cap)
+        if (room->used + n + 170 >= cap)
             return s;                   /* no room: as it is on the disc */
         if (*p < -199) {                /* another message: its number is no text */
             memcpy(&out[n], p, 3 * sizeof *p);
@@ -152,7 +362,16 @@ const int16_t *PromptText(const CMessageText *m, const int16_t *s, PromptRoom *r
             p += 3;
             continue;
         }
+        if (touch && *p > 0 && (len = write_touch(&out[n], 160, p, font, &got, &named)) != 0) {
+            s_named |= named;
+            found = 1;
+            n += got;
+            p += len;
+            continue;
+        }
         button = *p > 0 ? button_at(text, p, font, &len) : 0;
+        if (!alone)
+            s_named |= (int)button;
         got = button ? write_name(&out[n], 16, button, font) : 0;
         if (!got) {
             out[n++] = *p++;

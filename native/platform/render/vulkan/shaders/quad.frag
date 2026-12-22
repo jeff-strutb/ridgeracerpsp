@@ -1,7 +1,7 @@
 #version 450
 // quad.frag: the finished picture. A window that only takes sRGB images encodes what it is given,
 // so there the picture is decoded first and arrives as it was.
-layout(push_constant) uniform Push { float depth; int linear; } pc;
+layout(push_constant) uniform Push { float depth; int linear; int turn; } pc;
 layout(set = 0, binding = 0) uniform sampler2D s_tex;
 layout(location = 0) in vec2 v_uv;
 layout(location = 0) out vec4 o_color;

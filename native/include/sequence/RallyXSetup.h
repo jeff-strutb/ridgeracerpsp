@@ -10,5 +10,6 @@ void RallyXStart(int demo);
 /* Steps the game by one tick of 1/60 s and records its drawing; returns 1 once a demo is over. */
 int  RallyXFrame(void);
 void RallyXStop(void);
+int  RallyXRunning(void);
 
 #endif

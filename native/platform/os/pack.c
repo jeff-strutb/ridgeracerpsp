@@ -7,6 +7,7 @@
 #endif
 #include "rr/rr_pack.h"
 #include "rr/rr_gfx.h"
+#include "host/host.h"
 #include "os/pack_format.h"
 
 #include <stdarg.h>
@@ -30,6 +31,7 @@
 
 static struct {
     int is_open;
+    uint64_t at;                /* where the data starts in the opened file */
 #if defined(_WIN32)
     HANDLE file, mapping;
 #else
@@ -154,19 +156,23 @@ static int open_file(const char *path)
     return 1;
 }
 
+/* where in its page the file starts: not 0 inside an Android package */
+static uint64_t page_part(void) { return s_pack.at & (uint64_t)(sysconf(_SC_PAGESIZE) - 1); }
+
 static int map_start(uint64_t size)
 {
-    void *p = mmap(NULL, (size_t)size, PROT_READ | PROT_WRITE, MAP_PRIVATE, s_pack.fd, 0);
+    uint64_t in = page_part();
+    char *p = mmap(NULL, (size_t)(in + size), PROT_READ | PROT_WRITE, MAP_PRIVATE, s_pack.fd, (off_t)(s_pack.at - in));
     if (p == MAP_FAILED)
         return 0;
-    s_pack.base = p;
+    s_pack.base = (void *)(p + in);
     return 1;
 }
 
 static void close_file(void)
 {
     if (s_pack.base)
-        munmap(s_pack.base, (size_t)s_pack.head.mapped);
+        munmap((char *)s_pack.base - page_part(), (size_t)(page_part() + s_pack.head.mapped));
     if (s_pack.is_open)
         close(s_pack.fd);
 }
@@ -176,7 +182,7 @@ static size_t read_at(uint64_t offset, void *buf, size_t size)
     size_t done = 0;
     while (done < size) {
         size_t want = size - done > 0x40000000u ? 0x40000000u : size - done;
-        ssize_t got = pread(s_pack.fd, (char *)buf + done, want, (off_t)(offset + done));
+        ssize_t got = pread(s_pack.fd, (char *)buf + done, want, (off_t)(s_pack.at + offset + done));
         if (got < 0 && errno == EINTR)
             continue;
         if (got <= 0)
@@ -226,6 +232,19 @@ static int find_and_open(const char *path)
     env = getenv("RR_DATA");
     if (env && *env)
         return open_file(env) ? 1 : fail("RR_DATA names %s, which cannot be opened", env);
+#ifdef __ANDROID__
+    {
+        int64_t at, size;
+        int fd = host_data_open(&at, &size);
+        if (fd < 0)
+            return fail("rrdata.bin is not in the app");
+        s_pack.fd = fd;
+        s_pack.at = (uint64_t)at;
+        s_pack.size = (uint64_t)size;
+        s_pack.is_open = 1;
+        return 1;
+    }
+#endif
     if (program_dir(dir, sizeof dir)) {
         for (int i = 0; i < RR_COUNT(beside); i++) {
             snprintf(full, sizeof full, "%s%s", dir, beside[i]);

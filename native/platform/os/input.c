@@ -79,7 +79,7 @@ static uint32_t s_edge_all, s_edge_pad;
 static int      s_chars[32], s_ch, s_ct;
 static int      s_raw_key;              /* went down this frame, whatever they are assigned to */
 static unsigned s_raw_pad, s_pad_was;
-static int      s_by_pad = -1;          /* the controller was used last; -1: nothing yet */
+static int      s_by_pad = -1;          /* used last: 1 the controller, 0 the keyboard, 2 the screen; -1: nothing yet */
 static int      s_pad_kind;             /* HOST_PADS_* */
 static char     s_pad_name[64];
 static uint32_t s_prompts = 1;          /* os_pad_prompt_version */
@@ -343,12 +343,12 @@ static uint8_t stick_byte(float v)
 
 /* One axis past the dead zone, laid on the part of its way that the game steers by; the last bit of it goes on to
    the end, for what reads the whole of it. */
-static float stick_axis(float v)
+static float stick_axis(float v, float dead)
 {
     float a = fabsf(v), t;
-    if (a <= s_dead)
+    if (a <= dead)
         return 0;
-    t = a >= 1 ? 1 : (a - s_dead) / (1 - s_dead);
+    t = a >= 1 ? 1 : (a - dead) / (1 - dead);
     a = t < 0.95f ? s_from + (s_to - s_from) * t / 0.95f : s_to + (1 - s_to) * (t - 0.95f) / 0.05f;
     return v < 0 ? -a : a;
 }
@@ -433,7 +433,7 @@ static int pad_kind(char *name, int n)
 }
 
 /* Which device was used last, and which controller that is; a controller that comes or goes is told of. */
-static void follow_pad(const host_pad *p, int typed)
+static void follow_pad(const host_pad *p, int typed)       /* and whether fingers were it */
 {
     int by = s_by_pad;
 
@@ -454,13 +454,25 @@ static void follow_pad(const host_pad *p, int typed)
         }
         if (by < 0 && kind != HOST_PADS_NONE)
             by = 1;                     /* a machine with a controller, till a key is pressed */
+        if (by < 0 && os_touch_screen())
+            by = 2;
+        if (by == 2)
+            os_touch_begin();
     }
     if (typed)
         by = 0;
     else if (host_pad_in_use(p))
         by = 1;
-    if (s_pad_kind == HOST_PADS_NONE && by > 0)
+    else if (os_touch_active())
+        by = 2;
+    if (s_pad_kind == HOST_PADS_NONE && by == 1)
         by = 0;
+    if (by == 0 && os_touch_screen() && !typed && s_by_pad == 1) {      /* it went: a phone has its screen left */
+        by = 2;
+        os_touch_begin();
+    }
+    if (by != 2)
+        os_touch_leave();
     if (by != s_by_pad) {
         s_by_pad = by;
         s_prompts++;
@@ -514,7 +526,14 @@ static const char *pad_label(unsigned bit)
 
 static const char *prompt_of(uint32_t button, int *is_key)
 {
-    int a, k, first = s_by_pad > 0;
+    int a, k, first = s_by_pad == 1;
+    if (s_by_pad == 2) {                /* a button on the screen, with the name it has on the pad (touch.c) */
+        *is_key = 0;
+        return button == OS_PAD_CROSS ? OS_CH_CROSS : button == OS_PAD_CIRCLE ? OS_CH_CIRCLE
+             : button == OS_PAD_SQUARE ? OS_CH_SQUARE : button == OS_PAD_TRIANGLE ? OS_CH_TRIANGLE
+             : button == OS_PAD_START ? "START" : button == OS_PAD_SELECT ? "SELECT" : button == OS_PAD_L ? "L"
+             : button == OS_PAD_R ? "R" : "-";
+    }
     *is_key = !first;
     if (os_controls_open()) {           /* that page's own (page_buttons) */
         if (first)
@@ -561,12 +580,12 @@ void os_bind_label(int act, int is_pad, char *buf, size_t n)
 void os_input_frame(void)
 {
     host_pad p;
-    uint32_t keys = 0, pads = 0, arrows = 0, prev_all = s_all, prev_pad = s_pad_only, dirs;
-    float x, y;
+    uint32_t keys = 0, pads = 0, arrows = 0, prev_all = s_all, prev_pad = s_pad_only, dirs, touch;
+    float x, y, steer;
     int i, typed = 0;
 
     for (i = 0; i < 256; i++)
-        if (s_held[i] || s_tapped[i])
+        if ((s_held[i] || s_tapped[i]) && !(i == 0x1B && os_touch_screen()))
             keys |= s_key_act[i];
     if (s_held[0x25] || s_tapped[0x25]) arrows |= OS_PAD_LEFT;
     if (s_held[0x26] || s_tapped[0x26]) arrows |= OS_PAD_UP;
@@ -583,10 +602,17 @@ void os_input_frame(void)
     for (i = 255; i > 0; i--)
         if (s_tapped[i])
             s_raw_key = i;
-    typed = s_raw_key != 0;
+    /* the phone's back (below), and the keys that its own keyboard sends, are no keyboard in use */
+    typed = s_raw_key != 0 && !(os_touch_screen() && (s_raw_key == 0x1B || os_touch_typing()));
     s_raw_pad = p.buttons & ~s_pad_was;
     s_pad_was = p.buttons;
+    os_touch_frame();
+    /* A phone's back comes as Escape: pause in a race, circle in the menus; the dialogs and the page of the
+       controls take it as Escape themselves. */
+    if (os_touch_screen() && s_tapped[0x1B] && !os_dialog_open() && !os_controls_open())
+        os_touch_escape();
     follow_pad(&p, typed);
+    touch = os_touch_buttons(&steer);
 
     if (!os_dialog_open()) {
         uint32_t went = (keys | pads) & ~s_acts;
@@ -599,19 +625,21 @@ void os_input_frame(void)
     }
     s_acts = keys | pads;
 
-    x = stick_axis(p.lx);
-    y = stick_axis(p.ly);
+    x = stick_axis(p.lx, s_dead);
+    y = stick_axis(p.ly, s_dead);
+    if (steer != 0)
+        x = stick_axis(steer, 0);
     if ((keys | pads) & 1u << A_STICK_LEFT)  x = -1;
     if ((keys | pads) & 1u << A_STICK_RIGHT) x = 1;
     if ((keys | pads) & 1u << A_STICK_UP)    y = -1;
     if ((keys | pads) & 1u << A_STICK_DOWN)  y = 1;
 
-    s_pad_only = buttons_of(pads) | arrows | scripted_buttons();
-    s_all = buttons_of(keys | pads) | arrows | scripted_buttons();
-    s_ask_controls = s_tapped[0x70] || (s_all & S_CONTROLS) ||
+    s_pad_only = buttons_of(pads) | arrows | scripted_buttons() | touch;
+    s_all = buttons_of(keys | pads) | arrows | scripted_buttons() | touch;
+    s_ask_controls = os_touch_controls() || s_tapped[0x70] || (s_all & S_CONTROLS) ||
                      ((s_raw_pad & (HOST_PAD_L3 | HOST_PAD_R3)) && (p.buttons & HOST_PAD_L3) && (p.buttons & HOST_PAD_R3));
     if (os_controls_open())             /* its keys are its own: what is assigned may be anything */
-        s_pad_only = s_all = arrows | scripted_buttons() | page_buttons(&p);
+        s_pad_only = s_all = arrows | scripted_buttons() | page_buttons(&p) | touch;
     /* the stick moves through the dialogs too */
     dirs = (p.lx < -0.6f ? OS_PAD_LEFT : 0) | (p.lx > 0.6f ? OS_PAD_RIGHT : 0) | (p.ly < -0.6f ? OS_PAD_UP : 0) |
            (p.ly > 0.6f ? OS_PAD_DOWN : 0);
@@ -658,6 +686,12 @@ void os_pad_set_drive_buttons(uint32_t gas, uint32_t brake)
 {
     s_gas = gas;
     s_brake = brake;
+}
+
+void os_pad_drive_buttons(uint32_t *gas, uint32_t *brake)
+{
+    *gas = s_gas;
+    *brake = s_brake;
 }
 
 void os_pad_set_stick_range(float from, float to)

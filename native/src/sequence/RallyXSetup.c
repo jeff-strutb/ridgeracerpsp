@@ -1,6 +1,7 @@
 /* The way into the Rally-X game from the title: start, a frame, stop. */
 #include "sequence/RallyXSetup.h"
 
+#include "rr/rr_os.h"
 #include "sequence/RallyX.h"
 #include "sequence/SpriteDisplayList.h"
 #include "system/Graphics.h"
@@ -11,6 +12,10 @@
 /* The number of the game's one texture. */
 enum { RALLYX_TEXTURE = 0x5000000 };
 
+static bool s_running;
+
+int RallyXRunning(void) { return s_running; }
+
 /* @from 0x0e7768 */
 void RallyXStart(int demo)
 {
@@ -20,6 +25,7 @@ void RallyXStart(int demo)
     for (int i = 0; i < 6; i++)
         g_rallyXMaps[i] = CPackage_FindFile(&g_rallyXCommonPackage, name[i]);
     RallyXBegin(demo);
+    s_running = true;
     g_rallyXRandomSeed = FrameMicroseconds();
 }
 
@@ -37,6 +43,7 @@ int RallyXFrame(void)
     int bits = 0;
     GfxList *l;
 
+    os_touch_swipe_steers();
     for (int i = 0; i < RR_COUNT(pad); i++)
         if (g_padReader.buttons & pad[i].button)
             bits |= pad[i].bit;
@@ -57,6 +64,7 @@ int RallyXFrame(void)
 /* @from 0x0e798c */
 void RallyXStop(void)
 {
+    s_running = false;
     RallyXEnd();
     ReleaseTexture(RALLYX_TEXTURE);
 }

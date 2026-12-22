@@ -137,8 +137,15 @@ void os_events(uint32_t wait_ms)
             break;
         case HOST_EV_FOCUS:
             s_focus = e.down;
-            if (!s_focus)
+            if (!s_focus) {
                 os_input_focus_lost();
+                os_touch_reset();
+                if (HOST_MOBILE)
+                    os_view_save();     /* the system may end the app without a word */
+            }
+            break;
+        case HOST_EV_TOUCH:
+            os_touch_event(&e);
             break;
         case HOST_EV_CLOSE:
             os_request_quit();
@@ -164,7 +171,8 @@ static void pause_here(void)
     aud_suspend(1);
     while (may_pause()) {
         os_events(100);
-        gfx_present(1.0f);              /* the window may have been resized or uncovered */
+        if (!HOST_MOBILE || host_window_visible())
+            gfx_present(1.0f);          /* the window may have been resized or uncovered */
     }
     aud_suspend(0);
     s_paused = 0;

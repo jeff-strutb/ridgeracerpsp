@@ -10,7 +10,7 @@
 
 /* The kinds: below KIND_LEVEL the buttons are masks, from it on numbers of inputs. */
 enum { KIND_LEVEL = 2, KIND_AXIS = 3, KIND_AXIS2 = 4, KIND_TWO_AXES = 5, KIND_NONE = 255 };
-enum { ACTION_GAS = 2, ACTION_BRAKE = 3 };
+enum { ACTION_GAS = 2, ACTION_BRAKE = 3, ACTION_GEARS = 4, ACTION_VIEW = 5, ACTION_NITRO = 6 };
 
 static void OpenSlot(CController *self, int port, uint8_t delay, uint8_t rate)
 {
@@ -64,8 +64,8 @@ static const Assign *Chosen(const CCustomController *self, int i)
     return &g_layoutTable[0][i].assign[self->sel[0][i]];
 }
 
-/* The pad's button an action is done with. */
-static uint32_t PadButton(const CCustomController *self, int i)
+/* The pad's button an action is done with; second: the other one of an action with two. */
+static uint32_t PadButton(const CCustomController *self, int i, int second)
 {
     static const struct { int32_t input; uint32_t button; } map[10] = {
         { 0x4, PAD_UP }, { 0x8, PAD_RIGHT }, { 0x10, PAD_DOWN }, { 0x20, PAD_LEFT }, { 0x100, PAD_L },
@@ -73,7 +73,7 @@ static uint32_t PadButton(const CCustomController *self, int i)
         { 0x2000, PAD_SQUARE }
     };
     const Assign *a = Chosen(self, i);
-    int mask = (a->kind & 0xf) < KIND_LEVEL ? a->button0 : Mask(a->button0);
+    int b = second ? a->button1 : a->button0, mask = (a->kind & 0xf) < KIND_LEVEL ? b : Mask(b);
     uint32_t r = 0;
     int k;
 
@@ -83,10 +83,13 @@ static uint32_t PadButton(const CCustomController *self, int i)
     return r;
 }
 
-/* A pad with triggers: they press whatever the layout has for gas and brake. */
+/* A pad with triggers: they press whatever the layout has for gas and brake. So do a touch screen's pedals, and
+   its other controls for the rest. */
 static void ShareDriveButtons(const CCustomController *self)
 {
-    os_pad_set_drive_buttons(PadButton(self, ACTION_GAS), PadButton(self, ACTION_BRAKE));
+    os_pad_set_drive_buttons(PadButton(self, ACTION_GAS, 0), PadButton(self, ACTION_BRAKE, 0));
+    os_touch_set_drive_buttons(PadButton(self, ACTION_NITRO, 0), PadButton(self, ACTION_VIEW, 0),
+                               PadButton(self, ACTION_GEARS, 1), PadButton(self, ACTION_GEARS, 0));
     /* the car steers by twice the stick's way from 64 to 200 of 256 (CRidgeMycar_ReadInput) */
     os_pad_set_stick_range(64.0f / 256.0f, 200.0f / 256.0f);
 }

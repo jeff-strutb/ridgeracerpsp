@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "MenuInt.h"
+#include "rr/rr_os.h"
 #include "sequence/MenuPause.h"
 #include "sound/MenuVoice.h"
 #include "system/Pad.h"
@@ -79,6 +80,7 @@ int CPauseMenu_TakeResult(CPauseMenu *self, int kind) { return 0; }
 /* @from 0x076004 */
 void CPauseMenu_StepPad(CPauseMenu *self)
 {
+    os_touch_escape_is(OS_PAD_START);
     if (g_padReader.pressed & PAD_START) {
         self->base.player.state = 1;
         self->answer = 1;

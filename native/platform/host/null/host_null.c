@@ -60,7 +60,7 @@ double host_display_hz(void) { return 0.0; }
 void  *host_window_handle(void) { return NULL; }
 void   host_window_pixels(int *w, int *h) { *w = *h = 0; }
 
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
 int host_linux_vk_extensions(const char *const **names, uint32_t *n)
 {
     *names = NULL;

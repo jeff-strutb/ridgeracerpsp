@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "MenuInt.h"
+#include "rr/rr_os.h"
 #include "race/SpeedUnit.h"
 #include "rr/rr_math.h"
 #include "sequence/MenuMain.h"
@@ -14,10 +15,12 @@
 #include "sound/RaceVoice.h"
 #include "sound/Sound.h"
 #include "sound/StreamChannels.h"
+#include "system/DialogFont.h"
 #include "system/MoviePlayer.h"
 #include "system/Pad.h"
 
 enum { CAR_AREA = 2, REFLECTION = 1911 };       /* the car's textures; the picture its paint reflects */
+enum { PRESS_START = 24 };                      /* the slot of the title's picture with these words */
 enum { VIDEO_ENDING = 8 };
 #define WON_CAR_START (-2.0f)                   /* two black frames before a won car is shown */
 
@@ -110,6 +113,7 @@ void CMainMenu_Setup(CMainMenu *self, const SwgData *movie, const TexPack *textu
 {
     self->sub.owner = self;
     MenuOpenMovie(&self->base, &self->sub.base, movie, textures, self->textures, MAIN_MENU_TEXTURES);
+    SetStartPicture(self->textures[PRESS_START]);
     self->carLevel = 0;
     self->carPageEntered = false;
     self->musicChanged = false;
@@ -173,12 +177,14 @@ void CMainMenu_SetTextures(CMainMenu *self, const TexPack *textures)
 {
     memset(self->textures, 0, sizeof self->textures);
     MenuFillTextures(self->textures, MAIN_MENU_TEXTURES, textures);
+    SetStartPicture(self->textures[PRESS_START]);
 }
 
 /* @from 0x07354c */
 void CMainMenu_AddTextures(CMainMenu *self, const TexPack *textures)
 {
     MenuFillTextures(self->textures, MAIN_MENU_TEXTURES, textures);
+    SetStartPicture(self->textures[PRESS_START]);
 }
 
 /* @from 0x07363c
@@ -190,6 +196,7 @@ void CMainMenu_RemoveTextures(CMainMenu *self, const TexPack *textures)
         if (slot >= 0 && slot < MAIN_MENU_TEXTURES)
             self->textures[slot] = NULL;
     }
+    SetStartPicture(self->textures[PRESS_START]);
 }
 
 /* @from 0x073fa8 */
@@ -202,6 +209,7 @@ void CMainMenu_Close(CMainMenu *self)
         CRaceVoice_PlayEvent(CRaceVoice_Get(), 15);
     if (self->base.moviePlaying)
         StopMovie();
+    SetStartPicture(NULL);
     MenuDropTextures(self->textures, MAIN_MENU_TEXTURES);
     SwgMovieRelease(menu_player(&self->base));
     if (self->reflectionLoaded)

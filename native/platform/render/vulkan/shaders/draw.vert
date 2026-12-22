@@ -1,6 +1,6 @@
 #version 450
 // draw.vert: the vertex stage of platform/gfx/PIPELINE.md. Built four times: with and without
-// SKINNED (bones) and CLIP (the device has clip distances).
+// SKINNED (bones) and CLIP (the device has clip distances and clamps depths).
 #extension GL_GOOGLE_include_directive : require
 #include "state.glsl"
 
@@ -148,6 +148,14 @@ void main()
             fog = (u.fog.x + V.z) * u.fog.y;
     }
 
+#ifndef CLIP
+    // What lies past the far plane is drawn, at depth 0. Only triangles that cross that plane come out
+    // a little nearer there than they are, by less than near / far.
+    if (IS2D != 0)
+        pos.z = clamp(pos.z, 0.0, 1.0);
+    else if (pos.w > 0.0)
+        pos.z = max(pos.z, 0.0);
+#endif
     gl_Position = pos;
 #ifdef CLIP
     gl_ClipDistance[0] = clip;

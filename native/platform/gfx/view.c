@@ -10,9 +10,11 @@
 
 enum { GAME_W = 480, GAME_H = 272 };
 
-static RrView s_view = { 0, 0, GAME_W, GAME_H, GAME_W, GAME_H, 1, 1, 1, GAME_W, GAME_H };
+static RrView s_view = { 0, 0, GAME_W, GAME_H, GAME_W, GAME_H, 1, 1, 1, GAME_W, GAME_H, 0, 0, GAME_W, GAME_H, 0, 1 };
 static int s_nextW = GAME_W, s_nextH = GAME_H;
 static float s_nextLens = 1.0f;
+static float s_nextSafe[4];             /* left, top, right, bottom, in pixels */
+static float s_nextFootX, s_nextFootK = 1.0f;
 static int s_begun;                     /* a tick has been submitted: changes wait for the next */
 
 void gfx_view_next(void)
@@ -34,6 +36,12 @@ void gfx_view_next(void)
     v->y0 = (GAME_H - v->h) * 0.5f;
     v->x1 = v->x0 + v->w;
     v->y1 = v->y0 + v->h;
+    v->safe_x0 = v->x0 + s_nextSafe[0] * v->w / (float)v->win_w;
+    v->safe_y0 = v->y0 + s_nextSafe[1] * v->h / (float)v->win_h;
+    v->safe_x1 = v->x1 - s_nextSafe[2] * v->w / (float)v->win_w;
+    v->safe_y1 = v->y1 - s_nextSafe[3] * v->h / (float)v->win_h;
+    v->foot_x = s_nextFootX;
+    v->foot_k = s_nextFootK;
     s_begun = 1;
 }
 
@@ -56,6 +64,20 @@ void rr_view_update(int win_w, int win_h, float lens)
         gfx_view_next();
         s_begun = 0;
     }
+}
+
+void rr_view_safe(float left, float top, float right, float bottom)
+{
+    s_nextSafe[0] = left;
+    s_nextSafe[1] = top;
+    s_nextSafe[2] = right;
+    s_nextSafe[3] = bottom;
+}
+
+void rr_view_foot(float x, float k)
+{
+    s_nextFootX = x;
+    s_nextFootK = k;
 }
 
 void rr_view_open(float *sx, float *sy)

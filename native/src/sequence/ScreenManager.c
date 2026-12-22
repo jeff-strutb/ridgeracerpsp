@@ -2,6 +2,7 @@
 #include <stdlib.h>
 
 #include "rr/rr_gfx.h"
+#include "rr/rr_os.h"
 #include "sequence/ScreenManager.h"
 #include "sequence/SequenceManager.h"
 #include "sound/Bgm.h"
@@ -345,6 +346,7 @@ int ScreenMgr_StepMenu(ScreenMgr *self)
         CEndRoll_StepEndRoll(g_endRoll);
         CEndRoll_DrawFrame(g_endRoll);
         if (!self->endRollFinished) {
+            os_touch_named(OS_PAD_START);       /* a tap is that, then */
             if (g_endRoll->done || CCustomController_Trig(&g_pad[0], PAD_START_INPUT) || g_resumedFromSleep)
                 self->endRollFinished = 1;
         }

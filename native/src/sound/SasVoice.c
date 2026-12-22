@@ -27,7 +27,7 @@ static const int16_t g_silentSamples[64 * 28];
 /* A request handle that names a voice. */
 static inline int Valid(SoundReq *r)
 {
-    return r && r->ch < 32;
+    return r && r->ch >= 0 && r->ch < 32;
 }
 
 /* @from 0x10ed74
@@ -99,6 +99,15 @@ int FadeSoundTo(int n, SoundReq *r, float target)
     return 0;
 }
 
+/* The fade of a sound that was just started. One that could not start has no channel, and nothing to fade: the
+   original writes beside its table then. */
+static void begin_fade(SoundReq *r, int n, float step)
+{
+    if (r->ch < 0 || r->ch >= RR_COUNT(g_soundFades))
+        return;
+    g_soundFades[r->ch] = (Fade){ .step = step, .count = n, .req = r, .stop = 0 };
+}
+
 /* @from 0x10ef34
    Starts a sound and fades it in from silence to vol over n ticks;
    with n 0 it starts at vol. NUSOUND_ERROR for a negative n. */
@@ -108,16 +117,8 @@ int FadeInSound(uint16_t bank, uint16_t idx, int n, SoundReq *r, float vol)
 
     if (n < 0)
         return NUSOUND_ERROR;
-    if (n == 0) {
-        ret = nuSoundKeySetOnID(bank, idx, 0, 0, r, vol);
-        g_soundFades[r->ch].step = vol;
-    } else {
-        ret = nuSoundKeySetOnID(bank, idx, 0, 0, r, 0.0f);
-        g_soundFades[r->ch].step = vol / (float)n;
-    }
-    g_soundFades[r->ch].count = n;
-    g_soundFades[r->ch].req = r;
-    g_soundFades[r->ch].stop = 0;
+    ret = nuSoundKeySetOnID(bank, idx, 0, 0, r, n == 0 ? vol : 0.0f);
+    begin_fade(r, n, n == 0 ? vol : vol / (float)n);
     return ret;
 }
 
@@ -128,10 +129,7 @@ int FadeInSoundSet(uint16_t bank, uint16_t idx, int16_t a, int16_t b, float vol,
 {
     int ret = nuSoundKeySetOnID(bank, idx, a, b, r, 0.0f);
 
-    g_soundFades[r->ch].step = vol / (float)n;
-    g_soundFades[r->ch].count = n;
-    g_soundFades[r->ch].req = r;
-    g_soundFades[r->ch].stop = 0;
+    begin_fade(r, n, vol / (float)n);
     return ret;
 }
 
@@ -142,10 +140,7 @@ int FadeInSoundHandle(uint16_t bank, uint16_t idx, int n, SoundReq *r, float vol
 {
     int ret = nuSoundKeySetOnHandle(bank, idx, 0, 0, r, 0.0f);
 
-    g_soundFades[r->ch].step = vol / (float)n;
-    g_soundFades[r->ch].count = n;
-    g_soundFades[r->ch].req = r;
-    g_soundFades[r->ch].stop = 0;
+    begin_fade(r, n, vol / (float)n);
     return ret;
 }
 
@@ -156,10 +151,7 @@ int FadeInSoundHandleSet(uint16_t bank, uint16_t idx, int16_t a, int16_t b, floa
 {
     int ret = nuSoundKeySetOnHandle(bank, idx, a, b, r, vol);
 
-    g_soundFades[r->ch].step = vol / (float)n;
-    g_soundFades[r->ch].count = n;
-    g_soundFades[r->ch].req = r;
-    g_soundFades[r->ch].stop = 0;
+    begin_fade(r, n, vol / (float)n);
     return ret;
 }
 
@@ -190,7 +182,7 @@ int CancelSoundFade(SoundReq *r)
 {
     int ret = NUSOUND_BAD_HANDLE;
 
-    if (r && r->ch < 32) {
+    if (r && r->ch >= 0 && r->ch < 32) {
         g_soundFades[r->ch].step = 0;
         g_soundFades[r->ch].count = 0;
         g_soundFades[r->ch].stop = 0;

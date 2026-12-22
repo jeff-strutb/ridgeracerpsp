@@ -397,6 +397,10 @@ static float hint_line(GfxList *l, float x, float y, float size, const char *tex
 
 void os_ui_hints(GfxList *l, const char *text)
 {
+    if (os_touch_active()) {
+        os_touch_hints(l, text, 257);
+        return;
+    }
     hint_line(l, 240 - hint_line(l, 0, 0, 13, text, 0) / 2, 249, 13, text, 1);
 }
 
@@ -437,6 +441,7 @@ void os_ui_begin(GfxList *l)
 void os_overlay_draw(GfxList *l)
 {
     draw_banner(l);
+    os_touch_draw(l);
     if (!os_dialog_open())
         return;
     os_ui_begin(l);

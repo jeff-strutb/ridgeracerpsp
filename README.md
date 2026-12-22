@@ -1,7 +1,7 @@
 # Ridge Racer (PSP) decompilation
 
 A decompilation of *Ridge Racer* for the PSP (USA, `BOOT.BIN`) to C and C++ that compiles
-back to the original bytes, and the native game made from it for macOS, Windows and Linux.
+back to the original bytes, and the native game made from it for macOS, Windows, Linux, iPhone, iPad and Android.
 
 ## The native game: Ridge Racer Remastered
 
@@ -23,6 +23,10 @@ The window's shape sets how much of the game is seen. This is 21:9:
 2560 x 1080 and scaled down. The races were started at their course, and the car steered, by a test entry to the same
 code.*
 
+On a phone it is played with the thumbs:
+
+![A race on a phone: a steering wheel under the right thumb, boost, brake and gas at the left](docs/native/shots/phone.png)
+
 ### What it adds
 
 - **A true 60 Hz tick.** The game steps exactly 60 times a second, whatever the display does.
@@ -38,7 +42,11 @@ code.*
 - **A controls page,** opened anywhere with F1 or both sticks pressed in, that changes the keys and buttons.
 - **The original movies.** Their H.264 pictures are the disc's own, bit for bit. Music, voices and sounds are converted
   without loss.
-- **macOS (Metal), Windows (Direct3D 12, or Direct3D 11 without it) and Linux (Vulkan)** from one source.
+- **Touch controls.** A steering wheel under the right thumb, gas, brake and boost under the left. Menus take a tap on
+  any entry and swipes, names are typed on the phone's keyboard, "press a button" reads "tap", and menus that can go
+  back have a back button in the corner.
+- **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**
+  from one source.
 
 ### Not done
 
@@ -50,6 +58,11 @@ code.*
 - **Races against other players** run over the local network in place of the PSP's wireless, and are untried.
 - **Saves from a PSP** have not been tried.
 - **Linux** builds, but has not yet run on a Linux machine.
+- **Phones.** The game has run in the iPhone simulator and an Android emulator only, not on a real phone, and its speed
+  there has not been measured. On the iPad only the start
+  has been seen.
+- **Races between iPhones** look for each other only among the 254 nearest addresses of the network: finding others by
+  broadcast needs a permission from Apple.
 - **Smoothness on Windows.** In a virtual machine with a 64 Hz display the game kept its 60 ticks a second, but showed
   about 57 pictures a second and many came late. It has not been measured on a PC of its own.
 - **Lettering:** the logos and the race display are still the disc's own pictures.
@@ -67,12 +80,16 @@ python3 tools/common/isoget.py "references/Ridge Racer (USA) (En,Fr,De,Es,It).is
 native/package_app.sh            # build/native/Ridge Racer.app
 native/build.sh                  # or without the app, for this system: build/native/<system>/
 native/build.sh windows          # or linux: a cross build
+native/ios/build.sh              # iPhone and iPad, iOS 16 or later; --sim for the simulator
+native/android/build.sh          # one APK for Android 10 or later: build/native/android/ridgeracer.apk
 ```
 
 It needs `clang`, CMake, Ninja, Python 3 and `ffmpeg`. Windows is built with mingw-w64. Windows and Linux also need
 SDL 3, and Linux built on another system a sysroot: both are looked for in
 [Boss Rally's](https://github.com/jeff-strutb/brally) `tools/toolchains`, in a checkout beside this one, or where
-`RR_TOOLCHAINS` says; the `setup.sh` in its `linux` and `windows` folders makes them. `ridgeracer --help` lists the
+`RR_TOOLCHAINS` says; the `setup.sh` in its `linux` and `windows` folders makes them. The iPhone build needs Xcode, and your own certificate to go
+on a phone; Android's needs the SDK, its NDK and a JDK. Both carry the data inside, so each is about 2 GB, and both take
+`--install`. `ridgeracer --help` lists the
 options.
 
 | | Controller | Keyboard |
@@ -87,7 +104,16 @@ options.
 | Controls page | both sticks pressed in | F1 |
 | Full screen | | F11 or Alt+Enter |
 
-These are the usual keys with the game's first button layout. Yours are kept in `keys.cfg`, beside the saves.
+| On a touch screen | |
+|---|---|
+| Steer | hold the right side and slide: the wheel is drawn under the thumb |
+| Gas, brake, boost | the pads at the left; boost holds the gas too |
+| Pause, view | the two signs at the top |
+| Gears, with manual transmission | the two pads beside the gas |
+| Menus | tap an entry, or swipe; the round button at the lower right goes back |
+| Controls page | tap with three fingers |
+
+The keys are the usual ones with the game's first button layout. Yours are kept in `keys.cfg`, beside the saves.
 
 ### Checks
 
@@ -99,6 +125,9 @@ These are the usual keys with the game's first button layout. Yours are kept in 
 - **Every course.** All 24 load and race.
 - **On Windows.** Direct3D 12 and Direct3D 11 each ran 8,001 ticks in a window on a Radeon RX 6950 XT in a virtual
   machine: menus, movies and the start of a race.
+
+- **On phones.** In the iPhone 17 simulator and an Android 16 emulator, by touch alone: from first start through the
+  name, the save and the menus into a race.
 
 How the port is made: [native/PORT.md](native/PORT.md).
 

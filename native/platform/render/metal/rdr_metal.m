@@ -634,8 +634,10 @@ void rdr_shutdown(void)
 void rdr_set_vsync(int on)
 {
     s_vsync = on;
+#if !TARGET_OS_IPHONE                    /* there every picture waits for the display */
     if (s_layer)
         s_layer.displaySyncEnabled = on != 0;
+#endif
 }
 
 /* ---- textures and meshes ---- */
@@ -687,6 +689,17 @@ RdrTex rdr_tex_new(int w, int h, int levels, const uint32_t *const *level)
             levels = max;
         d.mipmapLevelCount = (NSUInteger)levels;
         d.usage = MTLTextureUsageShaderRead;
+#if TARGET_OS_SIMULATOR                 /* its textures are the GPU's alone: filled as rdr_tex_update does */
+        d.storageMode = MTLStorageModePrivate;
+        t = [s_dev newTextureWithDescriptor:d];
+        if (!t)
+            return 0;
+        r = NewTexSlot();
+        s_tex[r] = t;
+        for (l = 0; l < levels; l++)
+            rdr_tex_update(r, l, level[l]);
+        return r;
+#endif
         t = [s_dev newTextureWithDescriptor:d];
         if (!t)
             return 0;

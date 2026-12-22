@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the saves and settings; not what belongs to this phone's GPU -->
+<full-backup-content>
+    <exclude domain="file" path="vulkan_cache.bin"/>
+    <exclude domain="file" path="vulkan_keys.bin"/>
+    <exclude domain="external" path="."/>
+</full-backup-content>
