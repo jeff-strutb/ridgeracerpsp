@@ -812,13 +812,14 @@ static inline void ctv01_SetBack(Vec4 &v)
    HOW: the look direction is set as a point (straight back, w = 1), turned in place, and the
    carried one is assigned to the member itself.
    REMAINING DIFFERENCE: 4 words: v0 and v1 are swapped in the last test of the shot's kind (retail
-   has the shot in v1 and the 2 in v0). sched1 lifts two arguments of the last call out of the arm
-   and issues them ahead of the test's first load: priority 7 (call, load, store of the result)
-   against 6. Retail issues at least one between the loads of the shot and of its kind. Anything
-   behind the result's copy in its block would lower the 7, but the listing shows nothing there.
-   MEASURED: with `lookBlend = 0` in an else arm of the look test every word is retail's but that one
-   extra store: the arm of the call then ends in a jump. So retail has a block between the call and
-   the exit when sched1 runs, which leaves no code.
+   has the shot in v1, the 2 in v0 and the kind in a1).
+   WHAT IT NEEDS: exactly one insn between the loads of the shot and of its kind when local-alloc runs
+   (the 2 does not count, it is moved down to the branch first). None: the shot takes v0, as here. Two:
+   the shot takes a1 and the kind v1. Here sched1 issues both lifted arguments of the last call (a2, a0)
+   ahead of the shot: priority 7 against 6. So either one argument is issued before the shot and one
+   after it (both at 6), or something else stands between the loads and is gone after reload.
+   MEASURED: an arm of the call that ends in a jump is not the answer, as was written here before: both
+   arguments then fall between the loads (`lookBlend = 0` in an else arm: shot a1, kind v1).
    TRIED, same 4 words: a local or the look's pointer cleared in an else arm of either test,
    a switch (also with the other kinds named), early returns, a local shot, a
    named result, a second reference to the direction, a quaternion operator returning the vector, the
@@ -840,8 +841,12 @@ static inline void ctv01_SetBack(Vec4 &v)
    loses two), the carried direction as a const local, a const result of QuatRotateVector or of an inline
    around it. Further off: the look distance returned from the arm without a look (428 bytes), the
    carried direction stored twice (432; its w alone twice, 10 words), the direction made as a point and
-   assigned (472). sched1 ranks the call's arguments 7 and the load of the shot 6 because the four last
-   stores count 3 each; a block that ended in a jump, a USE or a CLOBBER would bring them down.
+   assigned (472). A returned value leaves its USE and CLOBBER in the block behind the arm, which does
+   not reach the arm: float with nothing returned, the same 4; float returned only without a look, 428;
+   int, a reference or this returned at the end, 424, two callers lost.
+   Also the same 4: the test of the kind in an inline that returns true or false, the result through a
+   pointer to a local. Further off: that inline as one expression (6), one variable for both reads of
+   the shot (10) or for the look and the kind (9), an inline that does the test and the turn (424).
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
