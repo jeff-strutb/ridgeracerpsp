@@ -295,7 +295,7 @@ public:
     int clearedOnSetup160;
     short hold;             /* 0 running, 1 held, 2 just released */
     short mute;
-    int m168;
+    int pitchRise;          /* kind 21 samples climb by this, one more each step they sound */
     float revScale;
     float lastBoost;
     float boostBlowLevel;
@@ -803,12 +803,12 @@ void CEngineSound::StepRow(int row, int add, int start)
             pitch = level;
             if (s->kind == 21) {
                 if (slot[row][i].state) {
-                    int raised = pitch + m168;
+                    int raised = pitch + pitchRise;
 
                     pitch = raised;
-                    m168++;
+                    pitchRise++;
                 } else {
-                    m168 = 0;
+                    pitchRise = 0;
                 }
             }
             vol = curve * strength * viewed * nearScale;
