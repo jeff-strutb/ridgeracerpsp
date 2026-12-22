@@ -218,7 +218,7 @@ extern "C" void BuildCarOutline(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
     }
 }
 
-/* @draft 0x0c67e8 us CollideCarPair
+/* @implements 0x0c67e8 us CollideCarPair
    WHAT IT DOES: Tests the outlines of two cars against each other. The cars' positions (with
    their pending push at +1936) give the distance between them: beyond the sum of the two
    bounding radii there is no hit, and below 1 the cars are moved apart by 10 each so the
@@ -239,11 +239,9 @@ extern "C" void BuildCarOutline(CarModel *m, Vec4 *pos, float *ang, Vec4 *out)
    HOW: comparisons read their operands in retail's order (this corner, then the next one); the
    edge boxes, cross products and sides are plane vectors on the stack, kept in registers over
    the two edge loops.
-   The corner loops share j1, lo, hi and the four edge and point differences (aX to bZ); the car's
-   record has no char member, or its flag byte would be loaded after the arguments are saved.
-   DIFFERS: same size, 4 of 1399 words, one register: the size of the depth in the first corner loop
-   (+136c to +1390) is in f0 in retail and in f1 here, as it is in the second loop on both sides.
-   WAITS: no
+   The corner loops share j1, lo, hi, depth and the four edge and point differences (aX to bZ);
+   the car's record has no char member, or its flag byte would be loaded after the arguments are
+   saved.
    entry: a, b, mode (not used); exit: 1 on a hit, 0 otherwise */
 extern "C" int CollideCarPair(Car *a, Car *b, int mode)
 {
@@ -386,7 +384,7 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
     }
     /* The deepest penetration: the contact point in each car's frame, and the way out. */
     V2 contactA, contactB, out;
-    float best, aX, aZ, bX, bZ;
+    float best, depth, aX, aZ, bX, bZ;
     int bestA, bestB, edgeOfB;
     best = out.z = out.x = contactB.z = contactB.x = contactA.z = contactA.x = 0.0f;
     bestB = bestA = -1;
@@ -413,7 +411,6 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
             prod.x = bX * aZ - bZ * aX;
             if (prod.x > 0.0f)
                 continue;
-            float depth;
             if (FAbs(bx[j] - bx[j1]) < 1.1920929e-07f) {
                 if (bz[j] < bz[j1])
                     depth = bz[j] - az[i];
@@ -467,7 +464,6 @@ extern "C" int CollideCarPair(Car *a, Car *b, int mode)
             prod.x = aX * bZ - aZ * bX;
             if (prod.x < 0.0f)
                 continue;
-            float depth;
             if (FAbs(ax[j] - ax[j1]) < 1.1920929e-07f) {
                 if (az[j] < az[j1])
                     depth = az[j] - bz[i];
