@@ -22,11 +22,8 @@ static inline unsigned int FloatBits(float f)
    37 over 100, doubled, and that times 0.5667), then the base and texture address commands of
    the command buffer. Returns the next command slot, or the same slot when the disc is too
    small to draw.
-   Remaining difference (24 words, cycle 2026-11-16): entry-block order only. sched1 (lreg dump)
-   issues the g_discScale load and 0.01 compare (insns 29, 31, 35) first, ahead of the a/base chain
-   (158 high, 14 lo_sum, 16 sra ...); retail issues the a/base chain first and the compare late
-   (c.le.s at +0x34), then the tail differs only in f2/f3 and v0/v1. No source lever named yet for
-   the sched1 priority; no change made. */
+   Open (24 of 48 words): the order of the entry block. The scale's compare has priority 8 in sched1
+   against 5 for the address, so it issues first; retail has the address first. */
 unsigned int *WriteDiscMask(unsigned int *p)
 {
     unsigned int c4 = 0x3a000004;

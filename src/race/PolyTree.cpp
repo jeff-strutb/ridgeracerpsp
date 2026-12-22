@@ -45,7 +45,7 @@ struct PolyTree {
 };
 
 extern "C" {
-int PolyTreeGatherNode(PolyTree *t, int *out, int max, Rect *r, float x, float z, Node *n, int depth);
+int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int root, Rect *r, Node *n, int depth);
 int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z);
 }
 
@@ -108,9 +108,9 @@ extern "C" void PolyTreeFree(PolyTree *t)
    all of them in t2).
    HOW: the special codes are the else arms of != tests, which keeps out stepping in the sixteen
    cells' loop. The rectangle's height is read before the first index is clamped and scaled after.
-   Open (33 of 148 words, same size): retail copies x and z before root and r at the entry; from
-   there the two id loops have a0 to a3 in another order. */
-extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, float x, float z, Node *n, int depth)
+   Open (25 of 148 words, same size): the two id loops have a0 to a3 in another order, and the
+   second code's constant is loaded one place early. */
+extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int root, Rect *r, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
     short *cell = t->block + (h & 0x3ff) * 16;
@@ -135,7 +135,7 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
                 if (k < 0)
                     return 0;
                 k += n->child;
-                return PolyTreeGatherNode(t, out, root, r, x, z, &t->node[k], depth);
+                return PolyTreeGatherNode(t, out, x, z, root, r, &t->node[k], depth);
             }
         } else {
             int i;
@@ -146,7 +146,7 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
             }
             depth++;
             n++;
-            return PolyTreeGatherNode(t, out, root, r, x, z, n, depth) + 16;
+            return PolyTreeGatherNode(t, out, x, z, root, r, n, depth) + 16;
         }
     }
     Rect c;
@@ -171,7 +171,7 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, int root, Rect *r, floa
     c.z = r->z + j * c.h;
     k += n->child;
     depth++;
-    return PolyTreeGatherNode(t, out, root, &c, x, z, &t->node[k], depth);
+    return PolyTreeGatherNode(t, out, x, z, root, &c, &t->node[k], depth);
 }
 
 /* @draft 0x0c644c us PolyTreeLeafDepthNode
@@ -236,7 +236,7 @@ extern "C" int PolyTreeGather(PolyTree *t, int *out, int root, float x, float z)
         if (r.z + r.h <= z) return n;
         if (h->roots != 0 && root >= h->roots)
             return n;
-        n = PolyTreeGatherNode(t, out, root, &r, x, z, t->node, 0);
+        n = PolyTreeGatherNode(t, out, x, z, root, &r, t->node, 0);
         return n;
     }
     return n;

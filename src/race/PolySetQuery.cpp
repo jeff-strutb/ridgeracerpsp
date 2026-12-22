@@ -67,8 +67,7 @@ extern "C" {
 Vec4 Vec3AddInl(const Vec4 &a, const Vec4 &b);
 Vec4 Vec3SubInl(const Vec4 &a, const Vec4 &b);
 Vec4 Vec3CrossInl(const Vec4 &a, const Vec4 &b);
-/* The same two as C declares them: the result goes through the first pointer. */
-Vec4 *Vec3AddTo(Vec4 *d, const Vec4 *a, const Vec4 *b) __asm__("Vec3AddInl");
+/* The same difference as C declares it: the result goes through the first pointer. */
 Vec4 *Vec3SubTo(Vec4 *d, const Vec4 *a, const Vec4 *b) __asm__("Vec3SubInl");
 float Vec3DotInl(const Vec4 &a, const Vec4 &b);
 Vec4 Vec3NormalizeInl(const Vec4 &a);
@@ -99,21 +98,17 @@ static inline Vec4 Diff(const Vec4 &a, const Vec4 &b)
     return r;
 }
 
-/* @draft 0x0af678 us PolySetLoad
+/* @implements 0x0af678 us PolySetLoad
    WHAT IT DOES: Loads a polygon set from its data block: finds the index lists, the vertices, the
    triangle records, the grid's blocks and the grid's records in it, and the box of the grid.
    HOW: one cursor runs through the whole block; each list is its count followed by its entries.
-   The box is stored as its low corner and its size, the high corner is their sum. The sum is
-   copied into the set after the last list's count is read.
-   Open (17 of 68 words): the count of the blocks has v1 for v0, which moves the box's loads up by
-   one register, and the count of the records is stored ahead of the box, in retail after it.
-   WAITS: no
+   The box is stored as its low corner and its size, the high corner is their sum. The sum goes
+   into the set ahead of the count of the records and their address.
    entry: the set, the data block; exit: the set filled */
 void PolySetLoad(PolySet *p, void *data)
 {
     const int *q = (const int *)data + 1;
     int n = *(const int *)data;
-    Vec4 sum;
 
     p->pA = q;
     p->nA = n;
@@ -136,7 +131,7 @@ void PolySetLoad(PolySet *p, void *data)
     p->cell.x = box[3];
     p->cell.y = box[4];
     p->cell.z = box[5];
-    Vec3AddTo(&sum, &p->lo, &p->cell);
+    Vec4 sum = Vec3AddInl(p->lo, p->cell);
     int blocks = *(const int *)(box + 6);
     q = (const int *)(box + 7);
     p->blockCount = blocks;
@@ -144,9 +139,9 @@ void PolySetLoad(PolySet *p, void *data)
     const int *recHead = (const int *)((Block *)q + blocks);
     int recs = *recHead;
     q = recHead + 1;
-    p->recs = (Rec *)q;
     p->hi = sum;
     p->recCount = recs;
+    p->recs = (Rec *)q;
 }
 
 /* The point queries below all go down the grid in the same way: from the last record, each level
@@ -695,7 +690,8 @@ float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
    HOW: a triangle's normal is the cross product of two of its sides. For a quad the corners are
    laid out with the first one repeated at the end, so that the line across it can be asked for
    from the first corner and from the second; the cross product of the two lines is the normal.
-   Open (2 of 187 words): one copied z of a corner goes through f1, in retail through f0.
+   Open (2 of 187 words): one copied z of a corner goes through f1, in retail through f0: sched1 has
+   no insn to put between its store and the next load.
    WAITS: no
    entry: the set, the point, the triangle's id; exit: the normal */
 Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)

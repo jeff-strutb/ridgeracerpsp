@@ -300,24 +300,20 @@ int CNetRacePacket::TakeStartingGrid(CStartingGridManager *g)
     return r;
 }
 
-/* @draft 0x0841e0 us _ZN14CNetRacePacket12PackCarStateEP8CarStatePcS2_
+/* @implements 0x0841e0 us _ZN14CNetRacePacket12PackCarStateEP8CarStatePcS2_
    WHAT IT DOES: Packs a car state into a 28-byte packet: the sender id (4 bytes); the
    position (x and z offset by 2^21 in 22 bits each, y offset by 120000 and halved in 18
    bits) with two flags (8 bytes); the velocity (x and z times 16 offset by 32768 in 16 bits,
    y times 16 offset by 2048 in 12 bits) with four flags (6 bytes); the orientation as three
    16-bit angles (6 bytes); and the sum of the first 24 bytes as words (4 bytes).
-   HOW: the checksum's bound is the length written so far in words, p less the start (retail
-   holds the 6 in a register: li t2,6 / sltu).
-   REMAINING DIFFERENCE: 932 against 928 bytes when graded, the four bytes being the checksum
-   loop's entry test; the loop now tests at the end only, changed after the one grade from what
-   the listing shows, not graded again. Left: the 2^21 constant's high half and the first flags
-   swap a0 and a1. */
+   HOW: the position's flags and the drive flags are variables of their own. The checksum's bound
+   is the length written so far in words, p less the start (retail holds the 6 in a register). */
 void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
 {
     char *p = out;
     *(Bytes4 *)p = *(Bytes4 *)id;
     p += 4;
-    int fl = (st->boosting << 1) | st->m37;
+    int posFlags = (st->boosting << 1) | st->m37;
     unsigned int x = (unsigned int)(st->pos.x + 2097152.0f);
     unsigned int z = (unsigned int)(st->pos.z + 2097152.0f);
     unsigned int y = (unsigned int)((st->pos.y + 120000.0f) * 0.5f);
@@ -328,10 +324,10 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
     p[4] = z >> 10;
     p[5] = ((z >> 18) & 0xf) | ((y & 0xf) << 4);
     p[6] = y >> 4;
-    p[7] = ((y >> 12) & 0x3f) | ((fl & 3) << 6);
+    p[7] = ((y >> 12) & 0x3f) | ((posFlags & 3) << 6);
 
     p = out + 12;
-    fl = (st->m38 << 3) | (st->brake << 2) | (st->throttle << 1) | st->m41;
+    int driveFlags = (st->m38 << 3) | (st->brake << 2) | (st->throttle << 1) | st->m41;
     unsigned int vx = (unsigned int)(st->vel.x * 16.0f + 32768.0f);
     unsigned int vz = (unsigned int)(st->vel.z * 16.0f + 32768.0f);
     unsigned int vy = (unsigned int)(st->vel.y * 16.0f + 2048.0f);
@@ -340,7 +336,7 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
     p[2] = vz;
     p[3] = vz >> 8;
     p[4] = vy;
-    p[5] = ((vy & 0xf00) >> 8) | ((fl & 0xf) << 4);
+    p[5] = ((vy & 0xf00) >> 8) | ((driveFlags & 0xf) << 4);
 
     p = out + 18;
     float a[3];
@@ -371,7 +367,19 @@ template <int Bias> static inline void nrp01UnpackSpeed(float &out, unsigned int
     out = ((float)v - (float)Bias) * 0.0625f;
 }
 
-/* @draft 0x084580 us _ZN14CNetRacePacket14UnpackCarStateEPcP8CarStateS0_
+/* Sums size bytes of data as words, at least one. */
+static inline int SumWords(char *data, unsigned int size)
+{
+    int sum = 0;
+    unsigned int i = 0;
+    do {
+        sum += ((int *)data)[i];
+        i++;
+    } while (i < size / sizeof(int));
+    return sum;
+}
+
+/* @implements 0x084580 us _ZN14CNetRacePacket14UnpackCarStateEPcP8CarStateS0_
    WHAT IT DOES: Unpacks a 28-byte car state packet from another console (the inverse of
    PackCarState): the sender id to b; the position (x and z less 2^21, y doubled less 120000)
    and two flags; the velocity (x and z less 32768, y less 2048, all over 16) and four flags;
@@ -381,11 +389,7 @@ template <int Bias> static inline void nrp01UnpackSpeed(float &out, unsigned int
    because the sign of the byte is still open there. The velocity components are written through
    references (retail holds each address in a register over the conversion). The two middle flags
    go through ints (andi, sltu); the packed flags are unsigned, so their second shift stays a srl of
-   its own. The checksum's bound is p less the start in words, as in
-   PackCarState.
-   REMAINING DIFFERENCE: 76 words: the registers and order of the z and x sums and of the velocity
-   bytes, and the last p = in + 24, which retail issues before the loop's two counters.
-   WAITS: no
+   its own. The checksum is worked out by a helper given the size in bytes.
    entry: in: 28 bytes as received; b: room for the 4-byte id; exit: car and b filled whatever the
    checksum says; returns 0 when the sum of the first six words agrees with the seventh, else -1 */
 int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
@@ -394,13 +398,13 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     *(Bytes4 *)b = *(Bytes4 *)p;
 
     p += 4;
-    int y = ((p[5] & 0xf0) >> 4) | ((unsigned char)p[6] << 4) | ((p[7] & 0x3f) << 12);
+    int x = ((unsigned char)p[0] | ((unsigned char)p[1] << 8) | ((p[2] & 0x3f) << 16)) - 0x200000;
     int z = (((p[2] & 0xc0) >> 6) | ((unsigned char)p[3] << 2) | ((unsigned char)p[4] << 10)
              | ((p[5] & 0xf) << 18)) - 0x200000;
-    int x = ((unsigned char)p[0] | ((unsigned char)p[1] << 8) | ((p[2] & 0x3f) << 16)) - 0x200000;
-    unsigned int fl = (p[7] & 0xc0) >> 6;
-    car->m37 = fl & 1;
-    car->boosting = fl >> 1;
+    int y = ((p[5] & 0xf0) >> 4) | ((unsigned char)p[6] << 4) | ((p[7] & 0x3f) << 12);
+    unsigned int posFlags = (p[7] & 0xc0) >> 6;
+    car->boosting = posFlags >> 1;
+    car->m37 = posFlags & 1;
     car->pos.x = (float)x;
     car->pos.z = (float)z;
     car->pos.y = (float)y * 2.0f - 120000.0f;
@@ -409,13 +413,13 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     unsigned int vx = (unsigned char)p[0] | ((unsigned char)p[1] << 8);
     unsigned int vz = (unsigned char)p[2] | ((unsigned char)p[3] << 8);
     unsigned int vy = (unsigned char)p[4] | ((p[5] & 0xf) << 8);
-    fl = (p[5] & 0xf0) >> 4;
-    car->m38 = fl >> 3;
-    int brake = fl & 4;
-    int throttle = fl & 2;
+    unsigned int driveFlags = (p[5] & 0xf0) >> 4;
+    car->m38 = driveFlags >> 3;
+    int brake = driveFlags & 4;
+    int throttle = driveFlags & 2;
     car->brake = brake != 0;
     car->throttle = throttle != 0;
-    car->m41 = fl & 1;
+    car->m41 = driveFlags & 1;
     nrp01UnpackSpeed<32768>(car->vel.x, vx);
     nrp01UnpackSpeed<32768>(car->vel.z, vz);
     nrp01UnpackSpeed<2048>(car->vel.y, vy);
@@ -431,12 +435,7 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     car->rot = q;
 
     p = in + 24;
-    int sum = 0;
-    unsigned int i = 0;
-    do {
-        sum += ((int *)in)[i];
-        i++;
-    } while (i < (p - in) / sizeof(int));
+    int sum = SumWords(in, p - in);
     return sum == *(int *)p ? 0 : -1;
 }
 
@@ -541,23 +540,23 @@ void CarState::StepPosition()
     pos = Step(pos);
 }
 
-/* @implements 0x085320 us f_085320
+/* @implements 0x085320 us NetRacePacketEmptyName1
    WHAT IT DOES: Returns an empty name (debug text compiled out). */
-const char *f_085320()
+const char *NetRacePacketEmptyName1()
 {
     return "";
 }
 
-/* @implements 0x08532c us f_08532c
+/* @implements 0x08532c us NetRacePacketEmptyName2
    WHAT IT DOES: Returns an empty name (debug text compiled out). */
-const char *f_08532c()
+const char *NetRacePacketEmptyName2()
 {
     return "";
 }
 
-/* @implements 0x085338 us f_085338
+/* @implements 0x085338 us NetRacePacketEmptyName3
    WHAT IT DOES: Returns an empty name (debug text compiled out). */
-const char *f_085338()
+const char *NetRacePacketEmptyName3()
 {
     return "";
 }

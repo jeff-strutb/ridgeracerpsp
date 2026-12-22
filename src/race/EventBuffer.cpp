@@ -427,9 +427,8 @@ extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int
 
 /* @draft 0x0cee28 us EventListSortBands
    WHAT IT DOES: Sorts the first n bands by score (a heap sort, highest last).
-   DIFFERS: registers only, 29 words: retail keeps the child offset j*8 in a0 (ours v1) in both
-   loops; in the second loop the next child is in v0 (ours a0), which moves the child's address to
-   a1, the hole's to t2, the element pointer to t3 and the loop's flag to t4. */
+   DIFFERS: 29 of 112 words, registers only: the shared child offset j*8 has v1, in retail a0, in
+   both loops; the other registers of the second loop follow from that. */
 extern "C" void EventListSortBands(EventList *l, int n)
 {
     Band *a = l->bands - 1;
@@ -682,9 +681,9 @@ extern "C" void EventDataMgrClear(CEventDataMgr *m)
     }
 }
 
-/* @implements 0x0cf7d4 us f_0cf7d4
+/* @implements 0x0cf7d4 us EventDataMgrNothing
    WHAT IT DOES: Nothing. */
-void f_0cf7d4(void)
+void EventDataMgrNothing(void)
 {
 }
 

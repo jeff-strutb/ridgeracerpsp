@@ -155,11 +155,11 @@ struct ReplayView {
     int cameraMode;
     int cameraCut;      /* set to cameraCut it after a camera switch */
     char p668[20];
-    int m688;
-    int m692;
-    int m696;
+    float m688;
+    float m692;
+    float m696;
     char p700[4];
-    int m704;
+    float m704;
     float fov;
     char p712[12];
     int m724;
@@ -327,7 +327,7 @@ struct Replay {
     ReplayView *drawView;
     ReplayView2 *drawView2;
     int m3360;
-};
+} __attribute__((aligned(16)));
 
 extern "C" void AdvanceReplayClock(Replay *r);
 extern "C" void PlaceEventCameras(Replay *r, ReplayEvent *ev, struct ReplaySpot *spot, struct ReplayZone *zone);
@@ -353,7 +353,7 @@ extern "C" int GetOpeningFrame(Replay *r)
     return r->openingClock / 5;
 }
 
-/* @draft 0x07dff0 us InitReplay
+/* @implements 0x07dff0 us InitReplay
    WHAT IT DOES: Sets the replay controller up for a race: the camera shake, the mode handlers,
    the views, car and display settings, the starting view from the display choice, the recorded
    replay (found in the race package unless given), the cameras' parameters, the opening's length,
@@ -362,9 +362,6 @@ extern "C" int GetOpeningFrame(Replay *r)
    HOW: the shake's address is taken once and used for its Init and for shakePtr (retail keeps it
    in s2 over the two calls). The starting view is three separate arms; the last two end in the
    same stores.
-   REMAINING DIFFERENCE: 40 words: the shake and the cars swap s2 and s3, the four handler copies
-   and the 1.0 store are ordered differently, and the state is loaded into v0 (retail v1).
-   WAITS: no
    entry: r: raw, its eleven camera pointers set; info: the recording, or 0 to look it up;
    exit: r ready for StepOpeningScenery and PlayReplay, the recording's cameras placed */
 extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, ReplayCar *car, ReplayCar **cars, int carCount,
@@ -374,7 +371,7 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     ReplaySpot *spots;
     ReplayZone *zones;
     ReplayEvent *ev;
-    struct { int x, y, z; float w; } unused;
+    struct { float x, y, z, w; } unused;
 
     Printf(g_logBuffer, 0x40000, "Initalize CCamCtrl %x\n", r);
     shake->Init((struct ShakeCar *)car);
@@ -385,9 +382,9 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     r->param.carCount = carCount;
     r->param.kind = kind;
     r->kind = kind;
-    r->param.cars = (int)cars;
-    r->state = state;
     r->curMode = 6;
+    r->state = state;
+    r->param.cars = (int)cars;
     r->otherDisplaySet = otherSet;
     r->sub = 0;
     r->curSub = 0;
@@ -432,6 +429,7 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     r->bestLap = car->lapsDone - 1;
     view->fov = 0.785375f;
     r->cameraPlaced = 0;
+    unused.w = 1.0f;
     view->m704 = 0;
     view->m688 = 0;
     view->m692 = 0;
@@ -439,7 +437,6 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     unused.x = 0;
     unused.y = 0;
     unused.z = 0;
-    unused.w = 1.0f;
     r->bestDistance = 0;
     view->m724 = 0;
     for (int i = 0; i < 9; i++) {
@@ -458,9 +455,9 @@ extern "C" void InitReplay(Replay *r, ReplayView *view, ReplayView *view2, Repla
     }
     r->modes.tvCam = dynamic_cast<CCamTV *>(r->cam[4]);
     r->modes.chaseCam = r->cam[1];
-    zones = (ReplayZone *)(r->info->zones + (int)r->info);
-    spots = (ReplaySpot *)(r->info->spots + (int)r->info);
     ev = r->info->Opening();
+    spots = (ReplaySpot *)(r->info->spots + (int)r->info);
+    zones = (ReplayZone *)(r->info->zones + (int)r->info);
     PlaceEventCameras(r, ev, spots, zones);
     ev = r->info->Events2();
     PlaceEventCameras(r, ev, spots, zones);
@@ -486,7 +483,7 @@ extern "C" void ResetReplay(Replay *r)
     }
 }
 
-/* @draft 0x07e73c us StepOpeningScenery
+/* @implements 0x07e73c us StepOpeningScenery
    WHAT IT DOES: One frame of the opening scenery (the attract camera run before the race).
    Unless paused: follows the opening's camera event list up to the clock, switches the
    camera when the view or parameter changed and steps it, advances the clock by 5 and sets
@@ -497,9 +494,6 @@ extern "C" void ResetReplay(Replay *r)
    to copy it ahead of the loop, as in retail; the event reached is indexed again after it.
    The camera transform is SetCamera, as in PlayReplay: its matrix is the first stack
    object, then the camera parameter and the three angles.
-   REMAINING DIFFERENCE: 804 against 808 bytes: the result is in a0 here and in v1 in retail, so
-   the copy of r to s1 and the zeroing for the first return are placed differently.
-   WAITS: no
    entry: r set up by InitReplay, called once a frame; exit: 0 while running, 1 at the end of the
    opening, 2 when it was skipped */
 extern "C" int StepOpeningScenery(Replay *r)
@@ -507,75 +501,73 @@ extern "C" int StepOpeningScenery(Replay *r)
     int i;
     float time;
 
-    if (g_mainLoopJob->pauseMenuOpen)
-        return 0;
-    if (g_mainLoopJob->paused)
-        return 0;
-    if (r->openingClock == 0)
-        r->modes.tvCam->timedMode = 1;
-    r->ev = r->info->Opening();
-    i = 0;
-    while ((time = r->ev[i + 1].time) >= 0.0f && time < (float)r->openingClock)
-        i++;
-    g_currentOverlay->mode = i + 1;
-    r->ev = &r->ev[i];
-    r->mode = r->ev->mode;
-    r->sub = r->ev->sub;
-    if (r->mode == r->curMode && r->sub == r->curSub) {
-        r->cameraChanged = 0;
-    } else {
-        int arg;
+    if (!g_mainLoopJob->pauseMenuOpen && !g_mainLoopJob->paused) {
+        if (r->openingClock == 0)
+            r->modes.tvCam->timedMode = 1;
+        r->ev = r->info->Opening();
+        i = 0;
+        while ((time = r->ev[i + 1].time) >= 0.0f && time < (float)r->openingClock)
+            i++;
+        g_currentOverlay->mode = i + 1;
+        r->ev = &r->ev[i];
+        r->mode = r->ev->mode;
+        r->sub = r->ev->sub;
+        if (r->mode != r->curMode || r->sub != r->curSub) {
+            int arg;
 
-        r->cameraChanged = 1;
-        if (r->curCam)
-            r->curCam->Stop();
-        r->curMode = r->mode;
-        r->curSub = r->sub;
-        r->curCam = r->cam[r->mode & 0xffff];
-        arg = 0;
-        if (r->mode >> 16)
-            arg = (r->mode >> 16) - 1;
-        else
-            arg = r->ev->sub;
-        if (r->curCam)
-            r->curCam->Start(&arg);
+            r->cameraChanged = 1;
+            if (r->curCam)
+                r->curCam->Stop();
+            r->curMode = r->mode;
+            r->curSub = r->sub;
+            r->curCam = r->cam[r->mode & 0xffff];
+            arg = 0;
+            if (r->mode >> 16)
+                arg = (r->mode >> 16) - 1;
+            else
+                arg = r->ev->sub;
+            if (r->curCam)
+                r->curCam->Start(&arg);
+        } else {
+            r->cameraChanged = 0;
+        }
+        r->curCam->ApplyToView();
+        r->openingClock += 5;
+        SetCamera(r->drawView);
+        r->cameraPlaced = 1;
+        if (r->cameraChanged)
+            r->drawView->cameraCut = 1;
+        if (r->openingClock >= 3
+            && (r->openingLength < r->openingClock || g_pad[0].PressedCircleOrCross())) {
+            Printf(g_logBuffer, 8, "end opening secenery %d/%d\n", r->openingClock, r->openingLength);
+            r->curMode = 6;
+            if (r->kind)
+                r->mode = 4;
+            else
+                r->mode = 0;
+            if (r->openingClock <= r->openingLength && g_pad[0].PressedCircleOrCross())
+                return 2;
+            return 1;
+        }
     }
-    r->curCam->ApplyToView();
-    r->openingClock += 5;
-    SetCamera(r->drawView);
-    r->cameraPlaced = 1;
-    if (r->cameraChanged)
-        r->drawView->cameraCut = 1;
-    if (r->openingClock < 3)
-        return 0;
-    if (r->openingLength >= r->openingClock && !g_pad[0].PressedCircleOrCross())
-        return 0;
-    Printf(g_logBuffer, 8, "end opening secenery %d/%d\n", r->openingClock, r->openingLength);
-    r->curMode = 6;
-    if (r->kind)
-        r->mode = 4;
-    else
-        r->mode = 0;
-    if (r->openingLength >= r->openingClock && g_pad[0].PressedCircleOrCross())
-        return 2;
-    return 1;
+    return 0;
 }
 
-/* @implements 0x07ebc4 us f_07ebc4
+/* @implements 0x07ebc4 us ReplayNothing1
    WHAT IT DOES: Nothing. */
-extern "C" void f_07ebc4(Replay *r)
+extern "C" void ReplayNothing1(Replay *r)
 {
 }
 
-/* @implements 0x07ebcc us f_07ebcc
+/* @implements 0x07ebcc us ReplayNothing2
    WHAT IT DOES: Nothing. */
-extern "C" void f_07ebcc(Replay *r)
+extern "C" void ReplayNothing2(Replay *r)
 {
 }
 
-/* @implements 0x07ebd4 us f_07ebd4
+/* @implements 0x07ebd4 us ReplayNothing3
    WHAT IT DOES: Nothing. */
-extern "C" void f_07ebd4(Replay *r)
+extern "C" void ReplayNothing3(Replay *r)
 {
 }
 
@@ -606,9 +598,9 @@ extern "C" void ToggleReplayView(Replay *r)
    reloads fields after calling it). */
 extern "C" void ReplayListChosen(Replay *r);
 
-/* @implements 0x07ecb0 us f_07ecb0
+/* @implements 0x07ecb0 us ReplayNothing4
    WHAT IT DOES: Nothing. */
-extern "C" void f_07ecb0(Replay *r)
+extern "C" void ReplayNothing4(Replay *r)
 {
 }
 
@@ -969,25 +961,16 @@ extern "C" void PlaceCameraTracks(Replay *r, ReplayTrackRef *list)
     }
 }
 
-/* @draft 0x07ea64 us PlayReplay
+/* @implements 0x07ea64 us PlayReplay
    WHAT IT DOES: The replay's frame: unless the game is paused, steps the object at +3304,
    runs the handler for the current replay kind and state, and copies the car display's
    value at +704 to +744. Then sets up the camera transform from the view's rotation (each
-   angle normalised first) and position, and hands the resulting matrix to the view.
-   REMAINING DIFFERENCE: 4 words in the handler call. Retail forms the entry address as (index *
-   8 + this) + 3248 at the call and reloads the delta this-relative; this build keeps this + 3248
-   in a3 from before the index arithmetic. A direct member access folds the 3248 away, an inline
-   method on the sub-object differs more. w81: retail's shape is get_inner_reference's split,
-   (this + idx*8) + 3248 with the small remainder in the load (Learned 1 of the w81 handover),
-   un-folded in the vbit/pfn block where three loads share it and folded (3260) in the single-use
-   delta load before the call. The direct form (checked again) folds all three, so something
-   keeps combine off the first block's address in retail; not identified. */
+   angle normalised first) and position, and hands the resulting matrix to the view. */
 extern "C" void PlayReplay(Replay *r)
 {
     if (!g_mainLoopJob->pauseMenuOpen && !g_mainLoopJob->paused) {
         r->shake.Update();
-        ReplayModes *md = &r->modes;
-        (r->*md->handler[r->kind][r->state])();
+        (r->*r->modes.handler[r->kind][r->state])();
         if (r->drawView2)
             r->drawView2->followDistance = r->drawView2->coursePos;
     }

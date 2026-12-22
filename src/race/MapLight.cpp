@@ -30,7 +30,7 @@ extern Vec4 g_reflectEye;
 extern float g_reflectTurn;
 
 /* Constants for the reflection: 0, 0.5, 1 and 2. */
-extern Vec4 D_1d1a80;
+extern Vec4 kReflectMapConstants;
 
 /* The map manager's lighting setup (src/race/MapManager.cpp: the motion system at +12512). */
 struct LightSetup {
@@ -218,7 +218,7 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
 
     SaveVfpuMatrices(save);
     __asm__ volatile(VFPU_BEGIN "lv.q C730, %0\n\tlv.q C720, %1" VFPU_END
-                     : : "m"(g_reflectEye), "m"(D_1d1a80));
+                     : : "m"(g_reflectEye), "m"(kReflectMapConstants));
     *dl++ = *src++;
     *dl++ = *src++;
     *dl++ = *src;

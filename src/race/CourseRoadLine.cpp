@@ -249,11 +249,11 @@ void _ZN11CourseAreas14GetCenterPointEfPfS0_S0_(void *areas, float d, float *px,
 float RandomStepFloat(void *self);
 float AngleDifference(float a, float b);
 float AngleDiffWrap(float *a, float *b);
-void f_0fe674(void *o);
-void f_0bbcb0(Follow *q, float a, float b, int c);
-void f_0bb480(Follow *q, int a, int b, int c);
-void f_0fe1b8(void *o, DriveBits *bits);
-void f_0fe2a8(void *o, DriveBits *bits);
+void CarWheelSpinStep(void *o);
+void CarEngineStep(Follow *q, float a, float b, int c);
+void ComcarEngineStepGear(Follow *q, int a, int b, int c);
+void CarGasStep(void *o, DriveBits *bits);
+void CarBrakeStep(void *o, DriveBits *bits);
 /* Callees of the body record code, as their other files declare them. */
 float Atan2Poly(float x, float z);
 extern "C" void _ZN5Mat3411SetIdentityEv(void *m);
@@ -609,7 +609,7 @@ extern "C" void SetLateralMode(MapOwner *o, int mode)
     c->moving = 1;
 }
 
-/* @implements 0x0fb534 us f_0fb534
+/* @implements 0x0fb534 us FindPassingShare
    WHAT IT DOES: Finds the share of the room at which this car can pass another car. When the
    road line at the other car's section runs more than 2 beside that car the line is clear and
    the output is zeroed. Otherwise the target is the middle of the room between the car and the
@@ -620,7 +620,7 @@ extern "C" void SetLateralMode(MapOwner *o, int mode)
    the other car's lateral is read again after the call.
    WAITS: no
    entry: o, the car; s, the other car's physics record; out, the share and its flag; exit: none */
-extern "C" void f_0fb534(MapOwner *o, Phys *s, Out *out)
+extern "C" void FindPassingShare(MapOwner *o, Phys *s, Out *out)
 {
     char *base = g_mapManager;
     short left, right;
@@ -646,7 +646,7 @@ extern "C" void f_0fb534(MapOwner *o, Phys *s, Out *out)
     out->flag = 1;
 }
 
-/* @implements 0x0fb680 us f_0fb680
+/* @implements 0x0fb680 us FindNearCars
    WHAT IT DOES: Looks at the cars of the first list (physics +1144) and notes the near ones.
    Returns 0 when the list is empty, else 1. For each car: the room left after virtual step 24
    (gap) and the closing rate (the change of the planar distance, at +32 against +0, per 1/60
@@ -661,7 +661,7 @@ extern "C" void f_0fb534(MapOwner *o, Phys *s, Out *out)
    variable, the rate's, which lives in several blocks. The second loop and the sort share i.
    WAITS: no
    entry: o, the car; exit: v0, 1 when there is a car in the list */
-extern "C" int f_0fb680(MapOwner *o)
+extern "C" int FindNearCars(MapOwner *o)
 {
     Phys *ph = &o->phys;
     CarBlock *c = &o->phys.car;
@@ -734,7 +734,7 @@ extern "C" int f_0fb680(MapOwner *o)
     return 1;
 }
 
-/* @implements 0x0fba10 us f_0fba10
+/* @implements 0x0fba10 us FindGapBetweenCars
    WHAT IT DOES: Finds the share of the room in the middle of the widest gap between the near
    cars. With no near car (+68) there is nothing to do; a single one matters only when its
    lateral (+60) is within 2.5 of the road line at this car's section. The near laterals are
@@ -748,7 +748,7 @@ extern "C" int f_0fb680(MapOwner *o)
    reads the section again.
    WAITS: no
    entry: o, the car; out, the share and its flag; exit: v0, 1 when a share was found */
-extern "C" int f_0fba10(MapOwner *o, struct Out *out)
+extern "C" int FindGapBetweenCars(MapOwner *o, struct Out *out)
 {
     CarBlock *c = &o->phys.car;
     Phys *ph = &o->phys;
@@ -851,7 +851,7 @@ extern "C" Phys *FindCarTowardsLine(MapOwner *o)
     return 0;
 }
 
-/* @implements 0x0fbe28 us f_0fbe28
+/* @implements 0x0fbe28 us KeepInFreeRoom
    WHAT IT DOES: Works out the free room across the road beside the cars of the two lists and
    moves this car back into it. The room starts as the road's two edges less 2 (+72 left, +76
    right); each car of the lists (+1144 and +1200) that virtual step 24 puts past its band
@@ -864,7 +864,7 @@ extern "C" Phys *FindCarTowardsLine(MapOwner *o)
    car's lateral are read again after each call.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fbe28(MapOwner *o)
+extern "C" void KeepInFreeRoom(MapOwner *o)
 {
     char *base = g_mapManager;
     char *areas = base + 12240;
@@ -996,9 +996,9 @@ extern "C" void HoldRoadSide(MapOwner *o)
     }
 }
 
-/* @implements 0x0fc2e0 us f_0fc2e0
+/* @implements 0x0fc2e0 us ComcarSlot61Nothing
    WHAT IT DOES: An empty function. */
-extern "C" void f_0fc2e0(void)
+extern "C" void ComcarSlot61Nothing(void)
 {
 }
 
@@ -1057,7 +1057,7 @@ extern "C" void UpdateLateralTarget(MapOwner *o)
     c->idleTime = r2 + 1.0f;
 }
 
-/* @draft 0x0fc4a8 us f_0fc4a8
+/* @draft 0x0fc4a8 us StepLateralMove
    WHAT IT DOES: Steps the car's sideways move. By room shares (mode 1) the line share is
    cleared and, while the move's time runs, the room share goes by the rate towards its target.
    By line shares (mode 0) the line share goes towards its target at a rate that rises to twice
@@ -1065,93 +1065,97 @@ extern "C" void UpdateLateralTarget(MapOwner *o)
    the drive state is 4; a share that reaches its target ends the move, and a move whose time is
    up is put on the target. With no move running the idle time counts down.
    HOW: length starts at 0 and is set again in mode 0, so cse uses its register for every 0.0
-   up to the first join of each case (retail's f3, set before the mode test, and the length's
-   register later); step is one variable for both modes (f2). The other zeros are literals. In
-   each direction test the target is read first.
-   Open: retail has a second empty return (8 bytes), taken by the two "time still left" exits;
-   the zero and the target share have f3 and f4 the other way round.
+   up to the first join of each case (retail's f3); past half of the move it becomes the part gone.
+   step is one variable for both modes (f2). The other zeros are literals. In each direction test
+   the target is read first.
+   Open: 8 bytes short, all else is retail's: retail has a second empty return, taken by the two "time
+   still left" exits, so a block with only a jump still stood there when the returns were made.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fc4a8(MapOwner *o)
+extern "C" void StepLateralMove(MapOwner *o)
 {
     Phys *ph = &o->phys;
     CarBlock *c = &o->phys.car;
     float length = 0.0f;
     float step;
 
-    switch (c->mode) {
-    case 1:
-        c->lineShare = 0.0f;
-        c->lineShareTarget = 0.0f;
-        if (0.0f < c->moveTime) {
-            step = c->moveRate;
-            if (ph->driveState == 4) {
-                c->roomShare += step;
-                c->moveTime -= 1.0f / 60.0f;
-            }
-            if (0.0f < step) {
-                if (c->roomShareTarget <= c->roomShare) {
-                    c->roomShare = c->roomShareTarget;
-                    c->moveTime = 0.0f;
-                }
-            } else if (step < 0.0f) {
-                if (c->roomShareTarget >= c->roomShare) {
-                    c->roomShare = c->roomShareTarget;
-                    c->moveTime = 0.0f;
-                }
-            }
-            if (c->moveTime <= 0.0f) {
-                c->moveTime = 0.0f;
-                c->roomShare = c->roomShareTarget;
-            }
-        } else {
-            c->idleTime -= 1.0f / 60.0f;
-            if (c->idleTime < 0.0f)
-                c->moveTime = 0.0f;
-        }
-        break;
-    case 0:
-        if (0.0f < c->moveTime) {
-            float mean, half, part;
+    if (c->mode == 0)
+        goto lines;
+    if (c->mode != 1)
+        return;
 
-            length = c->moveLength;
-            mean = c->moveRate / length * (1.0f / 60.0f);
-            half = length * 0.5f;
-            step = mean + mean;
-            if (half < c->moveTime)
-                part = (length - c->moveTime) / half;
-            else
-                part = c->moveTime / half;
-            step *= part;
-            if (ph->driveState == 4) {
-                c->lineShare += step;
-                c->moveTime -= 1.0f / 60.0f;
-            }
-            if (0.0f < step) {
-                if (c->lineShareTarget <= c->lineShare) {
-                    c->lineShare = c->lineShareTarget;
-                    c->moveTime = 0.0f;
-                }
-            } else if (step < 0.0f) {
-                if (c->lineShareTarget >= c->lineShare) {
-                    c->lineShare = c->lineShareTarget;
-                    c->moveTime = 0.0f;
-                }
-            }
-            if (c->moveTime <= 0.0f) {
-                c->moveTime = 0.0f;
-                c->lineShare = c->lineShareTarget;
-            }
-        } else {
-            c->idleTime -= 1.0f / 60.0f;
-            if (c->idleTime < 0.0f)
-                c->idleTime = 0.0f;
+    c->lineShare = 0.0f;
+    c->lineShareTarget = 0.0f;
+    if (0.0f < c->moveTime) {
+        step = c->moveRate;
+        if (ph->driveState == 4) {
+            c->roomShare += step;
+            c->moveTime -= 1.0f / 60.0f;
         }
-        break;
+        if (0.0f < step) {
+            if (c->roomShareTarget <= c->roomShare) {
+                c->roomShare = c->roomShareTarget;
+                c->moveTime = 0.0f;
+            }
+        } else if (step < 0.0f) {
+            if (c->roomShareTarget >= c->roomShare) {
+                c->roomShare = c->roomShareTarget;
+                c->moveTime = 0.0f;
+            }
+        }
+        if (c->moveTime <= 0.0f) {
+            c->moveTime = 0.0f;
+            c->roomShare = c->roomShareTarget;
+        }
+    } else {
+        c->idleTime -= 1.0f / 60.0f;
+        if (c->idleTime < 0.0f)
+            c->moveTime = 0.0f;
+    }
+    return;
+
+lines:
+    if (0.0f < c->moveTime) {
+        float mean, half, part;
+
+        length = c->moveLength;
+        mean = c->moveRate / length * (1.0f / 60.0f);
+        half = length * 0.5f;
+        step = mean + mean;
+        if (half < c->moveTime) {
+            length -= c->moveTime;
+            part = length / half;
+        } else {
+            part = c->moveTime / half;
+        }
+        step *= part;
+        if (ph->driveState == 4) {
+            c->lineShare += step;
+            c->moveTime -= 1.0f / 60.0f;
+        }
+        if (0.0f < step) {
+            if (c->lineShareTarget <= c->lineShare) {
+                c->lineShare = c->lineShareTarget;
+                c->moveTime = 0.0f;
+            }
+        } else if (step < 0.0f) {
+            if (c->lineShareTarget >= c->lineShare) {
+                c->lineShare = c->lineShareTarget;
+                c->moveTime = 0.0f;
+            }
+        }
+        if (c->moveTime <= 0.0f) {
+            c->moveTime = 0.0f;
+            c->lineShare = c->lineShareTarget;
+        }
+    } else {
+        c->idleTime -= 1.0f / 60.0f;
+        if (c->idleTime < 0.0f)
+            c->idleTime = 0.0f;
     }
 }
 
-/* @draft 0x0fc6e8 us f_0fc6e8
+/* @draft 0x0fc6e8 us MeasureRoadBend
    WHAT IT DOES: Measures the road's bend ahead of the car. The look-ahead distance is the
    speed clamped to 10..100. Starting from the heading difference between the steering target
    and physics +992, it walks the road from the point a distance / 2.5 ahead, one record per
@@ -1164,10 +1168,11 @@ extern "C" void f_0fc4a8(MapOwner *o)
    runs over a copy of it (`while (0.0f < rest)`). The heading is formed in its own register and
    the quarter turn added in a second step (f13); it is formed again for the next step at the
    end of each round. The sums are a two-float array; the positive one is stored first.
-   Open (12 of 328 words): peak has f27 and the loops' zero f28, retail the other way round.
+   Open (12 of 328 words): peak has f27 and the loops' zero f28, retail the other way round; the
+   zero needs a fourth reference that leaves no code.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fc6e8(MapOwner *o)
+extern "C" void MeasureRoadBend(MapOwner *o)
 {
     Phys *ph = &o->phys;
     CarBlock *c = &o->phys.car;
@@ -1285,24 +1290,18 @@ extern "C" void f_0fc6e8(MapOwner *o)
     c->bendNeg = acc[0];
 }
 
-/* @draft 0x0fcc08 us f_0fcc08
+/* @draft 0x0fcc08 us StartWobble
    WHAT IT DOES: Car road sampling: when the road line block's counter (+128) is clear and the
    physics state (+1020) is 4, it samples the road line three times along the car's distance
    (steps of the speed), sums half the angle differences into +144, keeps the last index at
    +132, scales the sum by a random factor of 0.8 to 1.2, sets +140 to a random 2.5 to 3.5,
    sets the counter and clears +136.
-   Remaining difference (11 words): register choice only. Retail has the areas
-   pointer in s3, the loop counter in s4 and the index in s2; global-alloc here ranks areas (4
-   refs, freq 1520, 72 insns: 422) over the counter (337) over the index (3 refs, freq 520, 16
-   insns: 325). Retail's order needs the index above areas, i.e. a live length under 12 insns;
-   with the loop at 3x the frequency of its preheader no frequency change alone gives retail's
-   order (index > areas needs 2L + b > 800, areas > counter needs 56b + 256L < 88000). The
-   `k < 3` loop compiles identically to the do-while (loop.c makes the same counter). Already
-   matched: the 0.5 literal used twice (its HI kept in s5), the index stored after the loop,
-   g_mapManager + 12240 through a local base.
+   Open (11 of 96 words): retail has the areas pointer in s3, the loop counter in s4 and the index
+   in s2. The index has 3 references over 16 insns here (priority 325 against 422 for the areas) and
+   needs a fourth that leaves no code.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fcc08(MapOwner *o)
+extern "C" void StartWobble(MapOwner *o)
 {
     char *base = g_mapManager;
     char *areas = base + 12240;
@@ -1437,7 +1436,7 @@ extern "C" void UpdateBendLevel(MapOwner *o)
     }
 }
 
-/* @implements 0x0fcfd8 us f_0fcfd8
+/* @implements 0x0fcfd8 us ComcarDriveStep
    WHAT IT DOES: Per-frame road update: runs the car's sub-step, feeds the follower the physics
    values and the drive bits 14 and 15, runs the two drive-bit helpers; when the physics flag
    +972 is set it adds the follower's +76 to the car's +6648 accumulator and, while the block's
@@ -1452,18 +1451,18 @@ extern "C" void UpdateBendLevel(MapOwner *o)
    block-local chain in f0 with its constants in f1, and the equal tails are joined late.
    WAITS: no
    entry: o, the car; exit: none */
-extern "C" void f_0fcfd8(MapOwner *o)
+extern "C" void ComcarDriveStep(MapOwner *o)
 {
     Phys *ph = &o->phys;
     Follow *q = &o->follow;
     CarBlock *c = &o->phys.car;
     DriveBits *bits = &o->bits;
 
-    f_0fe674(o);
-    f_0bbcb0(q, ph->pushAngle, ph->speed, ph->m972);
-    f_0bb480(q, bits->b14, bits->b15, ph->driveState);
-    f_0fe1b8(o, bits);
-    f_0fe2a8(o, bits);
+    CarWheelSpinStep(o);
+    CarEngineStep(q, ph->pushAngle, ph->speed, ph->m972);
+    ComcarEngineStepGear(q, bits->b14, bits->b15, ph->driveState);
+    CarGasStep(o, bits);
+    CarBrakeStep(o, bits);
     float ratio = 0.0f;
     if (ph->m972 != 0) {
         float acc = o->phys.m856 + q->m76;

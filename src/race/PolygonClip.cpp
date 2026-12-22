@@ -243,7 +243,7 @@ struct TexNormVertex {
     float x, y, z;
 };
 
-/* @draft 0x02a22c us _Z12ClipLitStripjP9LitVertexPKS_PjiPS0_PS3_
+/* @implements 0x02a22c us _Z12ClipLitStripjP9LitVertexPKS_PjiPS0_PS3_
    WHAT IT DOES: Clips a triangle strip of coloured, lit vertices against the enabled clip planes (bits 0 to 3 of
    planes) and writes what is left as triangle fans. The strip is taken two triangles at a time
    as a quad (one triangle when only one is left). Each polygon is cut against each enabled
@@ -254,11 +254,9 @@ struct TexNormVertex {
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   One counter serves all the loops of a polygon. Still 25 of 441 words. In the quad arm retail stores the
-   count of 4 after the first sixteen words copied and has it in a0; no place tried for the statement
-   gives both.
-   The divisor of the edge loop is in a1 in retail, here in v0.
-   WAITS: no
+   One counter serves all the loops of a polygon. The one triangle comes first; each arm names its
+   vertex count ahead of the copies (the quad's is stored after the second vertex). One count serves
+   the edge loop's divisor and the fan.
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
 void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsigned int *dl, int n,
@@ -272,23 +270,28 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
 
     for (k = 0; k < n - 2; ) {
         int cur;
+        int c;
         int p;
 
         cnt[1] = 0;
         cur = 0;
-        if (n - k - 2 >= 2) {
-            buf[0][0] = in[k + 1];
-            buf[0][1] = in[k + 3];
-            cnt[0] = 4;
-            buf[0][2] = in[k + 2];
-            buf[0][3] = in[k];
-            k += 2;
-        } else {
-            cnt[0] = 3;
+        if (n - k - 2 < 2) {
+            int num = 3;
+
+            cnt[0] = num;
             buf[0][0] = in[k];
             buf[0][1] = in[k + 1];
             buf[0][2] = in[k + 2];
             k++;
+        } else {
+            int num = 4;
+
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            cnt[0] = num;
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
+            k += 2;
         }
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
@@ -301,7 +304,10 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
                     LitVertex *a = &buf[cur][i];
-                    int j = (i + 1) % cnt[cur];
+                    int j;
+
+                    c = cnt[cur];
+                    j = (i + 1) % c;
                     float di = dist[i];
                     LitVertex *b = &buf[cur][j];
                     float dj = dist[j];
@@ -340,7 +346,7 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
         {
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
-            int c = cnt[cur];
+            c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -362,11 +368,12 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   One counter serves all the loops of a polygon. Still 33 of 483 words. In the quad arm retail stores the
-   count of 4 after the first sixteen words copied and has it in a0; no place tried for the statement
-   gives both.
-   The trap of the division comes after the address of the edge's first vertex, in retail before it;
-   taking the distance after the division cures that but moves the divisor from a1 to v0.
+   One counter serves all the loops of a polygon. The one triangle comes first; each arm names its
+   vertex count ahead of the copies (the quad's is stored after the second vertex). One count serves
+   the edge loop's divisor and the fan.
+   Open (6 of 483 words): the trap of the division comes after the address of the edge's first
+   vertex, in retail before it. Taking the distance after the division cures that but swaps v0 and v1:
+   retail has the distance's address and the vertex's address at one priority, here 4/8 and 4/6.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -381,23 +388,28 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
 
     for (k = 0; k < n - 2; ) {
         int cur;
+        int c;
         int p;
 
         cnt[1] = 0;
         cur = 0;
-        if (n - k - 2 >= 2) {
-            buf[0][0] = in[k + 1];
-            buf[0][1] = in[k + 3];
-            cnt[0] = 4;
-            buf[0][2] = in[k + 2];
-            buf[0][3] = in[k];
-            k += 2;
-        } else {
-            cnt[0] = 3;
+        if (n - k - 2 < 2) {
+            int num = 3;
+
+            cnt[0] = num;
             buf[0][0] = in[k];
             buf[0][1] = in[k + 1];
             buf[0][2] = in[k + 2];
             k++;
+        } else {
+            int num = 4;
+
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            cnt[0] = num;
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
+            k += 2;
         }
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
@@ -409,9 +421,12 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
                               + buf[cur][i].z * pl->z + pl->w;
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    float di = dist[i];
                     TexLitVertex *a = &buf[cur][i];
-                    int j = (i + 1) % cnt[cur];
+                    float di = dist[i];
+                    int j;
+
+                    c = cnt[cur];
+                    j = (i + 1) % c;
                     TexLitVertex *b = &buf[cur][j];
                     float dj = dist[j];
 
@@ -451,7 +466,7 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
         {
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
-            int c = cnt[cur];
+            c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -462,7 +477,7 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
     *dlEnd = dl;
 }
 
-/* @draft 0x02b09c us _Z23ClipTexturedNormalStripjP13TexNormVertexPKS_PjiPS0_PS3_
+/* @implements 0x02b09c us _Z23ClipTexturedNormalStripjP13TexNormVertexPKS_PjiPS0_PS3_
    WHAT IT DOES: Clips a triangle strip of textured, lit vertices against the enabled clip planes (bits 0 to 3 of
    planes) and writes what is left as triangle fans. The strip is taken two triangles at a time
    as a quad (one triangle when only one is left). Each polygon is cut against each enabled
@@ -473,11 +488,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   One counter serves all the loops of a polygon. Still 13 of 376 words. In the quad arm retail stores the
-   count of 4 after the first sixteen words copied, here it comes five words earlier; no place tried
-   for the statement gives that.
-   The divisor of the edge loop is in a1 in retail, here in v0.
-   WAITS: no
+   One counter serves all the loops of a polygon. The one triangle comes first; each arm names its
+   vertex count ahead of the copies (the quad's is stored after the second vertex). One count serves
+   the edge loop's divisor and the fan.
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
 void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexNormVertex *in,
@@ -491,23 +504,28 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
 
     for (k = 0; k < n - 2; ) {
         int cur;
+        int c;
         int p;
 
         cnt[1] = 0;
         cur = 0;
-        if (n - k - 2 >= 2) {
-            buf[0][0] = in[k + 1];
-            buf[0][1] = in[k + 3];
-            cnt[0] = 4;
-            buf[0][2] = in[k + 2];
-            buf[0][3] = in[k];
-            k += 2;
-        } else {
-            cnt[0] = 3;
+        if (n - k - 2 < 2) {
+            int num = 3;
+
+            cnt[0] = num;
             buf[0][0] = in[k];
             buf[0][1] = in[k + 1];
             buf[0][2] = in[k + 2];
             k++;
+        } else {
+            int num = 4;
+
+            buf[0][0] = in[k + 1];
+            buf[0][1] = in[k + 3];
+            cnt[0] = num;
+            buf[0][2] = in[k + 2];
+            buf[0][3] = in[k];
+            k += 2;
         }
         for (p = 0; p < 4; p++) {
             if (planes & (1 << p)) {
@@ -520,7 +538,10 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
                     TexNormVertex *a = &buf[cur][i];
-                    int j = (i + 1) % cnt[cur];
+                    int j;
+
+                    c = cnt[cur];
+                    j = (i + 1) % c;
                     float di = dist[i];
                     TexNormVertex *b = &buf[cur][j];
                     float dj = dist[j];
@@ -557,7 +578,7 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
         {
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
-            int c = cnt[cur];
+            c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];

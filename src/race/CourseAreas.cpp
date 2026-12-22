@@ -71,7 +71,7 @@ public:
     void Setup(RoadPoint *road, unsigned int roadSize, Danmen *danmen, void *runOff,
                   unsigned int runOffSize, void *roadPoly, void *runOffPoly);
     void SetupRoad(RoadPoint *road, unsigned int roadSize, Danmen *danmen);
-    void f_0e1ff0();
+    void CourseAreas8f_0e1ff0();
     void GetCenterPoint(float d, float *px, float *py, float *pz);
     float GetRoadHeading(float d);
     float GetPointHeading(int i);
@@ -88,13 +88,13 @@ public:
     float GetHeightBelow(float x, float y, float z);
     int FindHeightBelow(float *h, float x, float y, float z);
     float GetHeightBelowAndNormal(Vec4 *n, float x, float y, float z);
-    float f_0e2b2c();
-    float f_0e2b38(Vec4 *n, float x, float z, float a, float d);
+    float CourseAreas8f_0e2b2c();
+    float CourseAreas8f_0e2b38(Vec4 *n, float x, float z, float a, float d);
     void GetRoadPosition(float *outX, float *outY, float *outZ, float side, float d);
     void ProjectOnRoad(int n, float *side, float *pos, float x, float z);
     void GetRoadWidths(int i, short *neg, short *pos);
     int FindGroundPolygon(float x, float y, float z);
-    float f_0e3b30();
+    float CourseAreas8f_0e3b30();
     float GetRingDistance(float a, float b);
     void PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx, float *ny,
                   float *nz, float *ux, float *uy, float *uz, float *head);
@@ -154,7 +154,7 @@ void CourseAreas::SetupRoad(RoadPoint *road, unsigned int roadSize, Danmen *danm
 
 /* @implements 0x0e1ff0 us CourseAreas8f_0e1ff0
    WHAT IT DOES: Nothing. */
-void CourseAreas::f_0e1ff0()
+void CourseAreas::CourseAreas8f_0e1ff0()
 {
 }
 
@@ -222,8 +222,8 @@ float CourseAreas::GetPointHeading(int i)
    HOW: the three differences of the two centre points are taken first, then the length on the
    ground. The square root is the compiler's own sqrt.s builtin: it has no NaN test, while the
    sqrtf of PlaceAlongWalls in this same file has one.
-   Open (2 of 38 words): the square of the x side is issued one place early, before the load of
-   the first height. The order of the three differences and naming them make no difference.
+   Open (2 of 38 words): retail loads the first height ahead of the square of the x side, which has
+   the higher priority in sched1 here.
    WAITS: no
    entry: the distance; exit: the angle */
 float CourseAreas::GetRoadSlope(float d)
@@ -469,9 +469,9 @@ float CourseAreas::GetHeightBelow(float x, float y, float z)
    HOW: the road set is asked first, then the run-off set; one id is tested after both. The
    found arm comes first and the return of 0 last, so the run-off query falls into the store and
    retail's branch to the epilogue with the 0 in its slot follows.
-   Open (7 of 39 words): registers of out and 0xffff, and the sense of the last branch. With the
-   id an int, the search declared to return int and a return in each arm, the last branch and the
-   compares are retail's, but the 1 is then loaded ahead of the first branch (9 words).
+   Open (7 of 39 words): cse takes the first id for the 0xffff, as the search returns an unsigned
+   short; retail has the constant in one register for both tests. An int prototype cures that, but
+   two exact functions need the unsigned short one.
    WAITS: no
    entry: the height's address, the point; exit: 1 and the height, or 0 */
 int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
@@ -526,7 +526,7 @@ float CourseAreas::GetHeightBelowAndNormal(Vec4 *n, float x, float y, float z)
 
 /* @implements 0x0e2b2c us CourseAreas8f_0e2b2c
    WHAT IT DOES: Returns 0 (an emptied query). */
-float CourseAreas::f_0e2b2c()
+float CourseAreas::CourseAreas8f_0e2b2c()
 {
     return 0.0f;
 }
@@ -535,7 +535,7 @@ extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__
 
 /* @implements 0x0e2b38 us CourseAreas8f_0e2b38
    WHAT IT DOES: Returns the ground height under a point and the ground's normal, plus the
-   correction f_0e2b2c gives for the road point at a distance d: the road's widths on both sides
+   correction CourseAreas8f_0e2b2c gives for the road point at a distance d: the road's widths on both sides
    at that distance are interpolated between the two road points around it, and one of the first
    point's two signed flags is picked by whether half the difference of the widths is above a.
    HOW: the ground query with the run-off set as fallback, each arm with its own normal call as in
@@ -546,7 +546,7 @@ extern "C" float f_0e2b2c_3(CourseAreas *c, int *a, float *t, int *flag) __asm__
    unit is a plain local: retail loads it before the first query and keeps it over the calls.
    WAITS: no
    entry: a1 = normal out, f12/f13 = x/z, f14 = threshold, f15 = distance; exit: height + correction */
-float CourseAreas::f_0e2b38(Vec4 *n, float x, float z, float a, float d)
+float CourseAreas::CourseAreas8f_0e2b38(Vec4 *n, float x, float z, float a, float d)
 {
     float unit = 0.0009765625f;
     unsigned short id;
@@ -688,10 +688,8 @@ static inline float RoadSide(const float *v, RoadPoint *list, int k)
    lies on), then projects the position onto that segment: stores the distance along the road
    (the segment's first point plus the clamped fraction 0..1, corrected for both end points'
    headings) in *pos and the sideways offset (scaled by 1/1024) in *side.
-   Open (8 of 694 words): side and pos have s7 and s8 the other way round, and after the first
-   heading wrap retail adds den's two products before num's. Storing *pos first, as retail does,
-   puts the stores in order but ranks pos ahead of side in the register order. Taking ex - x into
-   a variable ahead of the wrap costs a register more and is wrong. */
+   Open (8 of 694 words): side and pos have s7 and s8 the other way round (6), and after the first
+   heading wrap retail adds den's two products before num's (2). */
 void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z)
 {
     RoadPoint *list = road;
@@ -871,7 +869,7 @@ int CourseAreas::FindGroundPolygon(float x, float y, float z)
 
 /* @implements 0x0e3b30 us CourseAreas8f_0e3b30
    WHAT IT DOES: Returns 0 (an emptied query). */
-float CourseAreas::f_0e3b30()
+float CourseAreas::CourseAreas8f_0e3b30()
 {
     return 0.0f;
 }

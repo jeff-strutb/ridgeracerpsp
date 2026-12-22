@@ -83,7 +83,7 @@ struct Holder {
     PartList *lists[1];
 };
 
-/* A model entry of the table at D_23f790 (64 bytes). */
+/* A model entry of the table at g_mapModels (64 bytes). */
 struct Model {
     char *name;
     unsigned int flags;
@@ -120,17 +120,17 @@ struct MapMgr {
 typedef u32 *(*DrawFn)(DrawObj *, u32 *);
 
 extern "C" {
-extern signed char D_254372;
-extern int D_254378;
-extern int D_25437c;
-extern int D_254380;
-extern int D_254384;
-extern char *D_254388;
-extern int D_23ff04;
+extern signed char g_clipDrawMask;
+extern int g_clipListDrawMask;
+extern int g_clipModelAmbientOn;
+extern int g_clipModelAmbient;
+extern int g_clipModelSparkState;
+extern char *g_clipModelName;
+extern int g_courseDrawMirrored;
 extern MapMgr g_mapManager;
-extern ModelTable D_23f790;
-extern Mat12 D_1d4c9c;
-extern Mat12 D_1d4ccc;
+extern ModelTable g_mapModels;
+extern Mat12 g_clipEyeWorldMatrix;
+extern Mat12 g_clipFixedWorldMatrix;
 extern DrawFn g_eventRunHandlers[];
 int puts(const char *fmt, ...);
 void f_0cc8a0(void *view);
@@ -139,17 +139,17 @@ int f_0cc9b8(void *view, void *c, float r);
 void *f_021b38(unsigned int size);
 u32 *WriteDither(u32 *p);
 u32 *WriteDither2(u32 *p);
-void f_02b67c(void *planes);
+void SetClipPlanes(void *planes);
 void f_02b714(void *planes, float d);
 void f_0cb8e8(void *group);
 void f_0cb940(void *group, void *obj, signed char a, signed char b);
-void f_0fea38(void);
+void ResetLastMeshState(void);
 int RelocatePackage(void *self);
 void *EnterTextureFile(void *file, int id);
 void *LoadTexturesIntoArea(int area, void *file, int id);
 void FreeTexGroups(void *self);
 void ReleaseTextureFile(void *self);
-void f_0d71f8(DrawGroups *group, DView *view, u32 **dl, u32 **cyl, char **scis);
+void DrawTextureGroups(DrawGroups *group, DView *view, u32 **dl, u32 **cyl, char **scis);
 }
 
 /* The third row of a projection matrix from the far and near planes. */
@@ -203,10 +203,10 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     int kind;
     int cull;
     int step;
-    ModelTable *models = &D_23f790;
+    ModelTable *models = &g_mapModels;
     V4 p;
 
-    D_254378 = D_254372;
+    g_clipListDrawMask = g_clipDrawMask;
     f_0cc8a0(v);
     scis = 0;
     cyl = 0;
@@ -221,7 +221,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     scis0 = scis;
     cyl0 = cyl;
     pend = 0;
-    if (D_23ff04) {
+    if (g_courseDrawMirrored) {
         if (!cullA)
             *dl++ = 0x9b000000;
         else
@@ -256,18 +256,18 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
     idx = -1;
     kind = -1;
     cull = 0;
-    D_1d4c9c.f[10] = 0.0f;
+    g_clipEyeWorldMatrix.f[10] = 0.0f;
     p = v->pos;
-    D_1d4c9c.f[9] = p.x;
+    g_clipEyeWorldMatrix.f[9] = p.x;
     p = v->pos;
-    D_1d4c9c.f[11] = p.z;
+    g_clipEyeWorldMatrix.f[11] = p.z;
     PushTransform();
 
     while (CommandWord(cmd) != 0x8007 && CommandWord(cmd) != 0x8008) {
         step = 1;
         if ((short)*cmd < 0) {
             if (pend) {
-                f_0d71f8(pend, v, &dl, &cyl, &scis);
+                DrawTextureGroups(pend, v, &dl, &cyl, &scis);
                 pend = 0;
             }
         }
@@ -277,7 +277,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
             idx = cmd[1];
             dl = WriteDither(dl);
             step = 2;
-            D_25437c = 0;
+            g_clipModelAmbientOn = 0;
             if (models->Get(idx)->type == 1) {
                 *dl++ = 0xdcffff01;
                 *dl++ = 0xdd020000;
@@ -287,9 +287,9 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = 0xdcff0003;
                 *dl++ = 0x24000001;
                 dl = WriteDither2(dl);
-                D_25437c = 1;
+                g_clipModelAmbientOn = 1;
                 MapMgr *mm = &g_mapManager;
-                D_254380 = mm->fog;
+                g_clipModelAmbient = mm->fog;
             } else if (!cull) {
                 *dl++ = 0x24000000;
             } else {
@@ -297,7 +297,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = 0xdcffff01;
                 *dl++ = 0x24000001;
             }
-            D_254384 = models->Get(idx)->flags & 2;
+            g_clipModelSparkState = models->Get(idx)->flags & 2;
             if (models->Get(idx)->m8 == 0)
                 *dl++ = (models->Get(idx)->flags & 0x10) ? 0x1f000001 : 0x1f000000;
             else
@@ -309,43 +309,43 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
             kind = cmd[1];
             if (kind == 1)
                 *dl++ = 0x24000000;
-            f_0fea38();
+            ResetLastMeshState();
         } else if ((short)*cmd < 0) {
             switch (*cmd & 0x7fff) {
             case 0:
                 *dl++ = 0xe7000001;
                 *dl++ = 0x23000000;
                 *dl++ = 0x3a000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[0] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[1] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[2] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[3] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[4] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[5] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[6] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[7] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[8] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[9] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[10] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4c9c.f[11] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[0] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[1] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[2] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[3] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[4] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[5] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[6] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[7] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[8] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[9] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[10] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipEyeWorldMatrix.f[11] >> 8) & 0xffffff) | 0x3b000000;
                 cull = 0;
                 break;
             case 1:
                 *dl++ = 0xe7000001;
                 *dl++ = 0x23000000;
                 *dl++ = 0x3a000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[0] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[1] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[2] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[3] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[4] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[5] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[6] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[7] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[8] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[9] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[10] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[11] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[0] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[1] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[2] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[3] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[4] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[5] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[6] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[7] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[8] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[9] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[10] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[11] >> 8) & 0xffffff) | 0x3b000000;
                 {
                     float a = DepthOffset(3000000.0f, v->zNear);
                     float b = DepthScale(3000000.0f, v->zNear);
@@ -360,18 +360,18 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 *dl++ = 0xe7000000;
                 *dl++ = 0x23000001;
                 *dl++ = 0x3a000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[0] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[1] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[2] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[3] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[4] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[5] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[6] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[7] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[8] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[9] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[10] >> 8) & 0xffffff) | 0x3b000000;
-                *dl++ = ((*(u32 *)&D_1d4ccc.f[11] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[0] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[1] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[2] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[3] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[4] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[5] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[6] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[7] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[8] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[9] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[10] >> 8) & 0xffffff) | 0x3b000000;
+                *dl++ = ((*(u32 *)&g_clipFixedWorldMatrix.f[11] >> 8) & 0xffffff) | 0x3b000000;
                 {
                     float a = DepthOffset(v->zFar, v->zNear);
                     float b = DepthScale(v->zFar, v->zNear);
@@ -392,7 +392,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                 continue;
             }
             int mode = 0;
-            D_254388 = models->Get(idx)->name;
+            g_clipModelName = models->Get(idx)->name;
             Holder *holder = models->Get(idx)->holder;
             bool nearPlane = cull && !f_0cc9b8(v, &models->Get(idx)->spheres[*cmd],
                                                models->Get(idx)->spheres[*cmd].w);
@@ -410,7 +410,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
                     mode = 3;
                     f_02b714(&v->planeB[0], p.y);
                 } else {
-                    f_02b67c(&v->planeB[0]);
+                    SetClipPlanes(&v->planeB[0]);
                 }
             }
             {
@@ -436,7 +436,7 @@ extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v,
         cmd += step;
     }
     if (pend)
-        f_0d71f8(pend, v, &dl, &cyl, &scis);
+        DrawTextureGroups(pend, v, &dl, &cyl, &scis);
     *dl++ = 0xc9000100;
     *dl++ = 0x9b000001;
     *dl++ = 0x4a000000;
@@ -467,9 +467,9 @@ extern "C" void FinishClipList(void *self)
 {
 }
 
-/* @implements 0x0d7114 us f_0d7114
+/* @implements 0x0d7114 us RenderNothing1
    WHAT IT DOES: An empty function (the same stub as 0x0d710c). */
-extern "C" void f_0d7114(void *self)
+extern "C" void RenderNothing1(void *self)
 {
 }
 
@@ -514,9 +514,9 @@ extern "C" void FreeTexture(void *self)
     ReleaseTextureFile(self);
 }
 
-/* @implements 0x0d71f0 us f_0d71f0
+/* @implements 0x0d71f0 us RenderNothing2
    WHAT IT DOES: An empty function (the same stub as 0x0d710c). */
-extern "C" void f_0d71f0(void *self)
+extern "C" void RenderNothing2(void *self)
 {
 }
 
@@ -569,11 +569,11 @@ extern "C" {
 u32 *WriteTextureSelect(void *info, u32 *p);
 void SetReflectionTurn(float angle);
 float floorf(float x);
-void f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 **cyl,
+void DrawQueuedObject(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 **cyl,
               char **scis);
 }
 
-/* @draft 0x0d71f8 us f_0d71f8
+/* @draft 0x0d71f8 us DrawTextureGroups
    WHAT IT DOES: Draws the queued draws of a texture group table. For each group with
    queued draws it writes, before the first bucket that has any, the palette base and call
    commands of the group's owner and its placement commands (none, the texture shift wrapped
@@ -581,11 +581,9 @@ void f_0d7568(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 **cyl,
    for each bucket the texture select (the texture info's own call list, then a 0x1e command)
    and hands every queued draw to 0x0d7568 with the view and the three output cursors. The
    cursors are copied in and written back at the end.
-   DRAFT: retail's size, 22 words differ, all of registers and order: the map manager's address
-   (v0 in retail, a2 here) and the closing stores, whose three addresses take a2, v1, a0 in
-   retail and a0, a2, v1 here: the same turn of the reload registers, begun one place earlier.
-   A pointer to the map manager made at the function's start changes nothing. */
-extern "C" void f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
+   DRAFT: 22 of 220 words: loop.c hoists the map manager's address out of the bucket loop (a2),
+   retail forms it in place (v0); that turns the reload registers of the closing stores with it. */
+extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
 {
     u32 *dl = *pdl;
     u32 *cyl = *pcyl;
@@ -649,7 +647,7 @@ extern "C" void f_0d71f8(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, cha
                 }
                 r = bk->head;
                 do {
-                    f_0d7568(r->obj, view, r->m4, r->m5, &dl, &cyl, &scis);
+                    DrawQueuedObject(r->obj, view, r->m4, r->m5, &dl, &cyl, &scis);
                     r = r->next;
                 } while (r);
             }
@@ -731,13 +729,13 @@ struct Ri01TexLitVertex {
 };
 
 extern "C" {
-extern MapWrap D_23fefc;
+extern MapWrap g_mapReflect;
 extern char g_effectMgr[];
 int f_0cca30(void *view, void *c, float r);
 float Vec3Dot(const void *a, const void *b);
 u32 *WriteSparkRenderState(void *m, u32 *p);
 int iprintf(const char *fmt, ...);
-void f_02c984(void *out, u32 *dl, u32 *src, char **outEnd, u32 **dlEnd);
+void WriteReflectedMesh(void *out, u32 *dl, u32 *src, char **outEnd, u32 **dlEnd);
 void f_02b09c(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
 void f_02a910(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
 void f_02a22c(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
@@ -753,7 +751,7 @@ static inline int Round(float f)
     return i;
 }
 
-/* @draft 0x0d7568 us f_0d7568
+/* @draft 0x0d7568 us DrawQueuedObject
    WHAT IT DOES: Writes the display list of one queued sub object. It starts with the colour
    scale command from the object's own fade value (or the map manager's when that is set), finds
    the object's command list after its spheres, and for a reflective object (flag set) first
@@ -770,10 +768,9 @@ static inline int Round(float f)
    back at the end.
    HOW: the end of a sound strip's copy with 0x19f vertices adds the count it has already run
    down to nothing, as the retail code does.
-   DRAFT: retail's size, 6 words differ. Only the place of the new end's addition among the last
-   three stores of the two list calls is left: retail has it after the first store in the first
-   call and before it in the second. */
-extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **pdl, u32 **pcyl,
+   DRAFT: 6 of 607 words: cross jumping merges the end of the first list call into the second's,
+   in retail the second's into the first's, which puts the new end's addition elsewhere. */
+extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode, u32 **pdl, u32 **pcyl,
                          char **pscis)
 {
     u32 *dl = *pdl;
@@ -782,23 +779,23 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
     float s;
     u32 *list;
 
-    if (D_23fefc.on)
-        s = D_23fefc.val;
+    if (g_mapReflect.on)
+        s = g_mapReflect.val;
     else
         s = obj->f4;
     *dl++ = 0xc8000000 | ((Round(s * 16.0f) & 0xff) << 16);
     list = (u32 *)((char *)obj + obj->size * 16 + 96);
     if (reflect) {
         u32 *conv = cyl;
-        f_02c984(scis, conv, list, &scis, &cyl);
+        WriteReflectedMesh(scis, conv, list, &scis, &cyl);
         list = conv;
     }
-    if (D_25437c)
-        *dl++ = D_254380 | 0x5c000000;
-    if (D_254384)
+    if (g_clipModelAmbientOn)
+        *dl++ = g_clipModelAmbient | 0x5c000000;
+    if (g_clipModelSparkState)
         dl = WriteSparkRenderState(g_effectMgr, dl);
     if (mode == 0) {
-        if (D_254378 & 2) {
+        if (g_clipListDrawMask & 2) {
             u32 *p = dl;
             p[0] = ((((int)list >> 24) & 0xf) << 16) | 0x10000000;
             p[1] = ((u32)list & 0xffffff) | 0x0a000000;
@@ -847,7 +844,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
             mask = hit;
         }
         if ((mask == 0) & (mode != 3)) {
-            if (D_254378 & 2) {
+            if (g_clipListDrawMask & 2) {
                 dl[0] = ((((int)list >> 24) & 0xf) << 16) | 0x10000000;
                 dl[1] = ((u32)list & 0xffffff) | 0x0a000000;
                 dl += 2;
@@ -892,7 +889,7 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                         m = f_0cca30(view, &obj->sph[sk], obj->sph[sk].w);
                     if (vt == 0x1200019f) {
                         if (m == 0) {
-                            if (D_254378 & 4) {
+                            if (g_clipListDrawMask & 4) {
                                 Ri01TexVertex *out = (Ri01TexVertex *)scis;
                                 const Ri01TexVertex *in = (const Ri01TexVertex *)a;
                                 dl[0] = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
@@ -911,14 +908,14 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                                                  : "+r"(n) : "r"(out), "r"(in) : "$8", "$9", "memory");
                                 scis = (char *)(out + n);
                             }
-                        } else if (D_254378 & 1) {
+                        } else if (g_clipListDrawMask & 1) {
                             f_029b58(m, scis, (char *)a, dl, n, &scis, &dl, mode != 2);
                         }
                     } else if (vt == 0x120001dc) {
                         const Ri01LitVertex *in = (const Ri01LitVertex *)a;
                         Ri01LitVertex *out = (Ri01LitVertex *)scis;
                         if (m == 0) {
-                            if (D_254378 & 4) {
+                            if (g_clipListDrawMask & 4) {
                                 int i;
                                 dl[0] = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
                                 dl[1] = ((u32)out & low) | 0x01000000;
@@ -928,14 +925,14 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                                     *out = *in;
                                 scis = (char *)out;
                             }
-                        } else if (D_254378 & 1) {
+                        } else if (g_clipListDrawMask & 1) {
                             f_02a22c(m, (char *)out, (char *)a, dl, n, &scis, &dl);
                         }
                     } else if (vt == 0x120001df) {
                         const Ri01TexLitVertex *in = (const Ri01TexLitVertex *)a;
                         Ri01TexLitVertex *out = (Ri01TexLitVertex *)scis;
                         if (m == 0) {
-                            if (D_254378 & 4) {
+                            if (g_clipListDrawMask & 4) {
                                 int i;
                                 dl[0] = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
                                 dl[1] = ((u32)out & low) | 0x01000000;
@@ -945,14 +942,14 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                                     *out = *in;
                                 scis = (char *)out;
                             }
-                        } else if (D_254378 & 1) {
+                        } else if (g_clipListDrawMask & 1) {
                             f_02a910(m, (char *)out, (char *)a, dl, n, &scis, &dl);
                         }
                     } else if (vt == 0x120001c3) {
                         const Ri01TexNormVertex *in = (const Ri01TexNormVertex *)a;
                         Ri01TexNormVertex *out = (Ri01TexNormVertex *)scis;
                         if (m == 0) {
-                            if (D_254378 & 4) {
+                            if (g_clipListDrawMask & 4) {
                                 int i;
                                 dl[0] = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
                                 dl[1] = ((u32)out & low) | 0x01000000;
@@ -962,11 +959,11 @@ extern "C" void f_0d7568(SubObj *obj, DView *view, int reflect, int mode, u32 **
                                     *out = *in;
                                 scis = (char *)out;
                             }
-                        } else if (D_254378 & 1) {
+                        } else if (g_clipListDrawMask & 1) {
                             f_02b09c(m, (char *)out, (char *)a, dl, n, &scis, &dl);
                         }
                     } else {
-                        iprintf("Scissor : Not Support VType : %x %s\n", vt, D_254388);
+                        iprintf("Scissor : Not Support VType : %x %s\n", vt, g_clipModelName);
                     }
                 }
                 sk++;

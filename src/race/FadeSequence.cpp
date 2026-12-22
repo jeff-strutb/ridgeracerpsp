@@ -8,7 +8,7 @@ void _Z9ResetFadev(void);
 int _Z12WriteFadeFanPj(int b);
 int PictureFadeStart(int a);
 void PictureFadeStop(void);
-int WritePictureFadeAt(int b);
+int WritePictureFadeAt(int b, float level);
 int WritePictureFade(int b);
 void PictureFadeUpdate(void);
 void SunFlareStart(void);
@@ -92,14 +92,11 @@ static inline void HoldTint()
     g_fadeCentreAlpha = 0;
 }
 
-/* @draft 0x0ff81c us _ZN13CFadeSequence4DrawEii
+/* @implements 0x0ff81c us _ZN13CFadeSequence4DrawEii
    WHAT IT DOES: The per frame step: sets the fade colours for the state (state 1 fades in
    from black over 30 frames, state 2 holds the tint, state 3 scales it by the tint level)
    and runs the fade pass; state 0 instead runs the picture fade passes while that fade is
-   on. Returns what the passes hand back.
-   DRAFT: 11 of 138 words differ, all in the state 3 block: retail multiplies by 0, 7 and 150 in
-   that order, here by 0, 150 and 7. The last statement's product, where tintLevel dies, issues
-   ahead of the second one's, so the inset's statement is the last in retail's source. */
+   on. Returns what the passes hand back. */
 int CFadeSequence::Draw(int a, int b)
 {
     if (g_sunFlareOn)
@@ -129,15 +126,15 @@ int CFadeSequence::Draw(int a, int b)
             HoldTint();
         } else if (st == 3) {
             g_fadeCentreAlpha = (int)(tintLevel * 0.0f);
-            g_fadeInset = (int)(tintLevel * 7.0f);
             g_fadeLevel = (int)(tintLevel * 150.0f);
+            g_fadeInset = (int)(tintLevel * 7.0f);
             g_fadeGrey = 37;
         }
         b = _Z12WriteFadeFanPj(b);
         frames++;
     } else if (g_pictureFadeOn[0]) {
         if (pictureLevel < 1.0f) {
-            b = WritePictureFadeAt(b);
+            b = WritePictureFadeAt(b, pictureLevel);
             pictureLevel += 0.0033333334f;
         } else {
             b = WritePictureFade(b);

@@ -88,7 +88,7 @@ static inline float Rand()
     return (int)(g_leafRandom.seed >> 8) * 5.96046448e-08f;
 }
 
-static const float D_1a20ec = 1.5f;
+static const float kLeafRandomCentre = 1.5f;
 
 class CLeaves {
 public:
@@ -116,10 +116,8 @@ public:
 /* @draft 0x035ef0 us _ZN7CLeaves5StartEi
    WHAT IT DOES: Starts the leaves: room for n of them, the four corners of the leaf quad (a
    flat square on the ground plane, its far edge in front) and the leaf texture.
-   Remaining difference: retail keeps the texture record in a0 (move a0,v0) and stores it after
-   setting the zero result; here it is stored from v0 first (retail is 1 word longer). The sched1
-   dump issues the store right after its lui and only then v0 = 0; retail's sched1 must have put
-   v0 = 0 first (its pseudo then conflicts with v0 and takes a0). Cause not found. */
+   Open (5 of 55 words, 4 bytes short): retail sets the zero result before it stores the texture
+   record, which then needs a0; here the store issues first in sched1. Cause not found. */
 int CLeaves::Start(int n)
 {
     Leaf *b = (Leaf *)memalign(64, n * sizeof(Leaf));
@@ -159,17 +157,13 @@ void CLeaves::Free()
     buf = 0;
 }
 
-/* @draft 0x035ff8 us _ZN7CLeaves4StepEv
+/* @implements 0x035ff8 us _ZN7CLeaves4StepEv
    WHAT IT DOES: Moves every live leaf one frame. A leaf that has reached the ground or is older
    than 600 frames is retired (and its thrower's count lowered). Otherwise it is pushed by its
    gust (a new random gust starts when the old one has passed), falls under gravity, slows
    down by a slightly random drag, moves, and spins.
    HOW: the random gust length is drawn before the gust is flattened, which settles the order
-   of the constants. The retire path is written out in both tests, each with its continue; the
-   compiler joins the two.
-   DIFFERS: 14 words, the right size, registers and one order: retail has the next index in a1
-   (ours a2), so the arguments of Vec3Add are set the other way round, and the two spin steps in
-   f24 and f23 (ours f23 and f24).
+   of the constants. A leaf retires on the ground or by its age, in one test.
    entry: this; exit: nothing */
 void CLeaves::Step()
 {
@@ -182,14 +176,7 @@ void CLeaves::Step()
     for (int i = head; i != tail; i = Next(i)) {
         Leaf *e = &buf[i];
         e->age++;
-        if (e->pos.y <= e->ground + 1.0f) {
-            if (i == head)
-                head = Next(i);
-            if (e->count)
-                (*e->count)--;
-            continue;
-        }
-        if (e->age > 600) {
+        if (e->pos.y <= e->ground + 1.0f || e->age > 600) {
             if (i == head)
                 head = Next(i);
             if (e->count)
@@ -200,7 +187,7 @@ void CLeaves::Step()
             Vec4 r;
             __asm__ volatile(VFPU_BEGIN "vrndf1.t C010\n\tlv.s S000, %1\n\t.word 0xdd0000c0\n\t"
                              "vsub.t C020, C010, C000\n\tsv.q C020, %0" VFPU_END
-                             : "=m"(r) : "m"(D_1a20ec));
+                             : "=m"(r) : "m"(kLeafRandomCentre));
             if (1.0f <= e->t) {
                 Vec3Scale(&e->gust, &r, g_leafGustStrength);
                 e->t = 0;
@@ -228,13 +215,8 @@ void CLeaves::Step()
    WHAT IT DOES: Draws the leaves: sets the render state for the leaf texture, then for every
    leaf above the ground loads a transform (spun, stretched to 190 by 532, placed at the leaf)
    and draws the leaf quad in the leaf's colour.
-   Remaining difference: the hoisted high halves of the 190 and 532 constants swap s7 and s8
-   (2 words); everything else matches. global-alloc gives s7 to the higher-priority HIGH; equal
-   refs, so the shorter live range wins, i.e. the one whose f12/f14 load comes first in sched1's
-   output. Retail's needs the f14 (532) load first: the reversed-argument order also seen in
-   RaceEffects f_031c40 and DjEvent f_08d484. greg: the two HIGHs (190 = lower pseudo, 532)
-   tie on priority, so the lower allocno takes s7. `float h = 532.0f;` before the call (to
-   create 532's pseudo first) wrecks the function (size 848); not the source. */
+   Open (4 of 214 words): the high halves of the 190 and the 532 swap s7 and s8. Both have
+   priority 14, so the lower pseudo (190) takes s7; retail has the 532 first. */
 unsigned int *CLeaves::Draw(unsigned int *p)
 {
     p = WriteTextureSelect(g_leafTexture, p);
