@@ -4884,7 +4884,7 @@
 <rect x="1168.9" y="744.0" width="14.4" height="13.4" fill="#1f6feb"><title>TurnBlockedCar  0x0e8c58 src/sequence/RallyXCar.cpp  288 B  M2  [Rally-X]</title></rect>
 <rect x="1183.8" y="744.0" width="14.2" height="13.4" fill="#1f6feb"><title>RallyXBegin  0x02e264 src/sequence/RallyX.cpp  284 B  M2  [Rally-X]</title></rect>
 <rect x="1136.9" y="757.9" width="13.1" height="13.2" fill="#1f6feb"><title>RallyXStepSounds  0x031a94 src/sequence/RallyX.cpp  260 B  M2  [Rally-X]</title></rect>
-<rect x="1136.9" y="771.5" width="13.1" height="13.0" fill="#e3b341"><title>RallyXCountFuel  0x02e8e8 src/sequence/RallyX.cpp  256 B  written  [Rally-X]</title></rect>
+<rect x="1136.9" y="771.5" width="13.1" height="13.0" fill="#1f6feb"><title>RallyXCountFuel  0x02e8e8 src/sequence/RallyX.cpp  256 B  M2  [Rally-X]</title></rect>
 <rect x="1136.9" y="785.0" width="13.1" height="12.3" fill="#1f6feb"><title>RallyXDrawTitlePanel  0x031540 src/sequence/RallyX.cpp  244 B  M2  [Rally-X]</title></rect>
 <rect x="1136.9" y="797.9" width="13.1" height="12.1" fill="#1f6feb"><title>RallyXStart  0x0e7768 src/sequence/RallyXSetup.cpp  240 B  M2  [Rally-X]</title></rect>
 <rect x="1150.5" y="757.9" width="12.6" height="12.6" fill="#1f6feb"><title>TakeTurn  0x0e8840 src/sequence/RallyXCar.cpp  240 B  M2  [Rally-X]</title></rect>
