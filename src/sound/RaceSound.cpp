@@ -73,6 +73,19 @@ struct CEmitter {
     char m0[836];
 };
 
+/* A point of the vector unit's four words. */
+struct Point4 {
+    Point4() {}
+    float v[4];
+    void SetPoint(float a, float b, float c)
+    {
+        v[0] = a;
+        v[1] = b;
+        v[2] = c;
+        v[3] = 1.0f;
+    }
+} __attribute__((aligned(16)));
+
 /* A car of the race: its engine sound is set up from it. */
 struct CCar;
 
@@ -224,7 +237,7 @@ public:
     char *wall[12];
     CCamera *camera;
     int m140;
-    Vec4 listener;
+    Point4 listener;
     char m160[96];
     int sample[64];
     int nSample;
@@ -264,9 +277,9 @@ static inline short CarNumber(const char *field, int rec, int type)
    each rival it looks up the car's name and maximum revs in the car table (reporting both),
    reads the car's engine sample list from the engine sound package and adds every sample not
    yet listed. It then sorts the list and reports it.
-   DIFFERS: 30 words: retail keeps the engine package's address high half in a saved register over
+   DIFFERS: 25 words: retail keeps the engine package's address high half in a saved register over
    the loop and forms the cell size table's in place, ours the other way, which shifts the three
-   text addresses by one register; and the sort's two values are in a0 and a1 the other way. */
+   text addresses by one register. */
 void CRaceSound::PlanEngineSamples()
 {
     char name[48];
@@ -295,10 +308,12 @@ void CRaceSound::PlanEngineSamples()
     }
     for (i = 0; i < nSample; i++) {
         for (j = 0; j < nSample; j++) {
-            if (sample[j] > sample[i]) {
-                int t = sample[i];
-                sample[i] = sample[j];
-                sample[j] = t;
+            int mine, other;
+            other = sample[j];
+            mine = sample[i];
+            if (other > mine) {
+                sample[i] = other;
+                sample[j] = mine;
             }
         }
     }
@@ -378,17 +393,13 @@ int CRaceSound::IsReady()
     return 1;
 }
 
-/* @draft 0x01d17c us _ZN10CRaceSound5StartEiiPiP7CCamerai
+/* @implements 0x01d17c us _ZN10CRaceSound5StartEiiPiP7CCamerai
    WHAT IT DOES: Starts the race sound: records the camera to follow (reporting a fatal error
    if there is none), gives each car its engine sample, holds the sound while the game is
    held, finds the idling and wall sound data, measures the sound processor's free voices and
    sets the four effect volumes (lower in one race mode).
    HOW: the samples are the race's cars, by pointer: as ints the engine's id store held their
-   load back and the fade's 1.0 came after the engine table's address.
-   DIFFERS: one word long: retail counts the idling loop down from 5 (li s2,5; bgez), ours up,
-   as the index is still used; with a stepped pointer and offset it counts down. In it and in the
-   voice loop retail has the counter in s2, ours in s3 (the "Data" address and the voice pointer
-   take s2). */
+   load back. The three loops share one counter. */
 void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
 {
     int i;
@@ -405,14 +416,16 @@ void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
     CCar **cars = (CCar **)samples;
     e->id = 0;
     e->Setup((int)cars[0]);
-    for (int j = 1; j < count; j++) {
-        e = &g_engineSounds[j];
-        e->id = j;
-        e->Setup((int)cars[j]);
+    for (i = 1; i < count; i++) {
+        e = &g_engineSounds[i];
+        e->id = i;
+        e->Setup((int)cars[i]);
     }
     hold = Busy();
-    for (i = 0; i < 6; i++)
-        idling[i] = (CIdling *)g_sequence.FindScenePlayer("Idling")->FindFile("Data") + i;
+    for (i = 0; i < 6; i++) {
+        CIdling *data = (CIdling *)g_sequence.FindScenePlayer("Idling")->FindFile("Data");
+        idling[i] = data + i;
+    }
     for (i = 0; i < 4; i++)
         busRoom[i] = BusLevel2(i) - BusLevel1(i);
     busRoomTotal = busRoom[0] + busRoom[1] + busRoom[2] + busRoom[3];
@@ -445,14 +458,14 @@ void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
     SetBusPanVolume(1, 0.0f, 64);
 }
 
-/* @draft 0x01d4b8 us _ZN10CRaceSound6UpdateEi
+/* @implements 0x01d4b8 us _ZN10CRaceSound6UpdateEi
    WHAT IT DOES: Called every frame of the race. It places the listener at the camera (and
    its velocity from the last frame), with the camera's facing. At the end of a race it fades
    the race volume out over a hundred frames and then holds the sound; otherwise it updates
    the hold state. With more than four cars it keeps only the three loudest rivals' engines
    playing. It then steps every car's engine sound and measures the free voices again.
-   DIFFERS: 2 words: retail stores the listener's x before it loads the closing 1.0, ours after;
-   setting the point through Set(pos, 1.0f) gives the same code. Cause not known. */
+   HOW: the listener is an array of four floats, which keeps its first store ahead of the last
+   load of 1.0. */
 void CRaceSound::Update(int flags)
 {
     int i, k;
@@ -470,9 +483,9 @@ void CRaceSound::Update(int flags)
         vel.y = 0;
         vel.z = 0;
     } else {
-        vel.x = pos.x - listener.x;
-        vel.y = pos.y - listener.y;
-        vel.z = pos.z - listener.z;
+        vel.x = pos.x - listener.v[0];
+        vel.y = pos.y - listener.v[1];
+        vel.z = pos.z - listener.v[2];
     }
     Vec4 v(0.0f, 0.0f, -1.0f, 1.0f);
     Angle ang;

@@ -247,16 +247,17 @@ extern "C" void EventListSetData(EventList *l, CEventDataMgr *m)
     EventListBuildEndOrder(l);
 }
 
-/* @draft 0x0ce7e4 us EventListRestart
+/* Places a cursor of the list. */
+static inline void SetCursor(int &cursor, int i)
+{
+    cursor = i;
+}
+
+/* @implements 0x0ce7e4 us EventListRestart
    WHAT IT DOES: Restarts the list at a position: releases every buffer, places both cursors
    and takes every event whose range holds the position.
-   DIFFERS: 3 words after the second cursor call: retail stores the cursor before loading the
-   event count (`sw v0,40(s2); lui; lw a1,24(s2)`), ours loads the count first.
-   -da (2026-11-16): the count load is the loop's duplicated entry test (jump.c's header copy,
-   insn 231). In sched1 it is ready at the same clock as the cur1 store (both after the call
-   result copy) and wins on priority (it feeds the branch); the two addresses are s2+24 and
-   s2+40, so no dependence holds it back. Retail needs the load not ready before the store;
-   the source shape is not yet known. */
+   HOW: the cursors are set through an inline by reference; written in place, the count of events
+   is loaded before the second cursor is stored. */
 extern "C" void EventListRestart(EventList *l, int lap, int pos)
 {
     int i, len, d;
@@ -268,8 +269,8 @@ extern "C" void EventListRestart(EventList *l, int lap, int pos)
         EventListReleaseBuffer(l, i);
     }
     l->head = l->tail = 0;
-    l->cur0 = EventListFindNextStart(l, pos);
-    l->cur1 = EventListFindLastEnd(l, pos);
+    SetCursor(l->cur0, EventListFindNextStart(l, pos));
+    SetCursor(l->cur1, EventListFindLastEnd(l, pos));
     len = g_courseLength;
     for (i = 0; i < l->n; i++) {
         e = l->events[i];
@@ -511,16 +512,15 @@ extern "C" void EventListReleaseBuffer(EventList *l, int i)
     b->state = -1;
 }
 
-/* @draft 0x0cf1c0 us EventListCompact
+/* @implements 0x0cf1c0 us EventListCompact
    WHAT IT DOES: Compacts the ring (moving live buffers over dead ones toward the head),
    advances the tail past dead buffers, then moves both cursors back over inactive events that
    are still in reach.
    HOW: each compaction loop steps its own index, i = Prev(i); the function's result and the index
    are then two registers, the first used to the loop's test, the second for the next step. The
    index of the tail's loop is the first loop's, the cursor scans have their own.
-   DIFFERS: 33 words, the right size, registers only but for one copy: retail gives the position s6
-   and the constant -1 s7 (ours the other way), the first scan's reach t0 and the event count t1
-   (ours the other way), and sets the scan's index one block earlier. */
+   The count of events is read once, before the first scan; the outer loop skips live buffers with
+   a continue, which decides the order of the saved registers. */
 extern "C" void EventListCompact(EventList *l, int len, int pos)
 {
     int i, j, cur, best, dist;
@@ -529,20 +529,20 @@ extern "C" void EventListCompact(EventList *l, int len, int pos)
     i = l->head;
     while (i != l->tail) {
         i = l->Prev(i);
-        if (l->bufs[i].state == -1) {
-            EventListReleaseBuffer(l, i);
-            for (int from = i; from != l->tail; ) {
-                from = l->Prev(from);
-                if (l->bufs[from].state != -1) {
-                    if (l->bufs[from].band)
-                        l->bufs[from].band->buf = &l->bufs[i];
-                    l->bufs[i] = l->bufs[from];
-                    l->bufs[from].index = -1;
-                    EventListReleaseBuffer(l, from);
-                    break;
-                }
+        if (l->bufs[i].state != -1)
+            continue;
+        EventListReleaseBuffer(l, i);
+        for (int from = i; from != l->tail; ) {
+            from = l->Prev(from);
+            if (l->bufs[from].state != -1) {
+                if (l->bufs[from].band)
+                    l->bufs[from].band->buf = &l->bufs[i];
+                l->bufs[i] = l->bufs[from];
+                l->bufs[from].index = -1;
                 EventListReleaseBuffer(l, from);
+                break;
             }
+            EventListReleaseBuffer(l, from);
         }
     }
     for (i = l->tail; i != l->head; i = (i + 1) % l->size)
@@ -553,11 +553,12 @@ extern "C" void EventListCompact(EventList *l, int len, int pos)
     e = l->events[cur];
     best = cur;
     j = cur;
+    int n = l->n;
     dist = (e->start - pos + len) % len;
     if (dist == 0)
         dist = len;
     for (;;) {
-        j = (j + l->n - 1) % l->n;
+        j = (j + n - 1) % n;
         if (j == cur)
             break;
         if (l->Active(j))
@@ -577,7 +578,7 @@ extern "C" void EventListCompact(EventList *l, int len, int pos)
     dist = (pos + len * 2 - (e->start + e->len)) % len;
     j = cur;
     for (;;) {
-        j = (j + l->n - 1) % l->n;
+        j = (j + n - 1) % n;
         if (j == cur)
             break;
         int k = l->order[j];

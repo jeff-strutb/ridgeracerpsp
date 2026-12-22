@@ -165,14 +165,11 @@ void CLeaves::Free()
    gust (a new random gust starts when the old one has passed), falls under gravity, slows
    down by a slightly random drag, moves, and spins.
    HOW: the random gust length is drawn before the gust is flattened, which settles the order
-   of the constants. The retire path stands inside the ground test and the age test, on the
-   live path, jumps back to it: nothing predicts the ground test, so the retire path stays
-   behind it and the live path goes to the end.
-   DIFFERS: one word short: the age test's branch back to the retire path is a beqzl filled from
-   its target in retail, ours fills its slot from the path below (the goto is guessed not taken);
-   and f23 and f24, the two spin steps, are swapped. The retire path written out in both tests
-   (an inline function, then continue) joins again and gives the beqzl and the right size, but
-   the next index then sits in a2 for a1 and the arguments of Vec3Add change order (14 words).
+   of the constants. The retire path is written out in both tests, each with its continue; the
+   compiler joins the two.
+   DIFFERS: 14 words, the right size, registers and one order: retail has the next index in a1
+   (ours a2), so the arguments of Vec3Add are set the other way round, and the two spin steps in
+   f24 and f23 (ours f23 and f24).
    entry: this; exit: nothing */
 void CLeaves::Step()
 {
@@ -186,7 +183,13 @@ void CLeaves::Step()
         Leaf *e = &buf[i];
         e->age++;
         if (e->pos.y <= e->ground + 1.0f) {
-        retire:
+            if (i == head)
+                head = Next(i);
+            if (e->count)
+                (*e->count)--;
+            continue;
+        }
+        if (e->age > 600) {
             if (i == head)
                 head = Next(i);
             if (e->count)
@@ -194,8 +197,6 @@ void CLeaves::Step()
             continue;
         }
         {
-            if (e->age > 600)
-                goto retire;
             Vec4 r;
             __asm__ volatile(VFPU_BEGIN "vrndf1.t C010\n\tlv.s S000, %1\n\t.word 0xdd0000c0\n\t"
                              "vsub.t C020, C010, C000\n\tsv.q C020, %0" VFPU_END
