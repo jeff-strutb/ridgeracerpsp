@@ -348,8 +348,14 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    takes f0 ahead of the product that starts with 1 / 60, which is one instruction too long to go
    first. A model of that pass, checked against our own registers, never gives retail's while all
    values are local to the block. It does once the turn's share, alone or with 1.5708, is a value of
-   the whole function: a block boundary after the division that is gone after the allocation. No
-   natural source for one was found.
+   the whole function: a block boundary after the division that is gone after the allocation.
+   A source that does this: the first arm written out for each sign of the push (push < 0: push = -push,
+   then the limit, the share, the turn and the grip; else the same without the sign change), with the
+   variables declared ahead of both. The copies merge after the allocation, at retail's size, and what
+   is named in both is a value of the whole function: with nothing or the turn's share and rate named
+   40 words, with 1.5708 named as well 39 (the limited push in f0 and 1.5708 in f1 as in retail, but
+   the push in f0 and the limit in f1, so one branch tests the other way). Still open: which values
+   are named, and an order in which the product from 1 / 60 lives one instruction less.
    The turn's share is not one variable of both arms: retail has it in f2 in the first and in f1 in the
    other (set in each arm: 46 words with a two step limit, else 4 to 8 bytes longer; read above them:
    4 bytes shorter). The quarter turn in a local: 8 to 16 bytes longer.
@@ -363,7 +369,9 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    arms (all longer). The tail after the division written alike in both arms of a second test on the
    drive state gives a boundary there that flow2 removes, at retail's size, but 63 words differ, with
    the turn's share read ahead of the test or not; with only the grip in both arms 52. So a boundary
-   alone is not enough. No record can be behind it: retail's frame holds saved registers only. */
+   alone is not enough. The tail written out for each arm of the limit is 72 bytes longer, for each sign
+   of the turn 4 bytes longer. The turn's share in the variable of the later push, speed or yaw
+   correction gets its f2, but 40 other words differ; in the low boost share's 49. No record can be behind it: retail's frame holds saved registers only. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
