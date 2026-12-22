@@ -233,7 +233,7 @@ public:
     char p576[32];
     float rx, ry, rz;       /* 608 */
     char p620[36];
-    int m656;
+    int clearedAtStart656;
     char p660[4];
     int cameraCut;
     char p668[20];
@@ -324,7 +324,7 @@ RcoViewer::RcoViewer()
     rx = zero;
     ry = zero;
     rz = zero;
-    m656 = 0;
+    clearedAtStart656 = 0;
     SwitchPixelFormat(3, 0);
 }
 

@@ -178,7 +178,7 @@ struct View {
     float eyeX __attribute__((aligned(16)));  /* camera position */
     float eyeY, eyeZ;
     char m12[276];
-    char m288[192];         /* the view's camera matrix */
+    char view[192];         /* the view's camera matrix */
     float halfFov;             /* lens angle */
     float aspect;             /* aspect */
     float nearDistance;             /* near */
@@ -322,9 +322,9 @@ struct MapLight {
     unsigned int colour;
     const Col &C0(int i) { return c0[i]; }
     const Col &C1(int i) { return c1[i]; }
-    Vec4 m80[2];
-    Vec4 m112;
-    int m128;
+    Vec4 lightDirs[2];
+    Vec4 shadowDir;
+    int activeLights;
 };
 extern MapLight g_mapLight;
 extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir);
@@ -651,7 +651,7 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             Vec4 *q = &car->direction;
             Vec4 p = { q->x, q->w, q->y };
             Vec4 d = { car->upX, car->upY, car->upZ };
-            model->PlaceModelFromCar(car, v->m288, &p, &d, &light->m112);
+            model->PlaceModelFromCar(car, v->view, &p, &d, &light->shadowDir);
             rcm01Colour col;
             if (car->jumpEvent) {
                 float t = 1.0f - car->groundClearance / 1000.0f;
@@ -670,11 +670,11 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                 ml->c1[k] = (l->c1 + k)->w;
                 ml->c0[k] = (l->c0 + k)->w;
                 ml->c2[k] = (l->c2 + k)->w;
-                (ml->dir + k)->x = (l->m80 + k)->x;
-                (ml->dir + k)->y = (l->m80 + k)->y;
-                (ml->dir + k)->z = (l->m80 + k)->z;
+                (ml->dir + k)->x = (l->lightDirs + k)->x;
+                (ml->dir + k)->y = (l->lightDirs + k)->y;
+                (ml->dir + k)->z = (l->lightDirs + k)->z;
             }
-            ml->SetShadow(g_mapLight.m128);
+            ml->SetShadow(g_mapLight.activeLights);
             if (g_viewsStepped) {
                 const rcm01LightColours *lc = (const rcm01LightColours *)&g_mapLight.hasShadow;
                 rcm01Colour first, second, third, fourth;
