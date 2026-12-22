@@ -785,8 +785,8 @@ public:
     char *playerName;
     int group;
     int rank;
-    unsigned int m3204;
-    unsigned int m3208;
+    unsigned int lobbyRandom0; /* two random numbers drawn at every lobby step; not read here */
+    unsigned int lobbyRandom1;
     signed char cancelHeldFrames;
     bool clientLinkReported;
     int clearedOnReset3216;
@@ -1055,8 +1055,8 @@ void EndSession(void)
    record first; without it the lap record counts 12 against 11 and is read first. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
-    m3204 = g_gameModeJob.Rand();
-    m3208 = g_gameModeJob.Rand();
+    lobbyRandom0 = g_gameModeJob.Rand();
+    lobbyRandom1 = g_gameModeJob.Rand();
     int link = AdhocGetState(g_adhocControl);
     int st = g_netSession.state;
     if (st == 8) {
