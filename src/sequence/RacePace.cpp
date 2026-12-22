@@ -415,19 +415,14 @@ inline int Colour555(unsigned int c)
     return ((c >> 10 & 31) * 255 / 31 << 16) + ((c >> 5 & 31) * 255 / 31 << 8) + (c & 31) * 255 / 31;
 }
 
-/* @draft 0x0408b8 us _ZN8RaceCars12MakeFromLinkE7NetName
+/* @implements 0x0408b8 us _ZN8RaceCars12MakeFromLinkE7NetName
    WHAT IT DOES: makes the per car record from the wireless link: the player count (the link's
    count less one), the host's id and name, then for every player in use (entries 1 to 7) the
    car whose select number matches, both of its colours as 24 bit colours, its id, the name
    index of that id and the player's name; the unused slots are cleared.
-   HOW: a pointer walks the entries beside the counter; an entry not in use is passed over. The
-   clearing loop writes -1 over the link id of the slot after the last player only (retail
+   HOW: each entry is counted from the host's inside the loop; an entry not in use is passed over.
+   The clearing loop writes -1 over the link id of the slot after the last player only (retail
    indexes it with the player counter, not its own).
-   Remaining difference (15 of 246 words): the entry pointer, the column name and the cell size
-   are in s4, s5, s6 in retail and in s6, s4, s5 here. The pointer is served last because its
-   first value is known to be constant (g_netSession + 208), which halves its weight; without
-   that the order is retail's. An index in place of the pointer, a return from the search and a
-   continue in it do not change that.
    WAITS: no
    entry: this, the name indices by link id; exit: nothing */
 void RaceCars::MakeFromLink(NetName n)
@@ -441,9 +436,8 @@ void RaceCars::MakeFromLink(NetName n)
     hostNameIndex = n.m17[hostId] + 13;
     strcpy(names[0], host->m0);
     int j = 0;
-    int i;
-    LinkEntry *e;
-    for (i = 1, e = &g_netSession.entry[1]; i < 8; i++, e++) {
+    for (int i = 1; i < 8; i++) {
+        LinkEntry *e = host + i;
         if (!e->used)
             continue;
         rpc01FindSelect(cars[j], e->selectNum);
