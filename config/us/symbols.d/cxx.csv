@@ -22,3 +22,5 @@ addr,name,evidence
 0x0a737c,_ZN7CamCtrl7CMotion15CarPhysSetPointEffff,CarPhysSetPoint as the sources that declare it as a C++ function call it
 0x05f524,_ZN5swgVm10swg05Clone12SwgClipEntryC1ENS_11PropertyKeyENS_10HandleArgCE,"SwgClipEntryConstruct as the constructor of the clip map entry class, called directly by the function that stores a duplicated clip"
 0x0cb114,_ZN11CCarManager27CarManagerDrawSubScreenCarsEP4ViewPj,CarManagerDrawSubScreenCars as the sources that declare it as a C++ function call it
+0x05db84,_ZN5swgVm14SwgCountedTextD1Ev,"SwgStringRelease as the destructor of the counted text class, called directly by the functions that hold a text"
+0x04e8d8,_ZN5swgVm14SwgObjectValueD2Ev,"the base destructor of the object value (swg::ASContext::SObject) as the classes built on it call it"

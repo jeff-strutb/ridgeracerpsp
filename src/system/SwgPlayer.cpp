@@ -9571,7 +9571,7 @@ swgV::swg11Iter<Button060d18> ButtonVectorErase(swgV::swg11Vector<Button060d18> 
 namespace swg4c {
 extern "C" {
 
-void MovieControllerRunSlot(void *, int) __asm__("_ZN3swg15MovieController7RunSlotEi");
+void MovieControllerRunSlot(void *, int) throw() __asm__("_ZN3swg15MovieController7RunSlotEi");
 void SwgHeapFree(void *);
 struct Tmp16 { int w[4]; ~Tmp16() {} };
 
@@ -9594,12 +9594,11 @@ struct Obj {
     void stop() { MovieControllerRunSlot(this, 1); }
 };
 
-/* @draft 0x05a258 us SwgMemoryDeleteMovieController
+/* @implements 0x05a258 us SwgMemoryDeleteMovieController
    WHAT IT DOES: destroys a clip and frees it: stops it (MovieControllerRunSlot), runs its destructor (slot 0), tells the host's listener (slot 6) when the host asks for that and the clip has a script object, deletes the clip's own memory object (+16) and frees the clip's block.
    HOW: the memory object is read before the destructor runs and deleted after the listener has been told.
    WAITS: no
-   entry: a0 = owner, a1 = clip; exit: none
-   STILL DIFFERS: (11 of 45 words) registers only: retail has the owner in s2 and the memory object in s1, ours the other way round. */
+   entry: a0 = owner, a1 = clip; exit: none */
 void SwgMemoryDeleteMovieController(Par *self, Obj *o) {
     Tmp16 allocator;
     o->stop();
@@ -13336,31 +13335,41 @@ void SwgClipVectorFillInsert(swgV::swg11Vector<int> *v, swgV::swg11Iter<int> pos
     }
 }
 
-/* the owner of the player's movies: two vectors and the list of the movies in use */
+/* the owner of the player's movies: two vectors and the list of the movies in use. Each container is the library's:
+   an allocator base under it, and its block given back by a small function of its own */
 struct swg08Allocator { ~swg08Allocator() {} };
+struct swg08VectorAllocator { int alloc; ~swg08VectorAllocator() {} };
+struct swg08ListAllocator { int alloc; ~swg08ListAllocator() {} };
 struct swg08Link { swg08Link *next, *prev; };
 struct swg08Iter {
     swg08Link *node;
     swg08Iter(swg08Link *n) : node(n) {}
     swg08Iter(const swg08Iter &o) : node(o.node) {}
 };
-struct swg08Movies {
-    int alloc;
+struct swg08Movies : swg08ListAllocator {
     swg08Link *head;
     swg08Iter begin() { return swg08Iter(head->next); }
     swg08Iter end() { return swg08Iter(head); }
     void clear() __asm__("MovieCommandListClear");
-    ~swg08Movies() { clear(); SwgHeapFree(head); }
+    void putNode(swg08Link *p) { SwgHeapFree(p); }
+    ~swg08Movies() { clear(); putNode(head); }
 };
 struct swg08Block { char data[4]; };
 void swg08DestroyBlocks(swg08Block *first, swg08Block *last, int) throw() __asm__("ItemSelectorRangeDestroy");
-struct swg08BlocksBase { int alloc; swg08Block *first, *last, *cap; static void release(swg08Block *p) { if (p) SwgHeapFree(p); } ~swg08BlocksBase() { release(first); } };
-struct swg08Blocks : swg08BlocksBase { ~swg08Blocks() { swg08DestroyBlocks(first, last, 0); } };
+struct swg08BlocksBase : swg08VectorAllocator {
+    swg08Block *first, *last, *cap;
+    static void release(swg08Block *p) { if (p) SwgHeapFree(p); }
+    ~swg08BlocksBase() { release(first); }
+};
+struct swg08Blocks : swg08BlocksBase {
+    static void destroy(swg08Block *from, swg08Block *to) { swg08DestroyBlocks(from, to, 0); }
+    ~swg08Blocks() { destroy(first, last); }
+};
 struct swg08Element { virtual void destroy(); int w[10]; };                 /* 44 bytes */
-struct swg08ElementsBase {
-    int alloc;
+struct swg08ElementsBase : swg08VectorAllocator {
     swg08Element *first, *last, *cap;
-    ~swg08ElementsBase() { if (first) { swg08Allocator g; SwgHeapFree(first); } }
+    void release(swg08Element *p, unsigned n) { if (p) { swg08Allocator g; SwgHeapFree(p); } }
+    ~swg08ElementsBase() { release(first, cap - first); }
 };
 struct swg08Elements : swg08ElementsBase { ~swg08Elements() { for (swg08Element *p = first, *e = last; p != e; ++p) p->destroy(); } };
 struct swg08MemoryBase { void *vt; ~swg08MemoryBase() { vt = SwgMemoryBaseVtable; } };
@@ -13371,63 +13380,42 @@ struct swg08Memory : swg08MemoryBase {
     swg08Elements elements;     /* +12 */
     swg08Blocks blocks;         /* +28 */
     swg08Movies movies;         /* +44 */
-    ~swg08Memory() {
-        vt = SwgMemoryVtable;
-        swg08ReleaseEach(movies.begin(), movies.end(), this);
-        movies.clear();
-    }
+    void releaseMovies() { swg08ReleaseEach(movies.begin(), movies.end(), this); movies.clear(); }
+    ~swg08Memory() { vt = SwgMemoryVtable; releaseMovies(); }
 };
 
-/* @draft 0x059890 us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED1Ev
+/* @implements 0x059890 us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED1Ev
    WHAT IT DOES: the destructor of the player's memory object: releases every movie still in use, then the members and the base.
    HOW: MovieCommandRangeDestroy runs over the movie list with the object as receiver, MovieCommandListClear empties the list; then the member destructors in reverse order: the list and its head node, the vector at +28, the vector of 44-byte objects at +12 (virtual destructor of each); each vector is a base that frees the block under a class that destroys the elements.
    WAITS: no
-   entry: a0 = object; exit: none
-   STILL DIFFERS: (21 words) registers only: retail has the object in s4 and the exception in s3, ours the other way round. */
+   entry: a0 = object; exit: none */
 void SwgMemory_dtor(Obj9 *o) __asm__("_ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED1Ev");
 void SwgMemory_dtor(Obj9 *o) {
     ((swg08Memory *)o)->~swg08Memory();
 }
 
 /* the same object, its movies released by the function SwgMemoryClearCommands */
-struct swg08AllocatorD { ~swg08AllocatorD() {} };
-struct swg08MoviesD {
-    int alloc;
-    void *head;
-    void clear() __asm__("MovieCommandListClear");
-    ~swg08MoviesD() { clear(); SwgHeapFree(head); }
-};
-struct swg08BlockD { char data[4]; };
-void swg08DestroyBlocksD(swg08BlockD *first, swg08BlockD *last, int) throw() __asm__("ItemSelectorRangeDestroy");
-struct swg08BlocksBaseD { int alloc; swg08BlockD *first, *last, *cap; static void release(swg08BlockD *p) { if (p) SwgHeapFree(p); } ~swg08BlocksBaseD() { release(first); } };
-struct swg08BlocksD : swg08BlocksBaseD { ~swg08BlocksD() { swg08DestroyBlocksD(first, last, 0); } };
-struct swg08ElementD { virtual void destroy(); int w[10]; };                /* 44 bytes */
-struct swg08ElementsBaseD {
-    int alloc;
-    swg08ElementD *first, *last, *cap;
-    ~swg08ElementsBaseD() { if (first) { swg08AllocatorD g; SwgHeapFree(first); } }
-};
-struct swg08ElementsD : swg08ElementsBaseD { ~swg08ElementsD() { for (swg08ElementD *p = first, *e = last; p != e; ++p) p->destroy(); } };
-struct swg08MemoryBaseD { void *vt; ~swg08MemoryBaseD() { vt = SwgMemoryBaseVtable; } };
-struct swg08MemoryD : swg08MemoryBaseD {
+struct swg08MemoryD : swg08MemoryBase {
     int w4, w8;
-    swg08ElementsD elements;    /* +12 */
-    swg08BlocksD blocks;        /* +28 */
-    swg08MoviesD movies;        /* +44 */
+    swg08Elements elements;     /* +12 */
+    swg08Blocks blocks;         /* +28 */
+    swg08Movies movies;         /* +44 */
     void releaseMovies() __asm__("SwgMemoryClearCommands");
     ~swg08MemoryD() { vt = SwgMemoryVtable; releaseMovies(); }
 };
 
-/* @draft 0x059a8c us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED0Ev
+/* @implements 0x059a8c us _ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED0Ev
    WHAT IT DOES: the deleting destructor of the player's memory object: what SwgMemory_dtor does, then the object's own block is freed.
    HOW: the movies are released by the function SwgMemoryClearCommands instead of its inlined body; the members and the base go as in SwgMemory_dtor.
    WAITS: no
-   entry: a0 = object; exit: none
-   STILL DIFFERS: (one word short) as swg::Memory::~Memory, s3 and s4 exchanged; and in the unwinding path retail sets a0 before the vtable store and leaves the branch's slot empty. */
+   entry: a0 = object; exit: none */
 void SwgMemory_deleting_dtor(Obj9b *o) __asm__("_ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED0Ev");
 void SwgMemory_deleting_dtor(Obj9b *o) {
     ((swg08MemoryD *)o)->~swg08MemoryD();
-    SwgHeapFree(o);
+    {
+        swg08Allocator g;
+        SwgHeapFree(o);
+    }
 }
 
 }  // extern "C"
@@ -14580,7 +14568,7 @@ void MovieController_ctor(void *, void *, void *, int, int, int *, int) __asm__(
 void MovieCommandListRunFor(void *, void *);
 extern char SwgMovieMemoryVtable[];
 extern char SwgMovieMemoryBaseVtable[];
-struct VB4888 { void *vt; ~VB4888() { vt = SwgMovieMemoryBaseVtable; } };
+struct VB4888 { __vtbl_ptr_type *vt; ~VB4888() { vt = (__vtbl_ptr_type *)SwgMovieMemoryBaseVtable; } };
 struct Bg {
     char pad[344];
     static void *operator new(unsigned n) throw() { return SwgHeapAlloc(n); }
@@ -14592,7 +14580,7 @@ struct O36 : VB4888 {
     static void *operator new(unsigned n) { return SwgHeapAlloc(n); }
     static void operator delete(void *p) { SwgHeapFree(p); }
     O36(char *s, int *np) {
-        vt = SwgMovieMemoryVtable;
+        vt = (__vtbl_ptr_type *)SwgMovieMemoryVtable;
         int k;
         self = s; k = *np << 2; n = *np;
         a = (char *)((Vx *)s)->s2(k);
@@ -14605,7 +14593,10 @@ struct O36 : VB4888 {
     }
 };
 /* the blocks of a new movie: its value stack and its slots, taken from the owner's own allocator (slot 2) */
-struct swg08MovieAllocator { ~swg08MovieAllocator() {} };
+struct swg08MovieAllocator {
+    ~swg08MovieAllocator() {}
+    struct swg08Movie *allocate(unsigned n) { return (swg08Movie *)SwgHeapAlloc(n); }
+};
 struct swg08MemoryAllocator { ~swg08MemoryAllocator() {} };
 struct swg08MovieMemory : VB4888 {
     char *owner;                /* +4 */
@@ -14618,7 +14609,7 @@ struct swg08MovieMemory : VB4888 {
     static void operator delete(void *p) { swg08MemoryAllocator g; SwgHeapFree(p); }
     char *take(int size) { return (char *)((Vx *)owner)->s2(size); }
     swg08MovieMemory(char *s, int n) {
-        vt = SwgMovieMemoryVtable;
+        vt = (__vtbl_ptr_type *)SwgMovieMemoryVtable;
         owner = s;
         count = n;
         int size = n * 4;
@@ -14632,12 +14623,11 @@ struct swg08MovieMemory : VB4888 {
         used = 0;
     }
 };
-static inline void *swg08AllocMovie(unsigned n) { swg08MovieAllocator g; return SwgHeapAlloc(n); }
 struct swg08Movie {
     char data[344];
     static void *operator new(unsigned, void *p) throw() { return p; }
     static void operator delete(void *, void *) throw() {}
-    swg08Movie(swg08MovieMemory *memory, void *host, int id, int file, int *header, int slot) { MovieController_ctor(this, memory, host, id, file, header, slot); }
+    swg08Movie(swg08MovieMemory *memory, void *host, int id, int file, int *header, int slot) { MovieController_ctor(this, host, memory, id, file, header, slot); }
 };
 struct swg08Host { int w0, w4, w8; struct swg08HostConfig { char pad[40]; unsigned flags; } *config; char pad16[216]; Vx *listener; };
 struct swg08MovieEntry { void *movie; char *owner; };
@@ -14647,9 +14637,10 @@ struct swg08MovieEntry { void *movie; char *owner; };
    HOW: the object is built with a placement new on a block from the inline allocator; its placement delete takes the same argument, so the unwinding path holds a second allocation that runs into the first one's return.
    WAITS: no
    entry: a0 = owner, a1, a2 = the constructor's id and file, a3 = movie header (first word: slot count), t0 = slot or -1, t1 = do not tell the listener; exit: v0 = movie, null without memory
-   STILL DIFFERS: (60 bytes short) retail keeps two cleanup flags (s4, s6) that say whether the two blocks are still to be freed, and spills parameters to the stack; the form that makes the flags is not found. */
+   STILL DIFFERS: (16 bytes short) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack; ours uses the first pointer. */
 void *SwgMemoryNewMovieController(char *s, int a1, int a2, int *n, int k, unsigned char fl) {
-    swg08Movie *movie = new (swg08AllocMovie(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), *(void **)(s + 4), a1, a2, n, k);
+    swg08MovieAllocator allocator;
+    swg08Movie *movie = new (allocator.allocate(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), *(void **)(s + 4), a1, a2, n, k);
     swg08Host *host = *(swg08Host **)(s + 4);
     if ((host->config->flags & 1) && !fl) host->listener->s5(movie);
     if (k != -1) {
@@ -15477,7 +15468,7 @@ void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File
    HOW: both vectors are emptied and given the room first; every element is built as a local and appended by copy. The ranges inside the elements are views: copying copies the three pointers, destroying only walks them.
    WAITS: no
    entry: a0 = screen, a1 = owner, a2 = file; exit: none
-   STILL DIFFERS: (18 of 210 words) both full-vector tests branch likely in retail, with the end iterator's load in the slot, and the range at +20 of a new button is copied in another order. `screen->buttons.push_back(button)` and `screen->selectors.push_back(selector)` give both of these exactly, but then s2 and s3 (vector and screen) are exchanged throughout (29 words): a near tie in the register allocation. */
+   STILL DIFFERS: (18 of 210 words) both full-vector tests branch likely in retail, with the end iterator's load in the slot, and the range at +20 of a new button is copied in another order. `screen->buttons.push_back(button)` and `screen->selectors.push_back(selector)` give both exactly, but then s2 and s3 (vector and screen) are exchanged (29 words): their allocation priorities are 330 and 334. */
 void SwgMemorySetUpMovie(char *self, int a1, char *src) {
     swg08Screen *screen = (swg08Screen *)self;
     swg08File *file = (swg08File *)src;
@@ -15957,7 +15948,7 @@ struct VarHandle {
         CountAllocator g;
         object = (Variable *)p;
         refs = 0;
-        if (p) { int *n = (int *)HeapAlloc(4); *n = 1; refs = n; }
+        if (p) { refs = (int *)HeapAlloc(4); *refs = 1; }
     }
     VarHandle(HandleOutOfLine, void *p) { HandleInit(this, p); }
     /* the first handle of a new object: the count is written through the handle's own pointer */
@@ -16168,11 +16159,14 @@ struct SObject : ValueBase {
     MemberIter end() { return MemberIter(members.header); }
 };
 /* the parameter list of a script function */
+struct IntVectorBase;
 struct IntVector {
     int alloc;
     int *first, *last, *cap;
     IntVector(const VectorAllocator &a = VectorAllocator()) : first(0), last(0), cap(0) {}
     ~IntVector() { IntVectorDtor(this); }
+    bool empty() const { return first == last; }
+    operator const IntVectorBase &() const { return *(const IntVectorBase *)this; }
     void reserve(int n) __asm__("WordVectorReserve");
     void grow(int *pos, const int &v) __asm__("WordVectorInsertAux");
     void push_back(const int &v) { if (last != cap) { new (last) int(v); ++last; } else grow(last, v); }
@@ -16188,11 +16182,12 @@ struct IntVectorBase {
     int alloc;
     int *first, *last, *cap;
     IntVectorBase() : first(0), last(0), cap(0) {}
+    bool empty() const { return first == last; }
     ~IntVectorBase() { IntVectorBaseDtor(this); }
 };
 struct IntVectorCopy : IntVectorBase {
-    IntVectorCopy(const IntVector &o) { if (o.first != o.last) assign(o); }
-    void assign(const IntVector &o) __asm__("WordVectorAssign");
+    IntVectorCopy(const IntVectorBase &o) { if (!o.empty()) assign(o); }
+    void assign(const IntVectorBase &o) __asm__("WordVectorAssign");
 };
 struct ASFunctionCopy : SObject {
     ASContext *owner;
@@ -16807,6 +16802,18 @@ struct swg08NamedKey {
     }
     const PropertyKey &key() const { return *(const PropertyKey *)this; }
 };
+/* the same key with the movie taken first */
+struct swg08MovieKey {
+    ASContext *owner;
+    int id;
+    NameRef name;
+    swg08MovieKey(ASContext *o, const char *s) : owner(o) {
+        void *movie = o->movie;
+        id = FindName(movie, 7, s);
+        if (id == -1) name = NameRef(&owner->names, swg07Text(s).str());
+    }
+    const PropertyKey &key() const { return *(const PropertyKey *)this; }
+};
 
 /* the machine's clip map with the library's plain iterator */
 struct swg08ClipIter {
@@ -16859,24 +16866,35 @@ struct swg07Members {
         header->right = header;
     }
 };
-struct swg07Object : swg07Value {
+/* the script object, named by its out-of-line destructor (0x04e8d8), which does the base's work too */
+struct SwgObjectValue : swg07Value {
     swg07Members members;
-    swg07Object() : swg07Value(ASSObjectVtable) {}
-    ~swg07Object() { SObjectDtor(this); }
+    SwgObjectValue() : swg07Value(ASSObjectVtable) {}
+    ~SwgObjectValue() throw();
     static void *operator new(unsigned n) { return swg06NewValue(n); }
 };
+typedef SwgObjectValue swg07Object;
 static inline void swg07PushElement(ElementVector &v, const VarHandle &x) {
     if (v.last != v.cap) { new (v.last) VarHandle(x); ++v.last; }
     else swg07GrowHandles(&v, swg07HandleIter(v.last), x);
 }
 static inline void swg07ArrayAdd(ASArray *array, VarHandle v) { swg07PushElement(array->items, v); }
+/* a parameter's name id: a little-endian word at any address */
+static inline int swg07ReadWord(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24); }
 /* a function and its prototype object: the vtable is set after the base has been built */
 struct swg07FunctionBase : swg07Object { swg07FunctionBase() { vt = ASFunctionVtable; } };
 struct swg07Function : swg07FunctionBase {
     ASContext *owner;       /* +24 */
     int entry;              /* +28 */
     IntVector params;       /* +32 */
-    swg07Function(ASContext *vm, int at, int n) : owner(vm), entry(at) { params.reserve(n); }
+    swg07Function(ASContext *vm, int at, int n, const unsigned char *names) : owner(vm), entry(at) {
+        params.reserve(n);
+        for (int i = 0; i < n; i++) {
+            int name = swg07ReadWord(names);
+            names += 4;
+            swg07PushInt(params, name);
+        }
+    }
 };
 struct swg07FunctionCopy : swg07FunctionBase {
     ASContext *owner;
@@ -16891,22 +16909,20 @@ struct swg07HookMap {
 };
 struct swg07PrototypeBase : swg07Object { swg07PrototypeBase() { vt = ASPropertyHandlerVtable; } };
 struct swg07Prototype : swg07PrototypeBase { swg07HookMap hooks; int w40[4]; swg07Prototype() {} };
-/* a parameter's name id: a little-endian word at any address */
-static inline int swg07ReadWord(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24); }
-/* a handle in an argument's place, its object kept as a node pointer: retail reads the operand stack's head again
-   after an argument has been stored */
-struct swg07Argument {
-    ListNodeBase *object;
-    int *refs;
-    swg07Argument(const VarHandle &o) { object = (ListNodeBase *)o.object; refs = o.refs; if (refs) ++*refs; }
+/* the arguments of a call: made empty, room taken in a call of its own; the allocator under them has a destructor */
+struct swg07ArgumentsBase {
+    struct Allocator { int w; ~Allocator() {} } alloc;
+    VarHandle *first, *last, *cap;
+    void release(VarHandle *p, int n) { if (p) HeapFree(p); }
+    swg07ArgumentsBase() : first(0), last(0), cap(0) {}
+    ~swg07ArgumentsBase() { release(first, cap - first); }
 };
-/* the arguments of a call: made empty, room taken in a call of its own */
-struct swg07Arguments : HandleVectorBase {
+struct swg07Arguments : swg07ArgumentsBase {
     swg07Arguments(const VectorAllocator &a = VectorAllocator()) {}
     ~swg07Arguments() { for (VarHandle *e = last, *p = first; p != e; ++p) HandleReset(p); }
     void reserve(int n) __asm__("HandleVectorReserve");
     swg07HandleIter end() { return swg07HandleIter(last); }
-    void push_back(const VarHandle &x) { if (last != cap) { new (last) swg07Argument(x); ++last; } else swg07GrowHandles(this, end(), x); }
+    void push_back(const VarHandle &x) { if (last != cap) { new (last) VarHandle(x); ++last; } else swg07GrowHandles(this, end(), x); }
     bool empty() const { return first == last; }
     const HandleVector &vector() const { return *(const HandleVector *)this; }
 };
@@ -16964,15 +16980,17 @@ void ASContextLess2(ASContext *vm) { swg06PushCompared(vm, &Variable::compare39)
    entry: a0 = machine; exit: none */
 void ASContextGreater(ASContext *vm) { swg06PushCompared(vm, &Variable::compare40); }
 
-/* @draft 0x054574 us ASContextStrictEquals
+/* the table says which pairs of kinds can be equal at all */
+static inline bool swg06Equal(const VarHandle &a, const VarHandle &b) { return g_asComparableKinds[a->kind()][b->kind()] && swg06Get(a)->compare38(swg06Get(b)); }
+
+/* @implements 0x054574 us ASContextStrictEquals
    WHAT IT DOES: the untyped equality action: pops two values and pushes whether they are equal, where the 14 by 14 table at g_asComparableKinds says which pairs of kinds can be equal at all and slot 38 of the second popped decides the rest.
-   entry: a0 = machine; exit: none
-   Remaining difference: 7 of 151 words: s6 and s7 (the constructor-running flag and the result) are exchanged, nothing else: a near tie in the register allocation (priorities 2.52 and 2.55). */
+   entry: a0 = machine; exit: none */
 void ASContextStrictEquals(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
-    stack.push_back(VarHandle(new Swg06Boolean(g_asComparableKinds[b->kind()][a->kind()] && b->compare38(a.object))));
+    stack.push_back(VarHandle(new Swg06Boolean(swg06Equal(b, a))));
 }
 
 /* @implements 0x054c08 us ASContextAnd
@@ -17392,15 +17410,11 @@ VarHandle ASContextFindVariable(ASContext *vm, const PropertyKey &key) {
    HOW: the operand stack is reached through one reference taken after the locals are made; the counterpart is ASContextReturn.
    WAITS: no
    entry: a0 = machine, a1 = "this" handle (by value), a2 = function or null, a3 = return position, t0 = also push "this" for a constructor; exit: v0 = the function's first position, or a3 for a null function
-   Remaining difference: 12 bytes too long. Retail spills the operand stack's start (164(sp)) and keeps the cleanup flag and the loop counter in one register, s8; ours does not. */
-static inline void swg09MakeLocals(VarHandle &locals, ASFunction *fn) {
-    if (fn) locals = VarHandle(new SObject);
-}
+   STILL DIFFERS: (2 of 296 words) order only: in making the value that keeps the old frame position retail copies the position to the stack before it writes the block's size, ours after. */
 int ASContextEnterFunction(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSelf) {
     VarHandle locals;
-    int start = ret;
-    if (fn) start = fn->entry;
-    swg09MakeLocals(locals, fn);
+    int start = fn ? fn->entry : ret;
+    if (fn) locals = VarHandle(new SObject);
     HandleList &stack = vm->stack;
     VarHandle count = stack.back(); stack.pop_back();
     int n = count->toInteger();
@@ -17425,17 +17439,17 @@ int ASContextEnterFunction(ASContext *vm, VarHandle self, ASFunction *fn, int re
     return start;
 }
 
-/* @draft 0x0591c0 us ASContextEnterClipFunction
+/* @implements 0x0591c0 us ASContextEnterClipFunction
    WHAT IT DOES: calls a script function of a clip by name with one string argument.
    HOW: finds the clip's object in the clip map (added when missing), reads the member, and when that is a function pushes the argument and the argument count 1 and enters it (ASContextEnterFunction) with return position -1.
    WAITS: no
-   entry: a0 = machine, a1 = clip, a2 = function name, a3 = argument; exit: v0 = the function's first position, -1 when there is no such function
-   STILL DIFFERS: (9 of 367 words) retail has the function in s8 and the operand stack in s4, ours the other way round (allocation priorities 1.58 and 1.44; testing the cast's result apart from its load turns them round but adds a word); and one load of s0 comes after its neighbour in retail. */
+   entry: a0 = machine, a1 = clip, a2 = function name, a3 = argument; exit: v0 = the function's first position, -1 when there is no such function */
 int ASContextEnterClipFunction(ASContext *vm, Clip *clip, const char *name, const char *arg) {
     VarHandle object = swg08Clips(vm)[clip].object;
-    VarHandle member = object->getMember(swg08NamedKey(vm, name).key());
-    ASFunction *fn;
-    if (member.object == 0 || (fn = (ASFunction *)DynamicCast(member.object, VariableTypeInfo, FunctionTypeInfo, 0)) == 0) return -1;
+    VarHandle member = object->getMember(swg08MovieKey(vm, name).key());
+    if (member.object == 0) return -1;
+    ASFunction *fn = (ASFunction *)DynamicCast(member.object, VariableTypeInfo, FunctionTypeInfo, 0);
+    if (fn == 0) return -1;
     HandleList &stack = vm->stack;
     stack.push_back(VarHandle(new swg07String(swg07Text(arg))));
     stack.push_back(VarHandle(new swg07Integer(1)));
@@ -17745,22 +17759,36 @@ struct MovieClipObjectOut {
 /* the cast's answer as a plain word */
 unsigned swg09CastWord(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 
-/* a value's text, where retail calls the string's destructor out of line */
-struct swg09Text {
+/* a value's text as the compiler's own <string> has it: one use more of the shared empty text, a pointer that carries
+   the allocator; named by its out-of-line destructor (0x05db84) */
+static inline int swg09ExchangeAndAdd(volatile int *count, int change) {
+    int old;
+    int state = CpuSuspendIntr();
+    old = *count;
+    *count += change;
+    CpuResumeIntr(state);
+    return old;
+}
+static inline void swg09AtomicAdd(volatile int *count, int change) { (void)swg09ExchangeAndAdd(count, change); }
+struct swg09TextRecord {
+    unsigned length, capacity;
+    int refs;
+    char *text() throw() { return (char *)(this + 1); }
+    char *use() throw() { swg09AtomicAdd(&refs, 1); return text(); }
+};
+struct swg09TextPointer : CountAllocator {
     char *p;
-    swg09Text() throw() {
-        char *rep = g_swgEmptyStringRep;
-        unsigned intr = CpuSuspendIntr();
-        volatile int *c = (volatile int *)(rep + 8);
-        int o = *c; (void)o;
-        *c += 1;
-        CpuResumeIntr(intr);
-        p = rep + 12;
-    }
-    swg09Text(const swg09Text &o) { StrCopy((Str *)this, (const Str *)&o); }
-    ~swg09Text() { StrRelease(this); }
+    swg09TextPointer(char *text, const CountAllocator &a) : CountAllocator(a), p(text) {}
+};
+struct SwgCountedText {
+    swg09TextPointer data;
+    static swg09TextRecord &none() { return *(swg09TextRecord *)g_swgEmptyStringRep; }
+    SwgCountedText() : data(none().use(), CountAllocator()) {}
+    SwgCountedText(const SwgCountedText &o) : data(o.data) { StrCopy((Str *)this, (const Str *)&o); }
+    ~SwgCountedText();
     operator const Str &() const { return *(const Str *)this; }
 };
+typedef SwgCountedText swg09Text;
 
 /* a sound object: the vtable is set after the base has been built, its name starts empty */
 struct swg08EmptyString : swg07Value {
@@ -17772,19 +17800,29 @@ struct swg08EmptyString : swg07Value {
 struct swg08SoundBase : swg07Object { swg08SoundBase() { vt = ASSoundObjectVtable; } };
 struct swg08Sound : swg08SoundBase { swg08EmptyString name; swg08Sound() {} };
 /* "new Boolean(x)" and its like: replaces the constructor's arguments on the stack with one value object made from the first */
-template <class Value, class T> static inline void constructValue(HandleList &stack, T (Variable::*convert)()) {
+/* a new value's handle, destroyed by a call; may_alias lets it share a stack place with the other handles */
+struct swg09Handle {
+    Variable *object;
+    int *refs;
+    swg09Handle(HandleOutOfLine, void *p) { HandleInit(this, p); }
+    ~swg09Handle() { HandleDestroy(this); }
+    operator const VarHandle &() const { return *(const VarHandle *)this; }
+} __attribute__((may_alias));
+template <class Value, class T, class Handle> static inline void constructValue(HandleList &stack, T (Variable::*convert)()) {
     VarHandle count = stack.back(); stack.pop_back();
     int n = count->toInteger();
     Value *v = new Value(n > 0 ? (stack.back().object->*convert)() : T());
     for (int i = 0; i < n; i++) stack.pop_back();
-    stack.push_back(VarHandle(handleOutOfLine, v));
+    stack.push_back(Handle(handleOutOfLine, v));
 }
 typedef bool (Variable::*ToBool)();
 typedef double (Variable::*ToNumber)();
 struct StrTemp : Str { StrTemp() {} };
 typedef swg09Text (Variable::*ToText)();
 extern "C" {
-extern char kASToBooleanMethod[], kASToNumberMethod[], kASToStringMethod[];
+extern const ToBool valueToBool = &Variable::toBool;
+extern const ToNumber valueToNumber = &Variable::toNumber;
+extern const ToText valueToText = (ToText)&Variable::toString;
 
 static inline void swg05StoreEntry(ClipEntryRef &to, const ClipEntryRef &from) {
     to.key.owner = from.key.owner;
@@ -17847,48 +17885,43 @@ void ASContextCloneSprite(ASContext *vm) {
     }
 }
 
-/* @draft 0x056390 us ASContextDefineFunction
+/* @implements 0x056390 us ASContextDefineFunction
    WHAT IT DOES: the "define function" action: makes a function object for the code at the given position with its parameter names, and a prototype object whose constructor member is a copy of the function; the function goes into the current scope under its name, or onto the operand stack when it has none (-1).
    HOW: the parameter names are little-endian words in the action's data, added one by one to the function's list; the member handles are passed by value.
    WAITS: no
-   entry: a0 = machine, a1 = code position, a2 = name id or -1, a3 = parameter count, t0 = parameter name ids; exit: none
-   STILL DIFFERS: (12 bytes short) retail has i in s0 and the parameter names in s1, ours the other way round; it steps the names on before the push (which adds a word here, 268 differing against 216), keeps the address of vm->keyPrototype in s0 and lays the copying of the parameter list out of line. */
+   entry: a0 = machine, a1 = code position, a2 = name id or -1, a3 = parameter count, t0 = parameter name ids; exit: none */
 void ASContextDefineFunction(ASContext *vm, int entry, int name, int n, const unsigned char *p) {
-    swg07Function *fn = new swg07Function(vm, entry, n);
-    if (n > 0) {
-        int i = 0;
-        do {
-            swg07PushInt(fn->params, swg07ReadWord(p));
-            p += 4;
-        } while (++i < n);
-    }
+    swg07Function *fn = new swg07Function(vm, entry, n, p);
     swg07Prototype *proto = new swg07Prototype;
     ((Variable *)proto)->attach(vm);
     ((Variable *)proto)->setMember(vm->keyConstructor, VarHandle(new swg07FunctionCopy(*fn)));
-    ((Variable *)fn)->setMember(vm->keyPrototype, VarHandle(proto));
+    const PropertyKey &prototypeKey = vm->keyPrototype;
+    ((Variable *)fn)->setMember(prototypeKey, VarHandle(proto));
     if (name == -1) vm->stack.push_back(VarHandle(fn));
     else vm->scopes.back()->setMember(PropertyKey(vm, name), VarHandle(fn));
 }
 
-/* @draft 0x05aaf8 us ASContextNewInternal
+static inline bool swg09IsFunction(Variable *v, unsigned &fn) {
+    fn = swg05DynamicCast(v, VariableTypeInfo, FunctionTypeInfo, 0);
+    return fn != 0;
+}
+/* @implements 0x05aaf8 us ASContextNewInternal
    WHAT IT DOES: the "new object" action: with the argument count and arguments on the operand stack, makes the object for a constructor given by name: the built-in Array, Boolean, Number, Object, String and Sound directly, any other name through its script function, which is entered with a new object whose __proto__ is the function's prototype; an unknown constructor is reported and drops its arguments.
-   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at
-   Remaining difference: mostly registers (vm in s0, ours s1). Retail lays the arm that calls the script function at the end, after the warning, and keeps
-   the String arm's cleanup flag on the stack (176(sp), frame 240), ours in s8; its value handle there is destroyed through SwgHandleDestruct. The three
-   conversions given as `&Variable::toBool` and so on put the loads in retail's order, but their constants then follow those of the comparisons in
-   the data and no longer match what retail has there. */
+   entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at */
 int ASContextNewInternal(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
     PropertyKey key = ctor->toKey(vm);
     if (key.equal(vm->keyArray)) {
         vm->makeArray();
+        vm->pushUndefined();
+        return ret;
     } else if (key.equal(vm->keyBoolean)) {
-        constructValue<ASBoolean, bool>(vm->stack, *(const ToBool *)kASToBooleanMethod);
+        constructValue<ASBoolean, bool, VarHandle>(vm->stack, valueToBool);
     } else if (key.equal(vm->keyNumber)) {
-        constructValue<ASFloat, double>(vm->stack, *(const ToNumber *)kASToNumberMethod);
+        constructValue<ASFloat, double, VarHandle>(vm->stack, valueToNumber);
     } else if (key.equal(vm->keyObject)) {
         vm->makeObject();
     } else if (key.equal(vm->keyString)) {
-        constructValue<ASString, swg09Text>(vm->stack, *(const ToText *)kASToStringMethod);
+        constructValue<ASString, swg09Text, swg09Handle>(vm->stack, valueToText);
     } else if (key.equal(vm->keySound)) {
         HandleList &stack = vm->stack;
         int n = stack.back()->toInteger();
@@ -17900,7 +17933,7 @@ int ASContextNewInternal(ASContext *vm, int ret, VarHandle ctor, VarHandle unuse
     } else {
         VarHandle member = LookupVariable(vm, key);
         unsigned fn;
-        if (member.object != 0 && (fn = swg05DynamicCast(member.object, VariableTypeInfo, FunctionTypeInfo, 0)) != 0) {
+        if (swg06Get(member) && swg09IsFunction(member.object, fn)) {
             VarHandle object(new SObject);
             object->setMember(vm->keyProto, ((Variable *)fn)->getMember(vm->keyPrototype));
             ret = CallFunction(vm, object, (ASFunction *)fn, ret, true);
@@ -18016,20 +18049,32 @@ struct EntryList {
 };
 extern "C" {
 
-/* @draft 0x0575c0 us ASContextReturn
+/* a function's result, empty until it is set, and the end of a list whose header is kept as an element's node */
+struct swg08Result {
+    Variable *object;
+    int *refs;
+    ~swg08Result() { HandleReset(this); }
+    VarHandle &handle() { return *(VarHandle *)this; }
+};
+static inline int *swg08NoCount() { CountAllocator g; return 0; }
+struct swg08NodeList { int alloc; ListNode *head; };
+static inline ListIter swg08ListEnd(HandleList &list) { return ListIter(((swg08NodeList &)list).head); }
+
+/* @implements 0x0575c0 us ASContextReturn
    WHAT IT DOES: leaves a script function: keeps the value on top of the operand stack (or a new undefined value), reads back what ASContextEnterFunction saved at the frame position (the old frame, the return position, the locals and the "this"), drops the function's part of the stack and pushes the value.
    HOW: walks an iterator over the four saved entries; the return position is handed out only after the value has been pushed.
    WAITS: no
-   entry: a0 = machine, a1 = a value is on the stack; exit: v0 = return position, -1 when no function is running
-   STILL DIFFERS: (8 bytes short) retail forms the address of the pushed value's handle in each arm of the first test and, in the arm without a value, copies it (`move s0,s5`); ours forms it once before the test. The end of the erased range is also read before its start in ours. */
+   entry: a0 = machine, a1 = a value is on the stack; exit: v0 = return position, -1 when no function is running */
 int ASContextReturn(ASContext *vm, bool hasValue) {
     int ret = -1;
     if (vm->frame != vm->stack.begin()) {
         int position;
         {
-            VarHandle value;
-            if (hasValue) { value = vm->stack.back(); vm->stack.pop_back(); }
-            else value = VarHandle(new swg07Undefined);
+            swg08Result result;
+            result.object = 0;
+            result.refs = swg08NoCount();
+            if (hasValue) { result.handle() = vm->stack.back(); vm->stack.pop_back(); }
+            else result.handle() = VarHandle(new swg07Undefined);
             ListIter mark = vm->frame;
             ListIter i = vm->frame;
             vm->frame.node = ((ASStackPos *)castStackPos((*i).object))->position().node;
@@ -18039,8 +18084,8 @@ int ASContextReturn(ASContext *vm, bool hasValue) {
             vm->locals = *i;
             ++i;
             vm->self = *i;
-            vm->stack.eraseRange(mark, vm->stack.end());
-            vm->stack.push_back(value);
+            vm->stack.eraseRange(mark, swg08ListEnd(vm->stack));
+            vm->stack.push_back(result.handle());
         }
         ret = position;
     }
@@ -18054,14 +18099,7 @@ struct swg08Elements : ElementVectorBase {
     ~swg08Elements() { swg08DestroyElements(first, last); }
     void reserve(int n) __asm__("HandleVectorReserve");
 };
-/* the script object under it, named by its out-of-line destructor (0x04e8d8), which does the base's work too */
-struct f_04e8d8 : swg07Value {
-    swg07Members members;
-    f_04e8d8() : swg07Value(ASSObjectVtable) {}
-    ~f_04e8d8() throw();
-    static void *operator new(unsigned n) { return swg06NewValue(n); }
-};
-struct swg08ArrayBase : f_04e8d8 { swg08ArrayBase() { vt = ASArrayVtable; } };
+struct swg08ArrayBase : swg07Object { swg08ArrayBase() { vt = ASArrayVtable; } };
 struct swg08Array : swg08ArrayBase {
     swg08Elements items;    /* +24 */
     swg08Array(int n) { items.reserve(n); }
@@ -18143,37 +18181,35 @@ void ASContextRandomNumber(ASContext *vm) {
     stack.push_back(VarHandle(new ASInteger(randomBelow(limit))));
 }
 
-/* @draft 0x0569f0 us ASContextCallMethod
+/* @implements 0x0569f0 us ASContextCallMethod
    WHAT IT DOES: the "call method" action: pops a member name and an object. When the member is a script function it is entered with the object as "this". Otherwise the argument count and arguments are popped into a vector; a clip with a host interface (+336) is offered the call as two strings (name and first argument) and its answer pushed when it takes it; else the object's own built-in method (slot 15) is called, with the machine's "this" set to the object meanwhile, and its result, or undefined, is pushed.
    HOW: the argument vector is made empty and then given room, so a throw while it takes the room runs its whole destructor.
    WAITS: no
-   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at
-   STILL DIFFERS: (92 bytes short) retail reads the operand stack's head again after each pop, ours keeps it in a3; retail has three copies of the argument vector's cleanup in the unwinding path, ours one. */
+   entry: a0 = machine, a1 = return position; exit: v0 = position to go on at */
 int ASContextCallMethod(ASContext *vm, int ret) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
     VarHandle object = stack.back(); stack.pop_back();
     VarHandle member = object->getMember(name->toKey(vm));
     ASFunction *fn;
-    if (member.object && (fn = (ASFunction *)DynamicCast(member.object, VariableTypeInfo, FunctionTypeInfo, 0))) {
+    if (swg06Get(member) && (fn = (ASFunction *)DynamicCast(swg06Get(member), VariableTypeInfo, FunctionTypeInfo, 0))) {
         ret = CallFunction(vm, object, fn, ret, false);
-        return ret;
-    }
+    } else {
     VarHandle count = stack.back(); stack.pop_back();
     int n = count->toInteger();
     swg07Arguments args;
     args.reserve(n);
     for (int i = 0; i < n; i++) {
         args.push_back(stack.back());
-        stack.pop_back();
+        vm->stack.pop_back();
     }
     if (object->kind() == 10) {
         void *host = object->clip()->host;
         if (host) {
             char answer[256];
             VarHandle arg;
-            if (!args.empty()) arg = *args.first;
-            else arg = VarHandle(new swg07String(swg07Text(kASTextEmpty)));
+            if (args.empty()) arg = VarHandle(new swg07String(swg07Text(kASTextEmpty)));
+            else arg = *args.first;
             int length = CallHost(host, swg07TextOf(name)->toString().c_str(), swg07TextOf(arg)->toString().c_str(), answer, 256);
             if (length >= 0) {
                 stack.push_back(VarHandle(new swg07String(swg07Text(answer))));
@@ -18184,9 +18220,10 @@ int ASContextCallMethod(ASContext *vm, int ret) {
     VarHandle saved = vm->self;
     vm->self = object;
     VarHandle result = object->call(name->toKey(vm), args.vector());
-    if (!result.isNull()) stack.push_back(result);
+    if (swg06Get(result)) stack.push_back(result);
     else stack.push_back(VarHandle(new swg07Undefined));
     vm->self = saved;
+    }
     return ret;
 }
 
