@@ -194,3 +194,5 @@ start,end,class,evidence
 0x15fc18,0x1607cc,game,"(w40) swg movie ItemTable: selects items by id and sends enter/leave events (masks 0x400/0x800), strings '_CANTPRESSBUTTON', '_CANTTHROUGHBUTTON', '_NOFOCUSRULE'; called from SwgPlayer and SwgMovie"
 0x16bfc8,0x16bfd8,library,"newlib tzlock.c __tz_lock/__tz_unlock (w42, w46): the two empty hooks _tzset_r 0x16bfd8 and _mktm_r 0x16da44 call around the time zone fields"
 0x16e0b8,0x16e3a4,library,"newlib __tzcalc_limits (w42, w46): byte exact from newlib's own text in src/lib/NewlibTz.c; called by _tzset_r and _mktm_r with the year"
+0x000040,0x000128,library,"GCC crtstuff.c (crtbegin.o): __do_global_dtors_aux walks .dtors once and deregisters the exception frames, frame_dummy registers them and the Java class list (weak _Jv_RegisterClasses)"
+0x000128,0x0003f0,library,"the SDK's crt0.o: 0x00032c is the module entry named in .rodata.sceResident and starts the thread 'user_main' (0x19afe4) on 0x000128, which splits the arguments, calls atexit(_fini), _init, main (0x0006b8) and exit"
