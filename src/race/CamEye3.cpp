@@ -636,7 +636,14 @@ void CCamEye3::Start(int *arg)
    A braced position or angle triple in the view helper: its stores stay, as a call follows (368 to 396
    bytes); a pose in braces after the zero rotation's scope (404, 412).
    An angle made from the float of another one (b.f = a.f), for the first or for all three, in a helper or
-   in locals, or a second copy of the rotation: 344, 356 or 360 bytes. */
+   in locals, or a second copy of the rotation: 344, 356 or 360 bytes.
+   The zero rotation need not be the variable copied to: in a scope of its own its stack slot is taken
+   again by a later local of the same type, so `const Rot4 at = look; const Vec4 eye = eyePos;` after
+   that scope gives the same 5 words, and eye need not be declared first. A local of another type gets a
+   slot of its own. Braced angles or a braced eye after such a scope: 364 to 384 bytes, since the braces
+   are filled in a temporary and copied, also from values already in locals.
+   sched1 stores the angles' order word ahead of the eye's w only because it comes first in the source:
+   the two are level in everything else. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;

@@ -835,6 +835,13 @@ static inline void ctv01_SetBack(Vec4 &v)
    test, the angles or the car's rotation as objects of their own: the same 4 words.
    An arm that combine or regmove empties is no answer: regmove is followed by a flow graph cleanup, so the
    arm must still hold an instruction at sched1.
+   Written again from the listing alone, the plain form gives the same 4 words. Also the same 4: a float
+   result with nothing returned at the end (the callers stay exact; an int, bool or reference result
+   loses two), the carried direction as a const local, a const result of QuatRotateVector or of an inline
+   around it. Further off: the look distance returned from the arm without a look (428 bytes), the
+   carried direction stored twice (432; its w alone twice, 10 words), the direction made as a point and
+   assigned (472). sched1 ranks the call's arguments 7 and the load of the shot 6 because the four last
+   stores count 3 each; a block that ended in a jump, a USE or a CLOBBER would bring them down.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
