@@ -411,10 +411,10 @@ CInfoTimeAttack::~CInfoTimeAttack()
        sector and lap are cleared.
    WAITS: no
    entry: this, the race setup; exit: none
-   Remaining difference (14 of 494 words): a3 and t0 swapped between the time left and the car
-   controller, whose priorities are within two per cent (reading s->m24 in place changes nothing), and
-   the information record is loaded after the sector count's cell for the first loop test, before it
-   in retail. */
+   Remaining difference (14 of 494 words): a3 and t0 swapped between the time left (4 uses over 44,
+   priority .182) and the car controller (5 over 56, .179; reading s->m24 in place changes nothing);
+   and the record is loaded after the sector count's cell for the first loop test, before it in
+   retail: both have priority 10 and two dependents, so source order decides. */
 void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();

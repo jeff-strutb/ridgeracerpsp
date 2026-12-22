@@ -3284,16 +3284,26 @@ static inline float SegmentSide(const Vec2 &v, const RoadSegment *s)
     return Dot(Vec2(s->dirX, s->dirZ), d);
 }
 
-/* @draft 0x0aa748 us FollowProbeSegment
+/* The segment n places ahead of segment i in the ring. */
+static inline int SegmentAhead(int i, const int &n)
+{
+    return Cph02SegWrap(i + n);
+}
+
+/* The segment n places behind segment i in the ring. */
+static inline int SegmentBehind(int i, const int &n)
+{
+    return Cph02SegWrap(i - n);
+}
+
+/* @implements 0x0aa748 us FollowProbeSegment
    WHAT IT DOES: Tracks the probe point (probeX, probeZ) along the course segments: finds the segment from the stored one (searching the whole ring the first time, by course position), steps forward or back to the segment that holds the point, projects the point onto it (a straight or a curve), and stores the course position, its fraction and the signed distance from the course line.
    HOW: a point is past a segment's start when the vector from the start to it points along the segment's direction; on a curve the point is moved along the line through the centre onto the segment's line, on a straight along the segment's cross direction. The 2D vectors go through by-value helpers, whose copies fix retail's stack slots.
    WAITS: no
    entry: p (car, probeX, probeZ, probeSegment); exit: probeSegment, probeCourse, probeFrac and probeLateral
-   Each search loop has two counters of the same value, one read by the sum idx + step alone and one
-   that lives across the calls.
-   Remaining difference: 4 bytes short, one instruction: the guard of the forward loop compares
-   with a 1 of its own in v0 in retail and the counters are set after it; here the guard uses the
-   counter's (s0). No loop form found gives both. */
+   Each search has one counter, passed by reference to the helper that adds it to the segment: its
+   load is shared from memory before it becomes a register, which leaves the two copies of retail.
+   Both searches start from one local, so the forward loop's first test has a 1 of its own. */
 extern "C" void FollowProbeSegment(CarPhys *p)
 {
     RoadSegment *segs = g_mapManager.areas.segments;
@@ -3316,24 +3326,21 @@ extern "C" void FollowProbeSegment(CarPhys *p)
     }
     Vec2 pt(p->probeX, p->probeZ);
     int idx = p->probeSegment;
+    int first = 1; /* the neighbour both searches start from */
     if (SegmentSide(pt, &segs[idx]) >= 0.0f) {
-        for (int k = 1, step = 1; k < g_intPeriod2; step = ++k) {
-            if (SegmentSide(pt, &segs[Cph02SegWrap(idx + step)]) < 0.0f) {
-                int before = k - 1;
-                p->probeSegment = Cph02SegWrap(idx + before);
+        for (int k = first; k < g_intPeriod2; k++) {
+            if (SegmentSide(pt, &segs[SegmentAhead(idx, k)]) < 0.0f) {
+                p->probeSegment = SegmentAhead(idx, k - 1);
                 break;
             }
         }
     } else {
-        for (int k = 1, step = 1; step < g_intPeriod2;) {
-            int j = Cph02SegWrap(idx - step);
+        for (int k = first; k < g_intPeriod2; k++) {
+            int j = SegmentBehind(idx, k);
             if (SegmentSide(pt, &segs[j]) >= 0.0f) {
                 p->probeSegment = j;
                 break;
             }
-            int next = k + 1;
-            k = next;
-            step = next;
         }
     }
     RoadSegment *s = &segs[p->probeSegment];

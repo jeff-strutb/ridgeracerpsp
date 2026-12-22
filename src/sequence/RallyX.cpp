@@ -1317,8 +1317,11 @@ static inline unsigned int WallTileColour()
    The column's x goes back to the left edge at the end of each row, and a flag's state is
    read again before it is cleared.
    REMAINING DIFFERENCE: 7 of 299 words: the column's step of a drawn cell is moved up in front of
-   the test for a wall; retail has it at the call that sets the colour. Written at that call, 17 words
-   differ: the first scheduling pass prefers it to the white colour's load.
+   the test for a wall; retail steps once, where drawn and empty cells join. Written there, the
+   loop's test in the same block gives the step priority 3, so the first scheduling pass moves it up
+   ahead of the range test (priority 2); at the end of both arms it goes ahead of the wall test (17
+   words). Retail's step stays
+   put, as if the loop's test stood in a block of its own.
    WAITS: no
    entry: a sprite list is open and the maze loaded; exit: the maze's sprites are appended */
 void RallyXDrawMaze(void)

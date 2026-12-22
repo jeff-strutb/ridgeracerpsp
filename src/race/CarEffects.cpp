@@ -255,7 +255,9 @@ static inline float cfx01Fraction(float x, float from, float range)
    Remaining difference: 14 of 513 words (2052 of 2048 bytes). Retail hoists the high half of the
    address of 1.0f out of the first loop and the f > 1.0f test loads through it; ours forms it
    twice in the loop, so it is not hoisted: gcse puts a second copy of the high half in the f < 0
-   arm, and a register set twice is never moved. Retail's gcse adds no such copy. */
+   arm, and a register set twice is never moved. Retail's gcse adds no such copy, as if only the
+   test formed the high half at that point, not the 1.0f of the subtraction that joins both arms.
+   A default of 1.0f in the fraction helper is worse (2044 bytes). */
 extern "C" unsigned int *CarEffectsDraw(CarFxMgr *const m, View *view, unsigned int *dl)
 {
     Matrix rot;
