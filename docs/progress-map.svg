@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.8%, M2 98.8%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.9%, M2 98.9%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -3231,7 +3231,7 @@
 <rect x="740.5" y="372.2" width="32.3" height="39.2" fill="#1f6feb"><title>_ZN8CMapClip5Build  0x0d55ec src/race/MapClip.cpp  1,744 B  M2  [Course and events]</title></rect>
 <rect x="516.7" y="411.9" width="29.5" height="38.0" fill="#1f6feb"><title>LightCar  0x02d420 src/race/MapLight.cpp  1,544 B  M2  [Course and events]</title></rect>
 <rect x="516.7" y="450.4" width="29.5" height="33.0" fill="#1f6feb"><title>WriteReflectedMesh  0x02c984 src/race/MapLight.cpp  1,344 B  M2  [Course and events]</title></rect>
-<rect x="516.7" y="483.9" width="29.5" height="32.2" fill="#e3b341"><title>MeasureRoadBend  0x0fc6e8 src/race/CourseRoadLine.cpp  1,312 B  written  [Course and events]</title></rect>
+<rect x="516.7" y="483.9" width="29.5" height="32.2" fill="#1f6feb"><title>MeasureRoadBend  0x0fc6e8 src/race/CourseRoadLine.cpp  1,312 B  M2  [Course and events]</title></rect>
 <rect x="516.7" y="516.6" width="29.5" height="32.0" fill="#1f6feb"><title>WalkSegmentAgainstPlanes  0x0b2a00 src/race/TrackGeometry.cpp  1,304 B  M2  [Course and events]</title></rect>
 <rect x="516.7" y="549.1" width="29.5" height="31.6" fill="#1f6feb"><title>_ZN11CourseAreas15PlaceAlongWallsEiffPfS0_S0_S0_S0_S0_S0_S0_S0_S0_  0x0e3bb0 src/race/CourseAreas.cpp  1,288 B  M2  [Course and events]</title></rect>
 <rect x="516.7" y="581.2" width="29.5" height="29.3" fill="#1f6feb"><title>PlaceOnRoadLine  0x0fa928 src/race/CourseRoadLine.cpp  1,196 B  M2  [Course and events]</title></rect>
