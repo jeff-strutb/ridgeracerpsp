@@ -220,10 +220,12 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    WAITS: no
    entry: the event list, the car; exit: none
    Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
-   the third copy and loads them back. Here sched1 moves those two stores up to the first four,
-   where the pass after reload drops them as repeats; retail kept them behind the car's stores,
-   which are nearly in source order. The registers follow: retail has the edge pointer in s2 and
-   the sum in s7, here the address of slide is kept in s8. */
+   the third copy and loads them back; here the pass after reload drops the two stores as repeats.
+   Retail had a block boundary ahead of them at the first schedule: the copies' four words are in
+   the registers of values that live across blocks, and the third copy's first store has moved up
+   past wallHitDamage. A loop that never runs gives back the three instructions, but is folded too
+   early to split the block (368 words); a loop over z and w stays a loop. The registers follow:
+   retail has the edge pointer in s2 and the sum in s7, here the address of slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;

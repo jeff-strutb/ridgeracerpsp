@@ -731,7 +731,9 @@ extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, Anim
    filled.
    Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
    Remaining difference: 6 words, one register: z0 is $f3 in retail and $f0 here (both blends). The
-   weight dies in z's product, so that product is scheduled first and frees $f0 for z0. */
+   weight likes $f0 (the turns' products) and hands that on to the product it dies in, the last of the
+   three. Here that is y's, which ranks above z0, so z0 may take $f0; in retail it ranks below z0, as
+   x's product would if it came last. */
 extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
                                        const float *weights)
 {

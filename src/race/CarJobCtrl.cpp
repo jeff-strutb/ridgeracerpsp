@@ -915,7 +915,9 @@ static inline int CarEach(int mode)
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set
    Remaining difference (4 of 450 words): the first list value (l->otherBodyColour[i]) waits for its store in
    a1 in retail and in a2 here, and the high half of "CCar_Each" then takes v1 for v0. The first
-   scheduling pass forms the column name's address in a1 before that store; retail does not. */
+   scheduling pass forms the key's address in a1 before that store; retail does not: there the key's
+   high half still stood in the loop, here the common subexpression pass takes it out ahead of it.
+   The key as a direct argument gives the same words. */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
 {
     float rz, rx;

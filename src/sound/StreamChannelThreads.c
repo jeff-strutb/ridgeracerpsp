@@ -91,7 +91,7 @@ struct SasSlot {
     char p14;
     unsigned char flagBit2;
     char p16[8];
-    int volBase;
+    float volBase;
     short rate;
     char p30[6];
     float vol;
@@ -177,20 +177,17 @@ void free(void *p);
 struct StreamHeader {
     char p0[8];
     int length;
-    unsigned char channels;
-    char p13[3];
+    int channels;
     int blockSize;
     int loopPoint;
     int rate;
     int volUnits;
-    unsigned short busA;
-    char p34[2];
-    unsigned short busB;
-    char p38[2];
+    int busA;
+    int busB;
     int send;
-    char p44[4];
-    unsigned short pan;
-    char p50[1998];
+    int p44;
+    int pan;
+    char p52[1996];
 };
 
 /* @implements 0x11198c us FadeStreamTo
@@ -298,11 +295,12 @@ int OpenStreamFile(int unused, const char *name, int a2, int a3)
     return 0;
 }
 
-/* @draft 0x111be0 us StartStreamVoices
+/* @implements 0x111be0 us StartStreamVoices
    WHAT IT DOES: Sets up the two stream voices ch and ch + 1 (left and right, panned -64 and
    +64 from the stream's pan) from the disc stream's header: rate, format bytes, volume and
    pan, then starts them on their SAS voices with full pitch.
-   DRAFT: 7 words: retail loads the send byte right after storing busB, and into v1. */
+   HOW: the base volume is a float, so its clear does not hold back the later int loads; the send level
+   follows the two buses, and the two flags follow it. */
 void StartStreamVoices(int ch)
 {
     float mix[20];
@@ -324,10 +322,11 @@ void StartStreamVoices(int ch)
         v->pan = base;
         v->busA = g_discStream.busA;
         v->gain = 1.0f;
-        v->volBase = 0;
+        v->volBase = 0.0f;
         v->busB = g_discStream.busB;
-        v->curve = 1;
+        v->send = g_discStream.send;
         v->flagBit2 = 1;
+        v->curve = 1;
         v->vol = rate;
         v->panNow = base + pan;
         v->setPan = pan;
@@ -335,7 +334,6 @@ void StartStreamVoices(int ch)
         v->age = 0;
         v->setPitch = 0;
         v->rate = 4096;
-        v->send = g_discStream.send;
         v->group = 0;
         v->sasPitch = 4096;
         MixBusChain(v->busA, mix);
@@ -431,8 +429,10 @@ void StartStreamVoices(int ch);
    start offset, read and copy the 2048-byte header, read the first 0x40000 bytes (or seek to a
    resume position), set up and start the voices, and in phase 8 refill the voice ring as the
    position crosses 0x4000 and 0x8000. Returns 0, or 0x80000000 when the header read is short.
-   DRAFT: 7 words: the order of the header field loads after the division. Retail loads the three
-   halfwords (+48, +32, +36) as early as +20, whose register is used again; here only +20 goes ahead. */
+   DRAFT: 7 words: the order of the header field loads after the division, all of one priority. Retail
+   takes the three halfwords (+48, +32, +36) with +20 ahead of the rest: in its second scheduling each
+   of them has one dependent insn more than a plain load and its store give. The width of the header's
+   fields (int or unsigned short) does not matter. */
 int ReadDiscStream(int ch)
 {
     long long res = 0;
