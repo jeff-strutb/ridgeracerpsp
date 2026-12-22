@@ -893,6 +893,933 @@ From swg::MovieController's drawing code (w37; each rule made the named function
     entries after calls, a global record's field after each store. Spell those as reads (0x0fbbe8,
     0x0fadd4 EXACT, w82).
 
+From matching the last tenth of the game, in the order found (the addresses are the evidence; "near" and "not exact yet" mark what no match has proven):
+
+161. `a == 4 || b == 5` before a block: put it in a bool, then `if (flag)`. In the bare `if`, cse
+     carries addresses from the test into the block; retail forms its own there. (0x03c8c8)
+162. Column names: `const char *key = "..."; db.Get(key, ...)` gives retail's key-before-table
+     address order. (0x03c8c8)
+163. A pointer field guarding an arm with calls: test it through its own local each time. That keeps
+     the arm in line; one shared local changes registers. (0x03c340)
+164. Two fields that retail stores and loads strictly in turn have the same type. (0x03c340)
+165. VFPU statements whose addresses retail forms again after each one: `__asm__ volatile` with
+     inputs only, no outputs and no clobbers. (0x01e14c)
+166. Some argument addresses set up before lower-numbered ones: the early ones came from inline
+     accessors (`Part(5)`, `s->WheelPos(1)`), the late ones are plain `&member`. (0x01e14c)
+167. Display lists: an inline call inside `*dl++ = ...` makes the pointer step early through a copy;
+     `*(unsigned int *)&f` in place keeps retail's `sw; addiu`.
+168. `if (!x) continue;` puts a loop's body out of line. `if (n >= cap) return n - cap; return n;`
+     gives `beqz; subu; move` and still reloads cap. (0x033918)
+169. `Vec4 v = { 0, 0, 0, 0 };` stores integer zeros, so a later `+ 0.0f` gets its own `mtc1 zero`.
+     (0x033918)
+170. Matrix products: a row * width + column accessor for both operands. (0x09eb40, 0x0a12ac,
+     0x0a3938)
+171. `iz * 4 + ix`, not `ix + iz * 4`: the operand order of an addu is the source's. (0x0af788)
+172. Vectors in the car code: `struct { float v[4]; } __attribute__((aligned(16)))`, not named x, y,
+     z, w. That gives retail's x, w, y, z store order, the reloads after a store to another vector,
+     and the `+1824` then `12(v0)` address split. (0x0b73b4, 0x0ba4a4)
+173. `v.SetYZ1(-c->pos.v[1], -c->pos.v[2])` written at the call site, not a helper taking the vector
+     by reference: retail loads off the car and stores off the vector. (0x0ba4a4)
+174. Among equal stores or multiplies, the one where the value, constant or base register dies (last
+     in source) is issued first and the rest keep source order; read the source order back from
+     that. (0x0b73b4)
+175. A down-counter beside a stepped pointer in a loop without calls is an explicit `p++`.
+     (0x0ba4a4)
+176. A by-value class argument loaded before the callee's loop came from an inline `operator-`
+     result, not from a constructor call `Angle(-x)`. An inline `f(const V &hub, float travel)`
+     loads travel before hub.
+177. Copies of 8-byte rows: a copy between two different struct types, or a plain struct assignment,
+     gives retail's lw,sw,lw,sw; a same-type copy constructor `{a=o.a; b=o.b;}` lets both loads go
+     first. A type with a user copy constructor is returned in place, with no extra stack slots.
+     (0x0f0aa8)
+178. A pointer field of another class than its neighbours lets later loads move above its store; the
+     same type, or int, holds them back. Give each pointer its real class. (0x0f0aa8)
+179. A store that fills a load's delay slot comes after that load in the source. More than 32 memory
+     references pending in one block also shift the order, so extra copies matter. (0x0f0aa8)
+180. `x->arr[j] = Inline(...)`, the calls inside the inline, keeps j*4 in a saved register. `a[n] =
+     v; n++;` differs from `a[n++] = v`. (0x0f178c)
+181. Byte tables in an owner: struct array fields, `o->arr[i]`, not `at(o, i + OFF)`. Two tables at
+     one index then share `owner + i`, in loops too. (0x06e8c8)
+182. `int r = x % 1000;` as a named variable gives `subu v1,a3,v0; move a3,v1`; `x % 1000` written
+     in the call does not. (0x06e8c8)
+183. Text drawing prototypes have the floats before the ids: DrawKanaProportionalNoAlign(w, x, y, f,
+     f, f, f, align, s), SwgDrawTextScaled(h, x, y, sx, sy, f, f, f, f, id, width, tex). (0x06e8c8)
+184. The last statement that uses a base or value register is stored first, so write parameter
+     blocks in field order. `x & -(x != 3)` is `if (x == 3) x = 0;`. (0x0722bc, 0x073840)
+185. A load into v1 right after a call means the callee returns a value. (0x073c88)
+186. `a && b` on int locals merges into one test; a `bool` local keeps the two branches. (0x0722bc)
+187. `text = ..; f(text); text = ..; f(text);` (one variable set twice in a block) stops its
+     operands being tied to the argument register. Two spill slots swapped: swap the declaration
+     order. (0x0702cc)
+188. A float declared at function scope and set again in several blocks keeps one register;
+     block-local ones give another. `end -= at;` as its own statement keeps the result in end's
+     register. (0x0bb480 family)
+189. `continue;` after each append keeps that block inline and puts the last arm at the loop's end.
+     (0x0bbcb0)
+190. `share = 1.0f; if (pull > share) ...` keeps the constant in the register of a variable reused
+     later. An inline FAbs keeps the abs value; a ternary is split into two compares. (0x0bb840)
+191. Zero stores issued too early: the field is float, not int. For `a = b = f()`, the store whose
+     base dies last goes first. (0x0c3e34)
+192. Stores ahead of a member's constructor call are member initialisers (`: flag0(false), ...`),
+     not body statements. (0x15af2c)
+193. A run of zero words beside a `char` store is `memset(arr, 0, sizeof arr)`; the char store then
+     keeps its source place. `v[i].f` through an inline `T &operator[]` gives `addu base,off`.
+     (0x15ba88)
+194. In a constructor, one table's +8 stores alternating with other stores: the third word is an
+     `int` count in every table, and each table has its own element type. (0x15d318)
+195. `if (a) { if (b) { fail; return 1; } }` and then the next test with its own copy of the fail
+     block, not `(a && b) || (...)`; an `||` arm has its own `return 1;` even when the same return
+     follows. (0x087f34)
+196. Nested ifs with the same call in every else, in place of `a && b && c`, give the this-based
+     loop pointer and its s0 copy. (0x0878b4)
+197. `addiu -1; bnez` with a count that is not constant is `for (left = n; left; left--)`.
+     (0x086d0c)
+198. `if (w == NONE) x = 0; else switch (w & 15) { ... case NONE: x = 0; }` gives retail's direct
+     branch into the NONE case and one shared 255; an inline returning NONE or w & 15 does not.
+     (0x037f48)
+199. A store of 0 in the delay slot of a warning's Printf: `x = 0;` comes before the Printf.
+     (0x037f48)
+200. `int s = 3; if (v >= 0) s = v;` gives `bltz; li a0,3; move a0,v0`; `v < 0 ? 3 : v` puts the 3
+     out of line. (0x037f48)
+201. Long runs of clears are plain field order; a constant's last use is stored first, so 1764,
+     1744, 1748, 1756, 1772, 1768 is `m1764 = m1768 = m1772 = K;` after m1760. (0x0ed314)
+202. Colour and alpha packed into a vertex by `srl` 24/8/16 and `sb` is one word store, `v.colour =
+     c | alpha << 24;`, into a packed struct. (0x026ffc)
+203. Two saved registers swapped (s2/s3): their priority is uses against length of life, so a
+     `continue;` after an arm, which moves a block's copy, can lower one below the other. (0x0c40b4)
+204. Compiler-written copies: scalars and plain arrays of one class never wait for each other. A
+     struct or class member is copied through a reference, so it waits for every member whose type
+     it contains; one holding a `char` waits for everything. Floats finished before a vector copy
+     starts: the vector holds floats. `lwc1/swc1` strictly in turn: one-float class objects
+     (angles). A class with a constructor is copied without its tail padding. (0x03cf94, 0x03d528)
+205. src/race/CarCopy.cpp has the race car's member list with types proven by both copies: +88 is a
+     one-int object with a constructor; +1896, +1960, +1980 are angles, each followed by a plain
+     float. (0x03d528)
+206. Swg containers: tree node colour is an enum, not int; the word at +4 of a script value is a
+     pointer, not int; leave iterator operator= implicit. A template body with try/catch goes out of
+     line, so write it in the tagged function. (0x068588, 0x0698e4)
+207. Vector `[n]` is `*(begin() + n)` and a full push_back passes `end()`, with an iterator
+     constructor taking `T *const &` (retail's reload off the object, `lw v0,36(s1)`). (0x06b4a4)
+208. For `if (old)` keep the call in line with an inline that sets one pointer local in both arms.
+     For a failed cast sharing the null arm: `if (v == 0 || (f = cast) == 0)`. (0x068e6c)
+209. Splitting `Handle object(new X)` into two statements loses retail's cleanup flag; keep it
+     joined.
+210. Retail loads .y before .x, or waits for both stores, after stores to a local Vec2: the loaded
+     point is another struct type (GCC treats .x and .y of one struct as independent). A separate
+     type plus `Set(x, y)`. (0x0b1ccc, 0x0b1e9c)
+211. A constant loaded before a sqrt inside a loop is an inline's argument (`WithLength(v, 1.0f)`).
+     A pointer used in a loop and again after it is one function-scope variable. (0x0b1e9c)
+212. Course row copy before Find, `lw a1; lw v0; sw; sw; lw a2,24(a0); lw a3,8(a0)`: call
+     `CourseIndex(ChosenCourse(g_sequenceRaceRow))` with no named Rec, and inside CourseIndex read
+     the table through a local pointer (`CTable *t = &g_courseDataBase; t->index, t->count`),
+     `index` declared int. (0x010378)
+213. `base[i].field` gives `addu off,base`; `T *p = &base[i]` gives `addu base,off`. Take the base
+     pointer before the loop; give each loop its own counter. (0x010378)
+214. A flag typed `bool` instead of `char` lets int loads pass its store; a function returning bool
+     needs no `andi` at the caller. (0x010378)
+215. Guarded tables: a function-local `static T t[] __asm__("D_...") = { T(...), ... }` with an
+     inline constructor, returned; the compiler makes the guard byte. (0x065f60)
+216. std::min is `if (b < a) return b; return a;`, not a ternary. String `=` and `+=` are inline
+     functions that call out-of-line assign/append, so `this` is evaluated first. (0x0668f4)
+217. A new object in an argument: plain `Handle(new T)`, no extra allocator base; the empty
+     resume-only landing pads come from `new` itself. (0x0646c0)
+218. Temporary text from a `?:` or a call: an inline by-value helper with the allocator as a default
+     argument (`make(const char *s, const Alloc &a = Alloc())`). (0x0668f4)
+219. Vector erase: `last - (l - f)`, with the iterators' own operator- returning a count, keeps `sra
+     3; sll 3`. (0x062bd4)
+220. Two unrelated values in one register, one after the other: reuse one variable. (0x0fe2a8,
+     0x0fe064)
+221. A ratio-or-zero tail as `if (x != 0.0f) {ratio} else {0}` keeps the main arm in line.
+     (0x0fdee0)
+222. Assigning a struct returned by value to a local, or copying it through one, adds a stack slot;
+     pass it straight as the argument. (0x10156c)
+223. A global int that retail loads only after a store through `this` is a struct field; a plain int
+     is loaded ahead. No "memory" clobber on VFPU asm where retail keeps a float across it.
+     (RaceSound)
+224. `lui r; addiu r,r` of one global at every use, even after calls: one local pointer to it, set
+     at the function's start. (RenderInit)
+225. Vertex copies that strictly alternate lw/sw are array elements (`w[i] = o.w[i]`); named fields
+     let the loads move up. Closing `*pa = a; *pb = b` with all loads before the stores: both
+     cursors have one pointer type. A `return x` that costs a `move v0`: the function is void.
+     (RenderInit)
+226. `if (p)` on a pointer kept as `unsigned` goes out of line. `T *c = m->c; delete c;` stays in
+     line, `delete m->c` goes out of line. (0x04b724)
+227. Temporaries of different empty allocator types with destructors each take their own 16-byte
+     stack slot: give each container its own allocator type. Two separate `if (..) return 0;` give
+     `move v0,v1`, one `||` does not. (SwgPlayer, not exact yet)
+228. Scale and raise a coordinate in its own variable (`x *= 1 - d; x += ...`). Write the whole term
+     in both arms when retail has block-local chains with joined tails. One `from` variable for two
+     lerps makes the second wait for the first. (0x0e2b38)
+229. Name a quotient's numerator (`num = ...; t = num / t;`): 68 words to 4 in 0x0b1084.
+230. A union member set in place, against one set through an inline by address, swaps their stack
+     slots. (0x0e2d10)
+231. A store issued before the argument moves of a call to a function defined earlier in the same
+     object: that callee is declared pure. (0x0dc0d0, 0x0dcc00)
+232. Floats that two switch cases both use are function-scope variables; byte unions are per case.
+     (0x0dcc00)
+233. A pointer held as an `int` loses the "probably not null" weight, which changes the register
+     order. `else r = 0` instead of a start value gives `move a0,zero` in the branch slot.
+     (0x0dfca4)
+234. Extra narrowing steps in an inline (int to unsigned short to short) lengthen the loop as the
+     loop pass counts it, so constants stay inside the loop. v0/v1 swapped round a halfword store:
+     `rx = u.v; k->r[n] = rx;` with a function-scope `unsigned short rx`. (0x0dedd0)
+235. `subu v0,1,cur; subu v1,1,v0; move cur,v0`: `cnt[1 - cur] = m; cur = 1 - cur; cnt[1 - cur] =
+     0;`. A named `other` set before the stores keeps cur*4 in a saved register. (PolygonClip, not
+     exact yet)
+236. Vector asm operands: "m"(p[i].x) gives `addu off,base`, "r"(&p[i]) gives `addu base,off`. As
+     "=m" outputs with a char field they force other fields to be read again; as inputs they do not.
+     (PolygonClip)
+237. `if (x >= 25) return x - 24; return x;` gives beqz with the subtraction in the slot. x and y
+     swapped in f20/f21: convert y in its own local before the call. `if (flag) { draw; return 1; }
+     break;` gives `beqzl; move rr,zero`; `if (!flag) return 0;` does not. (0x07659c)
+238. Do not add const arrays that retail does not have to move strings about: they break the data
+     check of earlier tables in the file, and they are not the game's code.
+239. Car and rival loops: `Slot &car = arr[i]; const char *name = (const char *)car.a; if (name)
+     ...` keeps the body in the loop with 0/4 offsets on a global record; on a stack record index
+     the array directly. (0x016348)
+240. `li v0,1; bnez v0` left over from an "all ready" flag: `int ok = 1;` before the loop, `if
+     (!used) continue; if (bad) { ok = 0; break; }`. One variable per Get: a `void *rec` reused for
+     two moves `move a1,v0` early. `*total = x` written in both arms raises that pointer's register
+     priority. (0x016348)
+241. `T &r = arr[i];` taken before the calls fixes a late address and a swapped a/b copy. An
+     argument address set before a0 came from an inline returning `const int &`. `state != 6 &&
+     state != 5` stays two compares through an int accessor. (RaceSetup)
+242. Vector `_M_deallocate` as an inline with a pointer parameter, so `if (p) free(p)` stays in
+     line. Hold the old end in a new local (`T *end = v->last; destroy(v->first, end);`), not a
+     reused `last`. A try/catch around a throw() copy leaves no code but stops motion between
+     blocks. (0x05e404, 0x05b780)
+243. Hinted tree insert: each arm has its own copy of the plain insert call. An 8-byte functor
+     passed by value is copied by the callee. (0x05cc58, 0x05c698)
+244. A callee declared `int` that returns nothing changes the order of the stores before it: Printf
+     (0x00d354) is an empty `void` function. The same word tested twice and reloaded: read it as
+     `int` once and as a pointer once. (0x004198)
+245. `s_cellSize[1]`, not `s_cellSizeByte`, gives `lui v1; lw a2` after Get. A global's address kept
+     as `s1-276`: name the global directly each time, no pointer local. (0x03de58)
+246. `if (x == -1) continue;` for the first test only, then a plain `if (...) return`, gives an
+     out-of-line body with retail's registers. An early `return 0;` plus `return &p->recs[idx]`
+     inside the loop fixes the register order. (0x005c34, 0x034cfc)
+247. `mov.s f20,f0; div.s f20,f20`: both calls first, then a separate variable for each quotient.
+     (0x035aa0)
+248. A `case` that seems to fall through into the next: write the shared statements in both; the
+     compiler joins them after register allocation. (0x0c21b8, 0x0c1860, 0x0c0edc)
+249. Clears that stay behind a float store are floats; a pointer load that stays ahead of float
+     stores can be a union member. (0x0c0984, 0x0c0270)
+250. Declare a local after the statement whose temporary has the lower stack slot. `T *row =
+     &member; *row = p;` keeps the member's address in a register. (0x0bef6c)
+251. Display list commands: `Put(p++, 0x8006)` with `inline void Put(short *w, int c) { *w = c; }`
+     gives the pointer copy plus `ori 0x8006`; `0x8000 | c` inside the helper cuts it to `li
+     -32762`. (0x0d55ec)
+252. `T *s = &o->member;` gives x as `OFF(o)` and the rest as `4(s)`. An inline helper's copy of a
+     stepped pointer changes registers: store the fields directly. `*p++ = n; n++;` differs from
+     `*p++ = n++`.
+253. sceKernelDcacheWritebackRange returns void; declare it so. (0x0e5394)
+254. Clamps: when retail keeps the value and its MAX in two registers with two plain moves, write `v
+     = MAX(v, 0.0f); t = MIN(v, 1.0f);` on one variable; a later use of v gives it retail's
+     register. (0x108c54, 0x1094f8)
+255. Two-way values: `f = a; if (c) f = b;`, not if/else, lets constants and loads carry over to the
+     code after it. A store written in both arms keeps an earlier stored value usable afterwards.
+     (CamShake)
+256. A member inline reading its own fields avoids the `addiu` that a const & parameter makes. A
+     field read through an inline `const float &` stays behind earlier stores to the same struct
+     type. (0x084ffc)
+257. `p = head;` before `if (n > 0) {...} else r = 0;` keeps r apart from p and both zeros
+     (0x0f7c5c). One result variable plus a direct `return -1` lets that return jump past the final
+     `move v0,v1` (0x0f9e04).
+258. A second copy of `this` used only for the last store is a loop over a one-element array, `for
+     (i = 0; i < 1; i++) x[i]` (0x10b7f0). One function-scope pointer shared by two loops stops a
+     load moving above a stack store (0x0f80c8). Give a struct its real int fields: 2- against
+     4-byte alignment can decide whether `a->file[i]` is stepped (0x10b6f0).
+259. `% 2` pick: `if (k == 0) r = 3; else r = 7;` with one `k` shared by all the draws gives `sltu
+     v0; sll a2,v0,2; addiu a2,a2,3`. (0x0f9f88)
+260. Output block: a count read from an array after the first two `*dl++` lines, not before them,
+     when retail loads it between them. (PolygonClip, not exact yet)
+261. Swg script values (many drafts from 0x0502bc to 0x05b964 show this store order): the word at +4
+     is `void *`, like the vtable word, not int. A handle's constructor writes `refs = (int
+     *)HeapAlloc(4); *refs = 1;` without a local. Models in SwgPlayer.cpp: swg04ValueBase,
+     swg04NewHandle. (0x04e74c)
+262. Declare SwgHeapFreeNoThrow throw() in string destructors (gives the blezl/bgtzl shapes). `if
+     (found) return value; return Handle(0);` with the empty return last. (0x04ef20, 0x04f070)
+263. List constructor: the head typed as the node, the links as the base type, prev stored last. An
+     address kept in a saved register for both a string's constructor and destructor needs a pointer
+     parameter of an inline, taken before the interrupt calls. (0x0529a4, 0x04fddc)
+264. Equal constant stores put the constant's last source use first: write done, time, time2 to get
+     time2, done, time. (0x0edf18)
+265. An if-arm placed before the branch is the else arm: `if (det != 0) {...} else dst = p;`.
+     (0x15f238)
+266. A `bool` array store lets int loads and `j++` pass it, `unsigned char` does not. `if (a != 1 &&
+     a != K)` on an int local merges into flag arithmetic; nested ifs keep both branches. An inline
+     returning the word `c0[i].w`, not the struct, keeps `base + i*4` as its own hoisted register.
+     (not exact yet)
+267. A field set through an inline `Set(int &x, int v)` is stored before the next field's load
+     (0x0ce7e4). A `float v[4]` point keeps its first store ahead of a constant's load; give it an
+     empty constructor or the owner's constructor disappears (0x01d4b8).
+268. `T *d = call(); arr[i] = d + i;` counts down as retail does; `arr[i] = call() + i` does not.
+     One function-scope counter for all loops when retail has them in one register. (0x01d17c)
+269. `if (!x) continue;` in the outer loop, in place of a nested `if`, fixed s6/s7. A bound loaded
+     before the branch ahead of the loop is a local. (0x0cf1c0) Two values swapped in a0/a1: declare
+     the a0 one first.
+270. Declare a callee as returning int, even if the result is ignored, when the next load avoids v0.
+     (0x0e5760)
+271. Of two like statements, the scheduler puts first the one that uses a register for the last
+     time, so swapping them in the source can swap retail's order. (0x0e9820)
+272. `if (c) x++;` stays a branch when it is the inner if of the first arm of an if/else. (0x0e8ac8)
+     `const float k = ...;` declared early sets the constant pool order without moving the load.
+273. Mode jobs: a cell size shared by several checks is read once after the first Get into a local
+     and passed to the inlines; `bool f = A || B; if (f)` instead of the bare `if` (273 words to 46
+     in 0x00b100). ScreenReq's m8, m17, m18 and customTour are bool, m16 is unsigned char. SelectNum
+     search: take the output row's address before reading the number. (0x009c30)
+274. Name a key or point struct's fields (tx, ty, tz) instead of an array: a load of one field is
+     then independent of a store to another through any pointer. (0x0e0778, BlendAllKeys, BlendKey)
+275. In a loop over two arrays of keys, `sets[0].keys[i].f` written out gives `addu off,base`; a
+     named pointer gives `addu base,off`. (BlendTwoSets)
+276. `mtc1; swc1` beside `sw` stores: one float variable declared outside the switch, set in several
+     cases, each with its own store. (0x0dedd0, 0x0df538)
+277. A zero word stored too late but copied on as a plain zero: `union { int; float; }` set to int 0
+     (0x10156c). `x = f; x = x * a; x = x * b;` in one local keeps one register (0x0fd6f8). A load
+     after the loop's slti, before it in retail: read the value after the `if`, at the head of the
+     last block (0x032918).
+278. A variable set twice in a block is left to the global allocator: that stops a constant tying to
+     its product and puts a list cursor in a0. Where retail uses two registers, write two variables.
+     (0x0c5b04)
+279. `switch (code[pc++]) { case 0xf0: ..}`, not `op -= 240` first (0x099948). Fix-up fields have
+     their real pointer types (0x0d5d80). Repeat shared tail stores in each arm with early returns:
+     the scheduler only moves code between blocks in regions of at most 10 blocks (0x0f9444). `short
+     j = field;` above the test, `j = j + 1;` in the arm (0x0f966c).
+280. `if (!x) { print; return -1; }` lets the arm's setup move above the branch; an else arm at the
+     end does not (0x0f7860). `dst[i] = (f = Get(..), memcpy(..), value);` forms the destination
+     first (0x097cbc).
+281. Zeros stored z,y,x are `x = y = z = v`. `addiu s,X,192; 12(s)`: the class holds a 16-byte
+     aligned Vec4. Limits and scale constants are function-top locals (0x091d9c). A one-char struct
+     keeps a character an unpromoted byte (0x08a488).
+282. Vector `+=`/`-=` through `float *to = &x; to[0] += ...` stores x, then loads y and z. By-value
+     float arguments make all the sums or loads before any store. Take an address where it is first
+     used. The view's axis order word is an enum, not int (0x0f3bb0, 0x0c453c).
+283. A load ahead of a clamp with its scaling and store behind it is a named local. (0x0e3bb0)
+284. Swg text drawers: `current = number;` then `int offset = number * 10;`, both before
+     SwgEndGlyphRun; `rec = records; rec += slot`; stores in the order key, width, pages; plain
+     px[0], px[1], py[0], py[1]. A null test on a pointer gives beqz, on an unsigned beqzl.
+     (0x047b84, 0x048410, 0x045f8c)
+285. An array loop that retail keeps (not unrolled, a -1 set inside it) has an exception handler in
+     it: give the element's base class a destructor, even an empty one (0x029824). If only the -1 is
+     not hoisted, the loop was larger when loop.c ran: look for a setter called twice (0x0392b0).
+286. Float constants are hoisted in order of first use: work out `w * 0.5f`, `h * 0.5f` into locals
+     before the stores (0x0392b0). Of two equal-length float chains the one written first is issued
+     first.
+287. Declare a callee's real return type even if unused: it moves the next load to v1. A loop test
+     is copied ahead of the loop only when short: `(t = p[i+1].time) >= 0 && t < x`. An unsigned
+     local keeps `sra; srl` apart where int merges them. A call in each arm (`if (a) f(x); else
+     f(y);`) gives the joined `move a0,v0` at one jal.
+288. Same odd register (a2, t2, a3) in several arms: one function-level variable set in each arm
+     (0x0daf64, 0x0db0d0). `w &= m; w += x;` ties the mask to w's register, `w = (w & m) + x` does
+     not.
+289. Constructor stores: write the fields in address order and put last the one retail issues right
+     after the constants' last users (0x02c650).
+290. Step a loop pointer last, after the `if`, to swap the v0/a0 of a pointer copy and a flag
+     (0x0d55ec).
+291. `(pal + i)->to.x` in place for x, then `T *to = &(pal + i)->to` for y and z: `addu off,sp` plus
+     the second pointer (0x0e486c).
+292. Table copy after other stores: `T *to = table; for (i = 0; i < 3; i++, to++) *to = src[i][k];`
+     (0x00b100). A count loaded before a struct copy is read into a local before the copy
+     (0x00c0c4).
+293. Switches: store the global in each arm, not through a variable stored after. Reuse the outer
+     switch's variable for the inner value (0x00bbc0). `Param again; bool f = A || (again = row,
+     Is(again, 5, n));` keeps the second row's stack slot apart (0x00b100).
+294. Handles: `Handle value(new X)` with the address formed after the `new` needs a constructor
+     declared, not defined (0x0602c0). Member pointer calls: `(value.get()->*op)(right.get())` with
+     inline accessors (0x060d18).
+295. A library copy loop in `try { } catch (...) { throw; }` leaves no code but stops motion between
+     blocks. `if (void *o = h.object)` marks the test as a pointer, so the null arm counts as
+     unlikely.
+296. `unsigned c; if (p != 0 && (c = cast(p)) != 0) f(c);` with a throw() cast puts the call out of
+     line. A key compare declared int drops the `andi`. `const Key &k = f();` loads through a saved
+     register.
+297. Const scalar members set in a command class's init list let the argument store move above the
+     pointer-to-member temp's stores (0x15c698).
+298. Tables that reload `first`: pointer and count into locals, then two inline calls, Attach (first
+     = last = p, n) and Resize (last = first + n) (0x15a7b0). With no reload one Set does it:
+     Release, first, last, n (0x15fc18).
+299. "Add or return 0" is an inline Insert member of the list; the caller clears under `if (p) { ..;
+     return p; } return 0;` (0x0234a4). Write level 0 of a mipmap or command loop with the loop's
+     own expressions and `lv = 0` (0x0235ac). Write a global's address in place, one variable per
+     icon (0x01b4e8).
+300. A float multiplied in place (`b = x * b; g = b + half;`) keeps two equal constants in two
+     registers. `lhu; seh` with the lhu value reused: an `unsigned short` local cast to short at
+     each test. The variable read last from a pointer is loaded first: swap the two reads. `ay - py
+     > 0` instead of a local dy keeps `a && b` as two branches. (0x0e98e8, 0x103ea4)
+301. In a vector sum write the operands and the result all as `float v[4]` vectors: every load then
+     comes before the adds and the w store (0x0b9644, 0x0c1e54). The orientation quaternion is a
+     class of its own, not the vector type (0x0b9e1c). Two bit field masks swapped, one copied from
+     the other: swap the arms of the if (0x0bfe38). A constant that loses its saved register:
+     shorten its life by storing it later.
+302. A callee's return type can be the last few words even when unused: 0x06dcb0 (4 words),
+     0x074430, 0x07659c matched once the callee was declared int.
+303. Flag fields are `bool`: `unsigned char` aliases everything and reorders stores. With a local
+     that has a destructor in scope, a leaf callee defined earlier in the file is nothrow and does
+     not end the block: keep retail's address order. Take a fraction before the index sums if retail
+     issues the later sum first. `v.Set(v.x, -v.y, -v.z, 1.0f)` keeps x in its own register before a
+     call. `step = next; k = next;` in that order keeps `next` a register of its own. A pointer-copy
+     helper puts the load first. (0x0a7118 ... 0x0be470)
+304. A texture matrix written through a plain `float *`, not a union member, puts the stores around
+     it close to retail's order (0x02bdcc).
+305. Virtual calls: an ignored result whose slot is declared void gives vtable v0 / method v1,
+     declared int the reverse (0x162870, 0x161e94). An argument register loaded before the call is a
+     parameter the declaration lacks (0x16237c).
+306. `*d++ = value` in every arm, not a shared d++ after them, raises the value's priority
+     (0x07d89c). The arm in line in retail is the `if` body: invert the test (0x086bec). One `return
+     -1` after a positive joined test goes out of line and fills the slots (0x08b910, size right).
+307. Order of blocks: a switch block that ends in `j` is the case written first (0x0c8360). `if (ok)
+     {..} else {print}` puts the shared print last with its text set above the branch (0x09590c);
+     early returns do it for 0x095f08. `a || b` before one return splits or moves blocks (0x115068,
+     0x115180). One nested `if (a && b ..)` instead of `continue`s changes the s-register order
+     (0x10b0f8).
+308. A table address formed again after a loop, or `move s0,v0` of it: `for (i = 0; i < 1; i++)`
+     over a table of one (0x1131dc, 0x113328). A pointer set inside the loop gives `move s1,a0`
+     before it (0x112c98).
+309. sceIoLseek returns long long, so the next load takes a0 (0x112c98). A one-float angle struct
+     loads clear of a vector copy (0x0c9d2c). A bool inline for the second test fixes the branch
+     (0x092d40). An inline that supplies the constant sets it last (0x0929b4).
+310. A callee declared void or returning a value changes the order of the stores before its call.
+     Stores to `p->x` and `q->z` of one struct type may be reordered; through a float pointer they
+     stay in source order.
+311. Scratch variables shared by several loops belong at function level: higher register priority,
+     and they stop sharing a register with a dying operand. Of several differences the one written
+     last kills the shared operand and is scheduled first. (all in 0x0c67e8, 1072 words to 4)
+312. A bitfield in a struct with char members conflicts with spill stores: make the padding int. A
+     plain `if (x != y) {...}` carries the address register over the block, an inline returning bool
+     does not (0x010b4c).
+313. Argument order in a prototype shows in the moves before the call (0x0bbc1c is (Engine *,
+     float)). One variable shared by both arms gives retail's register priority. An asm with two
+     outputs in one array wants one "=m"(array) and 16+%0. `continue` arms in a loop put the big
+     body behind the loop end. A block-local `Vec4 off = {...}` lets its loads pass an earlier
+     store, a static const copy does not. Separate r, g, b variables plus a result variable of its
+     own (0x0cb358).
+314. gcse numbers the values it keeps by the hash of the symbol's NAME (gcse.c hash_expr_1: h = h *
+     129 + letter, then modulo a table size that follows the function's insn count). So where two
+     globals' upper halves have each other's saved register, or retail keeps one global's `lui` and
+     not the other's, the stand-in NAME is the cause and no change of the code will help. Do not
+     rename: write in the draft's header which global must come first, and report it. (0x03e51c,
+     0x0eefd8: g_cellValue against g_raceInfoOwner)
+315. Single-use `lui` halves alternate v0/v1 store by store: read retail's source order back from
+     them (0x02e264, 0x02ec38). The last field store in the source is scheduled first, since the
+     base register dies there; `j = i` ahead of the loads moves its copy up (0x0ee3cc). `m508 = h`
+     before `h * half` keeps that store last (0x0ea8b4). A one-element array gives the longer static
+     init (0x040f54).
+316. A flag stored among a new object's fields must be `bool`: as `char` its store waits for all the
+     others (0x071510). An array at a multiple of 16 in a flat struct gets no stepped pointer in a
+     short loop, inside its real nested record it does (0x06cfec). Fewer `return X` arms (break to a
+     shared `return 0`) lower the answer's priority (0x06dac0). Inner switch arms that `return 1`
+     themselves, outer arms breaking, give retail's order before a shared call tail (0x07251c).
+317. Of two arms with a common tail the earlier block gets the jump, and its a0 move goes ahead of
+     the store: put the plain arm first. A name typed `const char *` with an int row makes the row
+     word load first (0x0170a8).
+318. loop.c charges a copy for an address held in a user variable (an inline operator='s `this`)
+     when it cannot be replaced: write e[i].a / e[i].b directly. A reference declared after an inner
+     loop is not hoisted. Stack slots are shared only between objects of the same type. A `static
+     inline` template is not inlined in functions placed before its instantiation: use plain
+     overloads (0x015204).
+319. Member pointers: pass the literal `&Class::slot`, not an extern constant, and reach object and
+     argument through inline accessors (0x054358, 0x0547d0, 0x0549ec). A string free declared
+     throw() gives `blezl` on the unwinding path; one that can throw swaps block and count there.
+     The size word worked out before the heap call is stored ahead of the vtable; a `void *` word
+     after the vtable puts the vtable store first. A base destructor declared but not defined runs
+     once in the unwinding path. `if (empty) return X; return f();` keeps the result in v1 with a
+     final move to v0 (0x05977c).
+320. A statement between two calls (`float z = 0;` after the base call) lets the next call's floats
+     go before `this`. A `void *` member does not share its type with a `char *` stream position, so
+     the later load goes ahead of the store. `Group *g = group;` first lengthens the life of `this`
+     and lowers its priority. Int accessors on short fields give `lh`. Work a value out after the
+     early return or the divisions if retail does. A bool field with `!(x & 8)` and globals read in
+     place made 0x106bdc exact.
+321. For `a = b = r` the last store in the source is issued first. An early `textures` local moves
+     the scheduler's 32-access barrier (0x049fcc). A string and `const CharAllocator &a` named first
+     put their addresses after the call, in that order (0x04f940). A count written through `refs` in
+     a VarHandle constructor keeps the stack slot shared (0x053e2c). Use the machine's own map and
+     push_back (0x05099c).
+322. A virtual slot whose result is ignored: declaring it int instead of void removed the v0/v1 swap
+     at setMember(vm->keyProto, ...) (0x0678b0, 0x06b0f0). A tree node's colour is an enum, so its
+     store does not conflict with the int count. A hint insert whose result is ignored is declared
+     void. Map operator[] uses an iterator class with one node pointer, not a pointer to the local
+     iterator. Two landing pads merge only when both frees use the same symbol spelling. `new` plus
+     its handle in one full expression gives retail's landing pads; a map constructor takes the
+     allocator and makes its comparison itself (0x05e980). A null test that takes null as likely:
+     the null arm first and apart, not `if (p) {...}` (0x067024).
+323. A union member read waits for stores of every type; read through an inline `const float
+     &Value()` it waits only for floats. Give words that must not wait for each other unrelated
+     types: an order word an enum, a count an int, a pointer global a pointer, not an int (0x0b7ff4,
+     0x0c078c). When an exact sibling has the same tail, copy its statement order (0x0c0b3c).
+324. Fields of one struct type never hold each other back; the same scalar in two struct types does;
+     a store through a union member holds back every later load it could overlap. Step a value in
+     place in one variable (`f = a; f /= b; f = 1.0f - f;`) to keep its register, and test against
+     the variable when a constant shares its register. Argument moves follow declaration order, so
+     floats may need declaring before pointers. `(b - a) * t + a` loads b first. A load that starts
+     both arms ends up in the branch's delay slot. A non-null pointer test keeps its arm in line, an
+     integer test moves it after the return. (cameras, 0x080f90 ...)
+325. A wrap helper taking a plain int freed the map manager's base register (0x0ae24c). A void
+     prototype for a normalizer whose result is unused fixed the x/y copy order (0x0ad82c). Nested
+     by-value results moved the lui of 1.0 (0x0ae674). Two equal loads can leave sched2 in the
+     reverse of source order (0x0aaf68).
+326. A matrix product whose rows keep their own counters goes through a flat accessor At(r, c) =
+     m[0][r * 4 + c] on all three matrices (0x09bb28). Test a global pointer directly, not through a
+     local copy, when registers rotate. `x >>= 1; x = (x + n - 1) / n * n;` as two statements gives
+     the temporaries their registers. A memmove count built in a reused variable (`n = total - i; n
+     *= sizeof(T);`) goes straight to a2. (0x024b34, 0x02463c)
+327. `if (a) goto x; if (b) goto x;` instead of `||` changes the branch guess and so the saved
+     registers (0x1011fc). A forwarder must return its callee's value (0x01f264). A byte read that
+     passes float stores is an `int :8` bit field (0x0c2908). `u1 = u + k` worked out before the
+     vertex writes makes u die there and fixes the byte order; the packet address is taken at the
+     end from a pointer copy (0x033e40, 0x034448). `mov f3,f0; swc1 f0` means the field is read from
+     memory each time, no local (0x0fd80c). A limit held in a variable, with the value beside it,
+     keeps bc1f out of line (0x01eee4).
+328. Scheduling: a constant put in a variable 6 or more insns before its store is hoisted and stored
+     last. The statement where a value dies issues first. Float zeros must be typed float: float and
+     int stores do not depend on each other.
+329. Registers: one variable reused in two blocks is a global pseudo; two flag sets need two
+     variables (0x0841e0). `length -= time` reuses length's register (0x0fc4a8). A struct aligned 16
+     keeps the split address, aligned 4 folds it (0x07ea64). One `return 0` at the end of nested ifs
+     stays unhoisted (0x07e73c). A checksum helper taking the size in bytes puts `p = in + 24` ahead
+     of the counters (0x084580).
+330. A `= 0` local set inside the `if`, just before the call, puts an instruction between two loads
+     and lengthens the first value's life (0x06b0f0). `__dynamic_cast` declared without pure or
+     throw() counts as a call for the branch guesses (0x0678b0). A vtable stored after the first
+     fields means those fields are in the base class (0x05c2b0).
+331. A condition joined into a `bool` before the `if` stops the global's address being kept across
+     it (0x08b910). One shared `else n = 0`, plus the difference in its own local with MIN(avail,
+     left), gives retail's `min` operands (0x08d190).
+332. The store that is the last use of both `this` and an argument goes first. The prototype's
+     parameter order sets the argument moves (0x0c84a4). A table entry read into a local first makes
+     the other load go first (0x0c801c). Write each arm out in full, call and error check included:
+     cross jumping merges them (StreamBase). Values and stores of one branch go inside it
+     (0x112aa8). An index worked out again from the counter at the loop's end gives the stepped copy
+     (0x0ca0bc). One shared `li v0,1` before a store at the end means the function is void, not
+     `return 1` (0x095f9c).
+333. An angle class whose default constructor sets 0 through an inline setter's parameter keeps a
+     float zero in a register across the array's clearing loop. Saved registers of equal priority go
+     by pseudo number: a size read into a local before the first memcpy takes the first one
+     (0x0897ec). A pointer read from a typed member but held as unsigned does not wait for int
+     stores, and its test is not taken as likely (0x0f3634).
+334. setMember `virtual int` gives vtable v1. A pointer held in a variable makes three quantities in
+     the block, so the scaled index gets v0; `quad = quads; quad += index;` frees a1 for the loop; a
+     throw() lookup does not end the block. An object part built by placement new, with ~T calling
+     the real destructor, drops the extra base destructor from the landing pad; `if (h.get())` is
+     predicted as a pointer test, `!h.isNull()` is not. (SwgPlayer 0x04c7b8 to 0x0539dc)
+335. A variable used by two loops belongs at function scope (0x0c67e8). The switch arm written last
+     falls into the shared tail and is scheduled differently (0x010b4c). Declare a callee's real
+     return type even when it is ignored: it keeps v0 busy after the call. `f = Get(..); memcpy(dst,
+     f, n);` as two statements in a loop gives that loop its own upper half of `dst`. The arm
+     written first gets the shared address register. `if (!ready) break; Finish(); break;` adds a
+     use to each local object and raises its priority; `if (!x) continue;` for `if (x) {..}` changes
+     the branch guess.
+336. One variable shared by two like results gives retail's register (0x0f1fdc, 0x0f013c, 0x03f61c).
+     Point values given at the declaration put the zero stores in retail's order, and a scissor
+     macro on two corners, stepping the pointer itself, forms the full screen words again
+     (0x0eb440). `try { memcpy } catch (...) { throw; }` stops motion between blocks (0x0eaca0).
+     Rectangles in one function must be one type to share a stack slot (0x0702cc).
+337. A bool inline around `x < 0` removes the 79/21 prediction and so raises the loop's frequency.
+     Wrapping an index as a plain int (`CourseWrapInt(n + 1)`) frees a slot at the entry. An
+     inline's result assigned straight to `p->arr[i]` gives product + element. With two equal
+     counters, the one copied first is read by the loop test, and the one named in the loop
+     condition by the guard. (CarPhysics 0x0a7eac, 0x0af140, 0x0ad084)
+338. A const table in the file's own rodata must be defined there as `extern const` and read by
+     name: its loads wait for no store (Race2DPieces). In a switch, retail lays the first source
+     case right after the dispatch; the last case has no jump at sched1, so two cases that share a
+     tail must not include the last one. A statement after a block's last call changes the dependent
+     counts, and so the order of the argument moves. `bool in = x < 32; if (x >= 0 && in)` puts the
+     later test ahead of the branch. Clearing the result in both halves of a test keeps later tests
+     out of the block before it. One list pointer variable over the function keeps its last value
+     out of a0, if assigned directly and not through an inline. Colour and direction fields as Vec4,
+     not float[3] (0x0e5a60).
+339. Large functions (0x0b2f18): points of one kind are their own struct; an angle passed by value
+     and wrapped in a member gives the loop's store order; a vector used by several loops is two
+     function-level floats; the slope is one variable a loop; `v.Set(..); v -= a;` for a difference;
+     a vertex helper adds the centre by field and returns the point by value.
+340. `return <constant>;` (not 0 or 1), or a `goto`, makes gcc guess that branch not taken; `r =
+     constant` in an if/else gives no guess (0x0d2790). A double argument computed into its own
+     local first puts the other argument addresses after the conversion (0x08f988). A value loaded
+     into a0 and stored in the call's delay slot can mean the callee takes no argument.
+341. One .eh_frame CIE per object: different CIEs in one source mean several original files.
+     Splitting changes what a caller knows of its callees (a callee compiled earlier in the same
+     file and unable to throw ends no block and needs no landing pad). By this test Model.cpp,
+     Huffman.cpp, MapLight.cpp, PolygonClip.cpp, MapReflect.cpp and MoviePlayer.cpp (the constructor
+     of CMovieHardSub, 0x08a3c0 to 0x08a71c) each hold several files.
+342. Containers: a container base whose allocator member has a destructor gives each inlined copy
+     its own cleanup. An empty allocator of the same type shares its stack slot.
+     `vm->stack.pop_back()` beside a `stack` reference makes the list head load again. Branches: `if
+     (Get(handle))` through an inline accessor is guessed as a pointer test; a bool inline around a
+     cast removes that guess. if/else with one return at the end, not an early return, puts the
+     landing pads in retail's order. A repeated tail call plus return in one arm adds two uses to a
+     value. `extern const` member pointers defined in the file load ahead of stores. Write a
+     handle's count through the field (`refs = alloc; *refs = 1`). `start = fn ? fn->entry : ret`
+     keeps the second `if (fn)` test. (SwgPlayer 0x054574 to 0x05aaf8)
+343. A ring's Next is `int n = i + 1; if (n >= size) return n - size; return n;`, not `i++`
+     (0x032298). `T q = {x, y, z}` counts as one extra memory insn in sched1 only, which moves the
+     32-insn barrier (LightCar). Reading a global matrix through a reference stops two identical
+     uploads from being merged.
+344. Loops that never run (a local count that is always 0) are dropped late: they leave a loop
+     boundary where they stood, keep loads below the last store in front of them, and leave the
+     stack slots of their by-value temporaries unused. A `do { } while (0)` with a literal 0 leaves
+     NO boundary in GCC 3.3.3 (this corrects the earlier line on macros). Where such a loop is the
+     only fit, the header must say that it never runs, which traces prove it and that its body is
+     our reading (0x0b2f18).
+345. The order in which the entry saves the parameters is their order in the declaration, floats and
+     pointers mixed. A `T *const p` parameter (as `this`) lets a branch skip the reload of p.
+     `SetCoord(&v.y, Smaller(v.y, limit))` gives the scaled value f1.
+346. A database getter (Get, Find) written as an inline that takes the record as a parameter adds
+     one move of the record: it fixes the argument order at the calls (0x0b90ec, 0x0b94b0,
+     0x0ed58c). Keep the cut whole number in the index variable: `at = (int)f; at = Wrap(at);`
+     (0x0b708c, 0x0fcc08). One variable reused for an unrelated value settles register conflicts
+     (0x0c4df4: the scaled speed in the variable of the later angles). An address passed directly,
+     not through an inline's reference parameter, is not moved above the branch (0x0aa204).
+347. Only brought drafts closer: a vector class holding `float v[4]` with a Set() gives retail's
+     store order (0x0804bc); a field read into a local before the type test fixes loop registers
+     (0x0c38f8).
+348. An error constant loaded before the parameter copies means an early `if (!ok) return ERR;`, not
+     a preset result. Swapped s registers can mean that each case returns itself (GamePacketProc) or
+     nested ifs with the work inside and the plain return last (0x085f90, 0x086c50).
+349. A matrix struct with 16 named floats instead of m[16] fixed the load and store order in
+     ViewProjection. Matrix44 takes the pivot by value (Get, Set), the rest through At. `for (int i
+     = 0; i < n; i++)` over e[i] becomes the down-counter by itself (0x086d0c). `int m = 8; m = n <
+     m ? n : m;` gives min with the 8 loaded inside the loop.
+350. Text drawers take the colour floats before align and string (FontText). The sound code's square
+     root is `sqrt.s` as inline asm: no NaN test (Sound3D). Splitting a source that holds several
+     retail objects made two channel coders exact.
+351. A float's bits read through a `const volatile unsigned int *` macro keep a load after a call
+     from sharing v0 with the result (Model.cpp F24). `if (!pl) goto none; switch ... case 2: none:`
+     gives one shared block, ?: does not. An inline accessor returning &objs[i] gives retail's
+     element address. Every colour command through PutCommand(p++, ...).
+352. Sprite vertices by macro, not inline, or loop.c hoists the constants. A node loop body that
+     ends in `continue;` with the restart code after it, not an else, fixes parameter priority ties
+     (RecordTable, GeModelDisplayList).
+353. A class whose constructor is in another object file gets a landing pad: its `new` arm stays in
+     line and the global is read again (MoviePlayer 0x08a9cc). One variable for two successive
+     handles ranks it above an address's high part. Two floats instead of float m[2] delay the next
+     global load. A loop test that works out `len <= 0` and inverts it keeps the xori. `x1 = px +
+     x1` swaps the operands; a separate result variable keeps px first. Plain float locals and
+     `const float` ones load their constants in a different order. (0x102730, 0x102aa0, 0x074240)
+354. A constant pointer parameter (`T *const p`, or `this`) that is spilled reloads from an
+     unchanging slot, so stores do not wait on it (0x033e40, 0x034448). `total = a;` placed after a
+     is computed, then `total += b;`, gives the total 4 uses and its saved register ahead of loop
+     constants (0x032e14). The arm written last keeps the shared tail and the other jumps to it:
+     retail showing mode == 0 first can come from `if (mode != 0) {...} else {...}` (0x0d7568).
+355. A value read through an inline accessor goes through its own pseudo, so its load is scheduled
+     later. A setter taking an index leaves its stores not known apart. A table that first releases
+     its (empty) old entries leaves a block boundary without any instruction. A callee declared void
+     instead of int changes the register picked after the call.
+356. A loop copying from a pointer index into a member array is not reversed (0x0c9bd8). In `new
+     T[1]`, a nested member object whose constructor writes at a non-zero offset makes the address
+     form before the constructor call (0x039480). An empty out-of-line constructor and destructor
+     above the global keeps the initialiser's call arms in line (0x0bf190). Variables set to 0 plus
+     one shared `goto error` exit gave LoadModule's registers (0x0004a4).
+357. Give each skipping test of a search loop its own `continue;`, with the step in the for clause:
+     gcc then leaves out its loop-exit guess for that test, which puts the step behind the calls
+     (0x160000). `if (!u || flags == 8) continue;` covers only the first test. `for (int i = 0, k =
+     0; k < n;) { ... int next = i + 1; i = next; k = next; }` keeps next in its own register; the
+     565 colour written as one expression gives retail's registers (0x0156d4).
+358. A vector type decides the load and store order: `float v[4]` members conflict with each other,
+     named x, y, z only with the same field. The array was right in CamTV and CarPhysUpdate, named
+     floats in CamOnBoard's table entries; it breaks exact functions in CarPhysics, so test it for
+     each file.
+359. A const table defined with its values in the same file is read-only, so stores do not order its
+     loads; an extern const does not get that (0x082984). Declare an address local (`float *q =
+     &p->x`) where it is first used. An address taken through a reference after a join is made ahead
+     by PRE; reusing one float variable instead of a second one picks f2 or f3.
+360. A written `return -1` makes gcc guess the test not taken and hoist later code; a variable
+     holding -1 avoids it. One variable for each role across two like blocks fixes register priority
+     (TextureLists). An inline int predicate with an early `return 0` puts the flag in its own
+     register (0x087b68). The refusal first (`if (!p) refuse; else accept`) drops the leftover
+     shared address set (0x0878b4). One variable for a byte offset and a later block number gives
+     retail's registers (0x044294). Setting j before i in both arms fixes the pan table order
+     (0x110664).
+361. Allocate and free through a temporary allocator, `Allocator().allocate(n)` and
+     `Allocator().deallocate(p)`, also inside placement new and base destructors: it gives retail's
+     landing pads and saved registers (0x04a648, 0x04b9c4, 0x04e1a0). Set the vtable in the
+     constructor body, not through a constructor argument. Constant tables `extern const`, the
+     stored pointer with its real type instead of `void *`, and `if (x) use; else make` (0x04a648).
+362. A script value's second word passed as a pointer (0x05b964); one variable for block address and
+     spare size (0x04dfa0); a named reference to a local taken just before the next local is
+     constructed (0x050754); `append(first, last)` with `last - first` as the count (0x05a44c).
+363. Before anything else on a draft with floats among its parameters: compare its parameter order
+     with the declarations in the sources that call it (`git grep 'Name('`). Exact callers often
+     declare the true order. The colours of the text drawers stand right after x and y, not at the
+     end; putting them there made SwgDrawText and SwgDrawTextCentred exact at once.
+364. A constant kept in a variable ahead of a loop with no saved register left is rebuilt at its
+     use: the words look the same but the loop is shorter for the allocator, which can fix an s7/s8
+     swap (0x0362a8). Zero stores that sink below neighbouring int stores belong to pointer members
+     (0x089644). Two loads in the wrong order before two ordered stores: read into named locals, the
+     one retail loads second first (0x0070ec). A default string's address allocated too early: set
+     it in the else arm, not ahead of the test, and keep the offset in its own local (0x15c098).
+365. Checked for every draft and settled: parameter order against the callers' declarations (all
+     agree now) and the declared return types of the functions a draft calls (correcting them
+     changed nothing in 0x0fe674, 0x0f7da8, 0x114184, 0x033034, 0x0be874). Do not repeat.
+366. Vector asm that names its vertices as "m"/"=m" operands, not volatile with a "memory" clobber,
+     lets a counter's decrement cross it; the masked count is its own value, copied into the loop
+     counter (0x02c984). A struct copied beside others with a type of its own (Colour4, not Vec4)
+     changes the scheduler's order of the copies (0x02d420, 19 to 4 words). Picking the frame's
+     buffer (`buf[frame++ & 1]`) before the first store ends the counter's life early (0x0e6b88). An
+     address set in the enclosing block and used in one switch case is not hoisted by loop.c; write
+     the arm that does nothing last (0x0d71f8). A second `T *p = &global` inside a loop shares only
+     the high half; a mode variable set to a constant in two arms before the varying set loses
+     priority and goes to the stack (0x0d6280).
+367. From the scheduler's dumps: a step whose only dependents are in other blocks has priority 0 and
+     goes last; a test in the same block keeps the written order. After reload the base of a pointer
+     in a hard register is unknown, so its stores conflict with stack loads unless both references
+     carry a name; a plain scalar on the stack has none, an array element does. A load written after
+     a division waits for its trap. A volume that is multiplied later is a float from the start
+     (0x111be0).
+368. A `count = 0` loop can be folded before the first schedule. It then acts only as a barrier, not
+     as a block boundary, so it does not prove "one more block" (0x0be874).
+369. Constants loaded "too early" come from code written after the next `if`. A field's type sets
+     its alias set and so the store and load order (bool against unsigned char, void* against
+     unsigned char*). A value worked out before an initialiser puts that initialiser's stores in
+     field order. A global's address taken inside the inner loop is lifted out of both loops; taken
+     before it, it stays in (0x0eaeb0). `(p->a + k)->w` against `p->a[k].w` sets the order of the
+     loop pointers' first moves.
+370. A loop as the last arm of an if chain gets its own exit block, which changes its counter's
+     register (0x001c24). Results in a fresh pair of locals, not the parameters (0x101f7c). `bool b
+     = true; if (x == K) b = false;` keeps K in a register; `b = x != K` makes it an immediate.
+371. Which arm comes last: an arm that ends in a jump when the scheduler runs ranks register moves
+     above stores; the arm that falls through does not. If a store and a move are swapped before a
+     join, invert the condition (0x047f7c, 0x047248, 0x048838, 0x04f248, 0x0525f4; `if (last == cap)
+     grow(...); else ...` in push_back gave most of 0x059cd4).
+372. `if (a) continue; if (b) continue;` is not `if (a || b) continue;`: block frequencies change,
+     and with them the float registers.
+373. One local reused in turn (the glyph's place, then its width) settles the scrolling drawers.
+     `width *= sx;` as a statement after the negations is not the product inside the first
+     expression (0x04ce2c).
+374. Words that are also accessed as bytes are a union, and their clears then wait for float stores
+     (0x0ecc4c, 118 to 2 words). A two-call if/else goes in the `found != -1` arm, with the plain
+     store in the else (0x0a9330, 136 to 13). Setting a vector through an inline Set(x, y, z) works
+     out all three values before storing any (0x0e3bb0, 0x084cf4).
+375. A 0.0 used after a division must be written after it, or it shares the quotient's register
+     (0x0e3bb0). The order of the constant pool in retail shows the statement order; the grade does
+     not check it.
+376. A call result stored through an inline's pointer parameter forms the global's address before
+     the call; a reference parameter does not (0x035ef0). A shared `fail: return r;` reached by fall
+     through keeps the store ahead of the result move (0x0886c0). Loads of equal rank issue in
+     source order: working a value out early in a named local and storing it later moves the load
+     and leaves the stores in order (0x02d420).
+377. Table cells: `inline int CellSize(int type) { return s_cellSize[type]; }` makes the table
+     address live long enough for loop.c to move it out of the loop; a plain s_cellSize[1] does not.
+     Reading the size inside memcpy's last argument puts it after the g_cellCopy address. Through an
+     inline function (db, col, row, size) the row name gets a register of its own, so its load comes
+     after the `lui`s; the macro loads it first. A second lookup needs its own cell and size
+     variables (0x03fe80, 0x076f98).
+378. A local table with an initializer is read-only to the compiler, so later stores do not wait for
+     its loads; memcpy from an extern does not do this. A value used directly in the expression
+     loads straight into the argument register; a named local loads one place earlier.
+379. The source order of a switch's cases is not the layout order: register preferences pass on in
+     source order, so an earlier case steers a later one (0x06cfec, 0x06e8c8).
+380. Copying a member struct {float x, y} keeps a store to one field from holding back a load of
+     another. `bool` arrays have an alias set of their own. The arm that sets a variable to a
+     constant, written first, halves that variable's priority.
+381. Send every float component through one variable set in many cases. A case put after `return`
+     and reached by goto keeps both copies of a value; a goto also lowers its target block's
+     frequency, so use `(a && x) || y` instead. Read `*s` each time rather than a copy, and test `<
+     0` with the glyph arm as the last else (0x07dacc).
+382. A 2D array `arg[i][k]` gives index+base add order; a union member through a pointer gives
+     base+index (0x0de508). Stores by array name don't conflict after reload; stores through a
+     pointer do, and that sets how early the first store goes (0x0e7254).
+383. Values worked out before a long run of stores get their `or`s first. A constant in a local,
+     stored after the next four words, keeps its register number but dies later (0x0e7254).
+384. Register priority (global pass), as fitted to the dumps: int(log2(refs) * F / live length *
+     10), F = 2 x the frequency at the life pass + the frequency after sched1. Equal integers go to
+     the lower pseudo. Work out what is missing from it before writing.
+385. Frequency: a bool inline drops the pointer guess on a null test; `continue` instead of an
+     enclosing `if` makes the body rarer.
+386. Live length: a pointer local (`T *p = &x; F(p)`) adds one copy that vanishes at allocation, +1
+     for all values live there. For block-local values, shifting before the call and reading fields
+     in struct order changes sched1's load order.
+387. Loop pass: a constant used twice in the loop (`&cars[i]` again) is moved out in the first pass
+     and can leave a weaker one to the second (0x0c38f8). A size read into a local after the first
+     lookup is served before the address formed after it (0x0c32f0).
+388. WHEN ALL ELSE TIES, CHECK WHETHER THE BLOCK ENDS IN A JUMP. The jump counts as one more
+     dependent for some steps, such as arguments taken from the stack frame, and the step with more
+     dependents goes first. `break` to one shared `return 0` against a `return 0` in the case
+     decides this (0x06e8c8, 6,660 bytes from 2 words; exact 0x109f04 shows the same).
+389. A trailing `return;` in a scope holding an object with a destructor is not a no-op: the
+     destructor runs, then a jump passes over the unwind code, and the block ends in a jump
+     (0x00e334, 6,452 bytes from 2 words). Look for it where the last block's order is off.
+390. Local copy propagation forgets registers at a label, so swapping if/else arms can lose a shared
+     address register. An arm that returns first keeps the label.
+391. `-fsched-verbose=6` prints the lists of dependents
+     (it uses 3 by default).
+392. The return type a callee is declared with matters in both directions: a call that sets v0 cuts
+     the chain of output dependences and changes ties in the second scheduling pass (0x0ecc4c). Vec4
+     as float v[4] moved the y/z loads ahead of the flag stores (0x084cf4). sched1 adds the
+     dependence on the next call only for steps that use a value crossing no call, and that decides
+     ties.
+393. Tested over every file with an open draft: turning all 41 `void` declarations of value
+     returning callees into their real type brings no draft closer and breaks 12 exact functions
+     (CamTV, RidgeCarBase, CourseRoadLine, RidgeMycar, CarDriveStep, Sound3D). Retail's callers
+     there saw `void` (Vec3TransformBankE100, Vec3SubInl, WrapAngleSplitTurn and others). So do not
+     change a declaration in a file with exact callers for the sake of the definition; only where
+     the dump asks for it (0x0ecc4c did).
+394. An address named before a call and used once after it (`const Vec4 *second = q + 1;`) is one
+     more step in sched1 and is folded into the call by local-alloc: it fills a missing slot
+     (0x0b0d98). A helper taking a class (RingIndex) in place of a plain int adds 2 to the live
+     length of values that cross the loop (0x0a9330).
+395. Reading a global struct through a pointer drops its name, so after reload its loads conflict by
+     alias set and gain dependents (0x111f98). One variable set in several places goes to the global
+     allocator, which changes who gets v0 or $f0 (0x110a04, 0x0dd880).
+396. A 4 byte local forced to memory by an "m" operand has no name for the scheduler, even with its
+     address taken; `volatile` gives it one, so array loads pass its store (0x029b58).
+397. (From dumps and arithmetic, not yet confirmed by a match.) gcse has (instructions / 4) | 1
+     buckets, and PRE numbers its new values in bucket order, so the function's instruction count
+     before gcse decides ties between addresses of stack objects (0x051ecc needs 472 to 479 against
+     our 466). The live length used by the global pass is measured before combine and doubled for
+     constant and address values, so steps that vanish later still move priorities.
+398. An opacity or flag set in each arm of a test is hoisted above both branches before the first
+     schedule and keeps the block count (0x0cac88). A matrix seen only as raw words must not share a
+     union with floats (0x02bdcc). A field read into a local once for two tests takes one step out
+     of a loop that sits on the size limit for moving constants out (0x102ec4). A float constant
+     used by two calls as a local set at the top frees the argument register (0x109134).
+399. An address kept in an int field gets an anti dependence on a load of another int, so in sched2
+     an unrelated store goes ahead of it; written last, it is still issued before the store that
+     uses the sum (0x10d4d4).
+400. (Fits the dump, not proven by a match.) Each `r = constant` ahead of a variable's other sets
+     doubles its live length for the allocator (0x044644: 50 steps with two `r = 0` count as 200).
+401. One variable for two unrelated floats lowers its priority and moves it to a higher f register.
+     Of equal loads through one pointer, the one last in the source ends the pointer's life and
+     issues first, so read r, g, b in reverse to get r before b (both from 0x0d9f8c, 39 to 34 words,
+     still a draft).
+402. (Seen in dumps only.) `if (x) return 0;` ahead of the main arm lets the second if-conversion
+     move the 0 above the branch.
+403. PROVEN by 0x0c8bf4: each `x = 0` (or other constant) ahead of a variable's other sets doubles
+     its live length for the allocator, so write the constant arm first or last according to the
+     priority retail shows (confirms the 0x044644 note). A `goto` past a quiet case makes the
+     skipped block 70% likely instead of 50% and raises the priority of the values in it.
+404. (From dumps only.) Uses in bodies that are merged after allocation count separately, so 8 or
+     more uses raise a value's rank; a `return` in an inline gives no goto prediction; a call to a
+     function found pure earlier in the same file gives no call prediction.
+405. PROVEN by 0x0aa748: two or three loop counters of equal value are one counter passed by `const
+     int &` to an inline helper; cse and gcse share its load while it is still memory, which leaves
+     the copies. A loop's first test with a constant register of its own means the start value is a
+     local set once before the if and used by both loops (`int first = 1;`).
+406. PROVEN by 0x0e2f9c: an inline helper taking the address of a local adds one live insn per call
+     before allocation, which can settle ties between s registers and sched1's order; it adds none
+     where the address is a field behind a pointer.
+407. PROVEN by 0x0c61fc and 0x0c644c: an index clamped as `i = i < 0 ? 0 : i` takes its zero from a
+     variable known to be 0; of several, cse picks the one used furthest down the function, so a
+     result cleared in the branch and used to the end gives retail's own zero register.
+408. PROVEN by 0x0fc4a8: a zero tested at the top and a value loaded later need separate variables;
+     sharing one lowers its priority and swaps the float registers.
+409. PROVEN by 0x0ffb1c: an address taken before a call lets another ready insn fill the slot after
+     the call in sched1.
+410. PROVEN by 0x084cf4: a value picked by an if and then overridden is two variables (the share,
+     then the factor); that moves the float registers.
+411. PROVEN by 0x033034: a constant's high half leaves a loop only if it is formed on every round. A
+     branch folded away in cse1 still ends cse's path, so a literal after it is loaded again (there:
+     an inline helper's optional clamp, switched off by its caller).
+412. PROVEN by 0x0e8a24: of two speculative steps of equal priority, sched1 takes the one that adds
+     fewer live registers, so declare a value inside the arm that uses it to let the other go first.
+413. PROVEN by 0x031094: a separate call in each arm, with the loop step in the for clause, keeps
+     the step out of sched1's idle cycles; delay slot filling then makes both copies.
+414. PROVEN by the channel codec (0x0443e0, 0x044644, 0x04506c): only `if (n >= K) m = K; else m =
+     n;` becomes a min after the loop pass, so K keeps its register inside the loop. `unsigned char
+     r;` unset plus `default: r = 0; break;` lowers r's allocation priority. A plain load used once
+     moves down to its use, one that zero-extends into an int variable does not.
+415. PROVEN by 0x0fa7f0: `*(int *)&f` on the variables, with the result in a second float, keeps the
+     bits and the sum in separate registers. A const scalar read counts as a constant and doubles
+     its live length (halves its priority); `table[1]` read into a local does not.
+416. PROVEN by 0x0f7da8: a second array indexed as `[i * 4 + k]` shares i*4 with the pointer array,
+     so neither address is stepped and both are formed anew each pass.
+417. PROVEN by 0x04d8a4: the same trailing statement written in both arms of an if is merged only
+     after register allocation, so it lengthens lives. By 0x059cd4: no landing pad round a
+     constructor call in retail's exception table means a real C++ constructor made the local. By
+     0x08bb10: a thin inline wrapper round a library call can turn a near tie in register priority.
+418. PROVEN by 0x02822c and 0x02832c: naming all products and diagonal terms before the stores gives
+     retail's order in axis matrices. By 0x09b4dc: one variable reused for the y and z differences
+     gives the load order. By 0x07d948: `while (*s) { c = *s; ...` with unsigned char c and unsigned
+     short code puts the copy in the branch slot. By 0x022c30: the first global stored right after
+     the base address is fetched sets the registers.
+419. PROVEN by 0x0e29b8: an inline accessor with a constant choice (GroundSet(0/1)) delays jump
+     threading past the branch guesses, which gives retail's block order. By 0x0bdbdc: a register
+     saved but never used can be a loop constant whose only use was the clamp of an unused result
+     (`if (p < k) p = k`); k must be loaded before the loop's first jump. By 0x0bdcb0: the angle
+     class's own unary minus adds 4 insns per use before gcse and none to the output; three uses
+     moved the hash table size and settled a tie between s registers.
+420. PROVEN by 0x160a30, 0x161df8 and 0x163240: when retail's early loads skip an argument register
+     (a1, a2, t0), look for a following call that passes a value still live there and add it as an
+     argument. By 0x1620ec: field stores written in the order handler, base, cursor, the cursor
+     worked out from the stored base (`self->base + len`), not from a local.
+421. PROVEN by 0x003404: a callee that only reads and is defined earlier in retail's file may need
+     `__attribute__((pure))`, which puts the saves and kept addresses before the first call. By
+     0x0cee28: a heap sort is the textbook `while ((j = 2 * i) <= n)`. By 0x08de54: an address
+     stepped through a copy (`move v1,s1; addiu s1,v1,N`) is an indexed array in a while test, used
+     again after the loop.
+422. (Seen once, 0x0d9f8c, still a draft.) Float bits through `*(unsigned int *)&local` leave the
+     float in its own f register; the union inline takes another one.
+423. PROVEN by 0x0408b8: write a walking pointer as `e = host + i` inside the loop; `e = &entry[1]`
+     with e++ has a known constant start, which doubles its live length and halves its priority. By
+     0x0eaca0: a block that ends in an unconditional jump at sched1 (an inline with an early return)
+     stops the join behind it from moving up, with no try block. By 0x0a9330: a local holding 1, set
+     before the loops and used in the loop test, gets no register; reload forms it at the test,
+     which flips the later v0/v1 turn.
+424. PROVEN by 0x0424a4: when each branch has its own full copy of the tail, the compiler joins them
+     only after register allocation; until then the boundary holds the order. By 0x0cc438: members
+     read into locals first (height before width) fix the load order apart from the order of the
+     arithmetic. By 0x114184: a second pointer copied after the call gives a reload that becomes a
+     `move`.
+425. PROVEN by 0x1147dc and 0x1113e4: set fields through the full path (`v[ch].pos.y`), or embed the
+     caller's own struct as first member, so that the stores count as independent. (StreamChannels.c
+     looked built with -fno-strict-aliasing until its struct was right; it is not.)
+426. PROVEN by 0x15261c: define library functions without throw(), even if the header declares it.
+427. PROVEN by 0x0d9f8c: sched1 adds up the pending memory accesses at every join. Past 32, the next
+     store flushes them all, and every later load waits for that store (even a constant like 1.0),
+     so the store's inputs are issued early. If retail works out a stored value late, put the later
+     load (there `rate = 1.0f / k`) before the store in the source. Of loads through one pointer
+     with equal priority the last in the source is issued early, because it ends the pointer's life:
+     reading red, green, blue gave retail's f0/f2/f1.
+428. PROVEN by 0x015204: globals typed `long` where the record's fields are int: after reload the
+     stores to the record do not wait for the loads of those globals, so they issue earlier.
+429. (One test, 0x0a737c.) A union member adds no dependence between stores at known, different
+     offsets from the same base register. There a union cast on the lap store alone brings 18 words
+     to 2 without being believable source; it was left out.
+430. PROVEN by 0x05c2b0: a member copy inside a rethrowing try, with the position passed as a class
+     iterator, makes the copied object's fields be read again afterwards.
+431. (From dumps, 0x02e8e8, still a draft.) Address halves that PRE puts on an empty edge join the
+     block in front at ce2, ahead of sched1, and then rank above a plain `= 0`. Retail's order there
+     (the clear first) fits their joining at ce3, after register allocation: the edge held something
+     more at ce2 that was gone by then.
+432. (Measured on 0x0804bc, still a draft.) An arm after a block makes the block end in a jump; its
+     stores drop to priority 0 in sched1, and the load before the branch then goes first.
+     local-alloc moves a single-use load next to its use, so who gets v0, v1 or a0 depends on where
+     the copy to v0 stands (0x09c720).
+433. PROVEN by 0x0e428c: on equal priority sched1 issues the insn with more dependents first, and a
+     load's declared type sets that number: read as an int, not a pointer, it gets an anti
+     dependence from every later int store and moves ahead. (See 0x015204 for `long`.)
+434. (Measured, no exact function yet.) A memory constant used once but set in an earlier block
+     moves to its use after sched1, so its two insns still lengthen the lives there. An
+     unconditional jump inside a loop region stops sched1 lifting anything from below it.
+435. PROVEN by 0x09c43c: a constant used once and set in a local before a branch counts in the
+     earlier block at sched1, then local-alloc puts it back beside its use. Try this first when a
+     move or a register looks as if there were one more block.
+436. PROVEN by 0x024d24: a dead division still leaves its zero trap. Next to an identical trap it
+     vanishes only at the very end, but it moves the schedule before that. Look for a dead rounding
+     that a sibling function has.
+437. (Measured on 36 small shapes.) These leave no block boundary at sched1, all are one block by
+     cse or ce1: try/rethrow around code that cannot throw, a local with an empty destructor, an
+     inline early return switched off by a constant, do {} while (0), an empty if, a constant
+     switch, a loop over one element. A loop left by an unconditional break leaves a barrier, but
+     its notes are still there at sched2.
+438. PROVEN by 0x03bc38: a table row held as an int and cast to `char *` at each use is really a
+     pointer. Its load then does not wait for int stores, which changes the order of the stores and
+     argument addresses before the next call.
+439. (Measured on 0x0eefd8, still a draft.) Before register allocation sched1 prefers the insn that
+     ends a register's life.
+440. (Measured on 0x0fd80c.) The early constant of 0x09c43c needs its `lui` to have no other use; if
+     another use shares it, the load stays where it was set. An int constant set early is propagated
+     away before sched1, so only float and memory constants work.
+441. PROVEN by 0x0e7114: a redundant mask on a shifted float's bits, `(bits >> 8) & 0x00ffffff` as
+     the matrix writers have it, vanishes in combine, but cse shares its constant with a later `&
+     0x00ffffff`; the constant is then made earlier, which settles a sched1 tie.
+442. PROVEN by 0x051ecc: a map lookup that keeps `end()` in a local (`iterator last = end(); if (i
+     == last || ...)`) has 5 instructions fewer ahead of gcse than one that compares with the call.
+     That settles gcse's hash table size, and with it which of two equal values takes s7 or s8.
+443. PROVEN by 0x05a01c: `Alloc().allocate(n)` and `Alloc().deallocate(p)` in a class's new and
+     delete, plus a temporary allocator in the base's destructor, keep the second base pointer for
+     unwinding. An inline constructor that takes the owner and reads the field inside the call loads
+     it straight into the argument register.
+
 ## Shared facts
 
 Layouts, globals and callees that several files use. Name them the same way everywhere.
