@@ -160,8 +160,7 @@ Every box is one routine, sized by its code bytes and grouped by part of the gam
 blue M1 only, amber written but not yet byte exact, grey not written. Open the picture and hover a box
 for its name and place. `tools/progress.py` draws both.
 
-The routines not yet byte exact are tagged `@draft` in the source, each with its remaining difference
-and the compiler cause; `python3 tools/todo.py` lists them.
+No game or support routine is left: `python3 tools/todo.py` lists what is not byte exact, and it lists none.
 <!-- progress:end -->
 
 ## The standard

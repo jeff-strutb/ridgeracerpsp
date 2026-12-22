@@ -1889,6 +1889,28 @@ From matching the last tenth of the game, in the order found (the addresses are 
      sets); both arms set the fields in one order; the callee's parameters grouped by kind
      (positions, then angles), which a definition that inlines nothing cannot show, only its caller.
      The "vanished accesses" theory was wrong: nothing was missing, the order was.
+467. **A register that looks one use short** (the last seven functions): local-alloc ranks a value by uses over life, and
+    some instructions are there when it runs and gone at the end. So retail can rank a value higher than its listing
+    explains. Rules 468 to 474 are the ordinary sources that did it.
+468. **Uses that combine removes still count** (0x0fd80c): REG_FREQ is not reset between the first life pass and
+    local-alloc. `v = load; <another statement>; w = v`, with w living longer, passes cse, and combine then removes v's
+    copy. The two uses still raise v in its other block. With the two statements side by side cse swaps them first and
+    nothing is counted.
+469. **A local with several jobs** (0x0fd80c, 40 words to 0): a variable set in several blocks is a value of the whole
+    function, served by global.c and not by local-alloc. A push angle, a limit or a share that serves again
+    later in the function changes the registers of every block it touches.
+470. **A float set more than once keeps its copy** (0x0c5728): `float angle = at.X().f; v->angleX = angle; angle = at.Y().f;`
+    with a value held as an integer (a union member). The copy counts at local-alloc and both sides end in one register.
+471. **An argument named before it is changed** (0x04cb48): `float pointX = cx; cx = cx + startX; ... pointX * sx`. The copy
+    lasts through sched1 and local-alloc, and hard register copy propagation removes it after reload.
+472. **A store of what memory holds already** lives until combine (0x02e704) or postreload (0x0a737c, 0x0804bc) and until then
+    is a use of the pointer or value stored. Seen where a helper gets a field's own value: `SetLap(p, -1, p->lapStep)`,
+    `TakeShot(shot)`. Retail shows no trace, so the header names it under `INFERRED LINE:`.
+473. **A constant without a register** (0x0502bc): a named nonzero integer that finds no saved register is formed again at
+    each use and shows nowhere, but its set is an instruction of its block in the first schedule. Zeros and plain constant
+    arguments go into their uses before that.
+474. **A function declared to return a value that falls off its end** (0x04d1cc) leaves `(clobber (reg))` in its last block
+    after the first schedule. An inline helper that does so leaves none.
 
 ## Shared facts
 
