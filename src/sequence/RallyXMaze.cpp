@@ -103,42 +103,34 @@ void GetEnemyCarSpriteCell(int n, int *px, int *py, int flag)
     }
 }
 
-/* @draft 0x0e842c us GetMazeCellKind
+/* @implements 0x0e842c us GetMazeCellKind
    WHAT IT DOES: The maze cell kind at (x, y) with bit 7 masked off (the car-occupied mark);
    a point off the 32 x 56 grid is the maze edge, kind 19.
-   REMAINING DIFFERENCE: 2 words: retail sets the 19 before the first bound's test, here after;
-   the scheduler ranks the test first, as two tests hang on it. */
+   HOW: the upper bound is tested into a flag ahead of the lower bound's branch. */
 unsigned char GetMazeCellKind(int x, int y)
 {
-    unsigned char r;
-    r = 19;
-    if (x >= 0) {
-        if (x < 32) {
-            if (y >= 0) {
-                if (y < 56) {
-                    r = g_rallyMap->cell[y * 32 + x] & 0x7f;
-                }
-            }
-        }
+    unsigned char r = 19;
+    bool inColumns = x < 32;
+    if (x >= 0 && inColumns) {
+        bool inRows = y < 56;
+        if (y >= 0 && inRows)
+            r = g_rallyMap->cell[y * 32 + x] & 0x7f;
     }
     return r;
 }
 
-/* @draft 0x0e8470 us GetMazeCellRaw
+/* @implements 0x0e8470 us GetMazeCellRaw
    WHAT IT DOES: The maze cell byte at (x, y) as stored, with its car-occupied bit; a point off
    the grid is the maze edge, kind 19.
-   REMAINING DIFFERENCE: 2 words, the same as in GetMazeCellKind. */
+   HOW: as GetMazeCellKind. */
 unsigned char GetMazeCellRaw(int x, int y) throw()
 {
     unsigned char r = 19;
-    if (x >= 0) {
-        if (x < 32) {
-            if (y >= 0) {
-                if (y < 56) {
-                    r = g_rallyMap->cell[y * 32 + x];
-                }
-            }
-        }
+    bool inColumns = x < 32;
+    if (x >= 0 && inColumns) {
+        bool inRows = y < 56;
+        if (y >= 0 && inRows)
+            r = g_rallyMap->cell[y * 32 + x];
     }
     return r;
 }

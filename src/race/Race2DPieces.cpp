@@ -164,14 +164,24 @@ extern "C" void SpriteGroupSetColor(Group *g, int sprite, float r, float gr, flo
 extern "C" void SpriteGroupSetMode1(Group *g, int sprite);
 extern "C" void SpriteGroupSetMode2(Group *g, int sprite);
 
-/* The digit sprites' texture rectangles (the ten digits, then the plus and minus signs), and
-   the two digit colours (white, red). */
-extern const Rgba g_infoDigitRects[];
+/* The other digit sprites' texture rectangles. */
 extern const Rgba g_bigDigitRects[];
 extern const Rgba g_bigDigitRectsAlt[];
 extern const Rgba g_smallDigitRects[];
-extern const float g_digitTints[][4];
-extern const float g_commentRects[][4];   /* the race info comments' texture rectangles */
+
+/* The colours of the info window's numbers (white, red), the texture rectangles of its digits
+   (10 and 11 are the signs), and the place and size of each race info comment. Defined here,
+   because retail knows them as constants: their loads wait for no store. */
+extern const float g_digitTints[2][4] = { { 1, 1, 1, 1 }, { 1, 0.1f, 0.1f, 1 } };
+extern const Rgba g_infoDigitRects[12] = {
+    { 0, 0, 16, 16 },    { 0, 16, 16, 32 },   { 0, 32, 16, 48 },   { 0, 48, 16, 64 },
+    { 0, 64, 16, 80 },   { 0, 80, 16, 96 },   { 0, 96, 16, 112 },  { 0, 112, 16, 128 },
+    { 0, 128, 16, 144 }, { 0, 144, 16, 160 }, { 0, 160, 16, 176 }, { 0, 176, 16, 192 },
+};
+extern const float g_commentRects[5][4] = {
+    { 40, 109, 320, 44.8f }, { 110, 118, 240.000015f, 33.6f }, { 40, 109, 280, 39.2f },
+    { 40, 109, 320, 44.8f }, { 40, 109, 280, 39.2f },
+};
 
 /* The info window's panel textures: for each of four panel kinds the rectangle (u, v, width,
    height) on the texture. */
@@ -525,6 +535,14 @@ using namespace Fj;
                  g_digitTints[c][2], g_digitTints[c][3]);                          \
     }
 
+/* The same for a sprite whose handle is known. */
+#define TINT(s, c)                                                         \
+    {                                                                      \
+        Group *g_ = group;                                                 \
+        SpriteGroupSetColor(g_, s, g_digitTints[c][0], g_digitTints[c][1], g_digitTints[c][2],     \
+                 g_digitTints[c][3]);                                      \
+    }
+
 /* Sets the texture rectangle of a sprite. */
 #define RECT(i, r)                                           \
     {                                                        \
@@ -534,8 +552,34 @@ using namespace Fj;
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 
-/* The course maps, by course. */
-extern const MapInfo g_courseMaps[];
+/* The course maps, by course: turn, scale, the course's centre and the map's centre. */
+extern const MapInfo g_courseMaps[25] = {
+    { 9.5f, 11600, 87, 32, 50, 52 },
+    { 9.5f, 11600, 87, 32, 50, 52 },
+    { -90, 16100, 29, 63, 50, 61 },
+    { -90, 16100, 29, 63, 50, 61 },
+    { -90, 15800, 11.5f, 63.5f, 51, 49 },
+    { -90, 15800, 11.5f, 63.5f, 51, 49 },
+    { -90, 16800, 27, 62.5f, 51, 57 },
+    { -90, 16800, 27, 62.5f, 51, 57 },
+    { -90, 11700, 23, 56, 52, 65 },
+    { -90, 11700, 23, 56, 52, 65 },
+    { 17, 13800, 23, 49, 50, 50 },
+    { 17, 13800, 23, 49, 50, 50 },
+    { 8, 14400, 77, 21, 42, 51 },
+    { 8, 14400, 77, 21, 42, 51 },
+    { -90, 15200, 36, 59, 49, 57 },
+    { -90, 15200, 36, 59, 49, 57 },
+    { -90, 18000, 47, 88, 51, 69 },
+    { -90, 18000, 47, 88, 51, 69 },
+    { -90, 18300, 25, 63, 50, 62 },
+    { -90, 18300, 25, 63, 50, 62 },
+    { -90, 18500, 34, 37, 51, 59 },
+    { -90, 18500, 34, 37, 51, 59 },
+    { -70, 21000, 77, 31, 50, 46 },
+    { -70, 21000, 77, 31, 50, 46 },
+    { -70, 21000, 77, 31, 50, 46 },
+};
 
 /* True in a wireless battle (race kind 2). */
 static inline bool r2p01IsWireless(Race *race)
@@ -1362,13 +1406,12 @@ int C2DRaceInfo::StepPiece()
     return 0;
 }
 
-/* @draft 0x104620 us _ZN2Fj11C2DRaceInfo11ShowCommentEi
+/* @implements 0x104620 us _ZN2Fj11C2DRaceInfo11ShowCommentEi
    WHAT IT DOES: Places comment kind's sprite centred on the screen (240, 136): its size from
    the table row, its texture rectangle the strip row kind (28 pixels a row, 200 wide).
    HOW: the corners are written x, y, x+w, y+h, then the texture rectangle, x and y each into two
-   corners at once; the half is a variable set before the table is read.
-   REMAINING DIFFERENCE: 6 words: retail loads the half (0.5) ahead of the two table reads and
-   the high part of 240 and 136 after the row's shift; here the reads and the high part go first. */
+   corners at once; the half is a variable set before the table is read. The table is defined
+   in this file: its loads then wait for no store. */
 void C2DRaceInfo::ShowComment(int kind)
 {
     Corner c[4];
@@ -1948,7 +1991,7 @@ void C2DInfoWin::ShowNameTag(float x, float y, int a, int b)
     }
 }
 
-/* @draft 0x10636c us C2DInfoWin8ShowTime
+/* @implements 0x10636c us C2DInfoWin8ShowTime
    WHAT IT DOES: Shows a time as sprites for one of the info window's lines (slot 0 to 3, ten
    sprites each from slot * 10): a sign for the first line (plus or minus, the value turned
    positive), then the minutes in two digits (the tens hidden when zero), a colon, the seconds in
@@ -1957,11 +2000,10 @@ void C2DInfoWin::ShowNameTag(float x, float y, int a, int b)
    HOW: the minutes, seconds and milliseconds are declared after the sign is done, so the
    rectangle passed by value takes the stack slot between the digits and them (sp+16, retail's
    place for it). The value is turned positive before the minus sign's rectangle is set, so the
-   two arms end in the same call and share it.
+   two arms end in the same call and share it. The width is added after the colour call in the
+   tens arm too, and the tint table is read through a local copy of the group.
    WAITS: no
-   entry: a0 this, a1 slot, a2 value, a3 p, t0 flag; exit: none
-   REMAINING DIFFERENCE: 4 bytes long: retail keeps the high part of the 11.0 constant's address in s3
-   from its first use to the colon; here it is formed again there, and the rest follows. */
+   entry: a0 this, a1 slot, a2 value, a3 p, t0 flag; exit: none */
 void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
 {
     float x = 0.0f;
@@ -1979,8 +2021,7 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
         }
         SpriteGroupShow(group, s, 1);
         SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
-        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-                 g_digitTints[flag][3]);
+        TINT(s, flag)
     }
     x = 11.0f;
 
@@ -1997,9 +2038,8 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
         SpriteGroupShow(group, s, 1);
         SpriteGroupSetRect(group, s, g_infoDigitRects[d[0]]);
         SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
+        TINT(s, flag)
         x += 11.0f;
-        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-                 g_digitTints[flag][3]);
     } else {
         SpriteGroupShow(group, s, 0);
     }
@@ -2007,14 +2047,12 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
     SpriteGroupShow(group, s, 1);
     SpriteGroupSetRect(group, s, g_infoDigitRects[d[1]]);
     SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
-    SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-             g_digitTints[flag][3]);
+    TINT(s, flag)
     x += 11.0f;
     s = SpriteHandle(base + 9);
     SpriteGroupShow(group, s, 1);
     SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
-    SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-             g_digitTints[flag][3]);
+    TINT(s, flag)
     d[0] = sc / 10;
     d[1] = sc % 10;
     x += 7.0f;
@@ -2024,15 +2062,13 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
         SpriteGroupSetRect(group, s, g_infoDigitRects[d[i]]);
         SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-                 g_digitTints[flag][3]);
+        TINT(s, flag)
         s++;
     }
     s = SpriteHandle(base + 10);
     SpriteGroupShow(group, s, 1);
     SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
-    SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-             g_digitTints[flag][3]);
+    TINT(s, flag)
     d[0] = ms / 100;
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
@@ -2043,8 +2079,7 @@ void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
         SpriteGroupSetRect(group, s, g_infoDigitRects[d[i]]);
         SpriteGroupMoveTo(group, s, p[0] + x, p[1]);
         x += 11.0f;
-        SpriteGroupSetColor(group, s, g_digitTints[flag][0], g_digitTints[flag][1], g_digitTints[flag][2],
-                 g_digitTints[flag][3]);
+        TINT(s, flag)
         s++;
     }
 }

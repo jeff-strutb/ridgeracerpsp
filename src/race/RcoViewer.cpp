@@ -166,23 +166,17 @@ struct Dir {
 };
 
 /* The course lighting the map manager holds (at +12512): the colours the viewer lights its
-   scene with (each three floats), the light direction and the light class. */
+   scene with (red, green and blue in x, y and z), the light direction and the light class. */
 struct LightSetup {
     char p0[16];
-    float c1[3];
-    char p28[4];
-    float c0[3];
-    char p44[4];
-    float dir[3];
-    char p60[20];
-    float c2[3];
-    char p92[4];
-    float c3[3];
-    char p108[4];
-    float c4[3];
-    char p124[4];
-    float c5[3];
-    char p140[4];
+    Vec4 c1;
+    Vec4 c0;
+    Vec4 dir;
+    char p64[16];
+    Vec4 c2;
+    Vec4 c3;
+    Vec4 c4;
+    Vec4 c5;
     float m144;
     float m148;
     char p152[80];
@@ -490,22 +484,13 @@ static inline void Copy3(float *d, const float *s)
 }
 
 /* A colour from three floats in 0..1 as packed bytes (red lowest). */
-static inline int Pack(const float *c)
+static inline int Pack(const Vec4 *c)
 {
-    return (int)(c[0] * 255.0f) | (int)(c[1] * 255.0f) << 8 | (int)(c[2] * 255.0f) << 16;
+    return (int)(c->x * 255.0f) | (int)(c->y * 255.0f) << 8 | (int)(c->z * 255.0f) << 16;
 }
 
 /* Adds the four dither matrix commands. Returns the next command slot. */
-static inline unsigned int *WriteDither(unsigned int *p)
-{
-    p[0] = 0xe2001d0c;
-    p[1] = 0xe300f3e2;
-    p[2] = 0xe4000c1d;
-    p[3] = 0xe500e2f3;
-    return p + 4;
-}
-
-/* @draft 0x0e5a60 us RcoViewerDraw
+/* @implements 0x0e5a60 us RcoViewerDraw
    WHAT IT DOES: Draws the viewer for one frame (nothing when the main loop job is busy).
    Aims the camera at the first sprite source, fits the second one with the given size
    setting and puts its position and angles, the course's light direction and the course's
@@ -519,10 +504,9 @@ static inline unsigned int *WriteDither(unsigned int *p)
    commands) and closes the list.
    HOW: the car's angles are read through a pointer of their own (car + 64), and the scene is
    read again into a second variable after the wheels are turned.
-   DRAFT: 1728 bytes against 1732, 123 of 433 words. All 48 calls are in retail's order with the
-   same arguments. Retail stores the light's direction (z, y, x) after the colours are loaded;
-   here it is stored first (y, z, x) and the scene and the colours take other registers. The end
-   of the last list: retail works it out in v1 and copies it to a0, here it is formed in a0. */
+   The two wheel turns are worked out in the order they are used. The list pointer is one
+   variable for the course map's list and the last one, so its last value is formed outside a0 and
+   copied there. */
 extern "C" void RcoViewerDraw(RcoViewer *v, float t)
 {
     MapMgr *mm;
@@ -539,28 +523,27 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     b->wantedTime = t;
     MotionSeek(b);
     LightSetup *ls = &mm->light;
-    float *dir = ls->dir;
+    Vec4 *dir = &ls->dir;
     sc = v->scene;
     Vec4 *bp = &v->car.pos;
     Vec4 *rp = &v->car.rot;
-    float *lp = &sc->light.x;
-    float x = dir[0], y = dir[1], z = dir[2];
-    lp[2] = z;
-    lp[1] = y;
-    lp[0] = x;
-    sc->m1968 = Pack(ls->c0);
-    sc->m1976 = Pack(ls->c3);
-    sc->m1984 = Pack(ls->c5);
+    Vec4 *lp = &sc->light;
+    sc->m1968 = Pack(&ls->c0);
+    sc->m1976 = Pack(&ls->c3);
+    sc->m1984 = Pack(&ls->c5);
+    lp->x = dir->x;
+    lp->y = dir->y;
+    lp->z = dir->z;
     sc->pos = *bp;
     sc->rot = *rp;
-    k1 = sc->m288->m64 * 6.28318f;
     k2 = sc->m288->m52 * 6.28318f;
+    k1 = sc->m288->m64 * 6.28318f;
     Vec3Sub(&tmp, bp, &v->lastCarPos);
     d = Vec3Length(&tmp);
     v->lastCarPos = *bp;
     if (ls->m384 < t) {
-        float turn1 = d / k1 * 3.14159f * 2.0f;
         float turn0 = d / k2 * 3.14159f * 2.0f;
+        float turn1 = d / k1 * 3.14159f * 2.0f;
 
         v->wheelTurn0 -= turn0;
         v->wheelTurn1 -= turn1;
@@ -581,21 +564,21 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     _ZN5CView5Apply(v);
     GuSpecular(ls->m144);
     GuLightMode(1);
-    float *c4 = ls->c4;
-    float *c1 = ls->c1;
-    float *c2 = ls->c2;
+    Vec4 *c4 = &ls->c4;
+    Vec4 *c1 = &ls->c1;
+    Vec4 *c2 = &ls->c2;
     GuLightColor(0, 1, 0);
     GuLightColor(0, 2, 0);
     GuLightColor(0, 4, Pack(c4));
-    GuLight(0, 0, 6, (Vec4 *)dir);
+    GuLight(0, 0, 6, dir);
     GuLightColor(1, 1, Pack(c1));
     GuLightColor(1, 2, Pack(c2));
     GuLightColor(1, 4, 0);
-    GuLight(1, 0, 2, (Vec4 *)dir);
+    GuLight(1, 0, 2, dir);
     GuLightColor(2, 1, Pack(c1));
     GuLightColor(2, 2, Pack(c2));
     GuLightColor(2, 4, Pack(c4));
-    GuLight(2, 0, 6, (Vec4 *)dir);
+    GuLight(2, 0, 6, dir);
     GuDisable(11);
     GuDisable(12);
     GuDisable(13);
@@ -624,7 +607,12 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     v->scene->m292 = (int)r;
     CarModelStartAnimation(v->scene);
     unsigned int *p = WriteStencilEnd((unsigned int *)v->scene->m292);
-    CloseCallList(WriteDither(p));
+    p[0] = 0xe2001d0c;
+    p[1] = 0xe300f3e2;
+    p[2] = 0xe4000c1d;
+    p[3] = 0xe500e2f3;
+    dl = p + 4;
+    CloseCallList(dl);
 }
 
 /* @implements 0x0e6124 us RcoViewerResetCamera

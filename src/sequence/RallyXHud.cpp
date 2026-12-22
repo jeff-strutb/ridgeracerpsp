@@ -59,9 +59,11 @@ void DrawGlyphNumber(int x, int y, int value, unsigned int color)
 }
 
 /* Whether a message goes on: neither its end mark nor its count is reached. */
-static inline int HasGlyph(const unsigned char *text, int done)
+static inline bool HasGlyph(const unsigned char *text, bool done)
 {
-    return (*text != '>') & (done ^ 1);
+    bool open = *text != '>';
+
+    return open & !done;
 }
 
 /* @draft 0x0e7db0 us DrawGlyphMessage
@@ -70,14 +72,14 @@ static inline int HasGlyph(const unsigned char *text, int done)
    len, '>' ends the text; codes 64 to 70 are the 24 x 24 icons (the first one drawn as the
    devil car when flag is set), 71 to 75 the 12 unit wide glyphs, the rest font glyphs.
    Returns 1 once len glyphs are drawn, 0 when the text ended first.
-   HOW: whether the count is used up is a flag, worked out before the loop and at its end and
-   joined to the end mark's test; only the arms that change the count work it out again. The loop's
-   test is a value set ahead of the loop and again at its end.
+   HOW: whether the count is used up is a flag, worked out before the loop and again only in the
+   arms that change the count. The loop's test is a value set ahead of the loop and at its end:
+   the end mark's test and the inverted flag joined with and.
    WAITS: no
    entry: a0 text, a1 len, a2 flag; exit: v0 1 when the count was reached
-   REMAINING DIFFERENCE: 616 against 612 bytes: retail joins the end mark's test (xori, sltu) and
-   the flag with and, at both places; here the end mark's test becomes a branch of its own around
-   the flag's, and the flag and the icon number swap s0 and s3. */
+   REMAINING DIFFERENCE: 604 against 612 bytes: retail inverts the flag (xori) at each of the two
+   tests; here the inversion is moved to where the flag is set (partial redundancy elimination), so
+   s0 holds the inverted flag. With && or the test in line both tests become branches. */
 int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 {
     int penX = 0, penY = 0;
@@ -85,7 +87,7 @@ int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 
     AppendTextureEnable(1);
     SetSpriteSize(8, 8);
-    for (int more = HasGlyph(text, done); more; more = HasGlyph(text, done)) {
+    for (bool more = HasGlyph(text, done); more; more = HasGlyph(text, done)) {
         if (*text == '<') {
             AppendSpriteColour((text[3] << 16) | (text[2] << 8) | text[1] | 0xff000000u);
             text += 3;

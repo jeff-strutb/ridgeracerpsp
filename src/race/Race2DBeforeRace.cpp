@@ -113,8 +113,18 @@ extern "C" int MusicTextEntry(MusicText *t, int n, int which);
 struct Bar {
     float x, y, w, h;
 };
-extern const Bar g_beforeRaceBars[];
-extern float g_beforeRaceBarColours[][4][4];
+
+/* The bars of the overlay before a race and their corner colours (constants to retail too: their
+   loads wait for no store). */
+extern const Bar g_beforeRaceBars[4] = {
+    { 4, 186, 444, 80 }, { 10, 227, 255, 2 }, { 4, 4, 444, 28 }, { 4, 240, 444, 28 },
+};
+extern const float g_beforeRaceBarColours[4][4][4] = {
+    { { 0, 0, 0, 0.9f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0.9f }, { 0, 0, 0, 0 } },
+    { { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 }, { 0.1f, 0.1f, 0.1f, 1 } },
+    { { 0, 0, 0, 0.9f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0.9f }, { 0, 0, 0, 0 } },
+    { { 0, 0, 0, 0.9f }, { 0, 0, 0, 0 }, { 0, 0, 0, 0.9f }, { 0, 0, 0, 0 } },
+};
 
 /* The overlay's 13 texts: position, text id and a base for the computed ids. */
 struct Item {
@@ -126,21 +136,17 @@ extern const int g_raceNumberTexts[];        /* text ids by number */
 int GetLanguage();                     /* the system language */
 extern "C" int _ZN10CMenuLayer8DrawTextEiiiiffff(void *self, int x, int y, int text, float r, float g, float b, float a, int pri);
 
-/* The replay overlay's bars and its four texts' positions (the last three move with the
+/* The replay overlay's four texts and their positions (the last three move with the
    language). */
-extern const Bar g_replayBars[];
-extern const float g_replayBarColours[][4][4];
 extern const int g_replayTextIds[];
 struct Pos {
     int x, y;
 };
 Pos g_replayTextPlaces[4] = { { 12, 254 }, { 415, 254 }, { 425, 254 }, { 439, 254 } };
 
-/* The movie overlay: its five bars, its 16 texts in five languages (English, then languages
+/* The movie overlay: its 16 texts in five languages (English, then languages
    2 to 5) and the movie player's state (two flags, the disc, track and title). */
 extern "C" CScreen *GetMainMenu();
-extern const Bar g_avPlayerBars[];
-extern const float g_avPlayerBarColours[][4][4];
 extern const Item g_avPlayerTextsEnglish[];
 extern const Item g_avPlayerTextsLanguage2[];
 extern const Item g_avPlayerTextsLanguage3[];
@@ -378,16 +384,15 @@ extern const int g_courseNameTexts[25] = {
     0xc6651d, 0xc66519, 0xc66525, 0xc6651c, 0xc66528, 0xc66513, 0xc6651f, 0xc66516, 0xc66522,
     0xc66518, 0xc66524, 0xc66512, 0xc6651e, 0xc6651a, 0xc66526, 0xc66529};
 
-/* @draft 0x109f04 us _ZN2Fj13C2DBeforeRace11DrawOverlayEv
+/* @implements 0x109f04 us _ZN2Fj13C2DBeforeRace11DrawOverlayEv
    WHAT IT DOES: Draws the overlay while it runs (in a race, before step 6): the three bars
    (four in a wireless battle) at their fade widths, then each visible text of the nine (13 in
    a wireless battle) at its position, filling in the computed ones first: the music track's
    name, its title and artist, the course and rank, the setting and the two times.
-   DRAFT: 1544 against 1488 bytes. The bar loop: retail loads the top left colour into f14..f17
-   after the stack stores, here sched1 loads it before them, so the bottom right colour takes
-   f20..f22 (saved, frame +16); a table without const changes nothing. Case 12 joins case 10
-   at the second call, in retail at the "%03d" sprintf: that needs case 12 to end in a jump,
-   which the empty default after it does not give. */
+   HOW: the bars and their colours are defined in this file and read by name (their loads wait for
+   no store), with the group in a local. Case 4 comes first in the switch (retail lays it out
+   right after the dispatch) and the two time cases are not the last ones: each ends in a jump, so
+   both are ordered alike and share their tail from the third sprintf on. */
 void C2DBeforeRace::DrawOverlay()
 {
     char buf[4][8];
@@ -404,13 +409,22 @@ void C2DBeforeRace::DrawOverlay()
         bars = 4;
     }
     for (int i = 0; i < bars; i++) {
+        Group *g = group;
         const float *w = fade;
         const Bar *r = &g_beforeRaceBars[i];
-        float (*c)[4] = g_beforeRaceBarColours[i];
-        SpriteGroupDrawBar(group, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
-                 r->x + r->w * w[i], r->y, c[1][0], c[1][1], c[1][2], c[1][3],
-                 r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
-                 r->x + r->w * w[i], r->y + r->h, c[3][0], c[3][1], c[3][2], c[3][3]);
+        SpriteGroupDrawBar(g,
+                           r->x, r->y,
+                           g_beforeRaceBarColours[i][0][0], g_beforeRaceBarColours[i][0][1],
+                           g_beforeRaceBarColours[i][0][2], g_beforeRaceBarColours[i][0][3],
+                           r->x + r->w * w[i], r->y,
+                           g_beforeRaceBarColours[i][1][0], g_beforeRaceBarColours[i][1][1],
+                           g_beforeRaceBarColours[i][1][2], g_beforeRaceBarColours[i][1][3],
+                           r->x, r->y + r->h,
+                           g_beforeRaceBarColours[i][2][0], g_beforeRaceBarColours[i][2][1],
+                           g_beforeRaceBarColours[i][2][2], g_beforeRaceBarColours[i][2][3],
+                           r->x + r->w * w[i], r->y + r->h,
+                           g_beforeRaceBarColours[i][3][0], g_beforeRaceBarColours[i][3][1],
+                           g_beforeRaceBarColours[i][3][2], g_beforeRaceBarColours[i][3][3]);
     }
     const Item *it = g_beforeRaceTexts;
     for (int i = 0; i < n; i++, it++) {
@@ -438,29 +452,6 @@ void C2DBeforeRace::DrawOverlay()
             }
             List()->SetRaceMusicMenu(course);
             break;
-        case 6:
-            if (mode == 2) {
-                text = g_raceInfo->titleNumber + 0xb722ec;
-                id = g_raceNumberTexts[g_raceInfo->titleRaceNumber];
-                SetTextRef(s, 0, id);
-            } else {
-                id = it->base + List()->GetTourNum() - 1;
-                if (List()->GetTourNum() >= 40)
-                    id = List()->GetTourNum() + 0xe4f162;
-                SetTextRef(s, 0, id);
-                id = g_raceNumberTexts[List()->GetTourSubNum()];
-                SetTextRef(s, 1, id);
-            }
-            break;
-        case 7:
-            SetTextRef(s, 0, g_courseNameTexts[List()->GetCourseIndex()]);
-            break;
-        case 8:
-            id = it->base - List()->GetQualifyPosition() + 1;
-            if (mode == 2)
-                id = 0xb722de;
-            SetTextRef(s, 0, id);
-            break;
         case 10: {
             int mn, sc, ms;
             SplitTime(g_raceInfo->recordTime, &mn, &sc, &ms);
@@ -483,7 +474,28 @@ void C2DBeforeRace::DrawOverlay()
             SetText(s, 2, buf[2], 0);
             break;
         }
-        default:
+        case 6:
+            if (mode == 2) {
+                text = g_raceInfo->titleNumber + 0xb722ec;
+                id = g_raceNumberTexts[g_raceInfo->titleRaceNumber];
+                SetTextRef(s, 0, id);
+            } else {
+                id = it->base + List()->GetTourNum() - 1;
+                if (List()->GetTourNum() >= 40)
+                    id = List()->GetTourNum() + 0xe4f162;
+                SetTextRef(s, 0, id);
+                id = g_raceNumberTexts[List()->GetTourSubNum()];
+                SetTextRef(s, 1, id);
+            }
+            break;
+        case 7:
+            SetTextRef(s, 0, g_courseNameTexts[List()->GetCourseIndex()]);
+            break;
+        case 8:
+            id = it->base - List()->GetQualifyPosition() + 1;
+            if (mode == 2)
+                id = 0xb722de;
+            SetTextRef(s, 0, id);
             break;
         }
 
@@ -515,13 +527,20 @@ int C2DReplay::StepPiece()
     return 0;
 }
 
-/* @draft 0x10a504 us _ZN2Fj9C2DReplay11DrawOverlayEv
+/* The replay overlay's bars and their corner colours. Defined here, and read by name in the
+   loop, because retail knows them as constants: their loads wait for no store. */
+extern const Bar g_replayBars[3] = { { 0, 226, 480, 22 }, { 0, 248, 480, 24 }, { 10, 250, 460, 2 } };
+extern const float g_replayBarColours[3][4][4] = {
+    { { 0, 0, 0, 0.01f }, { 0, 0, 0, 0.01f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f } },
+    { { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f } },
+    { { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 }, { 0.1f, 0.1f, 0.1f, 1 } },
+};
+
+/* @implements 0x10a504 us _ZN2Fj9C2DReplay11DrawOverlayEv
    WHAT IT DOES: Draws the replay overlay: moves its last three texts for the language, then
    draws its three bars and its four texts.
-   DRAFT: 17 words, one instruction's position: retail loads the group (lw a0,8(s4)) right after
-   the first add.s of the bar loop; here it goes last. Loaded as a class member it is known not to
-   overlap the stack arguments, so nothing waits for it in the second scheduling; retail's load has
-   to come from a plain pointer. A local or an inline taking the group by reference changes nothing. */
+   HOW: the bars and their colours are defined in this file and read by name: their loads are
+   constant ones, which wait for no store and leave the group load its place in the bar loop. */
 void C2DReplay::DrawOverlay()
 {
     if (GetLanguage() == 2) {
@@ -547,12 +566,20 @@ void C2DReplay::DrawOverlay()
     CScreen *s = GetSwgOverlay();
     for (int i = 0; i < 3; i++) {
         const Bar *r = &g_replayBars[i];
-        const float (*c)[4] = g_replayBarColours[i];
         Group *g = group;
-        SpriteGroupDrawBar(g, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
-                 r->x + r->w, r->y, c[1][0], c[1][1], c[1][2], c[1][3],
-                 r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
-                 r->x + r->w, r->y + r->h, c[3][0], c[3][1], c[3][2], c[3][3]);
+        SpriteGroupDrawBar(g,
+                           r->x, r->y,
+                           g_replayBarColours[i][0][0], g_replayBarColours[i][0][1],
+                           g_replayBarColours[i][0][2], g_replayBarColours[i][0][3],
+                           r->x + r->w, r->y,
+                           g_replayBarColours[i][1][0], g_replayBarColours[i][1][1],
+                           g_replayBarColours[i][1][2], g_replayBarColours[i][1][3],
+                           r->x, r->y + r->h,
+                           g_replayBarColours[i][2][0], g_replayBarColours[i][2][1],
+                           g_replayBarColours[i][2][2], g_replayBarColours[i][2][3],
+                           r->x + r->w, r->y + r->h,
+                           g_replayBarColours[i][3][0], g_replayBarColours[i][3][1],
+                           g_replayBarColours[i][3][2], g_replayBarColours[i][3][3]);
     }
     for (int i = 0; i < 4; i++)
         DrawText(s, g_replayTextPlaces[i].x, g_replayTextPlaces[i].y, g_replayTextIds[i], 1.0f, 1.0f, 1.0f, 1.0f, 480);
@@ -581,11 +608,23 @@ int C2DAvPlayer::StepPiece()
 }
 }
 
-/* @draft 0x10a77c us _ZN2Fj11C2DAvPlayer11DrawOverlayEv
+/* The movie overlay's bars and their corner colours (defined here as the replay's are). */
+extern const float g_avPlayerBarColours[5][4][4] = {
+    { { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f } },
+    { { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.01f }, { 0, 0, 0, 0.01f } },
+    { { 0, 0, 0, 0.01f }, { 0, 0, 0, 0.01f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f } },
+    { { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f }, { 0, 0, 0, 0.8f } },
+    { { 1, 1, 1, 1 }, { 1, 1, 1, 1 }, { 0.1f, 0.1f, 0.1f, 1 }, { 0.1f, 0.1f, 0.1f, 1 } },
+};
+extern const Bar g_avPlayerBars[5] = {
+    { 0, 0, 480, 16 }, { 0, 16, 480, 22 }, { 0, 226, 480, 22 }, { 0, 248, 480, 24 }, { 10, 250, 460, 2 },
+};
+
+/* @implements 0x10a77c us _ZN2Fj11C2DAvPlayer11DrawOverlayEv
    WHAT IT DOES: Draws the movie overlay: its five bars, then its 16 texts in the system
    language, filling in the movie's title, disc and track first and stepping the two flag
    texts back when their flags are set.
-   DRAFT: 17 words: only the bar loop's group load position differs (as in 0x10a504). */
+   HOW: the bars as in 0x10a504. */
 void Fj::C2DAvPlayer::DrawOverlay()
 {
     const Item *it = g_avPlayerTextsEnglish;
@@ -600,12 +639,20 @@ void Fj::C2DAvPlayer::DrawOverlay()
     CScreen *s = GetMainMenu();
     for (int i = 0; i < 5; i++) {
         const Bar *r = &g_avPlayerBars[i];
-        const float (*c)[4] = g_avPlayerBarColours[i];
         Group *g = group;
-        SpriteGroupDrawBar(g, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
-                 r->x + r->w, r->y, c[1][0], c[1][1], c[1][2], c[1][3],
-                 r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
-                 r->x + r->w, r->y + r->h, c[3][0], c[3][1], c[3][2], c[3][3]);
+        SpriteGroupDrawBar(g,
+                           r->x, r->y,
+                           g_avPlayerBarColours[i][0][0], g_avPlayerBarColours[i][0][1],
+                           g_avPlayerBarColours[i][0][2], g_avPlayerBarColours[i][0][3],
+                           r->x + r->w, r->y,
+                           g_avPlayerBarColours[i][1][0], g_avPlayerBarColours[i][1][1],
+                           g_avPlayerBarColours[i][1][2], g_avPlayerBarColours[i][1][3],
+                           r->x, r->y + r->h,
+                           g_avPlayerBarColours[i][2][0], g_avPlayerBarColours[i][2][1],
+                           g_avPlayerBarColours[i][2][2], g_avPlayerBarColours[i][2][3],
+                           r->x + r->w, r->y + r->h,
+                           g_avPlayerBarColours[i][3][0], g_avPlayerBarColours[i][3][1],
+                           g_avPlayerBarColours[i][3][2], g_avPlayerBarColours[i][3][3]);
     }
     int disc = g_avPlayer.disc;
     int track = g_avPlayer.track;

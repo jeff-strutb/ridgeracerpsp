@@ -149,7 +149,13 @@ struct RequestRing {
     int tail;
     RequestRing() { head = 0; tail = 0; }
     bool Empty() { return tail == head; }
-    void TakeFront(Request *out) { *out = e[head]; }
+    bool TakeFront(Request *out)
+    {
+        if (tail == head)
+            return false;
+        *out = e[head];
+        return true;
+    }
     void Pop()
     {
         if (tail != head)
@@ -173,7 +179,7 @@ public:
     void Add(const Request &r) { ring.Push(r); }
     Request cur;
     RequestRing ring;
-    unsigned char busy;
+    bool busy;
 };
 }
 
@@ -481,16 +487,13 @@ void System::CLoadJob::Begin()
    read has finished it records the result (a single file is ready, a package's files are
    placed, or a compressed package is queued for unpacking) and then starts the next queued
    read, from RRP.DAT or from a loose file. Never reports itself finished.
-   Remaining difference: the delay slot of the empty ring test takes the return path's
-   lw ra (one word longer), the slot address is formed base first (addu a2,s1,v0, retail
-   addu a2,v0,s1), and the package loop counter lands in s2 instead of s3. The pointer r
-   to cur reproduces retail's s2 = this+4 on every path into the start code.
-   Also tried: busy as bool with one ring pointer for Pop and TakeFront: 504 bytes against 520,
-   not kept. */
+   HOW: the ring's TakeFront tests for an empty ring itself and says whether it took an entry; busy
+   is a bool.
+   Remaining difference: 34 words, same size: the package loop's counter is in s2 here, in s3 in
+   retail (the register that held busy); the delay slots after it follow. busy and the counter as
+   one variable: it takes s1, not kept. */
 int System::CLoadJob::Step()
 {
-    Request *r;
-
     sceKernelCheckCallback();
     StepUnpack(&g_startupFlags);
     if (busy == 1) {
@@ -505,8 +508,7 @@ int System::CLoadJob::Step()
                 if (cur.packedSize) {
                     QueueUnpack(&g_startupFlags, cur);
                 } else {
-                    int i;
-                    for (i = cur.first; i < cur.last; i++)
+                    for (int i = cur.first; i < cur.last; i++)
                         ((CPackage *)cur.owner)->PlaceFile(i);
                 }
             } else {
@@ -514,10 +516,8 @@ int System::CLoadJob::Step()
             }
         }
     }
-    r = &cur;
-    if (ring.Empty())
+    if (!ring.TakeFront(&cur))
         return 0;
-    ring.TakeFront(r);
     int mode = g_loadMode;
     busy = 1;
     if (mode == 2)
