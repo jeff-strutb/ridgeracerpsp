@@ -155,6 +155,10 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 - The menus are movies without buttons, so a tap is matched with what the movie drew: rows, arrows, squares, the main
   menu's names. The way there is walked by the game's own presses, so no menu needed a second logic.
 - In a race the finger on the wheel holds the gas. There is no pad for it; the brake is stronger.
+- The wheel's radius is the way to full lock: a thumb on its rim is the PSP's stick at its end.
+- The game starts without Rally-X: from the logo the title follows at once (query 4 in `src/sequence/MenuStart.c`, the
+  way that the original goes with its mini game set to off). The options still have the game, and their switch for it
+  at the start no longer does anything.
 - A tap while the main menu turns waits until it stands.
 - Settings with a value between two arrows go with the finger; everything else is content that follows it.
 - `system/PromptText.c` words the game's texts for touch while it is in use, in all five languages, and the title's

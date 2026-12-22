@@ -4,9 +4,10 @@
  *
  * While the player drives (os_touch_driving, said each tick):
  *   the wheel   a finger on the right 70% of the screen, anywhere there. A wheel is drawn where it lands and turns
- *               with it: full lock at 90 points to either side, and past that the neutral point slides along, so
- *               that the thumb never runs out of room. The steering is as fine as a controller's stick. The gas is
- *               held for as long as the finger is there: there is no pad for it.
+ *               with it. Its radius is the way to full lock: a thumb on the rim is the stick at its end. Past that
+ *               the wheel slides along, and near the edge of the screen it is smaller, so that the rim is always
+ *               within reach. The steering is as fine as a controller's stick. The gas is held for as long as the
+ *               finger is there: there is no pad for it.
  *   the pedals  the left 30%: BOOST above and BRAKE below. All of the zone belongs to one of them, and a finger
  *               slides from one to the other. BOOST holds the gas too; the brake is stronger than the gas.
  *   the gears   with the manual transmission only: two small pads right of the brake. A finger that slides there
@@ -36,9 +37,11 @@
 #include "os/os_int.h"
 #include "rr/rr_view.h"
 
-#define STEER_RANGE   90.0f             /* points of sideways travel to full lock */
-#define WHEEL_SIZE    160.0f
-#define WHEEL_TURN    (120.0f * 3.14159265f / 180.0f)       /* at full lock */
+#define WHEEL_RADIUS  60.0f             /* to the middle of the rim, in points: sideways, the way to full lock */
+#define WHEEL_LEAST   24.0f             /* the same beside the edge of the screen */
+#define WHEEL_EDGE    6.0f              /* a thumb gets no nearer to the edge */
+#define WHEEL_RIM     44.0f             /* the rim's middle in the wheel's drawing, which is 100 wide */
+#define WHEEL_TURN    (90.0f * 3.14159265f / 180.0f)        /* at full lock; 120 would look like none */
 #define PEDAL_ZONE    0.3f              /* of the screen's width */
 #define TAP_TICKS     15                /* a quarter of a second */
 #define TAP_POINTS    12.0f
@@ -69,7 +72,7 @@ static int      s_across, s_across_said;
 static int      s_direct, s_direct_said;        /* swipes steer */
 static uint32_t s_back, s_back_said;    /* what goes back on this screen */
 static uint32_t s_escape, s_escape_said;        /* and what the phone's own back does, where that has no button */
-static float    s_wheel_x, s_wheel_y, s_steer;
+static float    s_wheel_x, s_wheel_y, s_wheel_r = WHEEL_RADIUS, s_steer;
 
 static uint32_t s_gesture_at;           /* from the first finger down to the last up */
 static int      s_gesture_fingers, s_gesture_moved, s_gesture_wheel;
@@ -359,7 +362,8 @@ static void give_role(Finger *f)
             set_pad(f, pad_at(&p, f->at, PAD_NONE));
         } else if (!has(ROLE_WHEEL)) {
             f->role = ROLE_WHEEL;
-            s_wheel_x = f->at.x;
+            s_wheel_r = fminf(fmaxf(s.w - WHEEL_EDGE - f->at.x, WHEEL_LEAST), WHEEL_RADIUS);
+            s_wheel_x = fminf(f->at.x, s.w - WHEEL_EDGE - s_wheel_r);
             s_wheel_y = f->at.y;
             s_steer = 0;
         }
@@ -380,11 +384,11 @@ static void steer_to(float x)
 {
     float d = x - s_wheel_x;
 
-    if (d > STEER_RANGE)
-        s_wheel_x = x - STEER_RANGE;
-    else if (d < -STEER_RANGE)
-        s_wheel_x = x + STEER_RANGE;
-    s_steer = (x - s_wheel_x) / STEER_RANGE;
+    if (d > s_wheel_r)
+        s_wheel_x = x - s_wheel_r;
+    else if (d < -s_wheel_r)
+        s_wheel_x = x + s_wheel_r;
+    s_steer = (x - s_wheel_x) / s_wheel_r;
     s_steer = s_steer > 1 ? 1 : s_steer < -1 ? -1 : s_steer;
 }
 
@@ -996,7 +1000,7 @@ static void draw_view(Rect r, int pressed)      /* a camera */
 
 static Point turned(float x, float y, float cs, float sn)       /* from the wheel's middle, 0 to 100 as drawn upright */
 {
-    float k = WHEEL_SIZE / 100;
+    float k = s_wheel_r / WHEEL_RIM;
     x = (x - 50) * k;
     y = (y - 50) * k;
     return (Point){ s_wheel_x + x * cs - y * sn, s_wheel_y + x * sn + y * cs };
@@ -1006,7 +1010,7 @@ static void draw_wheel(void)
 {
     static const float spoke[3][4] = { { 50, 39.5f, 50, 9.5f }, { 59.1f, 55.3f, 85.1f, 70.3f }, { 40.9f, 55.3f, 14.9f, 70.3f } };
     const Ink gold = ink(0xF5D34A, 0.88f);
-    float k = WHEEL_SIZE / 100, cs = cosf(s_steer * WHEEL_TURN), sn = sinf(s_steer * WHEEL_TURN);
+    float k = s_wheel_r / WHEEL_RIM, cs = cosf(s_steer * WHEEL_TURN), sn = sinf(s_steer * WHEEL_TURN);
     Point p[PATH], q[PATH];
     int i, n;
 

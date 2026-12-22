@@ -99,7 +99,7 @@ int CStartMenuSub_AnswerQuery(CSwgSub *self, int id)
 {
     switch (id) {
     case 4:
-        return OWNER->titleMenuFlag;
+        return 0;                       /* no Rally-X before the title: from the logo straight on */
     case 5: {
         bool pending = OWNER->base.eventPending;
         OWNER->base.eventPending = false;

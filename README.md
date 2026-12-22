@@ -110,7 +110,7 @@ options.
 
 | On a touch screen | |
 |---|---|
-| Gas and steering | hold the right side: the wheel is drawn under the thumb and holds the gas; slide to steer |
+| Gas and steering | hold the right side: the wheel is drawn under the thumb and holds the gas; slide to steer, to the rim for full lock |
 | Brake, boost | the pads at the left; the brake is stronger than the gas |
 | Pause, view | the two signs at the top |
 | Gears, with manual transmission | the two pads beside the brake |
