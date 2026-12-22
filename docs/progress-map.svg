@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.5%, M2 99.5%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.6%, M2 99.6%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -2508,7 +2508,7 @@
 <rect x="748.3" y="232.9" width="11.0" height="11.5" fill="#1f6feb"><title>_ZN14CCarJobCtrlPSP14GetSlotOfMyCarEi  0x03b55c src/race/CarJobCtrl.cpp  184 B  M2  [Cars]</title></rect>
 <rect x="759.8" y="232.9" width="11.0" height="11.5" fill="#1f6feb"><title>_ZN9CarWheelsC2Ev  0x0bc714 src/race/CarInitBlock.cpp  184 B  M2  [Cars]</title></rect>
 <rect x="771.4" y="232.9" width="10.5" height="11.5" fill="#1f6feb"><title>_ZN8CarState11ExtrapolateEi  0x084bd8 src/race/NetRacePacket.cpp  176 B  M2  [Cars]</title></rect>
-<rect x="782.4" y="232.9" width="10.5" height="11.5" fill="#e3b341"><title>CarPhysSetPoint  0x0a737c src/race/CarPhysics.cpp  176 B  written  [Cars]</title></rect>
+<rect x="782.4" y="232.9" width="10.5" height="11.5" fill="#1f6feb"><title>CarPhysSetPoint  0x0a737c src/race/CarPhysics.cpp  176 B  M2  [Cars]</title></rect>
 <rect x="793.4" y="232.9" width="10.5" height="11.5" fill="#1f6feb"><title>GroupStepFindPolygon  0x0a78f0 src/race/CarPhysics.cpp  176 B  M2  [Cars]</title></rect>
 <rect x="804.5" y="232.9" width="10.5" height="11.5" fill="#1f6feb"><title>RidgeCarTrackPeakSpeed  0x0b9c78 src/race/RidgeCarBase.cpp  176 B  M2  [Cars]</title></rect>
 <rect x="815.5" y="232.9" width="10.3" height="11.5" fill="#1f6feb"><title>EndReplayFrame  0x07f194 src/race/ReplayControl.cpp  172 B  M2  [Cars]</title></rect>
