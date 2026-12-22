@@ -97,9 +97,9 @@ namespace Controller {
 class CCustomController {
 public:
     int PressedCircleOrCross();
-    int Trig(int mask) { return m16 & mask; }
+    int Trig(int mask) { return trig & mask; }
     int m0[4];
-    int m16;
+    int trig;
 };
 }
 extern Controller::CCustomController g_pad[1];
@@ -134,7 +134,7 @@ extern MainLoopJobView *g_mainLoopJob;
    object that is given settings (v2) and asked for them (v3). */
 struct LayerSub {
     void *p;
-    void f_04b290();
+    void SwgMovieStep();
 };
 class CLayer {
 public:
@@ -151,15 +151,15 @@ public:
     virtual int v10(int what);
     void Restart()
     {
-        m453 = 1;
-        LayerSub *t = &m4;
+        restartRequested = 1;
+        LayerSub *t = &movie;
         void *q = t->p;
         if (q)
-            t->f_04b290();
+            t->SwgMovieStep();
     }
-    LayerSub m4;
+    LayerSub movie;
     char m8[453 - 8];
-    unsigned char m453;
+    unsigned char restartRequested;
 };
 struct ScreenMgr {
     CLayer *layer;
@@ -310,25 +310,25 @@ struct Settings {
     ~Settings() { _ZN6Select13CMainMenuDataD1Ev(this); }
     void *vt;
     int m4;
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
-    int m32[24];
-    int m128;
-    int m132;
-    unsigned char m136[48];
-    unsigned char m184[60];
-    unsigned char m244[26];
-    unsigned char m270[10];
+    int mode;
+    int car;
+    int course;
+    int carColor;
+    int tour;
+    int race;
+    int customCourse[24];
+    int customCourseCount;
+    int customTourMinutes;
+    unsigned char tourFinishShown[48];
+    unsigned char carUnlockShown[60];
+    unsigned char courseUnlockShown[26];
+    unsigned char distancePrizeShown[10];
     int m280;
-    int m284;
-    bool m288;
+    int bgmMenuNo;
+    bool query12Answered;
     bool m289;
-    bool m290;
-    unsigned char m291;
+    bool showGhost;
+    unsigned char nitroEndless;
     char p292[304 - 292];
 };
 
@@ -338,29 +338,29 @@ struct Tri {
 };
 struct RaceSettings {
     int m0[6];
-    int m24[336];
-    int m1368[336];
-    Tri m2712[3][336];
+    int courseRecord[336];
+    int lapRecord[336];
+    Tri courseRecordSectors[3][336];
     int m14808;
     unsigned int m14812;
-    int m14816[2];
-    int m14824[3];
-    int m14836[3];
+    int tourChoice[2];
+    int singleRaceChoice[3];
+    int timeAttackChoice[3];
     int m14848[3];
-    int m14860;
-    int m14864;
-    int m14868;
-    int m14872[48];
-    int m15064[60];
-    int m15304[28];
-    int m15416[10];
-    int m15456[4];
-    int m15472;
-    int m15476;
-    int m15480;
-    int m15484[48];
-    int m15676;
-    int m15680;
+    int tourNumber;
+    int tourRace;
+    int customTourMinutes;
+    int tourFinishShown[48];
+    int carUnlockShown[60];
+    int courseUnlockShown[28];
+    int distancePrizeShown[10];
+    int bgmMenuNos[4];
+    int query12Answered;
+    int gameCompleted;
+    int showGhost;
+    int tourProgress[48];
+    int bonusUnlocked;
+    int distanceDriven;
     int m15684;
     int m15688;
     int m15692;
@@ -369,9 +369,9 @@ struct RaceSettings {
     int m15704;
     int m15708;
     int m15712;
-    unsigned char m15716[8];
+    unsigned char name[8];
     int m15724;
-    int m15728;
+    int useMiles;
 };
 extern RaceSettings g_gameSaveData;
 
@@ -381,7 +381,7 @@ struct Options {
     Options() { _ZN6Select15COptionMenuDataC1Ev(this); }
     ~Options() { _ZN6Select15COptionMenuDataD1Ev(this); }
     char p0[84];
-    int m84[63];
+    int carEmblem[63];
 };
 
 /* The models of the car the player has picked, shown on the car select screen. */
@@ -447,10 +447,10 @@ struct ScreenReq {
     void Reset() { _ZN6Select15CResultMenuData4InitEv(this); }
     int m0[2];
     bool m8;
-    unsigned int m12;
-    unsigned char m16;
-    bool m17;
-    bool m18;
+    unsigned int mode;
+    unsigned char useMiles;
+    bool finished;
+    bool ghostSavable;
     int m20[3];
 };
 /* The result of the race just run: the finishing times by position, the player's lap times,
@@ -464,7 +464,7 @@ struct RaceResult {
     Tri rec[3];
 };
 extern RaceResult g_raceResult;
-extern unsigned char D_1edf68;
+extern unsigned char g_newGhostResult;
 extern char g_ghostSaveText[];
 extern const char *g_ghostSaveTitleFormat[];
 extern const char *g_ghostSaveClassFormat[];
@@ -480,8 +480,8 @@ struct ResultMsg {
     int place;
     int car;
     int color;
-    int m20;
-    int m24;
+    int tour;
+    int race;
     int time;
     int laps[6];
     unsigned int avg;
@@ -489,11 +489,11 @@ struct ResultMsg {
     unsigned int record;
     int bestLap;
     bool newRecord;
-    bool m93;
+    bool text;
     char p94[112 - 94];
-    int m112;
-    int m116;
-    int m120;
+    int tourOutcome;
+    int customTourMinutes;
+    int customTourRaces;
     int m124;
 };
 
@@ -511,16 +511,16 @@ extern int g_chosenCarColour[2]; /* their colours */
 extern int g_chosenCarOption[2]; /* their options */
 extern int g_chosenUseMiles; /* the race settings value */
 extern int g_chosenEmblem[2];
-extern int D_1d1640;
-extern int D_1d1644;
-extern int D_1d1648;
+extern int g_chosenMenuAnswer109;
+extern int g_chosenCustomTourMinutes;
+extern int g_chosenCustomTourRace;
 
 /* A pair of values; only the first is used here. */
 struct Param {
     int a;
     int b;
 };
-extern Param D_1dd7c4;
+extern Param g_sequenceRaceRow;
 
 /* A record of a lookup returned by value. */
 struct Rec {
@@ -746,22 +746,22 @@ public:
     int tourRace;
     int tourCourses[24];
     int tourRaces;
-    int m15484;
-    int m15488[48];
-    unsigned char m15680[60];
-    unsigned char m15740[28];
-    unsigned char m15768[10];
+    int customTourMinutes;
+    int tourFinishShown[48];
+    unsigned char carUnlockShown[60];
+    unsigned char courseUnlockShown[28];
+    unsigned char distancePrizeShown[10];
     int bgmMenuNo;
-    bool m15784;
-    bool m15785;
-    bool m15786;
-    int m15788;
-    int m15792[48];
-    bool m15984;
+    bool query12Answered;
+    bool gameCompleted;
+    bool showGhost;
+    int nitroEndless;
+    int tourProgress[48];
+    bool bonusUnlocked;
     int distanceDriven;
     int useMiles;
     int m15996;
-    unsigned char *m16000;
+    unsigned char *playerName;
     bool customTour;
     bool customTourDone;
     int randomA;
@@ -846,63 +846,63 @@ void Sequence::CSingleRaceModeJob::Begin()
 {
     frames = 0;
     for (int i = 0; i < 336; i++) {
-        recordTime[i] = g_gameSaveData.m24[i];
-        recordLapTime[i] = g_gameSaveData.m1368[i];
+        recordTime[i] = g_gameSaveData.courseRecord[i];
+        recordLapTime[i] = g_gameSaveData.lapRecord[i];
     }
     for (int j = 0; j < 3; j++)
         for (int k = 0; k < 336; k++)
         {
-            recordSplits[j][k].v[0] = g_gameSaveData.m2712[j][k].v[0];
-            recordSplits[j][k].v[1] = g_gameSaveData.m2712[j][k].v[1];
-            recordSplits[j][k].v[2] = g_gameSaveData.m2712[j][k].v[2];
+            recordSplits[j][k].v[0] = g_gameSaveData.courseRecordSectors[j][k].v[0];
+            recordSplits[j][k].v[1] = g_gameSaveData.courseRecordSectors[j][k].v[1];
+            recordSplits[j][k].v[2] = g_gameSaveData.courseRecordSectors[j][k].v[2];
         }
     switch (g_selectedMode) {
     case 1:
-        selectedCar = g_gameSaveData.m14816[0];
-        carColour = g_gameSaveData.m14816[1];
+        selectedCar = g_gameSaveData.tourChoice[0];
+        carColour = g_gameSaveData.tourChoice[1];
         break;
     case 2:
-        selectedCar = g_gameSaveData.m14824[0];
-        selectedCourse = g_gameSaveData.m14824[1];
-        carColour = g_gameSaveData.m14824[2];
+        selectedCar = g_gameSaveData.singleRaceChoice[0];
+        selectedCourse = g_gameSaveData.singleRaceChoice[1];
+        carColour = g_gameSaveData.singleRaceChoice[2];
         break;
     case 3:
-        selectedCar = g_gameSaveData.m14836[0];
-        selectedCourse = g_gameSaveData.m14836[1];
-        carColour = g_gameSaveData.m14836[2];
+        selectedCar = g_gameSaveData.timeAttackChoice[0];
+        selectedCourse = g_gameSaveData.timeAttackChoice[1];
+        carColour = g_gameSaveData.timeAttackChoice[2];
         break;
     }
-    tour = g_gameSaveData.m14860;
-    tourRace = g_gameSaveData.m14864;
-    m15484 = g_gameSaveData.m14868;
+    tour = g_gameSaveData.tourNumber;
+    tourRace = g_gameSaveData.tourRace;
+    customTourMinutes = g_gameSaveData.customTourMinutes;
     for (int i = 0; i < 48; i++)
-        m15488[i] = g_gameSaveData.m14872[i];
+        tourFinishShown[i] = g_gameSaveData.tourFinishShown[i];
     for (int i = 0; i < 60; i++)
-        m15680[i] = g_gameSaveData.m15064[i] != 0;
+        carUnlockShown[i] = g_gameSaveData.carUnlockShown[i] != 0;
     for (int i = 0; i < 28; i++)
-        m15740[i] = g_gameSaveData.m15304[i] != 0;
+        courseUnlockShown[i] = g_gameSaveData.courseUnlockShown[i] != 0;
     for (int i = 0; i < 10; i++)
-        m15768[i] = g_gameSaveData.m15416[i] != 0;
+        distancePrizeShown[i] = g_gameSaveData.distancePrizeShown[i] != 0;
     switch (g_selectedMode) {
     case 1:
-        bgmMenuNo = g_gameSaveData.m15456[0];
+        bgmMenuNo = g_gameSaveData.bgmMenuNos[0];
         break;
     case 2:
-        bgmMenuNo = g_gameSaveData.m15456[1];
+        bgmMenuNo = g_gameSaveData.bgmMenuNos[1];
         break;
     case 3:
-        bgmMenuNo = g_gameSaveData.m15456[2];
+        bgmMenuNo = g_gameSaveData.bgmMenuNos[2];
         break;
     }
-    m15784 = g_gameSaveData.m15472 != 0;
-    m15785 = g_gameSaveData.m15476 != 0;
-    m15786 = g_gameSaveData.m15480 != 0;
+    query12Answered = g_gameSaveData.query12Answered != 0;
+    gameCompleted = g_gameSaveData.gameCompleted != 0;
+    showGhost = g_gameSaveData.showGhost != 0;
     for (int i = 0; i < 48; i++)
-        m15792[i] = g_gameSaveData.m15484[i];
-    m15984 = g_gameSaveData.m15676 != 0;
-    distanceDriven = g_gameSaveData.m15680;
-    useMiles = g_gameSaveData.m15728;
-    m16000 = g_gameSaveData.m15716;
+        tourProgress[i] = g_gameSaveData.tourProgress[i];
+    bonusUnlocked = g_gameSaveData.bonusUnlocked != 0;
+    distanceDriven = g_gameSaveData.distanceDriven;
+    useMiles = g_gameSaveData.useMiles;
+    playerName = g_gameSaveData.name;
     state = 0;
     frames = 0;
     sp = 0;
@@ -969,34 +969,34 @@ void Sequence::CSingleRaceModeJob::End()
 void Sequence::CSingleRaceModeJob::StoreRaceSetup()
 {
     for (int i = 0; i < 336; i++) {
-        g_gameSaveData.m24[i] = recordTime[i];
-        g_gameSaveData.m1368[i] = recordLapTime[i];
+        g_gameSaveData.courseRecord[i] = recordTime[i];
+        g_gameSaveData.lapRecord[i] = recordLapTime[i];
     }
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 336; j++)
         {
-            g_gameSaveData.m2712[i][j].v[0] = recordSplits[i][j].v[0];
-            g_gameSaveData.m2712[i][j].v[1] = recordSplits[i][j].v[1];
-            g_gameSaveData.m2712[i][j].v[2] = recordSplits[i][j].v[2];
+            g_gameSaveData.courseRecordSectors[i][j].v[0] = recordSplits[i][j].v[0];
+            g_gameSaveData.courseRecordSectors[i][j].v[1] = recordSplits[i][j].v[1];
+            g_gameSaveData.courseRecordSectors[i][j].v[2] = recordSplits[i][j].v[2];
         }
-    g_gameSaveData.m14860 = tour;
-    g_gameSaveData.m14868 = m15484;
+    g_gameSaveData.tourNumber = tour;
+    g_gameSaveData.customTourMinutes = customTourMinutes;
     for (int i = 0; i < 48; i++)
-        g_gameSaveData.m14872[i] = m15488[i];
+        g_gameSaveData.tourFinishShown[i] = tourFinishShown[i];
     for (int i = 0; i < 60; i++)
-        g_gameSaveData.m15064[i] = m15680[i];
+        g_gameSaveData.carUnlockShown[i] = carUnlockShown[i];
     for (int i = 0; i < 28; i++)
-        g_gameSaveData.m15304[i] = m15740[i];
+        g_gameSaveData.courseUnlockShown[i] = courseUnlockShown[i];
     for (int i = 0; i < 10; i++)
-        g_gameSaveData.m15416[i] = m15768[i];
-    g_gameSaveData.m15472 = m15784;
-    g_gameSaveData.m15476 = m15785;
+        g_gameSaveData.distancePrizeShown[i] = distancePrizeShown[i];
+    g_gameSaveData.query12Answered = query12Answered;
+    g_gameSaveData.gameCompleted = gameCompleted;
     for (int i = 0; i < 48; i++)
-        g_gameSaveData.m15484[i] = m15792[i];
-    if (g_gameSaveData.m0[5] && g_gameSaveData.m15476)
-        m15984 = 1;
-    g_gameSaveData.m15676 = m15984;
-    g_gameSaveData.m15680 = distanceDriven;
+        g_gameSaveData.tourProgress[i] = tourProgress[i];
+    if (g_gameSaveData.m0[5] && g_gameSaveData.gameCompleted)
+        bonusUnlocked = 1;
+    g_gameSaveData.bonusUnlocked = bonusUnlocked;
+    g_gameSaveData.distanceDriven = distanceDriven;
 }
 
 /* @implements 0x009a44 us TakeFrontEndSetup
@@ -1007,27 +1007,27 @@ void Sequence::CSingleRaceModeJob::TakeFrontEndSetup()
     Settings o;
 
     g_screenManager.layer->v3(&o, 0);
-    selectedCar = o.m12;
-    selectedCourse = o.m16;
-    carColour = o.m20;
-    tour = o.m24;
-    tourRace = o.m28;
+    selectedCar = o.car;
+    selectedCourse = o.course;
+    carColour = o.carColor;
+    tour = o.tour;
+    tourRace = o.race;
     for (unsigned int i = 0; i < 24; i++)
-        tourCourses[i] = o.m32[i];
-    tourRaces = o.m128;
-    m15484 = o.m132;
+        tourCourses[i] = o.customCourse[i];
+    tourRaces = o.customCourseCount;
+    customTourMinutes = o.customTourMinutes;
     for (unsigned int i = 0; i < 48; i++)
-        m15488[i] = o.m136[i];
+        tourFinishShown[i] = o.tourFinishShown[i];
     for (unsigned int i = 0; i < 60; i++)
-        m15680[i] = o.m184[i];
+        carUnlockShown[i] = o.carUnlockShown[i];
     for (unsigned int i = 0; i < 28; i++)
-        m15740[i] = o.m244[i];
+        courseUnlockShown[i] = o.courseUnlockShown[i];
     for (unsigned int i = 0; i < 10; i++)
-        m15768[i] = o.m270[i];
-    bgmMenuNo = o.m284;
-    m15788 = o.m291;
-    m15786 = o.m290;
-    m15784 = o.m288;
+        distancePrizeShown[i] = o.distancePrizeShown[i];
+    bgmMenuNo = o.bgmMenuNo;
+    nitroEndless = o.nitroEndless;
+    showGhost = o.showGhost;
+    query12Answered = o.query12Answered;
 }
 
 /* @implements 0x009bbc us SingleRaceState0Idle
@@ -1065,12 +1065,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    race kind (normal race, time attack or the others), fills in what the race needs (seeds,
    the course's records, car, colour and options) and starts the race (event 4, or 5 for a
    sequence that waits for something to load).
-   Remaining difference: 14 of 817 words, the size is retail's, all at +0x640 where the two cars
-   are set. Retail keeps the first car's option in a2 past the forming of g_chosenPlayers'
-   address and forms g_chosenCarOption's address before g_chosenEmblem's; here the option is in
-   v0 and stored last. The high half of g_chosenEmblem is carried here from its earlier store;
-   retail forms it again. The place of the option's store and of g_chosenPlayers = 1 among these
-   statements, and a local for the option, leave it so. */
+   Remaining difference: 7 of 817 words, the size is retail's, all from +0x66c where the two
+   cars are set: retail loads the first car's option before the -1, stores it before the second
+   car's emblem and stores the number of players last; here the players come before the option.
+   Only the order of these instructions is left; no other order of the eight statements, nor a
+   local for the option, comes closer. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
     randomA = g_gameModeJob.Rand();
@@ -1188,13 +1187,13 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     Settings o;
     g_screenManager.layer->v3(&o, 0);
     g_selectedCourse = 2;
-    g_selectedMode = o.m8;
+    g_selectedMode = o.mode;
     TakeFrontEndSetup();
     _ZN9CSequence11ClearRivalsEv(g_sequence);
     {
         Options op;
         g_screenManager.layer->v3(&op, 0);
-        g_chosenEmblem[0] = op.m84[selectedCar] - 1;
+        g_chosenEmblem[0] = op.carEmblem[selectedCar] - 1;
     }
     g_chosenUseMiles = useMiles;
     g_chosenMusicMenu = bgmMenuNo;
@@ -1224,36 +1223,36 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     char *f = g_carDataBase.Field("Class", carRow.rec);
     memcpy(g_cellValue, f, s_cellSize[1]);
     int cls = g_cellValue[0] - 1;
-    int index = CourseIndex(ChosenCourse(D_1dd7c4));
+    int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
     int k = cls * 24 + index;
-    if (m15788)
+    if (nitroEndless)
         k += 168;
     g_chosenRecordLapTime = recordLapTime[k];
     g_chosenRecordTime = recordTime[k];
     Tri *splits = g_chosenRecordSplits;
     for (int i = 0; i < 3; i++, splits++)
         *splits = recordSplits[i][k];
+    g_chosenPlayers = 1;
     g_chosenCar[0] = selectedCar;
     g_chosenCarColour[0] = carColour - 1;
-    g_chosenCarOption[0] = m15788;
-    g_chosenPlayers = 1;
+    g_chosenCarOption[0] = nitroEndless;
     g_chosenCar[1] = 0;
     g_chosenEmblem[1] = -1;
     g_chosenCarColour[1] = 0;
     g_chosenCarOption[1] = 0;
     ClearSecondCarAndGhosts();
-    D_1d1640 = m15786;
+    g_chosenMenuAnswer109 = showGhost;
     if (customTour) {
-        D_1d1644 = m15484;
+        g_chosenCustomTourMinutes = customTourMinutes;
         if (tourRace < tourRaces)
-            D_1d1648 = tourRace;
+            g_chosenCustomTourRace = tourRace;
         else
-            D_1d1648 = 0;
+            g_chosenCustomTourRace = 0;
     } else {
-        D_1d1648 = -1;
+        g_chosenCustomTourRace = -1;
     }
     g_bgmMenuNo = bgmMenuNo;
-    if (!LoadingSequence(Param(D_1dd7c4)) || IsReverseCourse())
+    if (!LoadingSequence(Param(g_sequenceRaceRow)) || IsReverseCourse())
         queue.push(4);
     else
         queue.push(5);
@@ -1500,23 +1499,23 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         char *f = g_carDataBase.Field("Class", carRow.rec);
         memcpy(g_cellValue, f, s_cellSize[1]);
         int cls = g_cellValue[0] - 1;
-        int index = CourseIndex(ChosenCourse(D_1dd7c4));
+        int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
         k = cls * 24 + index;
-        if (m15788)
+        if (nitroEndless)
             k += 168;
     }
 
     ScreenReq req;
     req.Reset();
-    req.m12 = g_selectedMode;
-    req.m16 = useMiles;
-    req.m17 = 1;
+    req.mode = g_selectedMode;
+    req.useMiles = useMiles;
+    req.finished = 1;
     if (g_raceResult.time[me] <= 0)
-        req.m17 = 0;
-    req.m18 = 0;
-    if (LoadingSequence(Param(D_1dd7c4)) && IsNewGhost() && !IsReverseCourse() && !m15788) {
-        D_1edf68 = 1;
-        req.m18 = 1;
+        req.finished = 0;
+    req.ghostSavable = 0;
+    if (LoadingSequence(Param(g_sequenceRaceRow)) && IsNewGhost() && !IsReverseCourse() && !nitroEndless) {
+        g_newGhostResult = 1;
+        req.ghostSavable = 1;
     }
     _ZN9ScreenMgr13SetResultMenuERK14ResultMenuData(&g_screenManager, &req);
 
@@ -1525,8 +1524,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     m.place = me + 1;
     m.car = selectedCar;
     m.color = selectedCourse;
-    m.m20 = tour;
-    m.m24 = tourRace;
+    m.tour = tour;
+    m.race = tourRace;
     m.time = g_raceResult.time[me] / 3;
     for (int i = 0; i < 6; i++)
         m.laps[i] = 0;
@@ -1563,53 +1562,53 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 
     customTourDone = 0;
     int tourDone = 0;
-    m.m93 = 0;
+    m.text = 0;
     {
-        Param race = D_1dd7c4;
+        Param race = g_sequenceRaceRow;
         char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
         int size = s_cellSize[1];
         memcpy(g_cellValue, kind, size);
         Param again;
-        bool tourSequence = CellIs(4) || (again = D_1dd7c4, SequenceIs(again, 5, size));
+        bool tourSequence = CellIs(4) || (again = g_sequenceRaceRow, SequenceIs(again, 5, size));
         if (tourSequence) {
-            m.m112 = 0;
-            if (Qualifies(Param(D_1dd7c4), m.place, size)) {
-                switch (TourExtra(Param(D_1dd7c4), size)) {
+            m.tourOutcome = 0;
+            if (Qualifies(Param(g_sequenceRaceRow), m.place, size)) {
+                switch (TourExtra(Param(g_sequenceRaceRow), size)) {
                 case 1:
-                    m.m112 = 2;
-                    if (m15792[tour] < tourRace)
-                        m15792[tour] = tourRace;
+                    m.tourOutcome = 2;
+                    if (tourProgress[tour] < tourRace)
+                        tourProgress[tour] = tourRace;
                     break;
                 case 3:
                     tourDone = 1;
                 case 2:
-                    m.m112 = 1;
-                    m15792[tour] = 10;
+                    m.tourOutcome = 1;
+                    tourProgress[tour] = 10;
                     break;
                 }
             }
         } else if (tourRace < tourRaces) {
-            m.m112 = 2;
+            m.tourOutcome = 2;
         } else {
-            m.m112 = 1;
+            m.tourOutcome = 1;
             customTourDone = 1;
         }
     }
 
     if (m.time) {
-        Param race = D_1dd7c4;
+        Param race = g_sequenceRaceRow;
         char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
         int size = s_cellSize[1];
         memcpy(g_cellValue, kind, size);
-        if (CellIs(4) || SequenceIs(Param(D_1dd7c4), 5, size) || customTour) {
-            Rec course = ChosenCourse(D_1dd7c4);
+        if (CellIs(4) || SequenceIs(Param(g_sequenceRaceRow), 5, size) || customTour) {
+            Rec course = ChosenCourse(g_sequenceRaceRow);
             char *f = g_courseDataBase.Field("SelectLength", course.rec);
             memcpy(g_cellValue, f, s_cellSize[2]);
             distanceDriven += *(short *)g_cellValue * 3;
         }
     }
-    m.m116 = m15484;
-    m.m120 = tourRaces;
+    m.customTourMinutes = customTourMinutes;
+    m.customTourRaces = tourRaces;
     _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(&g_screenManager, &m);
     Tri *splits = g_chosenRecordSplits;
     for (int i = 0; i < 3; i++, splits++)
@@ -1617,7 +1616,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     g_chosenRecordLapTime = recordLapTime[k];
     g_chosenRecordTime = recordTime[k];
     if (tourDone) {
-        m15785 = 1;
+        gameCompleted = 1;
         _ZN9ScreenMgr11RequestMenuEi(&g_screenManager, 14);
     } else {
         _ZN9ScreenMgr11RequestMenuEi(&g_screenManager, 12);
@@ -1674,7 +1673,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 
     ScreenReq req;
     g_screenManager.layer->v3(&req, 0);
-    int choice = req.m12;
+    int choice = req.mode;
     switch ((unsigned int)choice) {
     case 1:
         if (ghostSaveBuffer)
@@ -1689,9 +1688,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
             selectedCourse = (&tourRace)[tourRace];
             SelectSingleRace(selectedCourse, selectedCar);
             if (tourRace < tourRaces)
-                D_1d1648 = tourRace;
+                g_chosenCustomTourRace = tourRace;
             else
-                D_1d1648 = 0;
+                g_chosenCustomTourRace = 0;
         } else {
             SelectTourRace(tour, tourRace);
         }
@@ -1701,9 +1700,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
         char *f = g_carDataBase.Field("Class", carRow.rec);
         memcpy(g_cellValue, f, s_cellSize[1]);
         int cls = g_cellValue[0] - 1;
-        int index = CourseIndex(ChosenCourse(D_1dd7c4));
+        int index = CourseIndex(ChosenCourse(g_sequenceRaceRow));
         int k = cls * 24 + index;
-        if (m15788)
+        if (nitroEndless)
             k += 168;
         g_chosenRecordLapTime = recordLapTime[k];
         g_chosenRecordTime = recordTime[k];
@@ -1759,7 +1758,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
 {
     Rec course;
     {
-        Param sel = D_1dd7c4;
+        Param sel = g_sequenceRaceRow;
         Rec r;
         char *n = g_raceDataBase.Field("CourseNumber", (char *)sel.a);
         if (n)

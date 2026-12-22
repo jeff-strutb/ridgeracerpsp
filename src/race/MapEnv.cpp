@@ -7,12 +7,9 @@
 
 extern "C" {
 void SetDitherSecondPair(void *p);
-int Printf(char *buf, int n, const char *fmt, ...);
+void Printf(char *buf, int n, const char *fmt, ...) throw();
 int puts(const char *fmt, ...);
 }
-
-/* The size of a cell of each column type (the game database's table). */
-extern const int s_cellSize[];
 
 /* The value of the last cell read from the game database (copied, as cells are not aligned). */
 union Cell {
@@ -24,16 +21,12 @@ extern Cell g_cellValue;
 
 /* The log line buffer. */
 extern char g_logBuffer[];
-extern char D_245177[];
-extern char D_245176[];
-extern char D_245175[];
-extern char D_245174[];
 
 /* A vector of four floats. */
 struct Vec4 {
     float x, y, z, w;
 };
-Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
+extern "C" Vec4 *Vec3Normalize(Vec4 *d, const Vec4 *a);
 
 namespace DB {
 /* The game database (see src/system/DataBase.cpp); here the stack tables read by the loader. */
@@ -42,13 +35,38 @@ public:
     CDataBase() { Clear(); }
     virtual ~CDataBase() {}
     virtual int Set(void *data);
-    virtual int f_0368d8();
-    virtual int f_0368e0();
+    virtual int ReturnZeroSlot3();
+    virtual int ReturnZeroSlot4();
     virtual char *Data() { return (char *)m36; }
     virtual void Clear();
     char *Get(const char *col, const char *row, int colAdd, int rowAdd);
     int Find(const char *name, int *names, unsigned n);
 
+    /* The size of a cell of each column type. */
+    static const int s_cellSize[7] __asm__("s_cellSize");
+    /* One cell by its column and row, copied out as cells are not aligned. */
+    unsigned char Byte(const char *col, const char *row, int colAdd = 0, int rowAdd = 0)
+    {
+        char *cell = Get(col, row, colAdd, rowAdd);
+        memcpy(&g_cellValue, cell, s_cellSize[1]);
+        return g_cellValue.b;
+    }
+    /* A colour byte of the course row, as 0 to 1. */
+    float Level(const char *col) { return (float)Byte(col, "Course") / 255.9f; }
+    float Float(const char *col, const char *row, int colAdd = 0, int rowAdd = 0)
+    {
+        char *cell = Get(col, row, colAdd, rowAdd);
+        memcpy(&g_cellValue, cell, s_cellSize[4]);
+        return g_cellValue.f;
+    }
+    int Int(const char *col, const char *row, int colAdd = 0, int rowAdd = 0)
+    {
+        char *cell = Get(col, row, colAdd, rowAdd);
+        memcpy(&g_cellValue, cell, s_cellSize[3]);
+        return g_cellValue.i;
+    }
+
+    int Rows() const { return rows; }
     int cols;
     int rows;
     int type;
@@ -282,7 +300,7 @@ public:
     float sdw[4];
     float ambShade;
     unsigned int ambient;
-    int smoke[3];
+    long smoke[3];
     char m324[12];
     float key[3];
     float m348;
@@ -346,27 +364,7 @@ void CMapEnv::Free()
     fogKeys = 0;
 }
 
-/* Reads one cell of a table row: copies it to the read buffer and gives it as a byte, a float
-   or a word. The size argument is a local that caches the cell size, set by the first read of
-   a stretch (RDX1) and then reused. */
-#define RDX(db, sz, name, row, T) \
-    ({ memcpy(&g_cellValue, (db).Get(name, row, 0, 0), sz); g_cellValue.T; })
-#define RDB(sz, name) RDX(db1, sz, name, "Course", b)
-#define RDF(sz, name) RDX(db1, sz, name, "Course", f)
-#define RDI(sz, name) RDX(db1, sz, name, "Course", i)
-#define RDX2(db, sz, name, T) \
-    ({ memcpy(&g_cellValue, (db).Get(name, 0, 0, i), sz); g_cellValue.T; })
-#define RDX3(db, name, T) \
-    ({ memcpy(&g_cellValue, (db).Get(name, 0, 0, row), s_cellSize[4]); g_cellValue.T; })
-/* The first read of a stretch: the cell is found, then its size is kept in the local v. */
-#define RDX1(db, v, n, name, row, at, T) \
-    ({ char *cell_ = (char *)(db).Get(name, row, 0, at); (v) = s_cellSize[n]; \
-       memcpy(&g_cellValue, cell_, v); g_cellValue.T; })
-#define RDB1(v, name) RDX1(db1, v, 1, name, "Course", 0, b)
-#define RDF1(v, name) RDX1(db1, v, 4, name, "Course", 0, f)
-#define RDI1(v, name) RDX1(db1, v, 3, name, "Course", 0, i)
-
-/* @draft 0x0d8270 us _ZN3Map7CMapEnv4Load
+/* @implements 0x0d8270 us _ZN3Map7CMapEnv4Load
    WHAT IT DOES: Loads the course's lighting from two game database tables (the course table,
    whose "Course" row holds the settings, and the light table, one row per key). In the light
    table column RZP is the course distance; a negative value ends a section: first the light
@@ -380,12 +378,8 @@ void CMapEnv::Free()
    to SetModel), class, the sun (type, direction, colour, size), glare, ambient shade and the
    car's tyre rotation and field of view (defaults when absent). It ends by updating the
    lighting for course distance 0 and logging each step.
-   HOW: the log buffer is named through aliases (D_245177+1, D_245176+2...): with one name its
-   high half is shared in a saved register for the whole function, which retail does not do.
-   DIFFERS: register allocation and spill slots (frame 176, retail 192). GCSE shares the read
-   buffer's high half over the whole function here, while retail forms it again in each stretch
-   and loop; that costs the key loop its saved register. Why retail's is not shared is not
-   known (-fno-gcse is ruled out: it breaks Update and FogAt). */
+   HOW: a cell is found, copied to the read buffer and given by type (Byte, Float, Int);
+   Level gives a byte of the course row over 255.9, which is how every colour is kept. */
 void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
 {
     DB::CDataBase db1;
@@ -397,59 +391,56 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
     int i = 0;
     nKeys = 0;
     nFogKeys = 0;
-    for (; i < db2.rows; i++) {
-        memcpy(&g_cellValue, db2.Get("RZP", 0, 0, i), s_cellSize[4]);
-        if (g_cellValue.f < 0.0f)
+    for (; i < db2.Rows(); i++) {
+        if (db2.Float("RZP", 0, 0, i) < 0.0f)
             break;
         nKeys++;
     }
     i++;
-    for (; i < db2.rows; i++) {
-        memcpy(&g_cellValue, db2.Get("RZP", 0, 0, i), s_cellSize[4]);
-        if (g_cellValue.f < 0.0f)
+    for (; i < db2.Rows(); i++) {
+        if (db2.Float("RZP", 0, 0, i) < 0.0f)
             break;
         nFogKeys++;
     }
-    Printf(D_245177+1, 1024, "NumDynamicParam : %d , %d\n", nKeys, nFogKeys);
+    Printf(g_logBuffer, 1024, "NumDynamicParam : %d , %d\n", nKeys, nFogKeys);
     keys = new LightKey[nKeys];
     fogKeys = new FogKey[nFogKeys];
     for (i = 0; i < nKeys; i++) {
         int j;
-        int fs, bs;
         if (flip) {
             j = nKeys - i - 1;
-            keys[j].key = ((float)total - RDX2(db2, s_cellSize[4], "RZP", f)) - 1.0f;
+            keys[j].key = ((float)total - db2.Float("RZP", 0, 0, i)) - 1.0f;
         } else {
             j = i;
-            keys[i].key = RDX2(db2, s_cellSize[4], "RZP", f);
+            keys[i].key = db2.Float("RZP", 0, 0, i);
         }
-        keys[j].fog[0] = RDX1(db2, fs, 4, "Near", 0, i, f) * 1000.0f;
-        keys[j].fog[1] = RDX2(db2, fs, "Far", f) * 1000.0f;
-        keys[j].fog[2] = RDX2(db2, fs, "Max", f);
-        keys[j].fog[3] = RDX2(db2, fs, "Min", f);
-        keys[j].r = RDX1(db2, bs, 1, "FogR", 0, i, b);
-        keys[j].g = RDX2(db2, bs, "FogG", b);
-        keys[j].b = RDX2(db2, bs, "FogB", b);
-        keys[j].a = RDX2(db2, bs, "FogA", b);
+        keys[j].fog[0] = db2.Float("Near", 0, 0, i) * 1000.0f;
+        keys[j].fog[1] = db2.Float("Far", 0, 0, i) * 1000.0f;
+        keys[j].fog[2] = db2.Float("Max", 0, 0, i);
+        keys[j].fog[3] = db2.Float("Min", 0, 0, i);
+        keys[j].r = db2.Byte("FogR", 0, 0, i);
+        keys[j].g = db2.Byte("FogG", 0, 0, i);
+        keys[j].b = db2.Byte("FogB", 0, 0, i);
+        keys[j].a = db2.Byte("FogA", 0, 0, i);
         int col = db2.Find("RoadRef", db2.colName, db2.cols);
-        if (col != -1)
-            keys[j].ambient = RDX2(db2, bs, "RoadRef", b);
-        else
+        if (col == -1)
             keys[j].ambient = col;
+        else
+            keys[j].ambient = db2.Byte("RoadRef", 0, 0, i);
     }
     for (i = 0; i < nFogKeys; i++) {
         int j;
         int row = i + nKeys + 1;
         if (flip) {
             j = nFogKeys - i - 1;
-            fogKeys[j].key = ((float)total - RDX3(db2, "RZP", f)) - 1.0f;
+            fogKeys[j].key = ((float)total - db2.Float("RZP", 0, 0, row)) - 1.0f;
         } else {
             j = i;
-            fogKeys[i].key = RDX3(db2, "RZP", f);
+            fogKeys[i].key = db2.Float("RZP", 0, 0, row);
         }
-        fogKeys[j].value = RDX3(db2, "Near", f);
+        fogKeys[j].value = db2.Float("Near", 0, 0, row);
     }
-    Printf(D_245176+2, 1024, "MapEnv Init  pass1\n");
+    Printf(g_logBuffer, 1024, "MapEnv Init  pass1\n");
     if (db1.Find("BFogNear", db1.colName, db1.cols) == -1) {
         bfog.d0 = 200000.0f;
         bfog.d1 = 1000000.0f;
@@ -460,128 +451,125 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
         light[6] = 0.5f;
         puts("Warnning!! BackMirror Fog Prameter undefined");
     } else {
-        int fs, bs;
-        bfog.d0 = RDF1(fs, "BFogNear") * 1000.0f;
-        bfog.d1 = RDF(fs, "BFogFar") * 1000.0f;
-        bfog.l1 = RDF(fs, "BFogMax");
-        bfog.l0 = RDF(fs, "BFogMin");
-        float a = (float)RDB1(bs, "BFogA") / 255.9f;
-        light[4] = (float)RDB(bs, "BFogR") / 255.9f * a;
-        light[5] = (float)RDB(bs, "BFogG") / 255.9f * a;
-        light[6] = (float)RDB(bs, "BFogB") / 255.9f * a;
+        bfog.d0 = db1.Float("BFogNear", "Course") * 1000.0f;
+        bfog.d1 = db1.Float("BFogFar", "Course") * 1000.0f;
+        bfog.l1 = db1.Float("BFogMax", "Course");
+        bfog.l0 = db1.Float("BFogMin", "Course");
+        float a = db1.Level("BFogA");
+        light[4] = db1.Level("BFogR") * a;
+        light[5] = db1.Level("BFogG") * a;
+        light[6] = db1.Level("BFogB") * a;
     }
     MakeFog(&bfog, &light[4]);
-    int fs, bs;
     {
-        float a = (float)RDB1(bs, "MAmbA") / 255.9f;
-        mAmb[0] = (float)RDB(bs, "MAmbR") / 255.9f * a;
-        mAmb[1] = (float)RDB(bs, "MAmbG") / 255.9f * a;
-        mAmb[2] = (float)RDB(bs, "MAmbB") / 255.9f * a;
-        a = (float)RDB(bs, "CAmbA") / 255.9f;
-        cAmb[0] = (float)RDB(bs, "CAmbR") / 255.9f * a;
-        cAmb[1] = (float)RDB(bs, "CAmbG") / 255.9f * a;
-        cAmb[2] = (float)RDB(bs, "CAmbB") / 255.9f * a;
-        a = (float)RDB(bs, "MDiffA") / 255.9f;
-        mDiff[0] = (float)RDB(bs, "MDiffR") / 255.9f * a;
-        mDiff[1] = (float)RDB(bs, "MDiffG") / 255.9f * a;
-        mDiff[2] = (float)RDB(bs, "MDiffB") / 255.9f * a;
-        a = (float)RDB(bs, "CDiffA") / 255.9f;
-        cDiff[0] = (float)RDB(bs, "CDiffR") / 255.9f * a;
-        cDiff[1] = (float)RDB(bs, "CDiffG") / 255.9f * a;
-        cDiff[2] = (float)RDB(bs, "CDiffB") / 255.9f * a;
-        a = (float)RDB(bs, "MSpeA") / 255.9f;
-        mSpec[0] = (float)RDB(bs, "MSpeR") / 255.9f * a;
-        mSpec[1] = (float)RDB(bs, "MSpeG") / 255.9f * a;
-        mSpec[2] = (float)RDB(bs, "MSpeB") / 255.9f * a;
-        a = (float)RDB(bs, "CSpeA") / 255.9f;
-        cSpec[0] = (float)RDB(bs, "CSpeR") / 255.9f * a;
-        cSpec[1] = (float)RDB(bs, "CSpeG") / 255.9f * a;
-        cSpec[2] = (float)RDB(bs, "CSpeB") / 255.9f * a;
+        float a = db1.Level("MAmbA");
+        mAmb[0] = db1.Level("MAmbR") * a;
+        mAmb[1] = db1.Level("MAmbG") * a;
+        mAmb[2] = db1.Level("MAmbB") * a;
+        a = db1.Level("CAmbA");
+        cAmb[0] = db1.Level("CAmbR") * a;
+        cAmb[1] = db1.Level("CAmbG") * a;
+        cAmb[2] = db1.Level("CAmbB") * a;
+        a = db1.Level("MDiffA");
+        mDiff[0] = db1.Level("MDiffR") * a;
+        mDiff[1] = db1.Level("MDiffG") * a;
+        mDiff[2] = db1.Level("MDiffB") * a;
+        a = db1.Level("CDiffA");
+        cDiff[0] = db1.Level("CDiffR") * a;
+        cDiff[1] = db1.Level("CDiffG") * a;
+        cDiff[2] = db1.Level("CDiffB") * a;
+        a = db1.Level("MSpeA");
+        mSpec[0] = db1.Level("MSpeR") * a;
+        mSpec[1] = db1.Level("MSpeG") * a;
+        mSpec[2] = db1.Level("MSpeB") * a;
+        a = db1.Level("CSpeA");
+        cSpec[0] = db1.Level("CSpeR") * a;
+        cSpec[1] = db1.Level("CSpeG") * a;
+        cSpec[2] = db1.Level("CSpeB") * a;
     }
-    mSpecP = RDF1(fs, "MSpeP");
-    cSpecP = RDF(fs, "CSpeP");
+    mSpecP = db1.Float("MSpeP", "Course");
+    cSpecP = db1.Float("CSpeP", "Course");
     {
-        float a = (float)RDB(bs, "DEnvA") / 255.9f;
-        dEnv[0] = (float)RDB(bs, "DEnvR") / 255.9f * a;
-        dEnv[1] = (float)RDB(bs, "DEnvG") / 255.9f * a;
-        dEnv[2] = (float)RDB(bs, "DEnvB") / 255.9f * a;
+        float a = db1.Level("DEnvA");
+        dEnv[0] = db1.Level("DEnvR") * a;
+        dEnv[1] = db1.Level("DEnvG") * a;
+        dEnv[2] = db1.Level("DEnvB") * a;
     }
-    diffDir.x = RDF(fs, "DiffX");
-    diffDir.y = RDF(fs, "DiffY");
-    diffDir.z = RDF(fs, "DiffZ");
+    diffDir.x = db1.Float("DiffX", "Course");
+    diffDir.y = db1.Float("DiffY", "Course");
+    diffDir.z = db1.Float("DiffZ", "Course");
     Vec3Normalize(&diffDir, &diffDir);
-    cull = RDF(fs, "CullRange") * 1000.0f;
-    shadowDir.x = RDF(fs, "SdwX");
-    shadowDir.y = RDF(fs, "SdwY");
-    shadowDir.z = RDF(fs, "SdwZ");
+    cull = db1.Float("CullRange", "Course") * 1000.0f;
+    shadowDir.x = db1.Float("SdwX", "Course");
+    shadowDir.y = db1.Float("SdwY", "Course");
+    shadowDir.z = db1.Float("SdwZ", "Course");
     Vec3Normalize(&shadowDir, &shadowDir);
-    sdw[0] = (float)RDB(bs, "SdwR") / 255.9f;
-    sdw[1] = (float)RDB(bs, "SdwG") / 255.9f;
-    sdw[2] = (float)RDB(bs, "SdwB") / 255.9f;
-    sdw[3] = (float)RDB(bs, "SdwA") / 255.9f;
+    sdw[0] = db1.Level("SdwR");
+    sdw[1] = db1.Level("SdwG");
+    sdw[2] = db1.Level("SdwB");
+    sdw[3] = db1.Level("SdwA");
     {
-        float a = (float)RDB(bs, "SmokeA") / 255.9f;
-        smoke[0] = (int)((float)RDB(bs, "SmokeR") * a);
-        smoke[1] = (int)((float)RDB(bs, "SmokeG") * a);
-        smoke[2] = (int)((float)RDB(bs, "SmokeB") * a);
+        float a = db1.Level("SmokeA");
+        smoke[0] = (int)((float)db1.Byte("SmokeR", "Course") * a);
+        smoke[1] = (int)((float)db1.Byte("SmokeG", "Course") * a);
+        smoke[2] = (int)((float)db1.Byte("SmokeB", "Course") * a);
     }
     if (db1.Find("KeyR", db1.colName, db1.cols) == -1) {
         key[0] = 0.0f;
         key[1] = 0.0f;
         key[2] = 1.0f;
         m352 = 0;
-        m356 = 1.0f;
         sdwMin = 0.3f;
+        m356 = 1.0f;
         sdwMax = 0.5f;
         specMin = -0.2f;
         specMax = 0.7f;
     } else {
-        key[0] = RDF(fs, "KeyR");
-        key[1] = RDF(fs, "KeyG");
-        key[2] = RDF(fs, "KeyB");
+        key[0] = db1.Float("KeyR", "Course");
+        key[1] = db1.Float("KeyG", "Course");
+        key[2] = db1.Float("KeyB", "Course");
         m352 = 0;
         m356 = 1.0f;
-        sdwMin = RDF(fs, "SdwMin");
-        sdwMax = RDF(fs, "SdwMax");
-        specMin = RDF(fs, "SpecMin");
-        specMax = RDF(fs, "SpecMax");
+        sdwMin = db1.Float("SdwMin", "Course");
+        sdwMax = db1.Float("SdwMax", "Course");
+        specMin = db1.Float("SpecMin", "Course");
+        specMax = db1.Float("SpecMax", "Course");
     }
-    int dither = 0;
     if (db1.Find("Dither", db1.colName, db1.cols) != -1)
-        dither = RDB(s_cellSize[1], "Dither");
-    SetModel((void *)dither);
+        SetModel((void *)db1.Byte("Dither", "Course"));
+    else
+        SetModel(0);
     int col = db1.Find("Class", db1.colName, db1.cols);
     if (col != -1)
-        cls = RDB(s_cellSize[1], "Class");
+        cls = db1.Byte("Class", "Course");
     else
         cls = col;
-    int byteSize, floatSize, wordSize;
-    sunType = RDB1(byteSize, "SunS_Type");
-    sun.x = RDF1(floatSize, "SunS_X");
-    sun.y = RDF(floatSize, "SunS_Y");
-    sun.z = RDF(floatSize, "SunS_Z");
+    sunType = db1.Byte("SunS_Type", "Course");
+    sun.x = db1.Float("SunS_X", "Course");
+    sun.y = db1.Float("SunS_Y", "Course");
+    sun.z = db1.Float("SunS_Z", "Course");
     Vec3Normalize(&sun, &sun);
-    sunR = RDB(byteSize, "SunS_R");
-    sunG = RDB(byteSize, "SunS_G");
-    sunB = RDB(byteSize, "SunS_B");
-    sunA = RDB(byteSize, "SunS_A");
-    sunW = RDI1(wordSize, "SunS_W");
-    sunH = RDI(wordSize, "SunS_H");
-    glareLoop = RDB(byteSize, "Glare_Loop");
-    glareMul = RDB(byteSize, "Glare_Baisuu");
-    glareThr = RDB(byteSize, "Glare_Shikiichi");
-    ambShade = (float)RDB(byteSize, "AmbShade") / 255.9f;
+    sunR = db1.Byte("SunS_R", "Course");
+    sunG = db1.Byte("SunS_G", "Course");
+    sunB = db1.Byte("SunS_B", "Course");
+    sunA = db1.Byte("SunS_A", "Course");
+    sunW = db1.Int("SunS_W", "Course");
+    sunH = db1.Int("SunS_H", "Course");
+    glareLoop = db1.Byte("Glare_Loop", "Course");
+    glareMul = db1.Byte("Glare_Baisuu", "Course");
+    glareThr = db1.Byte("Glare_Shikiichi", "Course");
+    ambShade = db1.Level("AmbShade");
     if (db1.Find("CarGetFovY", db1.colName, db1.cols) == -1) {
         tireRot = 0.0f;
         fovY = 30.0f;
     } else {
-        tireRot = RDF(floatSize, "CarGetTireRot");
-        fovY = RDF(floatSize, "CarGetFovY");
+        tireRot = db1.Float("CarGetTireRot", "Course");
+        fovY = db1.Float("CarGetFovY", "Course");
     }
-    Printf(D_245175+3, 1024, "MapEnv Init pass2\n");
+    Printf(g_logBuffer, 1024, "MapEnv Init pass2\n");
     last = -1.0f;
     Update(0.0f, 10000.0f);
-    Printf(D_245174+4, 1024, "MapEnv Init Done\n");
+    Printf(g_logBuffer, 1024, "MapEnv Init Done\n");
 }
 
 /* @draft 0x0d9f8c us _ZN3Map7CMapEnv7MakeFog
