@@ -182,13 +182,13 @@ extern int g_menuChoice;
 void ShowLoadingScreen(ScreenMgr *);
 void RestartLoadingScreen(ScreenMgr *);
 void UpdateScreens(ScreenMgr *);
-void f_017e40(ScreenMgr *, void *);
-void f_018004(ScreenMgr *, void *);
-void f_018070(ScreenMgr *, void *);
-void f_01808c(ScreenMgr *, void *);
-void f_0182c0(ScreenMgr *, void *);
-void f_0182e4(ScreenMgr *, void *);
-void f_018abc(ScreenMgr *, int);
+void ScreenMgrSetMainMenuData(ScreenMgr *, void *) __asm__("_ZN9ScreenMgr15SetMainMenuDataERK12MainMenuData");
+void ScreenMgrSetMainMenuSetData(ScreenMgr *, void *) __asm__("_ZN9ScreenMgr18SetMainMenuSetDataERK15MainMenuSetData");
+void ScreenMgrSetWirelessLanSwitch(ScreenMgr *, void *) __asm__("_ZN9ScreenMgr20SetWirelessLanSwitchERK21WirelessLanSwitchData");
+void ScreenMgrSetMainMenuOptions(ScreenMgr *, void *) __asm__("_ZN9ScreenMgr18SetMainMenuOptionsERK14OptionMenuData");
+void ScreenMgrSetMusicPlayerData(ScreenMgr *, void *) __asm__("_ZN9ScreenMgr18SetMusicPlayerDataERK15MusicPlayerData");
+void ScreenMgrSetSaveMenuData(ScreenMgr *, void *) __asm__("_ZN9ScreenMgr15SetSaveMenuDataERK12SaveMenuData");
+void ScreenMgrRequestMenu(ScreenMgr *, int) __asm__("_ZN9ScreenMgr11RequestMenuEi");
 extern "C" {
 void GameSaveDataUnlockAll(GameState *);
 void GameSaveDataInitNewGame(GameState *);
@@ -196,23 +196,23 @@ void GameSaveDataApplySettings(GameState *);
 }
 void StartSave(MemoryStick *, int);
 int StepSave(MemoryStick *);
-void f_07a314(void *);
-void f_07a390(void *);
-void f_078bf8(void *);
-void f_078c74(void *);
-void f_079478(void *);
-void f_0794f4(void *);
-void f_07a558(void *);
-void f_07a5d4(void *);
-void f_07a744(void *);
-void f_07a7c0(void *);
-void f_0786b8(void *);
-void f_078734(void *);
+void MainMenuData_ctor(void *) __asm__("_ZN6Select13CMainMenuDataC1Ev");
+void MainMenuData_dtor(void *) __asm__("_ZN6Select13CMainMenuDataD1Ev");
+void MainMenuSetData_ctor(void *) __asm__("_ZN6Select16CMainMenuSetDataC1Ev");
+void MainMenuSetData_dtor(void *) __asm__("_ZN6Select16CMainMenuSetDataD1Ev");
+void WirelessLanSwitchData_ctor(void *) __asm__("_ZN6Select22CWirelessLanSwitchDataC1Ev");
+void WirelessLanSwitchData_dtor(void *) __asm__("_ZN6Select22CWirelessLanSwitchDataD1Ev");
+void OptionMenuData_ctor(void *) __asm__("_ZN6Select15COptionMenuDataC1Ev");
+void OptionMenuData_dtor(void *) __asm__("_ZN6Select15COptionMenuDataD1Ev");
+void MusicPlayerData_ctor(void *) __asm__("_ZN6Select16CMusicPlayerDataC1Ev");
+void MusicPlayerData_dtor(void *) __asm__("_ZN6Select16CMusicPlayerDataD1Ev");
+void SaveMenuData_ctor(void *) __asm__("_ZN6Select13CSaveMenuDataC1Ev");
+void SaveMenuData_dtor(void *) __asm__("_ZN6Select13CSaveMenuDataD1Ev");
 
 /* The game settings the screen layer edits (built and destroyed by the screen code). */
 struct Settings {
-    Settings() { f_07a314(this); }
-    ~Settings() { f_07a390(this); }
+    Settings() { MainMenuData_ctor(this); }
+    ~Settings() { MainMenuData_dtor(this); }
     void *vt;
     int m4;
     int mode;
@@ -237,8 +237,8 @@ struct Settings {
 
 /* The record settings sent to the screen. */
 struct Records {
-    Records() { f_078bf8(this); }
-    ~Records() { f_078c74(this); }
+    Records() { MainMenuSetData_ctor(this); }
+    ~Records() { MainMenuSetData_dtor(this); }
     void *vt;
     int m4;
     unsigned char tourProgress[48];
@@ -250,8 +250,8 @@ struct Records {
 
 /* A one flag notice sent to the screen. */
 struct FlagMsg {
-    FlagMsg() { f_079478(this); }
-    ~FlagMsg() { f_0794f4(this); }
+    FlagMsg() { WirelessLanSwitchData_ctor(this); }
+    ~FlagMsg() { WirelessLanSwitchData_dtor(this); }
     void *vt;
     int m4;
     unsigned char linkUsable;
@@ -259,8 +259,8 @@ struct FlagMsg {
 
 /* The machine and display settings exchanged with the screen. */
 struct Options {
-    Options() { f_07a558(this); }
-    ~Options() { f_07a5d4(this); }
+    Options() { OptionMenuData_ctor(this); }
+    ~Options() { OptionMenuData_dtor(this); }
     void *vt;
     int m4;
     int soundVolumeCh1;
@@ -280,8 +280,8 @@ struct Options {
 
 /* A pair of values sent to the screen. */
 struct PairMsg {
-    PairMsg() { f_07a744(this); }
-    ~PairMsg() { f_07a7c0(this); }
+    PairMsg() { MusicPlayerData_ctor(this); }
+    ~PairMsg() { MusicPlayerData_dtor(this); }
     void *vt;
     int m4;
     int disc;
@@ -290,8 +290,8 @@ struct PairMsg {
 
 /* A notice sent to the screen object. */
 struct ScreenMsg {
-    ScreenMsg() { f_0786b8(this); }
-    ~ScreenMsg() { f_078734(this); }
+    ScreenMsg() { SaveMenuData_ctor(this); }
+    ~ScreenMsg() { SaveMenuData_dtor(this); }
     void *vt;
     int m4;
     bool dataPresent;
@@ -477,7 +477,7 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
     a.query12Answered = g_gameSaveData.query12Answered != 0;
     a.gameCompleted = g_gameSaveData.gameCompleted != 0;
     a.showGhost = g_gameSaveData.showGhost != 0;
-    f_017e40(&g_screenManager, &a);
+    ScreenMgrSetMainMenuData(&g_screenManager, &a);
 
     Records r;
     for (int i = 0; i < 48; i++)
@@ -485,11 +485,11 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
     r.bonusUnlocked = g_gameSaveData.bonusUnlocked != 0;
     r.distanceMiles = g_gameSaveData.distanceDriven / 1609.34f;
     r.gamesPlayed = g_gameSaveData.gamesPlayed;
-    f_018004(&g_screenManager, &r);
+    ScreenMgrSetMainMenuSetData(&g_screenManager, &r);
 
     FlagMsg f;
     f.linkUsable = 1;
-    f_018070(&g_screenManager, &f);
+    ScreenMgrSetWirelessLanSwitch(&g_screenManager, &f);
 
     Options o;
     o.soundVolumeCh1 = g_gameSaveData.soundVolumeCh1;
@@ -504,13 +504,13 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
         o.name[i] = g_gameSaveData.name[i];
     o.useMiles = g_gameSaveData.useMiles;
     o.padLayout = g_gameSaveData.padLayout;
-    f_01808c(&g_screenManager, &o);
+    ScreenMgrSetMainMenuOptions(&g_screenManager, &o);
 
     PairMsg m;
     m.disc = g_gameSaveData.disc;
     m.demo = g_gameSaveData.demo;
-    f_0182c0(&g_screenManager, &m);
-    f_018abc(&g_screenManager, 10);
+    ScreenMgrSetMusicPlayerData(&g_screenManager, &m);
+    ScreenMgrRequestMenu(&g_screenManager, 10);
 }
 
 /* @implements 0x00823c us _ZN8Sequence16CMainMenuModeJob10StateIdle2Ev
@@ -567,7 +567,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
             ScreenMsg n;
             n.dataPresent = 1;
             n.stickInserted = 1;
-            f_0182e4(&g_screenManager, &n);
+            ScreenMgrSetSaveMenuData(&g_screenManager, &n);
         }
         FillScreenSettings();
     }
@@ -583,7 +583,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
         ScreenMsg n;
         n.dataPresent = 1;
         n.stickInserted = 1;
-        f_0182e4(&g_screenManager, &n);
+        ScreenMgrSetSaveMenuData(&g_screenManager, &n);
     }
     {
         Options o;

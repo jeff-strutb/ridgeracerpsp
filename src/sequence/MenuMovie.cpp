@@ -1873,8 +1873,8 @@ int sceUtilityOskUpdate(int);
 int sceUtilityOskShutdownStart(void);
 int sceCtrlSetSamplingMode(int);
 extern "C" void _Z12WaitGraphicsv(void);
-void f_097524(void *);
-int f_097878(void *, int, int);
+void MenuBgmStepReserved(void *) __asm__("_ZN8CMenuBgm12StepReservedEv");
+int MenuBgmChange(void *, int, int) __asm__("_ZN8CMenuBgm6ChangeEii");
 extern int g_nameKeyboardResult;
 extern char g_menuBgm[];
 extern int g_wirelessMenuTuneOn;
@@ -1970,12 +1970,12 @@ int MainMenuStepKeyboard(menu03MainMenu *self)
         return 1;
     }
     int tune = self->TakeResult(6);
-    f_097524(g_menuBgm);
+    MenuBgmStepReserved(g_menuBgm);
     if (tune == 2)
         self->tunePart = 1;
     if (self->tune != tune) {
         if (self->tune != -1)
-            f_097878(g_menuBgm, tune, self->tunePart);
+            MenuBgmChange(g_menuBgm, tune, self->tunePart);
         self->tune = tune;
         if (tune == 6)
             g_wirelessMenuTuneOn = 1;
@@ -1983,7 +1983,7 @@ int MainMenuStepKeyboard(menu03MainMenu *self)
             g_wirelessMenuTuneOn = 0;
     }
     if (self->tunePart != self->playingPart) {
-        f_097878(g_menuBgm, self->tune, self->tunePart);
+        MenuBgmChange(g_menuBgm, self->tune, self->tunePart);
         self->playingPart = self->tunePart;
     }
     return 0;
@@ -3321,7 +3321,7 @@ int FinishStreamChannel(int) __asm__("_Z19FinishStreamChanneli");
 int Menu01RunSequence(CSequence *) __asm__("_Z20RunSequenceUntilIdleP9CSequence");
 void StartMovie(int, int);
 void *_Znwj(unsigned);
-void f_088b58(void *, void *);
+void EndRollStart(void *, void *) __asm__("_ZN8CEndRoll5StartEP10CMenuLayer");
 extern "C" int _Z11GetLanguagev(void *);
 void OpenNameKeyboard(void *, int, void *);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
@@ -3561,7 +3561,7 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
                 if (!g_menuEndRoll) {
                     void *endRoll = _Znwj(32);
                     g_menuEndRoll = endRoll;
-                    f_088b58(endRoll, OWNER);
+                    EndRollStart(endRoll, OWNER);
                 }
                 StartMovie(12, 1);
                 break;
@@ -4644,7 +4644,7 @@ extern "C" void _Z13BeginCallListv(void);
 extern "C" void _Z11EndCallListv(void);
 extern "C" int _Z17NextCallListStartv(void);
 extern "C" void _Z13CloseCallListPj(int);
-void f_01f234(void *, int);
+void CarModelSetTexture(void *, int) __asm__("_ZN9CCarModel10SetTextureEi");
 void CarModelPlace(void *, void *);
 extern "C" void _ZN5CView8SetEuler(void *, float, float, float);
 extern "C" void _ZN5CView5Apply(void *);
@@ -4657,12 +4657,12 @@ void GuBlendFunc(int, int, int, int, int);
 void GuTexFilter(int, int);
 void GuTexWrap(int, int);
 void GuTexLevelMode(int, float);
-int f_0cac88(int, int, void *, int);
+int CarManagerDrawCars(int, int, void *, int) __asm__("_ZN11CCarManager8DrawCarsEiP4ViewPj");
 void f_026bc8(void *, int, int, int);
-int f_01fad0(int);
-int f_01f9bc(int);
-int f_01f9d8(int);
-int f_01f9f4(int);
+int GetLightColourPacked(int) __asm__("_Z20GetLightColourPackedi");
+int GetBodyColourRed(int) __asm__("_Z16GetBodyColourRedi");
+int GetBodyColourGreen(int) __asm__("_Z18GetBodyColourGreeni");
+int GetBodyColourBlue(int) __asm__("_Z17GetBodyColourBluei");
 void ResetStyle(void *);
 void SetTextures(void *, void *);
 void SelectFirstGlyphSet(void *, int);
@@ -5046,7 +5046,7 @@ void MainMenuDrawScene(menu03Layer *self, int mode)
     _ZN5CView8SetEuler(view, -angles.v[0], -angles.v[1], -angles.v[2]);
     _ZN5CView5Apply(view);
     _Z11EndCallListv();
-    f_01f234(model, 1911);
+    CarModelSetTexture(model, 1911);
     switch (mode) {
     case 0:
     case 3:
@@ -5111,16 +5111,16 @@ void MainMenuDrawScene(menu03Layer *self, int mode)
                 palette->body[variant].r | (palette->body[variant].g << 8) | (palette->body[variant].b << 16);
             f_026bc8(model->paint, palette->tint[variant].r, palette->tint[variant].g, palette->tint[variant].b);
         } else {
-            colour->body0 = colour->body1 = f_01fad0(self->owner->bodyColour[car] - 1);
-            int r = f_01f9bc(self->owner->bodyColour[car] - 1);
-            int g = f_01f9d8(self->owner->bodyColour[car] - 1);
-            int b = f_01f9f4(self->owner->bodyColour[car] - 1);
+            colour->body0 = colour->body1 = GetLightColourPacked(self->owner->bodyColour[car] - 1);
+            int r = GetBodyColourRed(self->owner->bodyColour[car] - 1);
+            int g = GetBodyColourGreen(self->owner->bodyColour[car] - 1);
+            int b = GetBodyColourBlue(self->owner->bodyColour[car] - 1);
             f_026bc8(model->paint, r, g, b);
         }
     }
     {
         int start = _Z17NextCallListStartv();
-        _Z13CloseCallListPj(f_0cac88(carList, 2, view, start));
+        _Z13CloseCallListPj(CarManagerDrawCars(carList, 2, view, start));
     }
     _Z13BeginCallListv();
     if (mode == 1 || mode == 5) {
@@ -5484,12 +5484,12 @@ void GuDisable(int);
 void GuEnable(int);
 void GuTexWrap(int, int);
 void GuSetDither(void *);
-int f_093330(void);
-int f_0933f8(int, int);
+int SeBankGetInstance(void) __asm__("_ZN7CSeBank11GetInstanceEv");
+int SeBankPlay(int, int) __asm__("_ZN7CSeBank4PlayEi");
 #define VT(self, i) ((*(int (***)(void *, ...))(self))[i])
 
 /* @implements 0x06c61c us _ZN6Select9CBaseMenu4StepEv
-   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, SwgMovieSendPad), calls virtual slot 10 with 6 and runs a button-sequence detector (state g_menuButtonSequenceStep advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds kMenuScrollStepPerFrame to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, GuTexWrap, GuSetDither, SwgMovieDraw, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16.
+   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, SwgMovieSendPad), calls virtual slot 10 with 6 and runs a button-sequence detector (state g_menuButtonSequenceStep advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls SeBankPlay(SeBankGetInstance(), 10) and sets byte +454). Then, unless locked, it either adds kMenuScrollStepPerFrame to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, GuTexWrap, GuSetDither, SwgMovieDraw, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16.
    HOW: the lock byte (+36) is a bool. The store that resets the button sequence stays before the second read of the
    lock, the store of g_menuButtonSequenceLastPad does not, so only the sequence step may alias it: it is a union member here, its
    real type is not known. */
@@ -5558,7 +5558,7 @@ slow:
                 g_menuButtonSequenceStep.value = 6;
             else if (g_menuButtonSequenceStep.value == 6 && (s3 & 0x200)) {
                 g_menuButtonSequenceStep.value = 0;
-                f_0933f8(f_093330(), 10);
+                SeBankPlay(SeBankGetInstance(), 10);
                 at<char>(self, 454) = 1;
             } else
                 g_menuButtonSequenceStep.value = 0;
@@ -5579,18 +5579,18 @@ void ReleaseTextureArea(int);
 void LoadTexturesIntoArea(int, int, int);
 void *EnterTextureFile(int, int);
 extern "C" void _ZN9CCarModel10SetupModelEPviS0_i(void *, int, int, int, int);
-void f_0e55c0(void *);
+void RcoViewer_ctor(void *) __asm__("_ZN9RcoViewerC1Ev");
 void RcoViewerInit(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 int FindFileIndex(const void *, const void *);
 void StartStreamChannel(int, void *, int);
-float f_01c858(void *, int);
+float SoundGetVolume(void *, int) __asm__("_ZN6CSound9GetVolumeEi");
 int SetStreamChannelVolume(int, float);
 extern char g_fileTable[];
 extern char g_sequence[];
 extern char g_sound[];
 extern const float kUnlockMovieStartFrame;
 
-struct X1136 { char b[1136]; X1136() { f_0e55c0(this); } };
+struct X1136 { char b[1136]; X1136() { RcoViewer_ctor(this); } };
 
 /* @implements 0x07251c us MainMenuSetSettings
    HOW: the arms of the inner switch return 1 by themselves, the outer ones break to the shared return.
@@ -5732,7 +5732,7 @@ int MainMenuSetSettings(char *self, char *p)
             r = FindFileIndex("ATRAC", "SoundCarGetPlane");
         int x = at<int>(g_fileTable + r * 24, 12);
         StartStreamChannel(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer("SoundCarGet"))->FindFile("ATRAC"), x);
-        SetStreamChannelVolume(0, f_01c858(g_sound, 1));
+        SetStreamChannelVolume(0, SoundGetVolume(g_sound, 1));
         at<char>(self, 3636) = 1;
         SwgMovieStep(self + 4);
         break;

@@ -52,9 +52,9 @@ public:
     int Allocate(int n) __asm__("CarListAllocate");
     void Free() __asm__("CarListFree");
     void Set(int i, void *a, int kind, void *b) __asm__("CarListSet");
-    void f_0caab4(View *view);
-    void f_0cac40();
-    unsigned int *f_0cac88(int flags, View *view, unsigned int *dl);
+    void StepCarLights(View *view) __asm__("_ZN11CCarManager13StepCarLightsEP9CarSwitch");
+    void SortCars();
+    unsigned int *DrawCars(int flags, View *view, unsigned int *dl);
     unsigned int *CarManagerDrawSubScreenCars(View *view, unsigned int *dl);
     unsigned int *CarManagerDrawNames(int flags, View *view, unsigned int *dl);
 };
@@ -266,7 +266,7 @@ struct RaceCar;
 class CCarModel {
 public:
     void PlaceModelFromCar(RaceCar *s, void *world, Vec4 *p, Vec4 *v, void *c);
-    void f_01f234(int tex);
+    void SetTexture(int tex);
     char m0[288];
     ModelLight light;
 };
@@ -328,7 +328,7 @@ struct MapLight {
 };
 extern MapLight g_mapLight;
 void LightCar(MapLight *l, Vec4 *pos, int max, float dir);
-void f_100f78(RaceCar *c, int idx, unsigned int col, int all);
+void StepWheelEffects(RaceCar *c, int idx, unsigned int col, int all);
 
 
 
@@ -352,7 +352,7 @@ extern "C" void RotateX(float a);
 extern "C" void RotateZ(float a);
 extern "C" void SetTranslation(float x, float y, float z);
 extern "C" void InvertTransform(void);
-void f_0cc1f4(View *v, Matrix *m);
+void ViewSetView(View *v, Matrix *m) __asm__("_ZN5CView7SetView");
 extern "C" void MapManager6Update(MapMgr *mm, int a, View *v);
 void f_0da098(LightSetup *ls, float a, float b);
 
@@ -383,7 +383,7 @@ static inline void Camera(View *v, Matrix *m)
     InvertTransform();
     StoreTransform(m);
     PopTransform();
-    f_0cc1f4(v, m);
+    ViewSetView(v, m);
 }
 
 /* The 2D drawing helpers (GraphicsDraw.cpp). */
@@ -468,7 +468,7 @@ void StepViews(int a, View *v, View *v2, int n)
     }
     MapMgr *mm = &g_mapManager;
     Camera(v, &m);
-    g_carManager.f_0caab4(v);
+    g_carManager.StepCarLights(v);
     f_0da098(&mm->light, v->coursePos, mm->length);
     MapManager6Update(mm, 0, v);
     g_fadeSequence.Step();
@@ -662,7 +662,7 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             }
             ModelLight *ml = &model->light;
             ml->col = col.w;
-            model->f_01f234(GetRaceTexture());
+            model->SetTexture(GetRaceTexture());
             MapLight *l = &g_mapLight;
             for (int k = 0; k < 2; k++) {
                 ml->c1[k] = l->c1[k].w;
@@ -692,11 +692,11 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                 int all = 1;
                 if (g_defaultLens)
                     all = !car->IsFirstKind();
-                f_100f78(car, i, blue << 16 | green << 8 | red, all);
+                StepWheelEffects(car, i, blue << 16 | green << 8 | red, all);
             }
         }
     }
-    g_carManager.f_0cac40();
+    g_carManager.SortCars();
     g_raceEffects.DrawSkidMarks(v);
     unsigned int *p = NextCallListStart();
     *p++ = 0x5d0000ff;
@@ -713,7 +713,7 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
     } else {
         flags = !g_defaultLens ? 2 : 7;
     }
-    p = g_carManager.f_0cac88(flags, v, p);
+    p = g_carManager.DrawCars(flags, v, p);
     if (g_showRivalNames)
         p = g_carManager.CarManagerDrawNames(flags, v, p);
     CloseCallList(p);

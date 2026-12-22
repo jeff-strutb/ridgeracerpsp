@@ -355,11 +355,11 @@ extern int g_raceMusicMenu;
 
 /* A ghost record: the recorded runs of up to 16 cars. */
 struct GhostTrack {
-    int f_044608(int i);
-    void f_04461c(int i);
-    int f_044644(int i);
-    void f_0447ac(void *data, int size);
-    void f_044c3c(int i);
+    int SavedSize(int i) __asm__("_ZN6CCodec9SavedSizeEi");
+    void StartSave(int i) __asm__("_ZN6CCodec9StartSaveEi");
+    int SaveByte(int i) __asm__("_ZN6CCodec8SaveByteEi");
+    void LoadChannels(void *data, int size) __asm__("_ZN6CCodec12LoadChannelsEPhi");
+    void CloseChannel(int i) __asm__("_ZN6CCodec12CloseChannelEi");
 };
 extern "C" {
 void _ZN2Is8CHuffmanC1Ev(void *);
@@ -422,16 +422,16 @@ struct Codec {
     CodecChannel ch[16];
     CodecDict dict;
 
-    void f_0447ac(void *data, int size);
-    int f_044608(int i);
-    void f_04461c(int i);
-    int f_044644(int i);
-    void f_0449c0(int i, int byte);
-    void f_044a28(int i);
-    int f_044a68(int i);
-    void f_044aa4(void *work, int n);
-    void f_044b44(int i, int a);
-    void f_044c3c(int i);
+    void LoadChannels(void *data, int size) __asm__("_ZN6CCodec12LoadChannelsEPhi");
+    int SavedSize(int i) __asm__("_ZN6CCodec9SavedSizeEi");
+    void StartSave(int i) __asm__("_ZN6CCodec9StartSaveEi");
+    int SaveByte(int i) __asm__("_ZN6CCodec8SaveByteEi");
+    void PutByte(int i, int byte) __asm__("_ZN6CCodec7PutByteEih");
+    void EndFrame(int i) __asm__("_ZN6CCodec8EndFrameEi");
+    int GetByte(int i) __asm__("_ZN6CCodec7GetByteEi");
+    void SetUp(void *work, int n) __asm__("_ZN6CCodec5SetUpEPhi");
+    void OpenChannel(int i, int a) __asm__("_ZN6CCodec11OpenChannelEii");
+    void CloseChannel(int i) __asm__("_ZN6CCodec12CloseChannelEi");
     void CodecEmptyHook();
 };
 
@@ -445,19 +445,19 @@ struct GhostData {
     char m13[134220 - 13];
     GhostData() { _ZN17CPlayerInputProxyC1Ev(this); }
     ~GhostData() { _ZN17CPlayerInputProxyD1Ev(this); }
-    void f_037d30(int a, int b);
+    void SetControllerNumber(int a, int b) __asm__("_ZN17CPlayerInputProxy19SetControllerNumberEii");
 };
 
 /* The number of bytes recorded in one channel of a ghost record. */
 static inline int ChannelSize(GhostData *g, int i)
 {
-    return g->track.f_044608(i);
+    return g->track.SavedSize(i);
 }
 
 /* The next recorded byte of one channel of a ghost record. */
 static inline int NextByte(GhostData *g, int i)
 {
-    return g->track.f_044644(i);
+    return g->track.SaveByte(i);
 }
 
 extern GhostData g_playerInputRecord;
@@ -506,8 +506,8 @@ struct RaceCars {
     Slot &Car(int i) { return cars[i % count]; }
 
     void Clear();
-    void f_03fe80(const int &mode, const Name &seq, int c1, int c2);
-    void f_0408b8(CStartingGridManager n);
+    void MakeFromTable(const int &mode, const Name &seq, int c1, int c2) __asm__("_ZN8RaceCars13MakeFromTableERKiRK3Recii");
+    void MakeFromLink(CStartingGridManager n) __asm__("_ZN8RaceCars12MakeFromLinkE7NetName");
 };
 extern RaceCars g_raceRivals;
 
@@ -829,8 +829,8 @@ static inline bool IsMode(int mode)
 void BuildRaceSetup()
 {
     Name seq = g_raceDataBase.Find((const char *)g_setup.seq.a);
-    g_playerInputRecord.f_037d30(0, 0);
-    g_ghostInputRecord.f_037d30(0, 1);
+    g_playerInputRecord.SetControllerNumber(0, 0);
+    g_ghostInputRecord.SetControllerNumber(0, 1);
     g_setup.playerInput = !g_playersSwapped ? &g_playerInputRecord : &g_ghostInputRecord;
     g_setup.ghostInput = !g_playersSwapped ? &g_ghostInputRecord : &g_playerInputRecord;
     g_setup.replay = 0;
@@ -938,9 +938,9 @@ void BuildWirelessRaceSetup()
     void *rec = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
     memcpy(g_cellCopy, rec, s_cellSize[1]);
     if (IsMode(3))
-        g_raceRivals.f_0408b8(g_startingGrid);
+        g_raceRivals.MakeFromLink(g_startingGrid);
     else
-        g_raceRivals.f_03fe80(mode, seq, g_setup.bodyColour[0], g_setup.lightColour[0]);
+        g_raceRivals.MakeFromTable(mode, seq, g_setup.bodyColour[0], g_setup.lightColour[0]);
     n = g_raceRivals.count;
     if (g_netSession.IsUp() != 0)
         n = g_netSession.CountMembers() - 1;
@@ -1253,7 +1253,7 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
     volatile int magic;
     volatile int size;
     int idx;
-    codec.f_044aa4(work, 512);
+    codec.SetUp(work, 512);
     magic = 0;
     n = st.Write((unsigned char *)&magic, 4);
     if (n != 4) {
@@ -1279,31 +1279,31 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
         if (name)
             car.b = g_carDataBase.Index(name);
     }
-    codec.f_044b44(0, 1);
+    codec.OpenChannel(0, 1);
     {
         unsigned char *p = (unsigned char *)&g_setup;
         for (int i = 0; i < sizeof(RaceSetup); i++)
-            codec.f_0449c0(0, *p++);
+            codec.PutByte(0, *p++);
     }
-    codec.f_044a28(0);
-    size = codec.f_044608(0);
+    codec.EndFrame(0);
+    size = codec.SavedSize(0);
     blk = new unsigned char[size + 4];
     *(int *)blk = size;
     q = blk + 4;
-    codec.f_04461c(0);
+    codec.StartSave(0);
     for (int k = 0; k < size; k++) {
-        *q = codec.f_044644(0);
+        *q = codec.SaveByte(0);
         q++;
     }
     n = st.Write(blk, size + 4);
     if (n != (unsigned int)(size + 4)) {
         delete[] blk;
-        codec.f_044c3c(0);
+        codec.CloseChannel(0);
         status = -7;
         goto done;
     }
     delete[] blk;
-    codec.f_044c3c(0);
+    codec.CloseChannel(0);
     if (g_playersSwapped == 0) {
         size = 0;
         for (int i = 0; i < 16; i++) {
@@ -1315,8 +1315,8 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
             *(int *)blk = size;
             q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                g_playerInputRecord.track.f_04461c(j);
-                int len = g_playerInputRecord.track.f_044608(j);
+                g_playerInputRecord.track.StartSave(j);
+                int len = g_playerInputRecord.track.SavedSize(j);
                 for (int k = 0; k < len; k++) {
                     *q = NextByte(&g_playerInputRecord, j);
                     q++;
@@ -1341,8 +1341,8 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
             *(int *)blk = size;
             q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                g_ghostInputRecord.track.f_04461c(j);
-                int len = g_ghostInputRecord.track.f_044608(j);
+                g_ghostInputRecord.track.StartSave(j);
+                int len = g_ghostInputRecord.track.SavedSize(j);
                 for (int k = 0; k < len; k++) {
                     *q = NextByte(&g_ghostInputRecord, j);
                     q++;
@@ -1368,8 +1368,8 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
             *(int *)blk = size;
             q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                g_ghostInputRecord.track.f_04461c(j);
-                int len = g_ghostInputRecord.track.f_044608(j);
+                g_ghostInputRecord.track.StartSave(j);
+                int len = g_ghostInputRecord.track.SavedSize(j);
                 for (int k = 0; k < len; k++) {
                     *q = NextByte(&g_ghostInputRecord, j);
                     q++;
@@ -1394,8 +1394,8 @@ int SaveRaceSetupAndGhosts(unsigned char *data, int *firstEnd, int *total)
             *(int *)blk = size;
             q = blk + 4;
             for (int j = 0; j < 16; j++) {
-                g_playerInputRecord.track.f_04461c(j);
-                int len = g_playerInputRecord.track.f_044608(j);
+                g_playerInputRecord.track.StartSave(j);
+                int len = g_playerInputRecord.track.SavedSize(j);
                 for (int k = 0; k < len; k++) {
                     *q = NextByte(&g_playerInputRecord, j);
                     q++;
@@ -1441,7 +1441,7 @@ int LoadSetup(unsigned char *data, unsigned int total)
     volatile int magic;
     volatile int size;
     int idx;
-    codec.f_044aa4(work, 512);
+    codec.SetUp(work, 512);
     n = st.Read((unsigned char *)&magic, 4);
     if (n != 4 || magic != 0) {
         status = -2;
@@ -1465,15 +1465,15 @@ int LoadSetup(unsigned char *data, unsigned int total)
             status = -3;
             goto done;
         }
-        codec.f_0447ac(blk, size);
+        codec.LoadChannels(blk, size);
         delete[] blk;
         unsigned char *p = (unsigned char *)&g_setup;
         for (int i = 0; i < sizeof(RaceSetup); i++) {
-            *p = codec.f_044a68(0);
+            *p = codec.GetByte(0);
             p++;
         }
         for (int i = 0; i < 16; i++)
-            codec.f_044c3c(i);
+            codec.CloseChannel(i);
     }
     g_setup.playerInput = &g_playerInputRecord;
     g_setup.ghostInput = &g_ghostInputRecord;
@@ -1509,8 +1509,8 @@ int LoadSetup(unsigned char *data, unsigned int total)
             goto done;
         }
         for (int i = 0; i < 16; i++)
-            g_playerInputRecord.track.f_044c3c(i);
-        g_playerInputRecord.track.f_0447ac(blk, size);
+            g_playerInputRecord.track.CloseChannel(i);
+        g_playerInputRecord.track.LoadChannels(blk, size);
         delete[] blk;
     }
     n = st.Read((unsigned char *)&size, 4);
@@ -1527,8 +1527,8 @@ int LoadSetup(unsigned char *data, unsigned int total)
             goto done;
         }
         for (int i = 0; i < 16; i++)
-            g_ghostInputRecord.track.f_044c3c(i);
-        g_ghostInputRecord.track.f_0447ac(blk, size);
+            g_ghostInputRecord.track.CloseChannel(i);
+        g_ghostInputRecord.track.LoadChannels(blk, size);
         delete[] blk;
     }
 done:
@@ -1569,7 +1569,7 @@ void BuildWirelessSequenceView()
 
     Name seq = g_raceDataBase.Find((const char *)g_setup.seq.a);
     int mode = g_setup.rivalSeed;
-    g_raceRivals.f_03fe80(SeedOf(mode), seq, g_setup.bodyColour[0], g_setup.lightColour[0]);
+    g_raceRivals.MakeFromTable(SeedOf(mode), seq, g_setup.bodyColour[0], g_setup.lightColour[0]);
     n = g_raceRivals.count;
     for (i = 0; i < n; i++)
         g_sequence.SetRival(i, *(Pair *)&g_setup.rival[i]);
@@ -1608,7 +1608,7 @@ int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int total)
     volatile int magic;
     volatile int size;
     int idx;
-    codec.f_044aa4(work, 512);
+    codec.SetUp(work, 512);
     n = st.Read((unsigned char *)&magic, 4);
     if (n != 4 || magic != 0) {
         status = -2;
@@ -1632,15 +1632,15 @@ int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int total)
             status = -3;
             goto done;
         }
-        codec.f_0447ac(blk, size);
+        codec.LoadChannels(blk, size);
         delete[] blk;
         unsigned char *p = (unsigned char *)&rs;
         for (int i = 0; i < sizeof(RaceSetup); i++) {
-            *p = codec.f_044a68(0);
+            *p = codec.GetByte(0);
             p++;
         }
         for (int i = 0; i < 16; i++)
-            codec.f_044c3c(i);
+            codec.CloseChannel(i);
     }
     g_setup.playerInput = &g_playerInputRecord;
     g_setup.ghostInput = &g_ghostInputRecord;
@@ -1674,8 +1674,8 @@ int LoadReplayIntoSecondPlayer(unsigned char *data, unsigned int total)
             goto done;
         }
         for (int i = 0; i < 16; i++)
-            g_ghostInputRecord.track.f_044c3c(i);
-        g_ghostInputRecord.track.f_0447ac(blk, size);
+            g_ghostInputRecord.track.CloseChannel(i);
+        g_ghostInputRecord.track.LoadChannels(blk, size);
         delete[] blk;
     }
     g_setup.car.e[1].a = rs.car.e[0].a;

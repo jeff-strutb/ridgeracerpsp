@@ -125,9 +125,9 @@ extern "C" void _ZN8CPackage4LoadEh(void *loader, unsigned char nowait);
 extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *, int);
 extern "C" void ClearStickInserted(void);
 extern "C" int GetMemoryStickFreeKB(void);
-void f_017e1c(Screen *, void *msg);
-void f_018abc(Screen *, int);
-void f_0182e4(Screen *, void *msg);
+void ScreenMgrSetStartMenuSettings(Screen *, void *msg) __asm__("_ZN9ScreenMgr20SetStartMenuSettingsERK13StartMenuData");
+void ScreenMgrRequestMenu(Screen *, int) __asm__("_ZN9ScreenMgr11RequestMenuEi");
+void ScreenMgrSetSaveMenuData(Screen *, void *msg) __asm__("_ZN9ScreenMgr15SetSaveMenuDataERK12SaveMenuData");
 extern "C" void _ZN6Select14CStartMenuDataC1Ev(void *);
 extern "C" void _ZN6Select14CStartMenuDataD1Ev(void *);
 extern "C" void _ZN6Select13CSaveMenuDataC1Ev(void *);
@@ -326,8 +326,8 @@ void Sequence::CTitleModeJob::TitleState0OpenLayer()
     LayerMsg msg;
     msg.titleMenuFlag = 1;
     msg.notice = 0;
-    f_017e1c(&g_screenManager, &msg);
-    f_018abc(&g_screenManager, 9);
+    ScreenMgrSetStartMenuSettings(&g_screenManager, &msg);
+    ScreenMgrRequestMenu(&g_screenManager, 9);
 }
 
 /* @implements 0x007178 us TitleState1StartTitle
@@ -405,7 +405,7 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
     ScreenMsg n;
     n.dataPresent = Succeeded(&g_memoryStick);
     n.stickInserted = 1;
-    f_0182e4(&g_screenManager, &n);
+    ScreenMgrSetSaveMenuData(&g_screenManager, &n);
 }
 
 /* @implements 0x0074d0 us TitleState4StickMessage
@@ -434,7 +434,7 @@ void Sequence::CTitleModeJob::TitleState5MessageClosed()
     ScreenMsg n;
     n.dataPresent = Succeeded(&g_memoryStick);
     n.stickInserted = 1;
-    f_0182e4(&g_screenManager, &n);
+    ScreenMgrSetSaveMenuData(&g_screenManager, &n);
     queue.Push(2);
 }
 

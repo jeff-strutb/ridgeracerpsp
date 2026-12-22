@@ -276,9 +276,9 @@ int FindNamedData(CSequence *, const char *);
 
 /* The replay being shown, built by the replay code. Its constructor (0x041aa4) belongs to
    that code, so the object is created through a plain block of its size that runs it. */
-void f_041aa4(void *);
+void SequenceAVPlayer_ctor(void *) __asm__("_ZN7RacePSP17CSequenceAVPlayerC1Ev");
 struct CReplayBlock {
-    CReplayBlock() { f_041aa4(this); }
+    CReplayBlock() { SequenceAVPlayer_ctor(this); }
     char p0[84];
 };
 class CReplay {
@@ -338,17 +338,17 @@ int GetFileSize(int i);
 extern int g_selectedCourse;
 extern int g_autoSave;
 
-void f_07a558(void *);
-void f_07a5d4(void *);
-void f_07a744(void *);
-void f_07a7c0(void *);
-void f_0786b8(void *);
-void f_078734(void *);
+void OptionMenuData_ctor(void *) __asm__("_ZN6Select15COptionMenuDataC1Ev");
+void OptionMenuData_dtor(void *) __asm__("_ZN6Select15COptionMenuDataD1Ev");
+void MusicPlayerData_ctor(void *) __asm__("_ZN6Select16CMusicPlayerDataC1Ev");
+void MusicPlayerData_dtor(void *) __asm__("_ZN6Select16CMusicPlayerDataD1Ev");
+void SaveMenuData_ctor(void *) __asm__("_ZN6Select13CSaveMenuDataC1Ev");
+void SaveMenuData_dtor(void *) __asm__("_ZN6Select13CSaveMenuDataD1Ev");
 
 /* The machine and display settings exchanged with the screen. */
 struct Options {
-    Options() { f_07a558(this); }
-    ~Options() { f_07a5d4(this); }
+    Options() { OptionMenuData_ctor(this); }
+    ~Options() { OptionMenuData_dtor(this); }
     void *vt;
     int m4;
     int soundVolumeCh1;
@@ -369,8 +369,8 @@ struct Options {
 
 /* A pair of values exchanged with the screen: the demo replay and the sound setting. */
 struct PairMsg {
-    PairMsg() { f_07a744(this); }
-    ~PairMsg() { f_07a7c0(this); }
+    PairMsg() { MusicPlayerData_ctor(this); }
+    ~PairMsg() { MusicPlayerData_dtor(this); }
     void *vt;
     int m4;
     int disc;
@@ -379,8 +379,8 @@ struct PairMsg {
 
 /* A notice sent to the screen object. */
 struct ScreenMsg {
-    ScreenMsg() { f_0786b8(this); }
-    ~ScreenMsg() { f_078734(this); }
+    ScreenMsg() { SaveMenuData_ctor(this); }
+    ~ScreenMsg() { SaveMenuData_dtor(this); }
     void *vt;
     int m4;
     bool dataPresent;

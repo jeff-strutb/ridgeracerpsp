@@ -26,25 +26,25 @@ int GetLanguage(void);
 extern "C" void QueueDebugText(int x, int y, int color, const char *text);
 void FlipFrame(void);
 void WaitGraphics(void);
-void f_006040(void);
-void f_0058b4(void *p);
+void RegisterMemoryStickCallback(void);
+void SequenceInitEnvironment(void *p) __asm__("_ZN9CSequence15InitEnvironmentEv");
 void StepSequence(void *p);
 void ShutSequence(void *p);
-void f_005a1c(void *p, void *pack);
-void f_01c2cc(void *p, void *data);
-void f_01c458(void *p, void *a, void *b, int c, int d);
+void SequenceAddScenePlayer(void *p, void *pack) __asm__("_ZN9CSequence14AddScenePlayerEP7Elem280");
+void SoundStart(void *p, void *data) __asm__("_ZN6CSound5StartEPv");
+void SoundPushBank(void *p, void *a, void *b, int c, int d) __asm__("_ZN6CSound8PushBankEPvS0_iPt");
 void PopAllBanks(void *p);
 void UpdateSound(void *p);
 const char *AddLanguageSuffix(const char *name);
-void f_095f9c(void *p);
-void f_095854(void *p, int a, void *data);
+void StreamManagerCreate(void *p) __asm__("_ZN14CStreamManager6CreateEv");
+void StreamDataSetPackHeader(void *p, int a, void *data) __asm__("_ZN6Stream11CStreamData13SetPackHeaderEiPv");
 void BgmInit(void *p);
 void DeleteStreamManager(void *p);
-void f_093fe0(void *p, void *a, void *b);
+void RadioInterfaceCreate(void *p, void *a, void *b) __asm__("_ZN5Radio10CInterface6CreateEPvS1_");
 void DeleteRadioInterface(void *p);
 void SelectReflectionScenery(void);
 void SwgHeapInit(int size);
-void f_017d94(void *p);
+void ScreenMgrInit(void *p) __asm__("_ZN9ScreenMgr4InitEv");
 void CountDitherFrame(void);
 void ClearScreen(int n);
 void StepMovie(void);
@@ -96,7 +96,7 @@ namespace Controller {
 class CCustomController {
 public:
     CCustomController() {}
-    virtual void f_0425b0(int a, int b, int c);
+    virtual void Open(int a, int b, int c) __asm__("_ZN10Controller17CCustomController4OpenEihh");
     virtual ~CCustomController();
     virtual void Update();
     int m4[29];
@@ -126,7 +126,7 @@ struct CStream {
 struct CTable {
     /* Returns a pointer (retail ends with move v0,a0); declaring it void changes the scheduling
        of the argument setup around its calls. */
-    void *f_03680c(void *data);
+    void *Set(void *data) __asm__("_ZN2DB9CDataBase3SetEPv");
 };
 
 /* Global state with a flag set once all startup data is loaded. */
@@ -245,14 +245,14 @@ void System::CMainLoopJob::Begin()
     paused = false;
     clearedAtStart13 = false;
     catchUp = false;
-    g_pad[0].f_0425b0(0, 10, 5);
+    g_pad[0].Open(0, 10, 5);
     g_debugText = -1;
     g_logBuffer = -1;
     X.Reset();
     g_padReader.InitPad(10, 5);
     X.DisplayTimingSetStub(256, 8);
-    f_006040();
-    f_0058b4(g_sequence);
+    RegisterMemoryStickCallback();
+    SequenceInitEnvironment(g_sequence);
     g_startupFlags.loaded = false;
     g_startupStage = 2;
 
@@ -265,7 +265,7 @@ void System::CMainLoopJob::Begin()
     default: g_soundCommonPackage.Allocate("SoundCommonHD_En", 0, 0); break;
     }
     g_soundCommonPackage.LoadPackage(0);
-    f_01c2cc(g_sound, g_soundCommonPackage.FindFile("SndCnfg"));
+    SoundStart(g_sound, g_soundCommonPackage.FindFile("SndCnfg"));
     {
         CPackage bd;
         switch (lang) {
@@ -276,31 +276,31 @@ void System::CMainLoopJob::Begin()
         default: bd.Allocate("SoundCommonBD_En", 0, 0); break;
         }
         bd.LoadPackage(0);
-        f_01c458(g_sound, g_soundCommonPackage.FindFile("System"), bd.FindFile("System"), 0, 0);
-        f_01c458(g_sound, g_soundCommonPackage.FindFile("RallyX"), bd.FindFile("RallyX"), 0, 0);
-        f_01c458(g_sound, g_soundCommonPackage.FindFile("M_PLAYER"), bd.FindFile("M_PLAYER"), 0, 0);
+        SoundPushBank(g_sound, g_soundCommonPackage.FindFile("System"), bd.FindFile("System"), 0, 0);
+        SoundPushBank(g_sound, g_soundCommonPackage.FindFile("RallyX"), bd.FindFile("RallyX"), 0, 0);
+        SoundPushBank(g_sound, g_soundCommonPackage.FindFile("M_PLAYER"), bd.FindFile("M_PLAYER"), 0, 0);
         bd.Release();
     }
     g_startupStage = 3;
-    f_005a1c(g_sequence, &g_soundCommonPackage);
+    SequenceAddScenePlayer(g_sequence, &g_soundCommonPackage);
     g_engineSound.Allocate("EngineSoundData", 0, 0);
-    f_095f9c(&g_streamManager);
+    StreamManagerCreate(&g_streamManager);
     g_streamCommonPackage.Allocate("StreamCommon", 0, 0);
     g_streamCommonPackage.LoadPackage(0);
-    f_095854(g_streamManager.data, 0, g_streamCommonPackage.FindFile("BgmHeader"));
+    StreamDataSetPackHeader(g_streamManager.data, 0, g_streamCommonPackage.FindFile("BgmHeader"));
     BgmInit(g_bgm);
     void *tbl = g_streamCommonPackage.FindFile("DjTbl");
-    f_093fe0(g_radioInterface, tbl, g_streamCommonPackage.FindFile("DjDrive"));
+    RadioInterfaceCreate(g_radioInterface, tbl, g_streamCommonPackage.FindFile("DjDrive"));
     g_startupStage = 4;
     g_dataBasePackage.Allocate("DB", 0, 0);
     g_dataBasePackage.LoadPackage(0);
-    g_courseDataBase.f_03680c(g_dataBasePackage.FindFile("Course"));
-    g_carDataBase.f_03680c(g_dataBasePackage.FindFile("Car"));
-    D_2407d0.f_03680c(g_dataBasePackage.FindFile("Race"));
-    g_menuBgmDataBase.f_03680c(g_dataBasePackage.FindFile("MenuBgm"));
+    g_courseDataBase.Set(g_dataBasePackage.FindFile("Course"));
+    g_carDataBase.Set(g_dataBasePackage.FindFile("Car"));
+    D_2407d0.Set(g_dataBasePackage.FindFile("Race"));
+    g_menuBgmDataBase.Set(g_dataBasePackage.FindFile("MenuBgm"));
     SelectReflectionScenery();
     SwgHeapInit(0x100000);
-    f_017d94(g_screenManager);
+    ScreenMgrInit(g_screenManager);
     g_rallyXCommonPackage.Allocate("RallyXCommon", 0, 0);
     g_rallyXBgmPackage.Allocate("RallyX_BGM", 0, 0);
     g_menuPackage.Allocate(AddLanguageSuffix("MainMenuSwg"), 0, 0);

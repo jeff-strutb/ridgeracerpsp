@@ -61,7 +61,7 @@ namespace CamCtrl {
 class CCamProto {
 public:
     virtual ~CCamProto() {}
-    virtual void f_07f564();
+    virtual void Set() __asm__("_ZN7CamCtrl9CCamProto3SetEPKNS_8CamParamE");
 };
 }
 
@@ -99,7 +99,7 @@ namespace CamCtrl {
 class CCamEye3 : public CCamProto {
 public:
     virtual ~CCamEye3() {}
-    virtual void f_0c4bc4();
+    virtual void Set() __asm__("_ZN7CamCtrl8CCamEye33SetEPKNS_8CamParamE");
     char m4[28];
     CamMotion m32;
     CamPart28 m1120;

@@ -188,16 +188,16 @@ void OpenErrorDialog(void *dialog, int);
 void OpenMessageDialog(void *dialog, int);
 int StepDialog(void *dialog);
 
-void f_07a558(void *);
-void f_07a5d4(void *);
-void f_0786b8(void *);
-void f_078734(void *);
+void OptionMenuData_ctor(void *) __asm__("_ZN6Select15COptionMenuDataC1Ev");
+void OptionMenuData_dtor(void *) __asm__("_ZN6Select15COptionMenuDataD1Ev");
+void SaveMenuData_ctor(void *) __asm__("_ZN6Select13CSaveMenuDataC1Ev");
+void SaveMenuData_dtor(void *) __asm__("_ZN6Select13CSaveMenuDataD1Ev");
 void InitSaveMenuData(void *);
 
 /* The machine and display settings exchanged with the screen. */
 struct Options {
-    Options() { f_07a558(this); }
-    ~Options() { f_07a5d4(this); }
+    Options() { OptionMenuData_ctor(this); }
+    ~Options() { OptionMenuData_dtor(this); }
     void *vt;
     int m4;
     int soundVolumeCh1;
@@ -217,8 +217,8 @@ struct Options {
 
 /* A notice sent to the screen object. */
 struct ScreenMsg {
-    ScreenMsg() { f_0786b8(this); }
-    ~ScreenMsg() { f_078734(this); }
+    ScreenMsg() { SaveMenuData_ctor(this); }
+    ~ScreenMsg() { SaveMenuData_dtor(this); }
     void *vt;
     int m4;
     bool dataPresent;

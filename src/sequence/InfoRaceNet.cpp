@@ -19,7 +19,7 @@ extern "C" void _ZN9Component13CCheckRankingD1Ev(void *);
 struct CCar *_ZN9Component13CCheckRanking12GetPlayerCarEv(void *);
 void _ZN9Component13CCheckRanking16UpdateTimeAttackEv(void *);
 extern "C" void _ZN17CPlayerInputProxy2DoEv(void *);
-int f_094254(void *);
+int RadioInterfaceHasFinishedPendingCondition(void *) __asm__("_ZN5Radio10CInterface27HasFinishedPendingConditionEv");
 void _ZN9Component13CCheckRanking10UpdateRaceEv(void *);
 void _ZN9Component13CCheckRanking14SortFirstOrderEi(void *, int);
 int _ZN9Component13CCheckRanking14GetPlayerPlaceEv(void *);
@@ -981,7 +981,7 @@ int CInfoRaceNet::RaceNetResultState()
     g_raceInfoOwner->clock += 50;
     lapKind = 0;
     if (replay == 0 && endFrame < 0) {
-        if (f_094254(g_radioInterface) == 1) {
+        if (RadioInterfaceHasFinishedPendingCondition(g_radioInterface) == 1) {
             endFrame = frameCount + 120;
             fadeOutFrame = frameCount + 60;
         } else if (finishFrame + 480 < frameCount) {
@@ -1147,7 +1147,7 @@ void CInfoRaceNet::RaceNetFinalLapsStep()
             if (finishFrame < 0)
                 finishFrame = frameCount + 120;
             if (endFrame < 0) {
-                if (f_094254(g_radioInterface) == 1) {
+                if (RadioInterfaceHasFinishedPendingCondition(g_radioInterface) == 1) {
                     endFrame = frameCount + 120;
                     fadeOutFrame = frameCount + 60;
                 } else if (finishFrame + 480 < frameCount) {
