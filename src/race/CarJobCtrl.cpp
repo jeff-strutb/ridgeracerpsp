@@ -177,10 +177,11 @@ struct CarEntry {
     int index;
 };
 
-/* What the race passes in: its mode and course, then the player's and the other cars. */
+/* What the race passes in: its mode (its row in the race table) and course (its row in the
+   course table), then the player's and the other cars. */
 struct CarSetup {
-    int mode;
-    int course;
+    const char *mode;
+    const char *course;
 };
 struct CarList {
     CarEntry my[2];
@@ -381,8 +382,8 @@ struct CCarCopy {
 } __attribute__((aligned(16)));
 
 struct CCarJobCtrlPSP {
-    int raceMode;
-    int raceCourse;
+    const char *raceMode;     /* the race's row in the race table */
+    const char *raceCourse;   /* the course's row in the course table */
     int stepFlags;
     int myCarCount;
     int otherCarCount;
@@ -440,12 +441,12 @@ CCarJobCtrlPSP::~CCarJobCtrlPSP()
 }
 
 /* Reads the sequence number of a race mode from the game database. */
-static inline int Sequence(int mode)
+static inline int Sequence(const char *mode)
 {
     /* The key in a local: its address is formed before the database's, which ends the high
        half's life one insn sooner and gives it s6 ahead of the list argument in Init. */
     const char *name = "SequenceNumber";
-    void *rec = g_raceDataBase.Get(name, (char *)mode, 0, 0);
+    void *rec = g_raceDataBase.Get(name, mode, 0, 0);
     memcpy(g_cellCopy, rec, s_cellSize[1]);
     return g_cellCopy[0];
 }
@@ -462,13 +463,13 @@ void CCarJobCtrlPSP::Init(CarSetup *s, int seed, CarList *l)
     raceCourse = s->course;
     raceSeed = seed;
     startSeed = seed;
-    void *rec = g_raceDataBase.Get("CCar_Each", (char *)raceMode, 0, 0);
+    void *rec = g_raceDataBase.Get("CCar_Each", raceMode, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellCopy, rec, size);
     int each = g_cellCopy[0];
-    int mode = s->mode;
+    const char *mode = s->mode;
     carEach = each;
-    memcpy(g_cellCopy, g_raceDataBase.Get("SequenceNumber", (char *)mode, 0, 0), size);
+    memcpy(g_cellCopy, g_raceDataBase.Get("SequenceNumber", mode, 0, 0), size);
     switch (g_cellCopy[0]) {
     case 1:
     case 4:
@@ -485,7 +486,7 @@ void CCarJobCtrlPSP::Init(CarSetup *s, int seed, CarList *l)
         BuildNetRaceCars(l);
         break;
     default: {
-        int mode = s->mode;
+        const char *mode = s->mode;
         Printf(g_logBuffer, 0x4000, "Error(%s): %s = %d, %s = %d\n", "CCarJobCtrlPSP::Init", "mode_num", mode,
                  "sequence", Sequence(mode));
         break;
@@ -862,13 +863,13 @@ void CCarJobCtrlPSP::BuildCarModels()
 }
 
 
-/* The course's row of the course table (rec 0 when the course is not in the database). */
-static inline Row CourseRow(int course)
+/* The row in the course table of a race mode's course (rec 0 when it is not in the database). */
+static inline Row CourseRow(const char *mode)
 {
     Row r;
     /* The key in a local, as in Sequence: its high half is formed before the database's. */
     const char *key = "CourseNumber";
-    char *rec = (char *)g_raceDataBase.Get(key, (char *)course, 0, 0);
+    char *rec = (char *)g_raceDataBase.Get(key, mode, 0, 0);
     if (rec)
         r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, rec, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
@@ -891,15 +892,15 @@ extern CCar *g_playerCar;
 
 /* Reads from the game database whether the computer cars of a race mode are paced each on its
    own; the key is in a local, as in Sequence. */
-static inline int CarEach(int mode)
+static inline int CarEach(const char *mode)
 {
     const char *name = "CCar_Each";
-    void *rec = g_raceDataBase.Get(name, (char *)mode, 0, 0);
+    void *rec = g_raceDataBase.Get(name, mode, 0, 0);
     memcpy(g_cellCopy, rec, s_cellSize[1]);
     return g_cellCopy[0];
 }
 
-/* @draft 0x03bc38 us _ZN14CCarJobCtrlPSP16BuildCircuitCarsEP7CarList
+/* @implements 0x03bc38 us _ZN14CCarJobCtrlPSP16BuildCircuitCarsEP7CarList
    WHAT IT DOES: Builds the cars of a circuit race (sequences 1, 4 and 5): the player's car and
    the computer cars of the list. Each car is placed on its start grid slot (the course
    table's GridRzp_0/GridRxp_0 columns at twice the slot), the player's car as type 1, each
@@ -913,14 +914,8 @@ static inline int CarEach(int mode)
    adds base first, as retail. The grid column names are in locals, as the key in CourseRow.
    WAITS: no
    entry: the list of cars; exit: the car arrays and tables built, g_playerCar set
-   Remaining difference (4 of 450 words): the first list value (l->otherBodyColour[i]) waits for its store in
-   a1 in retail and in a2 here, and the high half of "CCar_Each" then takes v1 for v0. The first
-   scheduling pass forms the key's address in a1 before that store, which waits two cycles for the
-   store ahead of it. With the high half of the key's or of g_playerCar's address still in the loop
-   the address would come after it, but PRE takes both out, as they are certain on every round.
-   The key as a direct argument, the database as a reference, g_playerCar set before the two list
-   values and a bool result give the same words; the car in a local and the pace set by a choice of
-   two values are worse. */
+   The race mode is a pointer to its row in the race table: its load does not wait for the int
+   stores of the two list values, so the key's address is formed after them. */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
 {
     float rz, rx;

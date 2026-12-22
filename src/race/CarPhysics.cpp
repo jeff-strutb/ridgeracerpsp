@@ -829,9 +829,13 @@ struct Sub64 {
    Remaining difference: 18 words: retail stores the lap first of all, so -1 and 1 share v0; here the
    first scheduling pass puts it next to the flag, both constants are live together and the normal's
    address goes to a0. One instruction between the two stores at register allocation is enough, and
-   the second pass then gives retail's order with the types as they are. As a member of a union the
-   lap leaves 2 words here but breaks CarPhysClear; flags of a char type break their readers; the
-   clear and the lap in one inline method, or the normal as a union, do not move it. */
+   the second pass then gives retail's order with the types as they are.
+   No type of the lap or the flag gives that: only float stores follow, and an int, an enum or a
+   long waits for none of them. As a member of a union the lap leaves 2 words but breaks CarPhysClear;
+   flags of a char type break their readers; the clear and the lap in one inline method change nothing;
+   the normal as a union gives the registers but the wrong store order; the normal's fields stored
+   directly lose its address in v1; one variable for both constants gives the order but swaps v0
+   and v1 (8 words). The function returns nothing: a result would change PlaceEyes in CamEye3.cpp. */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     CarPhysClear(p);

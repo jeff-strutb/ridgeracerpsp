@@ -415,7 +415,10 @@ CInfoTimeAttack::~CInfoTimeAttack()
    priority .182) and the car controller (5 over 56, .179; reading s->m24 in place changes nothing):
    one more instruction inside the time left's life turns it, as when the record is loaded after its
    constant; and the record is loaded after the sector count's cell for the first loop test, before
-   it in retail (equal priority and dependents; SetupNormalCircuit has the order found here). */
+   it in retail (equal priority and dependents; SetupNormalCircuit has the order found here).
+   No declared type settles both: the sequence number as long gives the time left its register but
+   lets the setup's words pass its store (39 words); the record's address or the car controller as
+   an int, the setup's words as long, and the rows as pointers are all further off. */
 void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();
