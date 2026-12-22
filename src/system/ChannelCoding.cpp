@@ -51,7 +51,9 @@ int CCodec::EncodeZeroRun(int ch)
    WHAT IT DOES: Reads the next byte of channel c: from a pending zero run, or by decoding the
    bits read ahead and refilling them.
    Remaining difference: 4 words, the last refill: which of the two copies of the code length is
-   made first, and a1 and a2 in its halfword. */
+   made first, and a1 and a2 in its halfword. It is one cause: with the halfword in a2, the copy
+   to a2 gains a dependent in the second scheduling pass and goes first. Here the halfword is
+   loaded after the shifted word is stored, so a1 is free for it. */
 int CCodec::DecodeByte(Chan *c)
 {
     int r = 0;

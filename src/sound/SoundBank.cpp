@@ -38,7 +38,7 @@ struct BankHeader {
 struct BankSlot {
     int name;               /* -1 for a free slot */
     int data;               /* the bank's copy in the buffer */
-    BankHeader *hdr;
+    int hdr;                /* the bank's header */
 };
 
 class CBankList {
@@ -89,12 +89,10 @@ void CBankList::FreeBuffer()
     free(buf);
 }
 
-/* @draft 0x10d4d4 us _ZN9CBankList7AddBankEP10BankHeaderPvPt
+/* @implements 0x10d4d4 us _ZN9CBankList7AddBankEP10BankHeaderPvPt
    WHAT IT DOES: Copies a bank (its data at src) into the buffer, takes the first free slot
    for it (its index returned in *id) and records where each of its tones is; tones recorded
-   at 44.1 kHz have their rates rescaled to 48 kHz.
-   DRAFT: 2 words: retail stores the slot's header before its data address (in the jump's slot); here
-   the data store kills more registers and is issued first. */
+   at 44.1 kHz have their rates rescaled to 48 kHz. */
 int CBankList::AddBank(BankHeader *bank, void *src, unsigned short *id)
 {
     BankHeader *h = bank;
@@ -107,8 +105,8 @@ int CBankList::AddBank(BankHeader *bank, void *src, unsigned short *id)
         if (slot[i].name == -1) {
             slot[i].name = bank->name;
             *id = i;
-            slot[i].hdr = bank;
             slot[i].data = (int)(buf + used);
+            slot[i].hdr = (int)bank;
             break;
         }
     }
@@ -147,7 +145,7 @@ int CBankList::ReleaseLast()
 
     for (i = 63; i >= 0; i--) {
         if (slot[i].name != -1) {
-            h = slot[i].hdr;
+            h = (BankHeader *)slot[i].hdr;
             slot[i].name = -1;
             slot[i].data = 0;
             slot[i].hdr = 0;
@@ -164,7 +162,7 @@ int CBankList::ReleaseLast()
    WHAT IT DOES: Returns the number of tones in slot i's bank. */
 unsigned short CBankList::GetToneCount(int i)
 {
-    return slot[i].hdr->count;
+    return ((BankHeader *)slot[i].hdr)->count;
 }
 
 /* @implements 0x10d788 us _ZN9CBankList8FindBankEt

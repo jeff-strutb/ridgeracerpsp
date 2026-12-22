@@ -21,7 +21,8 @@ static __inline__ int FloatBits(float f)
    t = (m - 1)/(m + 1), scales it by 0.7, and rebuilds the power as 2^n times the Pade
    approximation (12 + 6y + y^2)/(12 - 6y + y^2) of e^y for the remainder y.
    DRAFT: 6 words: retail reads the bits of x into v0 and those of the result into a0 (here v1 and v0),
-   and copies the zero for the early return last before its branch. */
+   and copies the zero for the early return last before its branch. One shift variable for both
+   uses of e << 23 puts e in v1 and is worse. */
 float Pow07(float x)
 {
     union Bits u;

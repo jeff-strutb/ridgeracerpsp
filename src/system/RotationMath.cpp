@@ -1518,7 +1518,8 @@ Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
    entry: q the rotation, b the vector; exit: the rotated vector
    Remaining difference: 9 words, order only: retail loads the last copy's three words in turn
    before the first store; here z is loaded before y, and y only after x is stored. A
-   three-float copy gives the same words. */
+   three-float copy gives the same words. The first scheduling pass has retail's order; the
+   register allocator then moves each load down to its only use. */
 Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 Quat2 QuatRotateVector(const Quat2 *q, const Vec3b *b)
 {
