@@ -684,14 +684,14 @@ float TriangleHeightAt(PolySet *p, const Vec4 *v, const Cell *c)
     }
 }
 
-/* @draft 0x0b0d98 us PolySetGetNormal
+/* @implements 0x0b0d98 us PolySetGetNormal
    WHAT IT DOES: Returns the unit normal of a triangle of the set, or of a quad at a point: a quad
    need not be flat, so its normal is taken from the two lines through the point across it.
    HOW: a triangle's normal is the cross product of two of its sides. For a quad the corners are
    laid out with the first one repeated at the end, so that the line across it can be asked for
    from the first corner and from the second; the cross product of the two lines is the normal.
-   Open (2 of 187 words): one copied z of a corner goes through f1, in retail through f0: sched1 has
-   no insn to put between its store and the next load.
+   The second line's corners are named before the first call: that address fills the slot after a
+   corner's store in the first schedule and is then folded into the call.
    WAITS: no
    entry: the set, the point, the triangle's id; exit: the normal */
 Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
@@ -725,8 +725,9 @@ Vec4 PolySetGetNormal(PolySet *p, const Vec4 *v, unsigned short *id)
         q[4].x = p->verts[c->i0].x;
         q[4].y = p->verts[c->i0].y;
         q[4].z = p->verts[c->i0].z;
+        const Vec4 *second = q + 1;     /* the same corners, begun one later */
         CrossQuadAtPoint(p, v, q, along);
-        CrossQuadAtPoint(p, v, q + 1, across);
+        CrossQuadAtPoint(p, v, second, across);
         return Vec3NormalizeInl(Vec3CrossInl(Vec3SubInl(across[1], across[0]), Diff(along[1], along[0])));
     }
 }
