@@ -73,10 +73,10 @@ extern RaceInfo *g_raceInfo;
 /* A car's record (its map position and the like). */
 struct CarObj {
     char m0[76];
-    int m76;
-    int m80;
+    int active;
+    int carType;
     char m84[16];
-    int m100;
+    int linkId;
     char m104[40];
     float x;
     char m148[4];
@@ -86,9 +86,9 @@ struct InfoSub {
     /* The kind is 1 or 2 (each tested on its own, not as one range). */
     bool Boosting()
     {
-        if (m2108 == 1)
+        if (boostState == 1)
             return true;
-        if (m2108 == 2)
+        if (boostState == 2)
             return true;
         return false;
     }
@@ -98,16 +98,16 @@ struct InfoSub {
     char m148[4];
     float z;
     char m156[1952];
-    int m2108;
+    int boostState;
     char m2112[100];
-    int m2212;
+    int lap;
     char m2216[7836];
-    int m10052;
+    int boostSlot;
 };
 struct Records {
     int a[297];
     int b[297];
-    int m2376, m2380, m2384, m2388;
+    int m2376, m2380, playerLap, m2388;
     char m2392[12];
     int m2404;
     char m2408[15600];
@@ -800,7 +800,7 @@ int C2DCourseMapNormal::StepPiece()
     WorldToMap(g_raceInfo->sub->x, g_raceInfo->sub->z, &mx, &my);
     int s = SpriteHandle(1);
     PlaceMarker(s, 0, 1, mx, my);
-    if (!blink && g_raceInfo->sub->m2212 >= 0)
+    if (!blink && g_raceInfo->sub->lap >= 0)
         blink = 1;
     if (!blink)
         return 0;
@@ -811,7 +811,7 @@ int C2DCourseMapNormal::StepPiece()
     s = SpriteHandle(8);
     if (!r2p01IsWireless(race))
         PlaceMarker(s, 2, 1, mx, my);
-    else if (g_raceInfo->car->m76 == 0 || g_raceInfo->showGhost == 0)
+    else if (g_raceInfo->car->active == 0 || g_raceInfo->showGhost == 0)
         PlaceMarker(s, 1, 0, mx, my);
     else
         PlaceMarker(s, 1, ((unsigned)(race->clk.t / 50) >> 3 ^ 1) & 1, mx, my);
@@ -872,15 +872,15 @@ int C2DCourseMapWbattle::StepPiece()
 
         if (!c)
             continue;
-        if (c->m80 & 1) {
+        if (c->carType & 1) {
             WorldToMap(c->x, c->z, &mx, &my);
             s = SpriteHandle(9);
-            rect = g_raceInfo->list[j]->m100 + 3;
+            rect = g_raceInfo->list[j]->linkId + 3;
             PlaceMarker(s, rect, 1, mx, my);
-        } else if (c->m76) {
+        } else if (c->active) {
             WorldToMap(c->x, c->z, &mx, &my);
             s = SpriteHandle(8 - k++);
-            rect = g_raceInfo->list[j]->m100 + 11;
+            rect = g_raceInfo->list[j]->linkId + 11;
             PlaceMarker(s, rect, 1, mx, my);
         }
     }
@@ -1016,7 +1016,7 @@ int C2DNitro::StepPiece()
         if (stockState[i] == 0) {
             if (g_raceInfo->nitro[i] >= 100.0f)
                 stockState[i] = 1;
-        } else if (g_raceInfo->sub->Boosting() && i == g_raceInfo->sub->m10052) {
+        } else if (g_raceInfo->sub->Boosting() && i == g_raceInfo->sub->boostSlot) {
             stockState[i] = 2;
             boost = 1;
             a[i] = rand() % 6 + -2.0f;
@@ -1620,7 +1620,7 @@ int C2DInfoWin::StepPiece()
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
-    if (lap != g_raceInfo->rec->m2384 || split != g_raceInfo->rec->m2376) {
+    if (lap != g_raceInfo->rec->playerLap || split != g_raceInfo->rec->m2376) {
         changed |= 1;
         if (!firstChanged)
             firstChanged = 1;
@@ -1682,7 +1682,7 @@ int C2DInfoWin::StepPiece()
             break;
         }
         if (!placeShown && (OVERLAY(race)->GetRaceKind() == 4 || OVERLAY(race)->GetRaceKind() == 5) &&
-            !g_raceInfo->sub->m2212) {
+            !g_raceInfo->sub->lap) {
             layout = 2;
             panel0X = 49.0f;
             panel0Y = 287.0f;
