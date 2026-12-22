@@ -26,7 +26,7 @@ public:
     CRaceVoice();
     ~CRaceVoice();
     static CRaceVoice *Get();
-    void f_092d10();
+    void RaceVoiceCloseStub();
     void Reset();
     void Shutdown();
     void PlayEvent(int ev);
@@ -74,9 +74,9 @@ CRaceVoice *CRaceVoice::Get()
     return &g_raceVoice;
 }
 
-/* @implements 0x092d10 us f_092d10
+/* @implements 0x092d10 us RaceVoiceCloseStub
    WHAT IT DOES: Nothing (compiled out). */
-void CRaceVoice::f_092d10()
+void CRaceVoice::RaceVoiceCloseStub()
 {
 }
 

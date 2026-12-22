@@ -12,7 +12,7 @@ class CMovieFile {
 public:
     int Open(const char *name);
     int Close();
-    int f_08d32c();
+    int MovieFileReturnOne();
     int Read(void *buf, int size);
     int Write(const void *buf, int size);
     long long Seek(long long offset, int whence);
@@ -38,9 +38,9 @@ int CMovieFile::Close()
     return r;
 }
 
-/* @implements 0x08d32c us f_08d32c
+/* @implements 0x08d32c us MovieFileReturnOne
    WHAT IT DOES: Nothing (returns 1). */
-int CMovieFile::f_08d32c()
+int CMovieFile::MovieFileReturnOne()
 {
     return 1;
 }

@@ -31,7 +31,7 @@ class CEnviron {
 public:
     CEnviron();
     ~CEnviron();
-    void f_096f68();
+    void EnvironStepStub();
     int Start();
     void Stop();
 
@@ -64,9 +64,9 @@ CEnviron::~CEnviron()
     }
 }
 
-/* @implements 0x096f68 us f_096f68
+/* @implements 0x096f68 us EnvironStepStub
    WHAT IT DOES: Nothing (empty step). */
-void CEnviron::f_096f68()
+void CEnviron::EnvironStepStub()
 {
 }
 

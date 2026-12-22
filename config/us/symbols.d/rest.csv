@@ -1,0 +1,321 @@
+addr,name,evidence
+0x0030c0,SetSequenceRequestValue1,"sets CSequence +4, the request's first single value; purpose not certain"
+0x0030ec,SetSequenceRequestFlag,sets the flag byte at CSequence +20; purpose not certain
+0x0031a8,SetSequenceRequestValue3,"sets CSequence +288, the request's third single value; purpose not certain"
+0x0031b0,GetSequenceRequestValue1,"returns CSequence +4, the request's first single value; purpose not certain"
+0x0031d4,GetSequenceRequestFlag,returns the flag byte at CSequence +20; purpose not certain
+0x003224,GetSequenceRequestValue3,"returns CSequence +288, the request's third single value; purpose not certain"
+0x0035a4,LeaveRaceEmptyHook2,empty function that LeaveRace calls second of two; purpose not certain
+0x003690,LeaveRaceEmptyHook,empty function that LeaveRace calls first of two; purpose not certain
+0x003698,SequenceEmptyHook,empty function before ShowPauseMenu; purpose not certain
+0x015ed0,RaceSetupEmptyHook,empty function between MarkSetupFromReplay and StartRaceRules; purpose not certain
+0x017968,PlayerCarsSetupStub,"empty: the set up of the race setup's car slots, nothing to do"
+0x02048c,SampleScreenAreaToTarget,ScreenSample.cpp: reduces an area of the screen into the small target step by step
+0x041e40,ControllerReturnZero,returns 0; between CrossPressed and CController::Update; purpose not certain
+0x042438,ControllerReturnOne,returns 1; between CController::ReadPad and UpdateDigitalInput; purpose not certain
+0x044120,HuffmanEmptyHook,empty method of Is::CHuffman; purpose not certain
+0x044d98,CodecEmptyHook,"empty method of CCodec, called when a race setup is packed or unpacked; purpose not certain"
+0x06b748,MenuTrackToCourse,"maps the menu's track number 0 to 8 to the course number 0, 1, 3, 9, 5, 7, 11, 255, 0"
+0x06c938,MenuSetPaused,"passes the menu's movie at +4 to 0x04b2d4, which sets or clears the movie's byte 1"
+0x06cfec,MainMenuAnswerQuery,slot 2 of the main menu's CSub vtable: answers the movie's question numbers 1 to 250
+0x06dac0,MainMenuAnswerEntryQuery,slot 3 of the main menu's CSub vtable: answers question numbers 34 to 83 for one entry of a list
+0x06dcb0,MainMenuHandleEvent,"slot 5 of the main menu's CSub vtable: the movie's event number and value, stored into the menu's answers and options"
+0x06e864,MainMenuEmptySlot10,empty slot 10 of the main menu's CSub vtable; purpose not certain
+0x06e8c8,MainMenuDrawItem,slot 9 of the main menu's CSub vtable: the movie offers each picture item and it draws the ones it knows
+0x0702cc,MainMenuDrawScene,slot 7 of the main menu's CSub vtable: draws the 3D car and the unlock movies
+0x071510,MainMenuConstructBase,"CMainMenu constructor, base object copy: base, then the car model, view and car list"
+0x07183c,MainMenuConstruct,"CMainMenu constructor, complete object copy: ScreenManager calls it to make the main menu"
+0x07251c,MainMenuSetSettings,slot 2 of CMainMenu's vtable: copies the menu data in; the same slot is SetSettings in CStartMenu
+0x073198,MenuGlyphEmptyHook,empty function between MenuGlyphCodeToChar and CMainMenu::Setup; purpose not certain
+0x073840,OpenNameKeyboard,fills the sceUtilityOsk parameters with the driver name and its title and starts the on-screen keyboard
+0x073c88,MainMenuStepKeyboard,slot 14 of CMainMenu's vtable: steps the on-screen keyboard opened by 0x073840 and takes its result
+0x074240,ResultMenuAnswerQuery,slot 2 of the result menu's CSub vtable: answers the movie's question numbers
+0x074428,ResultMenuEmptySlot10,empty slot 10 of the result menu's CSub vtable; purpose not certain
+0x074430,ResultMenuDrawItem,slot 9 of the result menu's CSub vtable: draws the picture items the movie offers
+0x075b6c,ResultMenuStepMovie,empty slot 9 of CResultMenu's vtable; see 0x076a5c
+0x075c6c,PauseMenuEmptySlot10,empty slot 10 of the pause menu's CSub vtable; purpose not certain
+0x076280,PauseMenuStepMovie,empty slot 9 of CPauseMenu's vtable; see 0x076a5c
+0x07659c,StartMenuDrawItem,slot 9 of the start menu's CSub vtable: draws the picture items the movie offers
+0x076a5c,BaseMenuStepMovie,"empty slot 9 of CBaseMenu's vtable, called instead of the movie step while the menu's lock byte +36 is set"
+0x076a84,BaseMenuStepTakeover,"slot 14 of CBaseMenu's vtable, returns 0: not 0 means that something else has the screen and the movie is not drawn (CMainMenu: keyboard, CStartMenu: RunRallyX)"
+0x076a94,BaseMenuReleaseCarModel,"empty default of slot 16 of the Select menu vtables, where the main menu releases its car model"
+0x076a9c,BaseMenuLoadingFinished,"empty default of slot 17 of the Select menu vtables, told that loading has finished"
+0x076aa4,BaseMenuRallyXLoaded,"empty default of slot 18 of the Select menu vtables, told that Rally-X is loaded"
+0x076aac,BaseMenuGetStartMenuRecord,"default of slot 19 of the Select menu vtables, returns 0; overridden to return the start menu record"
+0x076ab4,BaseMenuGetMusicTextTable,"default of slot 20 of the Select menu vtables, returns 0; overridden to return the music text table"
+0x076abc,BaseMenuSetCourse,"empty default of slot 21 of the Select menu vtables, which takes the course"
+0x076ac4,BaseMenuGetCourse,"default of slot 22 of the Select menu vtables, which returns the course"
+0x076c0c,PauseMenuGetFlagBlock,slot 20 of the pause menu's vtable: returns the address of its flag block at +472
+0x077dc4,MusicMenuTextId,returns the text id of entry n of the block at 17002000; sits with MusicDiscNameTextId and MusicTrackTextId
+0x07d878,MessageTextDetach,clears the pointer at +8 of a message text
+0x082e4c,DumpPacketQueues,"empty; after PacketTypeName and PacketChannelName, the names a packet print needs; purpose not certain"
+0x082e54,DumpPacket,"empty; after PacketTypeName and PacketChannelName, the names a packet print needs; purpose not certain"
+0x08d2b0,MovieFileOpenStub,returns 1; the movie player calls it with the file name and 1 and treats a result below 0 as an error; purpose not certain
+0x08d32c,MovieFileReturnOne,method of CMovieFile between Close and Read that returns 1; purpose not certain
+0x09299c,MenuVoiceCloseStub,"empty method of CMenuVoice, called when the main menu or the overlay closes; purpose not certain"
+0x092d10,RaceVoiceCloseStub,"empty method of CRaceVoice, called when the main menu closes; purpose not certain"
+0x093c40,GetCornerValue4,the fourth value (+12) of a corner entry; purpose not certain
+0x093ee8,GetCourseCornerValue4,"the fourth value (+12) of a corner of the course; beside the functions for its start, end and limit time; purpose not certain"
+0x095cb0,StreamStateEmptyHook,empty method after CStreamState::Start; purpose not certain
+0x096f68,EnvironStepStub,empty method of CEnviron before Start; purpose not certain
+0x099354,DisplayTimingSetStub,"empty: the main loop calls it to set the display timing, nothing is done"
+0x09935c,DisplayTimingEmptyHook,empty function of DisplayTiming.cpp; purpose not certain
+0x099364,DisplayTimingSecondEmptyHook,empty function of DisplayTiming.cpp; purpose not certain
+0x099c30,SinTable,sine from g_sinStepTable (64 steps to a radian) with the angle wrapped; the next functions are SinTableHalfTurn and CosTable
+0x09ee58,MulMat33EmptyHook,empty function after the Mat33 by Mat33 products; purpose not certain
+0x09ee60,MulMat33EmptyHook2,empty function after the Mat33 by Mat33 products; purpose not certain
+0x09f148,MulMat34EmptyHook,empty function after the Mat33 by Mat34 products; purpose not certain
+0x09f150,MulMat34EmptyHook2,empty function after the Mat33 by Mat34 products; purpose not certain
+0x0c801c,EngineTableLerp,"reads a table of 128 values, one every 10 units, between two entries; the engine sound's curve"
+0x0e9dc0,RallyXSeedStaticInit,static initialisation of the Rally-X maze: with 1 and 0xffff it clears g_rallyXRandomSeed
+0x0e9de8,RallyXSeedGlobalCtor,global constructor entry: calls 0x0e9dc0 with 1 and 0xffff
+0x0e9e08,ResetGlow,sets g_glowSteps to 1 and clears g_glowPackedLevel and g_glowThreshold
+0x0e9e28,ResetGlowDup,second copy of 0x0e9e08 with the same code
+0x0e9e48,GlowEmptyHook,empty function after the two copies of the glow reset; purpose not certain
+0x0e9e50,GlowEmptyHook2,empty function after the two copies of the glow reset; purpose not certain
+0x0ea89c,GetFadeUnusedState,"returns the word at 0x27ec8c, which nothing writes; purpose not certain"
+0x0eac84,RaceCommonReturnZero,returns 0; between StepViews and GetRaceTexture; purpose not certain
+0x0eac8c,RaceCommonEmptyHook,empty function between StepViews and GetRaceTexture; purpose not certain
+0x0f69b8,FindUnreadySoundBank,returns the first bank whose NuSoundGetBankStatus is not 3
+0x0f7850,RadioPlayerReturnMinusOne,method of Radio::CPlayer that returns -1; purpose not certain
+0x0f7858,RadioPlayerReturnZero,method of Radio::CPlayer that returns 0; purpose not certain
+0x0fea0c,PackInitPartTexture,"hands part i of a package to TexInit0, then calls TexSetup"
+0x10bd14,SoundEmptyHook,SoundNoOps.c: empty function; purpose not certain
+0x10bd24,SoundEmptyHook2,SoundNoOps.c: empty function; purpose not certain
+0x10bf14,NuSoundEmptyCall1,returns 0; purpose not certain
+0x10bf1c,NuSoundSetOutputMode,takes output mode 0 or 1 and calls SetSoundOutputMode; the pair of NuSoundGetOutputMode
+0x10bfec,NuSoundEmptyCall2,returns 0; purpose not certain
+0x10bff4,NuSoundEmptyCall3,returns 0; purpose not certain
+0x10bffc,NuSoundEmptyCall4,returns 0; purpose not certain
+0x10d0f4,DeleteSasVoices,closes and deletes the voice table at 0x27f16c
+0x10d29c,UnmarkSasVoiceKeyOn,"calls CSasVoices 0x10cf50, which clears the mask set by MarkSasVoiceKeyOn; as written it clears every bit but 0"
+0x10dc48,BusEmptyCall,SoundBus.cpp: does nothing and returns 0; purpose not certain
+0x10eca8,DropAllDelayedSounds,empties the delay queue
+0x10ecc8,CountDelayedSounds,counts the requests waiting in the delay queue
+0x11058c,SasVoiceDebugPrint,SasVoice.c: the driver's print function; the text goes nowhere
+0x1105b4,BankDebugPrint,print function CBankList::AddBank calls; the text goes nowhere
+0x1112a8,SetStreamLoopCallback,called with OnStreamLoop when the streams start; does nothing and returns 0
+0x11154c,StreamEmptyCall,does nothing and returns 0; purpose not certain
+0x111644,SetStreamBus,"stores a halfword at +18 of a disc stream, which the stream's information gives back as its bus"
+0x111690,SetStreamLoop,"stores a value at +12 of a disc stream, which the stream's information gives back as its loop"
+0x111b04,StreamSetWorkAreaStub,called with a work area and its size when the streams start; does nothing
+0x1134bc,SetStreamChannelFlag40,"stores 0 or 1 at +40 of an ATRAC channel, else returns an error; purpose not certain"
+0x114168,Sound3DEmptyCall,does nothing; purpose not certain
+0x114184,Sound3DLoadBank,loads a sound bank with NuSoundLoadBank and sets its parameters
+0x115354,Sound3DCos,SoundMath.c: cosine of the 3D sound
+0x115380,Sound3DAcos,SoundMath.c: arc cosine from two tables
+0x1154c4,Sound3DVecSub,SoundMath.c: difference of two vectors
+0x1154dc,Sound3DVecNormalize,SoundMath.c: scales a vector to length 1
+0x1154fc,Sound3DVecCross,SoundMath.c: cross product
+0x115514,Sound3DVecDot,SoundMath.c: dot product
+0x115534,Sound3DVecLength,SoundMath.c: length of a vector
+0x115554,Sound3DTransformPoint,SoundMath.c: multiplies a point by the loaded matrix with w from 0x1d7a38
+0x115570,Sound3DLoadViewMatrix,SoundMath.c: builds the listener's view matrix from its position and directions and loads it
+0x1156bc,Sound3DAtanKernel,SoundMath.c: arc tangent of an argument in the table's range
+0x115744,Sound3DAtan,SoundMath.c: arc tangent: folds the argument and calls 0x1156bc
+0x1157f0,NuDebugEmptyHook,empty function at the end of SoundMath.c; purpose not certain
+0x115e98,GuInit,"sets the GE callbacks and sends the first list, as sceGuInit does"
+0x11610c,GuSetDither,"writes the GE's four dither matrix commands from a 4x4 table, as sceGuSetDither does"
+0x1165c4,GuCheckList,"returns the byte count of the current display list, as sceGuCheckList does"
+0x1165dc,GuSync,"waits for the GE by mode and what, as sceGuSync does"
+0x11776c,GuCopyImage,"writes the GE's block transfer commands from a source and a destination rectangle, as sceGuCopyImage does"
+0x1178a8,GuClearColor,"stores the clear colour at +76 of the GE context, as sceGuClearColor does"
+0x1178d0,GuClearStencil,"stores the clear stencil at +80 of the GE context, as sceGuClearStencil does"
+0x1178f8,GuClearDepth,"stores the clear depth at +84 of the GE context, as sceGuClearDepth does"
+0x117b98,GuDrawBuffer,"stores the draw buffer's format, address and width, as sceGuDrawBuffer does"
+0x117c90,GuDrawBufferList,"writes the draw buffer commands into the list, as sceGuDrawBufferList does"
+0x117cf8,GuDepthBuffer,"stores and writes the depth buffer's address and width, as sceGuDepthBuffer does"
+0x117d74,GuDispBuffer,"stores the display buffer's size, address and width, as sceGuDispBuffer does"
+0x117e34,GuDisplay,"turns the display on or off with sceDisplaySetFrameBuf, as sceGuDisplay does"
+0x117e9c,GuSwapBuffers,"exchanges the draw and display buffers and shows the new one, as sceGuSwapBuffers does"
+0x117fb4,GuDepthRange,"sets the depth scale and centre and the depth limits, as sceGuDepthRange does"
+0x1183f0,GuShadeModel,writes GE command 80 (shade mode)
+0x11875c,GuTexFunc,writes GE command 201 (texture function) and keeps the mode at +48
+0x118858,GuTexMapMode,writes GE commands 192 and 193 (texture map mode and environment lights)
+0x118928,GuTexSync,writes GE command 204 (texture sync)
+0x118a20,GuTexScale,writes GE commands 72 and 73 (texture scale u and v)
+0x118a54,GuTexOffset,writes GE commands 74 and 75 (texture offset u and v)
+0x118c48,GuAlphaFunc,"writes GE command 219 (alpha test: function, reference, mask)"
+0x118c80,GuDepthFunc,writes GE command 222 (depth test function)
+0x118ca0,GuDepthMask,writes GE command 231 (depth write mask)
+0x11aeec,SasSetKeyOff,calls __sceSasSetKeyOff once the SAS core is set up; sits beside SasSetKeyOn
+0x11b1fc,SasGetEndFlag,"calls __sceSasGetEndFlag once the SAS core is set up, else returns 0"
+0x1525a4,get_globals_dtor,libstdc++ eh_globals.cc: frees the pointer unless it is null; stands before get_globals_init
+0x1525c4,get_globals_init,libstdc++ eh_globals.cc: sets use_thread_key to 0 (built without threads)
+0x1525d0,get_globals_init_once,"libstdc++ eh_globals.cc: calls get_globals_init, and clears use_thread_key if it is still negative"
+0x1546f0,CodecvtIdStaticInit,"with 1 and 0xffff it runs the locale::id constructor on codecvt<char,char,mbstate_t>::id (0x290bd4)"
+0x154734,CodecvtIdGlobalCtor,global constructor entry: calls 0x1546f0 with 1 and 0xffff
+0x16237c,ReplayOpSetTarget,opcode 7 of g_replayOps: follows a path of node ids and makes that clip the target
+0x1624cc,ReplayOpEmpty0b,"opcode 0xb of g_replayOps, empty; purpose not certain"
+0x1624d4,ReplayOpEmpty0c,"opcode 0xc of g_replayOps, empty; purpose not certain"
+0x1624dc,ReplayOpEmpty0d,"opcode 0xd of g_replayOps, empty; purpose not certain"
+0x1624e4,ReplayOpEmpty0e,"opcode 0xe of g_replayOps, empty; purpose not certain"
+0x1624ec,ReplayOpAdd,"opcode 0xf of g_replayOps, empty; the opcodes follow the order of the SWF actions, here Add"
+0x1624f4,ReplayOpSubtract,"opcode 0x10 of g_replayOps: calls slot 33 of the script machine; the opcodes follow the order of the SWF actions, here Subtract"
+0x16251c,ReplayOpMultiply,"opcode 0x11 of g_replayOps: calls slot 34 of the script machine; the opcodes follow the order of the SWF actions, here Multiply"
+0x162544,ReplayOpDivide,"opcode 0x12 of g_replayOps: calls slot 35 of the script machine; the opcodes follow the order of the SWF actions, here Divide"
+0x16256c,ReplayOpEquals,"opcode 0x13 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here Equals"
+0x162574,ReplayOpLess,"opcode 0x14 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here Less"
+0x16257c,ReplayOpAnd,"opcode 0x15 of g_replayOps: calls slot 47 of the script machine; the opcodes follow the order of the SWF actions, here And"
+0x1625a4,ReplayOpOr,"opcode 0x16 of g_replayOps: calls slot 48 of the script machine; the opcodes follow the order of the SWF actions, here Or"
+0x1625cc,ReplayOpNot,"opcode 0x17 of g_replayOps: calls slot 51 of the script machine; the opcodes follow the order of the SWF actions, here Not"
+0x1625f4,ReplayOpStringEquals,"opcode 0x18 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here StringEquals"
+0x1625fc,ReplayOpStringLength,"opcode 0x19 of g_replayOps: calls slot 68 of the script machine; the opcodes follow the order of the SWF actions, here StringLength"
+0x162624,ReplayOpStringExtract,"opcode 0x1a of g_replayOps: calls slot 69 of the script machine; the opcodes follow the order of the SWF actions, here StringExtract"
+0x16264c,ReplayOpPop,"opcode 0x1b of g_replayOps: calls slot 24 of the script machine; the opcodes follow the order of the SWF actions, here Pop"
+0x162674,ReplayOpToInteger,"opcode 0x1c of g_replayOps: calls slot 54 of the script machine; the opcodes follow the order of the SWF actions, here ToInteger"
+0x16269c,ReplayOpGetVariable,"opcode 0x1d of g_replayOps: calls slot 25 of the script machine; the opcodes follow the order of the SWF actions, here GetVariable"
+0x1626c4,ReplayOpSetVariable,"opcode 0x1e of g_replayOps: calls slot 26 of the script machine; the opcodes follow the order of the SWF actions, here SetVariable"
+0x162728,ReplayOpStringAdd,"opcode 0x20 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here StringAdd"
+0x162730,ReplayOpGetProperty,"opcode 0x21 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here GetProperty"
+0x162738,ReplayOpSetProperty,"opcode 0x22 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here SetProperty"
+0x162740,ReplayOpCloneSprite,"opcode 0x23 of g_replayOps: calls slot 7 of the script machine; the opcodes follow the order of the SWF actions, here CloneSprite"
+0x162768,ReplayOpRemoveSprite,"opcode 0x24 of g_replayOps: calls slot 8 of the script machine; the opcodes follow the order of the SWF actions, here RemoveSprite"
+0x162790,ReplayOpTrace,"opcode 0x25 of g_replayOps: calls slot 53 of the script machine; the opcodes follow the order of the SWF actions, here Trace"
+0x1627b8,ReplayOpStartDrag,"opcode 0x26 of g_replayOps: calls slot 75 of the script machine; the opcodes follow the order of the SWF actions, here StartDrag"
+0x1627e0,ReplayOpEndDrag,"opcode 0x27 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here EndDrag"
+0x1627e8,ReplayOpStringLess,"opcode 0x28 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here StringLess"
+0x1627f0,ReplayOpRandomNumber,"opcode 0x29 of g_replayOps: calls slot 73 of the script machine; the opcodes follow the order of the SWF actions, here RandomNumber"
+0x162818,ReplayOpMBStringLength,"opcode 0x2a of g_replayOps, empty; the opcodes follow the order of the SWF actions, here MBStringLength"
+0x162820,ReplayOpCharToAscii,"opcode 0x2b of g_replayOps: calls slot 70 of the script machine; the opcodes follow the order of the SWF actions, here CharToAscii"
+0x162848,ReplayOpAsciiToChar,"opcode 0x2c of g_replayOps: calls slot 71 of the script machine; the opcodes follow the order of the SWF actions, here AsciiToChar"
+0x162870,ReplayOpGetTime,tells the script machine the movie's time in ms: frame * 1000 / frame rate
+0x1628c0,ReplayOpMBStringExtract,"opcode 0x2e of g_replayOps, empty; the opcodes follow the order of the SWF actions, here MBStringExtract"
+0x1628c8,ReplayOpMBCharToAscii,"opcode 0x2f of g_replayOps, empty; the opcodes follow the order of the SWF actions, here MBCharToAscii"
+0x1628d0,ReplayOpMBAsciiToChar,"opcode 0x30 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here MBAsciiToChar"
+0x1628d8,ReplayOpEmpty31,"opcode 0x31 of g_replayOps, empty; purpose not certain"
+0x162a98,ReplayOpGetURL2,"opcode 0x34 of g_replayOps: calls slot 74 of the script machine; the opcodes follow the order of the SWF actions, here GetURL2"
+0x162b18,ReplayOpCall,"opcode 0x36 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here Call"
+0x162c08,ReplayOpDelete,"opcode 0x38 of g_replayOps: calls slot 59 of the script machine; the opcodes follow the order of the SWF actions, here Delete"
+0x162c30,ReplayOpDelete2,"opcode 0x39 of g_replayOps: calls slot 60 of the script machine; the opcodes follow the order of the SWF actions, here Delete2"
+0x162c58,ReplayOpDefineLocal,"opcode 0x3a of g_replayOps: calls slot 29 of the script machine; the opcodes follow the order of the SWF actions, here DefineLocal"
+0x162d1c,ReplayOpModulo,"opcode 0x3d of g_replayOps: calls slot 36 of the script machine; the opcodes follow the order of the SWF actions, here Modulo"
+0x162d90,ReplayOpDefineLocal2,"opcode 0x3f of g_replayOps: calls slot 29 of the script machine; the opcodes follow the order of the SWF actions, here DefineLocal2"
+0x162db8,ReplayOpInitArray,"opcode 0x40 of g_replayOps: calls slot 66 of the script machine; the opcodes follow the order of the SWF actions, here InitArray"
+0x162de0,ReplayOpInitObject,"opcode 0x41 of g_replayOps: calls slot 67 of the script machine; the opcodes follow the order of the SWF actions, here InitObject"
+0x162e08,ReplayOpTypeOf,"opcode 0x42 of g_replayOps: calls slot 56 of the script machine; the opcodes follow the order of the SWF actions, here TypeOf"
+0x162e30,ReplayOpTargetPath,"opcode 0x43 of g_replayOps: calls slot 9 of the script machine; the opcodes follow the order of the SWF actions, here TargetPath"
+0x162e58,ReplayOpEnumerate,"opcode 0x44 of g_replayOps: calls slot 30 of the script machine; the opcodes follow the order of the SWF actions, here Enumerate"
+0x162e80,ReplayOpAdd2,"opcode 0x45 of g_replayOps: calls slot 32 of the script machine; the opcodes follow the order of the SWF actions, here Add2"
+0x162ea8,ReplayOpLess2,"opcode 0x46 of g_replayOps: calls slot 45 of the script machine; the opcodes follow the order of the SWF actions, here Less2"
+0x162ed0,ReplayOpEquals2,"opcode 0x47 of g_replayOps: calls slot 43 of the script machine; the opcodes follow the order of the SWF actions, here Equals2"
+0x162ef8,ReplayOpToNumber,"opcode 0x48 of g_replayOps: calls slot 54 of the script machine; the opcodes follow the order of the SWF actions, here ToNumber"
+0x162f20,ReplayOpToString,"opcode 0x49 of g_replayOps: calls slot 55 of the script machine; the opcodes follow the order of the SWF actions, here ToString"
+0x162f48,ReplayOpPushDuplicate,"opcode 0x4a of g_replayOps: calls slot 22 of the script machine; the opcodes follow the order of the SWF actions, here PushDuplicate"
+0x162f70,ReplayOpStackSwap,"opcode 0x4b of g_replayOps: calls slot 23 of the script machine; the opcodes follow the order of the SWF actions, here StackSwap"
+0x162f98,ReplayOpGetMember,"opcode 0x4c of g_replayOps: calls slot 27 of the script machine; the opcodes follow the order of the SWF actions, here GetMember"
+0x162fc0,ReplayOpSetMember,"opcode 0x4d of g_replayOps: calls slot 28 of the script machine; the opcodes follow the order of the SWF actions, here SetMember"
+0x162fe8,ReplayOpIncrement,"opcode 0x4e of g_replayOps: calls slot 49 of the script machine; the opcodes follow the order of the SWF actions, here Increment"
+0x163010,ReplayOpDecrement,"opcode 0x4f of g_replayOps: calls slot 50 of the script machine; the opcodes follow the order of the SWF actions, here Decrement"
+0x1630d0,ReplayOpBitAnd,"opcode 0x52 of g_replayOps: calls slot 37 of the script machine; the opcodes follow the order of the SWF actions, here BitAnd"
+0x1630f8,ReplayOpBitOr,"opcode 0x53 of g_replayOps: calls slot 38 of the script machine; the opcodes follow the order of the SWF actions, here BitOr"
+0x163120,ReplayOpBitXor,"opcode 0x54 of g_replayOps: calls slot 39 of the script machine; the opcodes follow the order of the SWF actions, here BitXor"
+0x163148,ReplayOpBitLShift,"opcode 0x55 of g_replayOps: calls slot 40 of the script machine; the opcodes follow the order of the SWF actions, here BitLShift"
+0x163170,ReplayOpBitRShift,"opcode 0x56 of g_replayOps: calls slot 41 of the script machine; the opcodes follow the order of the SWF actions, here BitRShift"
+0x163198,ReplayOpBitURShift,"opcode 0x57 of g_replayOps: calls slot 42 of the script machine; the opcodes follow the order of the SWF actions, here BitURShift"
+0x163200,ReplayOpConstantPool,"opcode 0x59 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here ConstantPool"
+0x163240,ReplayOpDefineFunction,"reads a name offset, a parameter count and a body length, passes them on and skips the body"
+0x1632d0,ReplayOpInstanceOf,"opcode 0x5c of g_replayOps: calls slot 61 of the script machine; the opcodes follow the order of the SWF actions, here InstanceOf"
+0x1632f8,ReplayOpEnumerate2,"opcode 0x5d of g_replayOps: calls slot 31 of the script machine; the opcodes follow the order of the SWF actions, here Enumerate2"
+0x163320,ReplayOpStrictEquals,"opcode 0x5e of g_replayOps: calls slot 44 of the script machine; the opcodes follow the order of the SWF actions, here StrictEquals"
+0x163348,ReplayOpGreater,"opcode 0x5f of g_replayOps: calls slot 46 of the script machine; the opcodes follow the order of the SWF actions, here Greater"
+0x163370,ReplayOpStringGreater,"opcode 0x60 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here StringGreater"
+0x163378,ReplayOpExtends,"opcode 0x61 of g_replayOps, empty; the opcodes follow the order of the SWF actions, here Extends"
+0x1633b8,ReplayOpMovieCallFunction,opcode 9 of g_replayOps: reads a number and passes it with the target clip to 0x15c104
+0x1633f4,ReplayOpMovieActionData,opcode 10 of g_replayOps: reads a length and passes the bytes to 0x15c13c
+0x1a51d0,kMenuScrollStepPerFrame,1.0: added to g_menuScrollStep each frame of a menu
+0x1a51d8,kMetresPerMile,1609.344: divides the distance driven to give miles
+0x1a51dc,kMileThousandths,1000.0: turns miles into thousandths in the menu's distance text
+0x1a51e0,kRecordMilesLimit,10000.0: miles from which the record text shows its largest value
+0x1a51e4,kKmPerMile,1.609344: converts between km and miles in the menu's texts
+0x1a51e8,kUnitTextScale,"1.0: the text scale of the unit text, item 6061002"
+0x1a526c,kMainMenuBaseViewHalf,0.5: halves the view angle and the screen size for the menu view's centre in the constructor 0x071510
+0x1a5284,kMainMenuViewAngle,1.0471967 (60 degrees): the menu view's angle in the constructor 0x07183c
+0x1a529c,kMainMenuViewScale,1400.0: stored at +528 and +532 of the menu view in the constructor 0x07183c; purpose not certain
+0x1a52a0,kUnlockMovieStartFrame,-2.0: stored in the menu's movie viewer frame at +528 when the menu data arrives
+0x1a52d4,kDistancePrizeKm,"50, 100, 333, 765, 1000, 1250, 1500, 2000: the distances in km that earn a prize"
+0x1a57a8,kDefaultPlayerNames,"ten names of 8 bytes, NAMCO to ACE, offered as the driver name"
+0x1a57f8,kFmtPlayerName,"format ""%s"" the player's name is written with"
+0x1a5d8c,kRecordPointsMax,"""999+"": the record text's points when they no longer fit"
+0x1a5d9c,kRecordDistanceMax,"""9999K+/9999M"": the record text's distance when neither km nor miles fit"
+0x1a5dac,kFmtMaxKmMiles,"format ""9999K+/%04dM"" of the record text when the km no longer fit"
+0x1a5dbc,kFmtRecordCounts,"format ""WT%02d.CS%02d.CR/..."" of the record text's counts"
+0x1a5dec,kFmtRecordTotals,"format ""WF%s.D%s.C%c."" of the record text's totals"
+0x1a5dfc,kFmtKmMiles,"format ""%04dK/%04dM"" of the record text: distance in km and miles"
+0x1a5e10,kFmtNamePercentPoints,"format ""%s   %d%%(%d)"": a name, a percentage and points"
+0x1a5e20,kFmtNumberName,"format ""%d %s"": a number and a name"
+0x1a5e30,kMakerPictureOrder,"0, 5, 2, 0, 1, 3, 7, 4, 6: the picture of each car maker"
+0x1a5e54,kMakerPictureUV,"0, 0, 96, 128: the texture rectangle of a maker's picture"
+0x1a5e5c,kMenuFullScreenRect,"0, 0, 0, 480, 272, 0: the two corners of a sprite over the whole screen"
+0x1a5e70,kMenuCarCameraPosition,"-910, 1160, 4680, 0: the position of the camera that shows the menu's car"
+0x1a5e80,kMenuCarCameraAngles,"-0.23, 0, 0, 0: the angles of the camera that shows the menu's car"
+0x1a5e90,kFmtCarColourOf25,"format ""%02d/25]"" of the car count text"
+0x1a5e9c,kTextOpenBracket,"text ""["" before the car count text"
+0x1a6230,kKmPerMileDouble,1.609344 as a double: converts km to miles in the result menu's items
+0x1b3160,g_sound3DAcosTable,table read by the 3D sound's arc cosine 0x115380
+0x1b32e0,g_sound3DAsinTable,second table read by the 3D sound's arc cosine 0x115380
+0x1b3460,g_sound3DAtanTable,table read by the 3D sound's arc tangent 0x1156bc
+0x1d1469,g_wirelessLobbyFlag,"1 at first, cleared in the wireless lobby's event 8; purpose not certain"
+0x1d1640,g_chosenMenuAnswer109,"the answer to menu event 109 (saved game +15480, 1 at first), copied into the race setup at +640; purpose not certain"
+0x1d1644,g_chosenCustomTourMinutes,the saved customTourMinutes (0x233f70 + 14868) when a custom tour race is chosen; goes into the race setup at +644
+0x1d1648,g_chosenCustomTourRace,"the custom tour's race number for the race setup: 0 after the last race, -1 without a custom tour"
+0x1d1940,g_areaSampleSumLine,vertices with which 0x02048c sums the samples of one line
+0x1d194c,g_areaSampleSprite32x1,vertices of the 32 by 1 sprite of 0x02048c
+0x1d1960,g_areaSampleSprite32x16,vertices of the 32 by 16 sprite of 0x02048c
+0x1d326c,g_nameKeyboardTitles,"pointers, one per language, to the keyboard's title ""Driver Name (7 CHAR..."""
+0x1d3290,g_menuDitherOdd,4x4 dither matrix a menu draws with when its frame counter 0x2413a4 is odd
+0x1d32d0,g_menuDitherEven,4x4 dither matrix a menu draws with when its frame counter 0x2413a4 is even
+0x1d3310,g_nameKeyboardInText,the name the on-screen keyboard starts with
+0x1d3320,g_nameKeyboardTitle,the on-screen keyboard's title for the language in use
+0x1d3d34,kAdhocGroupName,"""0"": the group name the ad hoc connection is made with"
+0x1d47a8,g_movieFrameToggle,turned over by the movie display's Show; every second call gives the shown buffer back
+0x1d5a94,g_subScreenBorderWidth,1: the width of the border drawn round the sub screen
+0x1d5ad0,g_raceNetInfoStates,table of the wireless race information's state functions; g_raceNetStates is the sequence's own table
+0x1d7a38,g_sound3DPointW,the w that 0x115554 gives a point before it multiplies it by the matrix
+0x1d8294,use_thread_key,"libstdc++ eh_globals.cc: -1 in the file, set to 0 by get_globals_init"
+0x1dd7c4,g_sequenceRaceRow,g_sequence + 0x114: the race table row the select functions store; SequenceNumber and CourseNumber are read with it
+0x1edf68,g_newGhostResult,set to 1 when a result makes a new ghost record; only written
+0x237ccc,g_savedOption120,"address of m15708 of the saved game (0x233f70 + 15708): the options screen's boolean +29, set by menu event 120; the title gives it to the start menu; purpose not certain"
+0x23be74,g_soundUpdateTick,"counts CSound::Update calls: every third steps the library by 16 ms, the others by 17"
+0x23be78,g_soundExtraMs,"added to the 16 or 17 ms step in CSound::Update, then cleared; nothing sets it to another value"
+0x23c198,g_areaSampleClearPoint,the point 0x02048c draws to clear its target
+0x23c1a0,g_pointSampleClearPoint,the point 0x020cd4 draws to clear its target
+0x24031c,g_raceCarRecords,pointer to the race's car records of 1280 bytes; BeginRaceSequence stores each car's object in its record
+0x240bf0,g_controllerOpenValue,set to -1 when a controller opens; nothing else uses it; purpose not certain
+0x240bf4,g_controllerOpenBytes,two bytes cleared when a controller opens; purpose not certain
+0x240ffc,g_huffmanIosInit,"static std::ios_base::Init of Huffman.cpp: made by 0x131e60, which counts its uses and sets up the standard streams"
+0x2413a8,g_wirelessMenuTuneOn,"set to 1 when the menu tune is number 6, else 0; only written"
+0x2413b4,g_menuButtonSequenceStep,how far the player is in the menu's hidden button sequence; the last button calls 0x0933f8
+0x2413bc,g_menuButtonSequenceLastPad,the pad word the menu's hidden button sequence saw last
+0x2413c0,g_nameKeyboardParams,the parameters given to sceUtilityOskInitStart
+0x241400,g_nameKeyboardData,the on-screen keyboard's text field record
+0x24142c,g_nameKeyboardResult,"result word of the on-screen keyboard's text field, read when it closes"
+0x241434,g_nameKeyboardOutText,the text the on-screen keyboard returns
+0x242ba4,g_movieDisplayQuit,the movie display thread runs while it is 0
+0x242ba8,g_movieDisplayWrite,write index of the movie display ring; the display object points at it
+0x242bac,g_movieDisplayRead,read index of the movie display ring; the display object points at it
+0x242bb0,g_movieDisplayFilled,number of the movie's display buffers that are filled
+0x242bb4,g_movieDisplayCount,number of the movie's display buffers
+0x242bb8,g_movieVblankCount,stepped by the movie display thread after each sceDisplayWaitVblankStart; cleared by Reset
+0x242bbc,g_movieFrameCounter,cleared by the movie display's Reset; nothing else uses it
+0x242bc0,g_movieAudioQuit,tells the movie's audio thread to end
+0x242bc4,g_movieAudioWrite,index of the audio buffer the movie fills next
+0x242bc8,g_movieAudioRead,index of the audio buffer the movie plays next
+0x242bcc,g_movieAudioFilled,number of the movie's audio buffers that are filled
+0x242bd0,g_movieAudioCount,number of the movie's audio buffers
+0x242bdc,g_mpegFeederState,the state word CMpegFeeder's constructor points its object at
+0x27ec8c,g_fadeUnusedState,"only read, by 0x0ea89c; purpose not certain"
+0x27ec94,g_subScreenBorderRed,red of the sub screen's border
+0x27ec98,g_subScreenBorderGreen,green of the sub screen's border
+0x27ec9c,g_subScreenBorderBlue,blue of the sub screen's border
+0x27eca0,g_raceSequenceObject,the race sequence object passed to BeginRaceSequence
+0x27ecb4,g_raceMirroredCopy,set with the same value as g_raceMirrored when a race sequence begins
+0x27ece0,g_raceNetLastFrameTime,the time the wireless race's step saw last
+0x27ece4,g_raceNetTimingRequestTick,counts the frames of the clock exchange; every 16th sends a timing request
+0x27ece8,g_raceNetHostRepeatTick,counts the frames the host waits for the start; every 8th sends the session record again
+0x27f16c,g_sasVoices,the CSasVoices object made by 0x10d0a4
+0x280a8c,g_openDelayQueue,the delay queue that is open for new requests
+0x280a90,g_delayQueue,the sound driver's delay queue object
+0x281494,g_linkedStartsInProgress,counts the nested starts of linked sounds; 0x10eb28 starts no more at 16
+0x2826e0,g_sound3DViewMatrix,"the listener's view matrix, built by 0x115570"
+0x290bc0,globals_static,libstdc++ eh_globals.cc: the exception globals used while use_thread_key is 0

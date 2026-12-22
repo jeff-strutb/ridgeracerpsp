@@ -17,7 +17,7 @@ public:
     CMenuVoice();
     ~CMenuVoice();
     static CMenuVoice *Get();
-    void f_09299c();
+    void MenuVoiceCloseStub();
     void Init();
     void Shutdown();
     int PlayEvent(int ev);
@@ -58,9 +58,9 @@ CMenuVoice *CMenuVoice::Get()
     return &g_menuVoice;
 }
 
-/* @implements 0x09299c us f_09299c
+/* @implements 0x09299c us MenuVoiceCloseStub
    WHAT IT DOES: Nothing (compiled out). */
-void CMenuVoice::f_09299c()
+void CMenuVoice::MenuVoiceCloseStub()
 {
 }
 

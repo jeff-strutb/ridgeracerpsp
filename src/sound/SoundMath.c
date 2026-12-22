@@ -47,13 +47,13 @@ void f_11b2c0(int delay, int feedback);  /* SAS effect parameters */
 
 /* The polynomial tables: cubics for the arc cosine near 0 and near 1 (32 steps per unit),
    quintics for the arc tangent on 0..1 (4 steps). */
-extern const float D_1b3160[][4];
-extern const float D_1b32e0[][4];
-extern const float D_1b3460[][6];
+extern const float g_sound3DAcosTable[][4];
+extern const float g_sound3DAsinTable[][4];
+extern const float g_sound3DAtanTable[][6];
 
 /* The w of a transformed point, and the listener's view matrix. */
-extern float D_1d7a38;
-extern float D_2826e0[16] __attribute__((aligned(16)));
+extern float g_sound3DPointW;
+extern float g_sound3DViewMatrix[16] __attribute__((aligned(16)));
 
 /* Absolute value. */
 static __inline__ float Abs(float f)
@@ -81,11 +81,11 @@ static __inline__ int ApplyFx(unsigned char i)
     return 0;
 }
 
-/* @implements 0x11529c us f_11529c
+/* @implements 0x11529c us ApplyFirstBusFx
    WHAT IT DOES: Mixes bus 1 up its chain and applies the first FX slot it sends to: sets the
    SAS effect type, turns dry and wet on and sets the delay and feedback. Returns the mix's
    error, else 0. */
-int f_11529c(void)
+int ApplyFirstBusFx(void)
 {
     BusMix m;
     int r = MixBusChain(1, &m);
@@ -95,17 +95,17 @@ int f_11529c(void)
     return ApplyFx(m.fx[0]);
 }
 
-/* @implements 0x115304 us f_115304
+/* @implements 0x115304 us ApplyFxSlot
    WHAT IT DOES: Applies FX slot i's settings to the SAS effect unit (type, dry and wet on,
    delay and feedback). Returns 0. */
-int f_115304(unsigned char i)
+int ApplyFxSlot(unsigned char i)
 {
     return ApplyFx(i);
 }
 
-/* @implements 0x115354 us f_115354
+/* @implements 0x115354 us Sound3DCos
    WHAT IT DOES: The cosine of x radians, on the vector unit (which takes quarter turns). */
-float f_115354(float x)
+float Sound3DCos(float x)
 {
     float r;
 
@@ -114,11 +114,11 @@ float f_115354(float x)
     return r;
 }
 
-/* @implements 0x115380 us f_115380
+/* @implements 0x115380 us Sound3DAcos
    WHAT IT DOES: The arc cosine of x: a cubic per 1/32 of |x| below 0.75, and above it twice
    the arc sine of sqrt((1 - |x|) / 2) the same way; pi minus that for negative x (pi
    subtracted in two parts). */
-float f_115380(float x)
+float Sound3DAcos(float x)
 {
     float a = Abs(x);
     int i;
@@ -128,7 +128,7 @@ float f_115380(float x)
     if (a < 0.75f) {
         i = Round(a * 32.0f);
         a = a - (float)i * 0.03125f;
-        c = D_1b3160[i];
+        c = g_sound3DAcosTable[i];
         a = ((c[0] * a + c[1]) * a + c[2]) * a + c[3];
         if (x < 0.0f)
             return -8.90890988e-06f - a + 3.14160156f;
@@ -137,7 +137,7 @@ float f_115380(float x)
     a = __builtin_sqrtf((1.0f - a) * 0.5f);
     i = Round(a * 32.0f);
     a = a - (float)i * 0.03125f;
-    c = D_1b32e0[i];
+    c = g_sound3DAsinTable[i];
     r = ((c[0] * a + c[1]) * a + c[2]) * a + c[3];
     a = r + r;
     if (x < 0.0f)
@@ -145,18 +145,18 @@ float f_115380(float x)
     return a;
 }
 
-/* @implements 0x1154c4 us f_1154c4
+/* @implements 0x1154c4 us Sound3DVecSub
    WHAT IT DOES: out = a - b (3D). Returns out. */
-Vec4 *f_1154c4(Vec4 *out, const Vec4 *a, const Vec4 *b)
+Vec4 *Sound3DVecSub(Vec4 *out, const Vec4 *a, const Vec4 *b)
 {
     __asm__ volatile("lv.q C400, 0(%1)\n\tlv.q C410, 0(%2)\n\tvsub.t C420, C400, C410\n\tsv.q C420, 0(%0)"
                      : : "r"(out), "r"(a), "r"(b) : "memory");
     return out;
 }
 
-/* @implements 0x1154dc us f_1154dc
+/* @implements 0x1154dc us Sound3DVecNormalize
    WHAT IT DOES: out = a normalised (3D; out's w is kept). Returns out. */
-Vec4 *f_1154dc(Vec4 *out, const Vec4 *a)
+Vec4 *Sound3DVecNormalize(Vec4 *out, const Vec4 *a)
 {
     __asm__ volatile("lv.q C400, 0(%1)\n\tvdot.t S410, C400, C400\n\tvrsq.s S411, S410\n\tlv.q C420, 0(%0)\n\t"
                      "vscl.t C420, C400, S411\n\tsv.q C420, 0(%0)"
@@ -164,18 +164,18 @@ Vec4 *f_1154dc(Vec4 *out, const Vec4 *a)
     return out;
 }
 
-/* @implements 0x1154fc us f_1154fc
+/* @implements 0x1154fc us Sound3DVecCross
    WHAT IT DOES: out = a x b. Returns out. */
-Vec4 *f_1154fc(Vec4 *out, const Vec4 *a, const Vec4 *b)
+Vec4 *Sound3DVecCross(Vec4 *out, const Vec4 *a, const Vec4 *b)
 {
     __asm__ volatile("lv.q C400, 0(%1)\n\tlv.q C410, 0(%2)\n\tvcrsp.t C420, C400, C410\n\tsv.q C420, 0(%0)"
                      : : "r"(out), "r"(a), "r"(b) : "memory");
     return out;
 }
 
-/* @implements 0x115514 us f_115514
+/* @implements 0x115514 us Sound3DVecDot
    WHAT IT DOES: The 3D dot product of a and b. */
-float f_115514(const Vec4 *a, const Vec4 *b)
+float Sound3DVecDot(const Vec4 *a, const Vec4 *b)
 {
     float r;
 
@@ -184,9 +184,9 @@ float f_115514(const Vec4 *a, const Vec4 *b)
     return r;
 }
 
-/* @implements 0x115534 us f_115534
+/* @implements 0x115534 us Sound3DVecLength
    WHAT IT DOES: The length of a 3D vector. */
-float f_115534(const Vec4 *a)
+float Sound3DVecLength(const Vec4 *a)
 {
     float r;
 
@@ -195,31 +195,31 @@ float f_115534(const Vec4 *a)
     return r;
 }
 
-/* @implements 0x115554 us f_115554
+/* @implements 0x115554 us Sound3DTransformPoint
    WHAT IT DOES: out = the point in (w = 1) transformed by the view matrix held in vector
    matrix 0. Returns out. */
-Vec4 *f_115554(Vec4 *out, const Vec4 *in)
+Vec4 *Sound3DTransformPoint(Vec4 *out, const Vec4 *in)
 {
     __asm__ volatile("lv.q C400, 0(%1)\n\tlv.s S403, %2\n\tvtfm4.q C410, E000, C400\n\tsv.q C410, 0(%0)"
-                     : : "r"(out), "r"(in), "m"(D_1d7a38) : "memory");
+                     : : "r"(out), "r"(in), "m"(g_sound3DPointW) : "memory");
     return out;
 }
 
-/* @implements 0x115570 us f_115570
+/* @implements 0x115570 us Sound3DLoadViewMatrix
    WHAT IT DOES: Builds the view matrix looking from eye towards at with the given up vector
-   (D_2826e0: the side, up and back axes as columns, the eye moved to the origin) and loads it
+   (g_sound3DViewMatrix: the side, up and back axes as columns, the eye moved to the origin) and loads it
    into vector matrix 0. */
-void f_115570(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
+void Sound3DLoadViewMatrix(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
 {
     Vec4 u, z, x;
-    float *m = D_2826e0;
+    float *m = g_sound3DViewMatrix;
 
-    f_1154dc(&u, up);
-    f_1154c4(&z, eye, at);
-    f_1154dc(&z, &z);
-    f_1154fc(&x, &u, &z);
-    f_1154dc(&x, &x);
-    f_1154fc(&u, &z, &x);
+    Sound3DVecNormalize(&u, up);
+    Sound3DVecSub(&z, eye, at);
+    Sound3DVecNormalize(&z, &z);
+    Sound3DVecCross(&x, &u, &z);
+    Sound3DVecNormalize(&x, &x);
+    Sound3DVecCross(&u, &z, &x);
     m[0] = x.x;
     m[4] = x.y;
     m[8] = x.z;
@@ -232,39 +232,39 @@ void f_115570(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
     m[3] = 0;
     m[7] = 0;
     m[11] = 0;
-    m[12] = -f_115514(&x, eye);
-    m[13] = -f_115514(&u, eye);
-    m[14] = -f_115514(&z, eye);
+    m[12] = -Sound3DVecDot(&x, eye);
+    m[13] = -Sound3DVecDot(&u, eye);
+    m[14] = -Sound3DVecDot(&z, eye);
     m[15] = 1.0f;
     __asm__ volatile("lv.q C000, 0(%0)\n\tlv.q C010, 16(%0)\n\tlv.q C020, 32(%0)\n\tlv.q C030, 48(%0)"
                      : : "r"(m) : "memory");
 }
 
-/* @implements 0x1156bc us f_1156bc
+/* @implements 0x1156bc us Sound3DAtanKernel
    WHAT IT DOES: The arc tangent of x in 0..1: a quintic per quarter. */
-float f_1156bc(float x)
+float Sound3DAtanKernel(float x)
 {
     int i = Round(x * 4.0f);
     const float *c;
 
     x = x - (float)i * 0.25f;
-    c = D_1b3460[i];
+    c = g_sound3DAtanTable[i];
     return ((((c[0] * x + c[1]) * x + c[2]) * x + c[3]) * x + c[4]) * x + c[5];
 }
 
-/* @implements 0x115744 us f_115744
+/* @implements 0x115744 us Sound3DAtan
    WHAT IT DOES: The arc tangent of x: from the table directly up to |x| = 1, as pi/2 minus
    the arc tangent of 1/|x| above it, negated for negative x. */
-float f_115744(float x)
+float Sound3DAtan(float x)
 {
     float a = Abs(x);
     float r;
     float t;
 
     if (a <= 1.0f)
-        t = f_1156bc(a);
+        t = Sound3DAtanKernel(a);
     else
-        t = -4.45445494e-06f - f_1156bc(1.0f / a) + 1.57080078f;
+        t = -4.45445494e-06f - Sound3DAtanKernel(1.0f / a) + 1.57080078f;
     r = t;
     if (x < 0.0f)
         r = -r;
@@ -277,9 +277,9 @@ void NuDebugPrint(const char *fmt, ...)
 {
 }
 
-/* @implements 0x1157f0 us f_1157f0
+/* @implements 0x1157f0 us NuDebugEmptyHook
    WHAT IT DOES: Nothing. */
-void f_1157f0(void)
+void NuDebugEmptyHook(void)
 {
 }
 

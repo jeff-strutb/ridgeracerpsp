@@ -8,9 +8,9 @@ struct f_0992fc_t {
 };
 
 struct CDisplayTiming : f_0992fc_t {
-    void f_099354(int a, int b);
-    void f_09935c();
-    void f_099364();
+    void DisplayTimingSetStub(int a, int b);
+    void DisplayTimingEmptyHook();
+    void DisplayTimingSecondEmptyHook();
     int m60;
 };
 
@@ -27,20 +27,20 @@ f_0992fc_t::f_0992fc_t()
     m0[12] = 5;
 }
 
-/* @implements 0x099354 us f_099354
+/* @implements 0x099354 us DisplayTimingSetStub
    WHAT IT DOES: Nothing (the setting it takes is not used). */
-void CDisplayTiming::f_099354(int a, int b)
+void CDisplayTiming::DisplayTimingSetStub(int a, int b)
 {
 }
 
-/* @implements 0x09935c us f_09935c
+/* @implements 0x09935c us DisplayTimingEmptyHook
    WHAT IT DOES: Nothing. */
-void CDisplayTiming::f_09935c()
+void CDisplayTiming::DisplayTimingEmptyHook()
 {
 }
 
-/* @implements 0x099364 us f_099364
+/* @implements 0x099364 us DisplayTimingSecondEmptyHook
    WHAT IT DOES: Nothing. */
-void CDisplayTiming::f_099364()
+void CDisplayTiming::DisplayTimingSecondEmptyHook()
 {
 }

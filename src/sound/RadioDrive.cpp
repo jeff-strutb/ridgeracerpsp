@@ -66,7 +66,7 @@ public:
     int GetCornerStart(int point, int cls);
     int GetCornerEnd(int point, int cls);
     int GetCornerLimitTime(int point, int cls);
-    int f_093c40(int point, int cls);
+    int GetCornerValue4(int point, int cls);
     float GetLastCornerPos();
     float GetLastStraightPos();
     int TalksAboutJump(int i);
@@ -81,7 +81,7 @@ public:
     int GetCourseCornerStart(int course, int point, int cls);
     int GetCourseCornerEnd(int course, int point, int cls);
     int GetCourseCornerLimitTime(int course, int point, int cls);
-    int f_093ee8(int course, int point, int cls);
+    int GetCourseCornerValue4(int course, int point, int cls);
     int ClassToColumn(int cls);
     void ClearCourseValues();
 
@@ -226,11 +226,11 @@ int RadioDrive::GetCornerLimitTime(int point, int cls)
     return GetCourseCornerLimitTime(courseIndex, point, cls);
 }
 
-/* @implements 0x093c40 us f_093c40
+/* @implements 0x093c40 us GetCornerValue4
    WHAT IT DOES: Returns the fourth value of the current course's corner entry. */
-int RadioDrive::f_093c40(int point, int cls)
+int RadioDrive::GetCornerValue4(int point, int cls)
 {
-    return f_093ee8(courseIndex, point, cls);
+    return GetCourseCornerValue4(courseIndex, point, cls);
 }
 
 /* @implements 0x093c68 us _ZN10RadioDrive16GetLastCornerPosEv
@@ -374,9 +374,9 @@ int RadioDrive::GetCourseCornerLimitTime(int course, int point, int cls)
     return -1;
 }
 
-/* @implements 0x093ee8 us f_093ee8
+/* @implements 0x093ee8 us GetCourseCornerValue4
    WHAT IT DOES: Returns the fourth value of a corner entry, or -1. */
-int RadioDrive::f_093ee8(int course, int point, int cls)
+int RadioDrive::GetCourseCornerValue4(int course, int point, int cls)
 {
     RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)

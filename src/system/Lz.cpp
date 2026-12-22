@@ -33,21 +33,21 @@ struct CSequence {
     int m292;
     Pair playerCars[16];
 
-    void f_0030c0(int v);
+    void SetSequenceRequestValue1(int v);
     void SetSequenceNumber(int v);
     void SetCourse(Pair p);
-    void f_0030ec(unsigned char v);
+    void SetSequenceRequestFlag(unsigned char v);
     void ClearRivals();
     void SetRival(int i, Pair p);
     void SetPlayerCar(int i, Pair p);
-    void f_0031a8(int v);
-    int f_0031b0();
+    void SetSequenceRequestValue3(int v);
+    int GetSequenceRequestValue1();
     int GetSequenceNumber();
     Pair GetCourse();
-    unsigned char f_0031d4();
+    unsigned char GetSequenceRequestFlag();
     Pair GetRival(int i);
     Pair GetPlayerCar(int i);
-    int f_003224();
+    int GetSequenceRequestValue3();
 };
 
 /* @implements 0x002fe8 us _ZN2Lz10DecodeStepEPPhS1_
@@ -75,9 +75,9 @@ void Lz::DecodeStep(unsigned char **dst, unsigned char **src)
     }
 }
 
-/* @implements 0x0030c0 us f_0030c0
+/* @implements 0x0030c0 us SetSequenceRequestValue1
    WHAT IT DOES: Sets the first single value (kept as it was: nothing reads it by name). */
-void CSequence::f_0030c0(int v)
+void CSequence::SetSequenceRequestValue1(int v)
 {
     m4 = v;
 }
@@ -96,9 +96,9 @@ void CSequence::SetCourse(Pair p)
     course = p;
 }
 
-/* @implements 0x0030ec us f_0030ec
+/* @implements 0x0030ec us SetSequenceRequestFlag
    WHAT IT DOES: Sets the flag. */
-void CSequence::f_0030ec(unsigned char v)
+void CSequence::SetSequenceRequestFlag(unsigned char v)
 {
     m20 = v;
 }
@@ -134,16 +134,16 @@ void CSequence::SetPlayerCar(int i, Pair p)
     playerCars[i] = p;
 }
 
-/* @implements 0x0031a8 us f_0031a8
+/* @implements 0x0031a8 us SetSequenceRequestValue3
    WHAT IT DOES: Sets the third single value. */
-void CSequence::f_0031a8(int v)
+void CSequence::SetSequenceRequestValue3(int v)
 {
     m288 = v;
 }
 
-/* @implements 0x0031b0 us f_0031b0
+/* @implements 0x0031b0 us GetSequenceRequestValue1
    WHAT IT DOES: Returns the first single value. */
-int CSequence::f_0031b0()
+int CSequence::GetSequenceRequestValue1()
 {
     return m4;
 }
@@ -162,9 +162,9 @@ Pair CSequence::GetCourse()
     return course;
 }
 
-/* @implements 0x0031d4 us f_0031d4
+/* @implements 0x0031d4 us GetSequenceRequestFlag
    WHAT IT DOES: Returns the flag. */
-unsigned char CSequence::f_0031d4()
+unsigned char CSequence::GetSequenceRequestFlag()
 {
     return m20;
 }
@@ -183,9 +183,9 @@ Pair CSequence::GetPlayerCar(int i)
     return playerCars[i];
 }
 
-/* @implements 0x003224 us f_003224
+/* @implements 0x003224 us GetSequenceRequestValue3
    WHAT IT DOES: Returns the third single value. */
-int CSequence::f_003224()
+int CSequence::GetSequenceRequestValue3()
 {
     return m288;
 }

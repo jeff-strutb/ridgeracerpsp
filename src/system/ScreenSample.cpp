@@ -32,20 +32,20 @@ extern int g_pixelFormat;
 
 /* The one pixel line, and the 32 by 1 and 32 by 16 texture sprites, used to read the sums
    back. */
-SVert D_1d1940[2] = { { 0, 0, 0 }, { 256, 0, 0 } };
-STVert D_1d194c[2] = { { 0, 0, 0, 0, 0 }, { 32, 1, 32, 1, 0 } };
-STVert D_1d1960[2] = { { 0, 0, 0, 0, 0 }, { 32, 16, 32, 16, 0 } };
+SVert g_areaSampleSumLine[2] = { { 0, 0, 0 }, { 256, 0, 0 } };
+STVert g_areaSampleSprite32x1[2] = { { 0, 0, 0, 0, 0 }, { 32, 1, 32, 1, 0 } };
+STVert g_areaSampleSprite32x16[2] = { { 0, 0, 0, 0, 0 }, { 32, 16, 32, 16, 0 } };
 
 /* The points that clear the sum, one for each writer. */
-SVert D_23c198;
-SVert D_23c1a0;
+SVert g_areaSampleClearPoint;
+SVert g_pointSampleClearPoint;
 
-/* @implements 0x02048c us f_02048c
+/* @implements 0x02048c us SampleScreenAreaToTarget
    WHAT IT DOES: writes the commands that sample a square around a screen position into the
    given target. The low bits of the mode pick the size of the square and the sampling step
    (4 by 4, 8 by 8, or 16 by 16 sampled every other pixel); the top bit picks a 32 by 16 read
    back instead of 32 by 1. Returns the end of the commands. */
-unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int *p)
+unsigned int *SampleScreenAreaToTarget(const Pos16 *pos, unsigned int fb, int mode, unsigned int *p)
 {
     char *tex = (char *)sceGeEdramGetAddr() + 0x1fff00;
     int count = 0;
@@ -117,8 +117,8 @@ unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int
     *p++ = 0x58000000;
     *p++ = 0xd3000301;
     *p++ = 0x12800100;
-    *p++ = 0x10000000 | ((((unsigned int)&D_23c198 >> 24) & 0xf) << 16);
-    *p++ = 0x01000000 | ((unsigned int)&D_23c198 & 0xffffff);
+    *p++ = 0x10000000 | ((((unsigned int)&g_areaSampleClearPoint >> 24) & 0xf) << 16);
+    *p++ = 0x01000000 | ((unsigned int)&g_areaSampleClearPoint & 0xffffff);
     *p++ = 0x04000001;
     *p++ = 0xd3000000;
     *p++ = 0x23000000;
@@ -179,8 +179,8 @@ unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int
     *p++ = 0x58000000;
     *p++ = 0xd3000201;
     *p++ = 0x12800100;
-    *p++ = 0x10000000 | ((((unsigned int)D_1d1940 >> 24) & 0xf) << 16);
-    *p++ = 0x01000000 | ((unsigned int)D_1d1940 & 0xffffff);
+    *p++ = 0x10000000 | ((((unsigned int)g_areaSampleSumLine >> 24) & 0xf) << 16);
+    *p++ = 0x01000000 | ((unsigned int)g_areaSampleSumLine & 0xffffff);
     *p++ = 0x04010002;
     *p++ = 0xd3000000;
     *p++ = 0xd2000000;
@@ -192,11 +192,11 @@ unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int
     *p++ = 0x580000ff;
     *p++ = 0x12800102;
     if (mode & 0x80) {
-        *p++ = 0x10000000 | ((((unsigned int)D_1d1960 >> 24) & 0xf) << 16);
-        *p++ = 0x01000000 | ((unsigned int)D_1d1960 & 0xffffff);
+        *p++ = 0x10000000 | ((((unsigned int)g_areaSampleSprite32x16 >> 24) & 0xf) << 16);
+        *p++ = 0x01000000 | ((unsigned int)g_areaSampleSprite32x16 & 0xffffff);
     } else {
-        *p++ = 0x10000000 | ((((unsigned int)D_1d194c >> 24) & 0xf) << 16);
-        *p++ = 0x01000000 | ((unsigned int)D_1d194c & 0xffffff);
+        *p++ = 0x10000000 | ((((unsigned int)g_areaSampleSprite32x1 >> 24) & 0xf) << 16);
+        *p++ = 0x01000000 | ((unsigned int)g_areaSampleSprite32x1 & 0xffffff);
     }
     *p++ = 0x04060002;
     *p++ = 0xd2000000 | g_pixelFormat;
@@ -215,12 +215,12 @@ unsigned int *f_02048c(const Pos16 *pos, unsigned int fb, int mode, unsigned int
     return p;
 }
 
-/* @implements 0x020cd4 us f_020cd4
+/* @implements 0x020cd4 us WriteScreenSampleSum
    WHAT IT DOES: the second sampler. Writes the commands that sample a square around a screen
-   position (the mode picks the size and step as for f_02048c) and sum it into one pixel of the
+   position (the mode picks the size and step as for SampleScreenAreaToTarget) and sum it into one pixel of the
    work target, then point drawing back at the screen's back buffer. Returns the end of the
    commands. */
-unsigned int *f_020cd4(const Pos16 *pos, int mode, unsigned int *p)
+unsigned int *WriteScreenSampleSum(const Pos16 *pos, int mode, unsigned int *p)
 {
     char *tex = (char *)sceGeEdramGetAddr() + 0x1fff00;
     int count = 0;
@@ -292,8 +292,8 @@ unsigned int *f_020cd4(const Pos16 *pos, int mode, unsigned int *p)
     *p++ = 0x58000000;
     *p++ = 0xd3000301;
     *p++ = 0x12800100;
-    *p++ = 0x10000000 | ((((unsigned int)&D_23c1a0 >> 24) & 0xf) << 16);
-    *p++ = 0x01000000 | ((unsigned int)&D_23c1a0 & 0xffffff);
+    *p++ = 0x10000000 | ((((unsigned int)&g_pointSampleClearPoint >> 24) & 0xf) << 16);
+    *p++ = 0x01000000 | ((unsigned int)&g_pointSampleClearPoint & 0xffffff);
     *p++ = 0x04000001;
     *p++ = 0xd3000000;
     *p++ = 0x23000000;

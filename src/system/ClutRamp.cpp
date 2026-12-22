@@ -34,7 +34,7 @@ struct RampVert {
     short pad;
 };
 
-/* @implements 0x0cb3f4 us f_0cb3f4
+/* @implements 0x0cb3f4 us WriteClutRamp
    The vertices are written as v[nv] and v[nv + 1]: loop.c strength-reduces that address into
    its own pointer, whose initial copy of the buffer it places in the preheader after the
    hoisted invariants, as retail does. A separate cursor (w = v; w += 2) puts the copy right
@@ -45,7 +45,7 @@ struct RampVert {
    clipped at the limit, and from the limit on every remaining point's line in its second
    colour; then the screen target back, depth writes, blending and texturing on again.
    Returns the advanced list pointer. */
-extern "C" unsigned int *f_0cb3f4(const RampPoint *pts, int limit, const RampTex *t, unsigned int *p)
+extern "C" unsigned int *WriteClutRamp(const RampPoint *pts, int limit, const RampTex *t, unsigned int *p)
 {
     unsigned int fb = t->clut;
     fb -= (unsigned int)sceGeEdramGetAddr();

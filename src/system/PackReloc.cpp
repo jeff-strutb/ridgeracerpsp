@@ -21,11 +21,11 @@ struct Pack {
     int part[1];        /* offsets from the package's start, then pointers */
 };
 
-/* @implements 0x0fe990 us f_0fe990
+/* @implements 0x0fe990 us RelocatePackage
    WHAT IT DOES: Sets a loaded package up in place: relocates each part's offset to a
    pointer and sets the part up, then sets up the package and writes the data cache back.
    Returns the package. */
-Pack *f_0fe990(Pack *p)
+Pack *RelocatePackage(Pack *p)
 {
     for (int i = 0; i < p->n; i++) {
         p->part[i] += (int)p;
@@ -36,10 +36,10 @@ Pack *f_0fe990(Pack *p)
     return p;
 }
 
-/* @implements 0x0fea0c us f_0fea0c
+/* @implements 0x0fea0c us PackInitPartTexture
    WHAT IT DOES: Hands part i of a set up package to TexInit0 (empty in retail), then calls
    f_0cbfc8. */
-void f_0fea0c(Pack *p, int i)
+void PackInitPartTexture(Pack *p, int i)
 {
     TexInit0((void *)p->part[i]);
     TexSetup();

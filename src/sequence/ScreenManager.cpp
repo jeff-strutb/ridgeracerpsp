@@ -23,11 +23,11 @@ extern "C" void _ZN9CSequence17SetSequenceNumberEi(void *loader, int n);
 const char *AddLanguageSuffix(const char *name);
 extern "C" void StartMovie(int, int);
 extern "C" void StopMovie(void);
-void f_092d10(void);
-void f_09299c(void);
+void RaceVoiceCloseStub(void);
+void MenuVoiceCloseStub(void);
 extern "C" void BgmStopAndClear(void *);
 
-void f_07183c(void *);
+void MainMenuConstruct(void *);
 extern "C" {
 void _ZN6Select9CMainMenuD1Ev(void *);
 void _ZN6Select10CPauseMenuC1Ev(void *);
@@ -136,7 +136,7 @@ public:
 /* The other three menus, built and destroyed by their own object files. */
 namespace Select {
 struct CMainMenu {
-    CMainMenu() { f_07183c(this); }
+    CMainMenu() { MainMenuConstruct(this); }
     ~CMainMenu() { _ZN6Select9CMainMenuD1Ev(this); }
     void ReleaseCarModel();
     char m[0x1dd4];
@@ -719,8 +719,8 @@ void ScreenMgr::CloseMenu()
     if (!reopen)
         layer->v8();
     if (kind == 10) {
-        f_092d10();
-        f_09299c();
+        RaceVoiceCloseStub();
+        MenuVoiceCloseStub();
     }
     kind = -1;
 }

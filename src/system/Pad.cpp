@@ -1,7 +1,7 @@
 /* The pad reader object file (retail 0x09936c to 0x0995e0): reads the pad's buttons and
    analog stick once a frame and derives the newly pressed buttons and their key repeat
    (a first delay, then a rate) for fourteen buttons. The object file also holds the debug
-   text screen object at D_24517c, whose constructor is the only static initialisation. */
+   text screen object at g_debugText, whose constructor is the only static initialisation. */
 
 extern "C" {
 typedef struct SceCtrlData {
@@ -42,7 +42,7 @@ struct CDebugText {
     CDebugColor m12;
 };
 
-CDebugText D_24517c;
+CDebugText g_debugText;
 CPad g_padReader;
 SceCtrlData g_padData;
 

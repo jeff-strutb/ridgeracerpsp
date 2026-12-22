@@ -16,43 +16,43 @@ void *sceGeEdramGetAddr(void);
 
 void *memalign(unsigned int align, unsigned int size);
 int puts(const char *fmt, ...);
-void f_115e98(void);
+void GuInit(void);
 void GuTerm(void);
 void GuStart(int cid, void *list, int size);
 void GuFinish(void);
-int f_1165c4(void);
-void f_1165dc(int mode, int what);
+int GuCheckList(void);
+void GuSync(int mode, int what);
 void f_1164c8(void *list);
-void f_1166d4(int state);
-void f_116898(int state);
-void f_11610c(const void *matrix);
+void GuEnable(int state);
+void GuDisable(int state);
+void GuSetDither(const void *matrix);
 void SetGeMatrix(int type, const void *matrix);
-void f_117b98(int psm, unsigned int fbp, int width);
-void f_117c90(int psm, unsigned int fbp, int width);
-void f_117cf8(unsigned int zbp, int width);
-void f_117d74(int width, int height, unsigned int dispbp, int dispbw);
-void f_117e34(int mode);
-void *f_117e9c(void);
+void GuDrawBuffer(int psm, unsigned int fbp, int width);
+void GuDrawBufferList(int psm, unsigned int fbp, int width);
+void GuDepthBuffer(unsigned int zbp, int width);
+void GuDispBuffer(int width, int height, unsigned int dispbp, int dispbw);
+void GuDisplay(int mode);
+void *GuSwapBuffers(void);
 void SetGeViewport(int x, int y, int width, int height);
-void f_117fb4(int x, int y);
-void f_1178a8(int mode);
-void f_1178d0(int mode);
-void f_1178f8(int mode);
+void GuDepthRange(int x, int y);
+void GuClearColor(int mode);
+void GuClearStencil(int mode);
+void GuClearDepth(int mode);
 void GuOffset(int x, int y);
-void f_11839c(int mode);
-void f_1183f0(int mode);
-void f_118738(int op, int src);
-void f_11875c(int op, int src);
-void f_1187d8(int op, int src);
-void f_1187fc(int mode, float value);
-void f_118858(int sfail, int zfail, int zpass);
-void f_118928(void);
-void f_118a20(float u, float v);
-void f_118a54(float u, float v);
-void f_118c48(int func, int ref, int mask);
-void f_118c80(int func);
-void f_118ca0(int mask);
-void f_118d04(int x, int y, int w, int h);
+void GuFrontFace(int mode);
+void GuShadeModel(int mode);
+void GuTexFilter(int op, int src);
+void GuTexFunc(int op, int src);
+void GuTexWrap(int op, int src);
+void GuTexLevelMode(int mode, float value);
+void GuTexMapMode(int sfail, int zfail, int zpass);
+void GuTexSync(void);
+void GuTexScale(float u, float v);
+void GuTexOffset(float u, float v);
+void GuAlphaFunc(int func, int ref, int mask);
+void GuDepthFunc(int func);
+void GuDepthMask(int mask);
+void GuSetScissor(int x, int y, int w, int h);
 void GuBlendFunc(int op, int src, int dst, unsigned int srcfix, unsigned int dstfix);
 unsigned int *ChunkLinkAddress(void *p);
 void SwapDisplayList(void);
@@ -108,64 +108,64 @@ void InitGraphics(unsigned int size)
         puts("Error(PSPInit) : Displaylist buffer memory not allocated.");
         abort();
     }
-    f_115e98();
+    GuInit();
     GuStart(0, g_displayLists[0], g_displayListSize);
     g_displayBufferIndex = 0;
-    f_117b98(1, 0, 512);
+    GuDrawBuffer(1, 0, 512);
     g_pixelFormat = 1;
     g_bufferOffsets[0] = 0;
     g_bufferAddresses[0] = sceGeEdramGetAddr();
-    f_117d74(480, 272, 0x44000, 512);
+    GuDispBuffer(480, 272, 0x44000, 512);
     g_bufferOffsets[1] = 0x44000;
     g_bufferAddresses[1] = (char *)sceGeEdramGetAddr() + 0x44000;
-    f_117cf8(0x88000, 512);
+    GuDepthBuffer(0x88000, 512);
     g_bufferOffsets[2] = 0x88000;
     g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x88000;
     GuOffset(1808, 1912);
     SetGeViewport(2048, 2048, 480, 272);
-    f_1178a8(0);
-    f_1178f8(0);
-    f_1178d0(0);
-    f_118c48(6, 0, 255);
-    f_1166d4(0);
-    f_118c80(7);
-    f_118ca0(0);
-    f_1166d4(1);
-    f_117fb4(0xffff, 0);
-    f_118d04(0, 0, 480, 272);
-    f_1166d4(2);
-    f_116898(3);
+    GuClearColor(0);
+    GuClearDepth(0);
+    GuClearStencil(0);
+    GuAlphaFunc(6, 0, 255);
+    GuEnable(0);
+    GuDepthFunc(7);
+    GuDepthMask(0);
+    GuEnable(1);
+    GuDepthRange(0xffff, 0);
+    GuSetScissor(0, 0, 480, 272);
+    GuEnable(2);
+    GuDisable(3);
     GuBlendFunc(0, 2, 3, 0, 0);
-    f_1166d4(4);
-    f_11839c(0);
-    f_1166d4(5);
-    f_1183f0(1);
-    f_11610c(g_ditherMatrix);
-    f_1166d4(6);
-    f_116898(7);
-    f_1166d4(8);
-    f_116898(9);
-    f_118738(7, 1);
-    f_11875c(0, 1);
-    f_1187d8(1, 1);
-    f_1187fc(0, 0.0f);
-    f_118858(0, 0, 0);
-    f_118a54(0.0f, 0.0f);
-    f_118a20(1.0f, 1.0f);
-    f_116898(10);
-    f_116898(15);
-    f_116898(16);
-    f_116898(17);
-    f_116898(18);
-    f_116898(19);
-    f_116898(20);
+    GuEnable(4);
+    GuFrontFace(0);
+    GuEnable(5);
+    GuShadeModel(1);
+    GuSetDither(g_ditherMatrix);
+    GuEnable(6);
+    GuDisable(7);
+    GuEnable(8);
+    GuDisable(9);
+    GuTexFilter(7, 1);
+    GuTexFunc(0, 1);
+    GuTexWrap(1, 1);
+    GuTexLevelMode(0, 0.0f);
+    GuTexMapMode(0, 0, 0);
+    GuTexOffset(0.0f, 0.0f);
+    GuTexScale(1.0f, 1.0f);
+    GuDisable(10);
+    GuDisable(15);
+    GuDisable(16);
+    GuDisable(17);
+    GuDisable(18);
+    GuDisable(19);
+    GuDisable(20);
     SetGeMatrix(0, g_identityMatrix);
     SetGeMatrix(1, g_identityMatrix);
     SetGeMatrix(2, g_identityMatrix);
     SetGeMatrix(3, g_identityMatrix);
-    f_117e34(1);
+    GuDisplay(1);
     GuFinish();
-    f_1165dc(0, 0);
+    GuSync(0, 0);
     sceDisplayWaitVblankStart();
     g_displayListIndex = 0;
     SwapDisplayList();
@@ -212,7 +212,7 @@ void BeginCallList(void)
    finish the list. */
 static inline void EndList(void)
 {
-    Link((char *)g_openChunk + f_1165c4() + 64);
+    Link((char *)g_openChunk + GuCheckList() + 64);
     GuFinish();
 }
 
@@ -297,16 +297,16 @@ void BeginTargetCallList(int psm, unsigned int width, int height, unsigned int f
 
     GuStart(1, g_openChunk + 1, g_displayListSize);
     bw = (width + 63) >> 6 << 6;
-    f_117c90(psm, fbp, bw);
+    GuDrawBufferList(psm, fbp, bw);
     if (zbp) {
-        f_117cf8(zbp, bw);
+        GuDepthBuffer(zbp, bw);
         g_depthOff = 0;
     } else {
-        f_118ca0(1);
-        f_116898(1);
+        GuDepthMask(1);
+        GuDisable(1);
         g_depthOff = 1;
     }
-    f_118d04(0, 0, width, height);
+    GuSetScissor(0, 0, width, height);
 }
 
 /* @implements 0x021a80 us _Z17EndTargetCallListv
@@ -315,15 +315,15 @@ void BeginTargetCallList(int psm, unsigned int width, int height, unsigned int f
    scissor, and chains the list into this frame. */
 void EndTargetCallList(void)
 {
-    f_117c90(g_pixelFormat, GetDrawBufferOffset(), 512);
+    GuDrawBufferList(g_pixelFormat, GetDrawBufferOffset(), 512);
     if (g_depthOff) {
-        f_118ca0(0);
-        f_1166d4(1);
+        GuDepthMask(0);
+        GuEnable(1);
     } else {
-        f_117cf8(g_bufferOffsets[2], 512);
+        GuDepthBuffer(g_bufferOffsets[2], 512);
     }
-    f_118d04(0, 0, 480, 272);
-    f_118928();
+    GuSetScissor(0, 0, 480, 272);
+    GuTexSync();
     EndList();
 }
 
@@ -354,7 +354,7 @@ int GetListBufferFree(void)
    WHAT IT DOES: waits until the graphics engine has finished drawing. */
 void WaitGraphics(void)
 {
-    f_1165dc(0, 0);
+    GuSync(0, 0);
 }
 
 /* @implements 0x021bbc us _Z9FlipFramev
@@ -367,9 +367,9 @@ void FlipFrame(void)
     unsigned int *p;
 
     sceKernelDcacheWritebackAll();
-    f_1165dc(0, 0);
+    GuSync(0, 0);
     sceDisplayWaitVblankStart();
-    g_displayBufferIndex = (unsigned int)f_117e9c() != g_bufferOffsets[0];
+    g_displayBufferIndex = (unsigned int)GuSwapBuffers() != g_bufferOffsets[0];
     *g_openChunk = 0;
     p = (unsigned int *)g_displayLists[g_displayListIndex];
     p = ChunkLinkAddress(p);
@@ -489,29 +489,29 @@ void SwitchPixelFormat(int psm, unsigned int fill)
     list = memalign(64, 1024);
     GuStart(0, list, 1024);
     if (psm == 3) {
-        f_117b98(3, 0, 512);
+        GuDrawBuffer(3, 0, 512);
         g_bufferOffsets[0] = 0;
         g_bufferAddresses[0] = sceGeEdramGetAddr();
-        f_117d74(480, 272, 0x88000, 512);
+        GuDispBuffer(480, 272, 0x88000, 512);
         g_bufferOffsets[1] = 0x88000;
         g_bufferAddresses[1] = (char *)sceGeEdramGetAddr() + 0x88000;
-        f_117cf8(0x110000, 512);
+        GuDepthBuffer(0x110000, 512);
         g_bufferOffsets[2] = 0x110000;
         g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x110000;
     } else {
-        f_117b98(psm, 0, 512);
+        GuDrawBuffer(psm, 0, 512);
         g_bufferOffsets[0] = 0;
         g_bufferAddresses[0] = sceGeEdramGetAddr();
-        f_117d74(480, 272, 0x44000, 512);
+        GuDispBuffer(480, 272, 0x44000, 512);
         g_bufferOffsets[1] = 0x44000;
         g_bufferAddresses[1] = (char *)sceGeEdramGetAddr() + 0x44000;
-        f_117cf8(0x88000, 512);
+        GuDepthBuffer(0x88000, 512);
         g_bufferOffsets[2] = 0x88000;
         g_bufferAddresses[2] = (char *)sceGeEdramGetAddr() + 0x88000;
     }
     g_pixelFormat = psm;
     GuFinish();
-    f_1165dc(0, 0);
+    GuSync(0, 0);
     FlipFrame();
     free(list);
 }

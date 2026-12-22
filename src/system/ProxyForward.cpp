@@ -24,512 +24,512 @@ typedef int (*SlotFn1)(Target *, int);
 #define SLOT(t, off) ((SlotFn)*(char **)((char *)(t)->vptr + (off)))
 #define SLOT1(t, off) ((SlotFn1)*(char **)((char *)(t)->vptr + (off)))
 
-/* @implements 0x1624f4 us f_1624f4
+/* @implements 0x1624f4 us ReplayOpSubtract
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 132.
    HOW: loads the target at +12, then its vtable slot 33, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1624f4(Wrapper *self)
+extern "C" int ReplayOpSubtract(Wrapper *self)
 {
     return SLOT(self->target, 132)(self->target);
 }
 
-/* @implements 0x16251c us f_16251c
+/* @implements 0x16251c us ReplayOpMultiply
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 136.
    HOW: loads the target at +12, then its vtable slot 34, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_16251c(Wrapper *self)
+extern "C" int ReplayOpMultiply(Wrapper *self)
 {
     return SLOT(self->target, 136)(self->target);
 }
 
-/* @implements 0x162544 us f_162544
+/* @implements 0x162544 us ReplayOpDivide
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 140.
    HOW: loads the target at +12, then its vtable slot 35, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162544(Wrapper *self)
+extern "C" int ReplayOpDivide(Wrapper *self)
 {
     return SLOT(self->target, 140)(self->target);
 }
 
-/* @implements 0x16257c us f_16257c
+/* @implements 0x16257c us ReplayOpAnd
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 188.
    HOW: loads the target at +12, then its vtable slot 47, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_16257c(Wrapper *self)
+extern "C" int ReplayOpAnd(Wrapper *self)
 {
     return SLOT(self->target, 188)(self->target);
 }
 
-/* @implements 0x1625a4 us f_1625a4
+/* @implements 0x1625a4 us ReplayOpOr
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 192.
    HOW: loads the target at +12, then its vtable slot 48, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1625a4(Wrapper *self)
+extern "C" int ReplayOpOr(Wrapper *self)
 {
     return SLOT(self->target, 192)(self->target);
 }
 
-/* @implements 0x1625cc us f_1625cc
+/* @implements 0x1625cc us ReplayOpNot
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 204.
    HOW: loads the target at +12, then its vtable slot 51, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1625cc(Wrapper *self)
+extern "C" int ReplayOpNot(Wrapper *self)
 {
     return SLOT(self->target, 204)(self->target);
 }
 
-/* @implements 0x1625fc us f_1625fc
+/* @implements 0x1625fc us ReplayOpStringLength
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 272.
    HOW: loads the target at +12, then its vtable slot 68, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1625fc(Wrapper *self)
+extern "C" int ReplayOpStringLength(Wrapper *self)
 {
     return SLOT(self->target, 272)(self->target);
 }
 
-/* @implements 0x162624 us f_162624
+/* @implements 0x162624 us ReplayOpStringExtract
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 276.
    HOW: loads the target at +12, then its vtable slot 69, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162624(Wrapper *self)
+extern "C" int ReplayOpStringExtract(Wrapper *self)
 {
     return SLOT(self->target, 276)(self->target);
 }
 
-/* @implements 0x16264c us f_16264c
+/* @implements 0x16264c us ReplayOpPop
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 96.
    HOW: loads the target at +12, then its vtable slot 24, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_16264c(Wrapper *self)
+extern "C" int ReplayOpPop(Wrapper *self)
 {
     return SLOT(self->target, 96)(self->target);
 }
 
-/* @implements 0x162674 us f_162674
+/* @implements 0x162674 us ReplayOpToInteger
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 216.
    HOW: loads the target at +12, then its vtable slot 54, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162674(Wrapper *self)
+extern "C" int ReplayOpToInteger(Wrapper *self)
 {
     return SLOT(self->target, 216)(self->target);
 }
 
-/* @implements 0x16269c us f_16269c
+/* @implements 0x16269c us ReplayOpGetVariable
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 100.
    HOW: loads the target at +12, then its vtable slot 25, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_16269c(Wrapper *self)
+extern "C" int ReplayOpGetVariable(Wrapper *self)
 {
     return SLOT(self->target, 100)(self->target);
 }
 
-/* @implements 0x1626c4 us f_1626c4
+/* @implements 0x1626c4 us ReplayOpSetVariable
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 104.
    HOW: loads the target at +12, then its vtable slot 26, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1626c4(Wrapper *self)
+extern "C" int ReplayOpSetVariable(Wrapper *self)
 {
     return SLOT(self->target, 104)(self->target);
 }
 
-/* @implements 0x162740 us f_162740
+/* @implements 0x162740 us ReplayOpCloneSprite
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 28.
    HOW: loads the target at +12, then its vtable slot 7, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162740(Wrapper *self)
+extern "C" int ReplayOpCloneSprite(Wrapper *self)
 {
     return SLOT(self->target, 28)(self->target);
 }
 
-/* @implements 0x162768 us f_162768
+/* @implements 0x162768 us ReplayOpRemoveSprite
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 32.
    HOW: loads the target at +12, then its vtable slot 8, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162768(Wrapper *self)
+extern "C" int ReplayOpRemoveSprite(Wrapper *self)
 {
     return SLOT(self->target, 32)(self->target);
 }
 
-/* @implements 0x162790 us f_162790
+/* @implements 0x162790 us ReplayOpTrace
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 212.
    HOW: loads the target at +12, then its vtable slot 53, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162790(Wrapper *self)
+extern "C" int ReplayOpTrace(Wrapper *self)
 {
     return SLOT(self->target, 212)(self->target);
 }
 
-/* @implements 0x1627b8 us f_1627b8
+/* @implements 0x1627b8 us ReplayOpStartDrag
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 300.
    HOW: loads the target at +12, then its vtable slot 75, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1627b8(Wrapper *self)
+extern "C" int ReplayOpStartDrag(Wrapper *self)
 {
     return SLOT(self->target, 300)(self->target);
 }
 
-/* @implements 0x1627f0 us f_1627f0
+/* @implements 0x1627f0 us ReplayOpRandomNumber
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 292.
    HOW: loads the target at +12, then its vtable slot 73, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1627f0(Wrapper *self)
+extern "C" int ReplayOpRandomNumber(Wrapper *self)
 {
     return SLOT(self->target, 292)(self->target);
 }
 
-/* @implements 0x162820 us f_162820
+/* @implements 0x162820 us ReplayOpCharToAscii
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 280.
    HOW: loads the target at +12, then its vtable slot 70, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162820(Wrapper *self)
+extern "C" int ReplayOpCharToAscii(Wrapper *self)
 {
     return SLOT(self->target, 280)(self->target);
 }
 
-/* @implements 0x162848 us f_162848
+/* @implements 0x162848 us ReplayOpAsciiToChar
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 284.
    HOW: loads the target at +12, then its vtable slot 71, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162848(Wrapper *self)
+extern "C" int ReplayOpAsciiToChar(Wrapper *self)
 {
     return SLOT(self->target, 284)(self->target);
 }
 
-/* @implements 0x162a98 us f_162a98
+/* @implements 0x162a98 us ReplayOpGetURL2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 296.
    HOW: loads the target at +12, then its vtable slot 74, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162a98(Wrapper *self)
+extern "C" int ReplayOpGetURL2(Wrapper *self)
 {
     return SLOT(self->target, 296)(self->target);
 }
 
-/* @implements 0x162c08 us f_162c08
+/* @implements 0x162c08 us ReplayOpDelete
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 236.
    HOW: loads the target at +12, then its vtable slot 59, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162c08(Wrapper *self)
+extern "C" int ReplayOpDelete(Wrapper *self)
 {
     return SLOT(self->target, 236)(self->target);
 }
 
-/* @implements 0x162c30 us f_162c30
+/* @implements 0x162c30 us ReplayOpDelete2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 240.
    HOW: loads the target at +12, then its vtable slot 60, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162c30(Wrapper *self)
+extern "C" int ReplayOpDelete2(Wrapper *self)
 {
     return SLOT(self->target, 240)(self->target);
 }
 
-/* @implements 0x162c58 us f_162c58
+/* @implements 0x162c58 us ReplayOpDefineLocal
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 116.
    HOW: loads the target at +12, then its vtable slot 29, and calls it with the target with the constant 1 as the argument.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162c58(Wrapper *self)
+extern "C" int ReplayOpDefineLocal(Wrapper *self)
 {
     return SLOT1(self->target, 116)(self->target, 1);
 }
 
-/* @implements 0x162d1c us f_162d1c
+/* @implements 0x162d1c us ReplayOpModulo
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 144.
    HOW: loads the target at +12, then its vtable slot 36, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162d1c(Wrapper *self)
+extern "C" int ReplayOpModulo(Wrapper *self)
 {
     return SLOT(self->target, 144)(self->target);
 }
 
-/* @implements 0x162d90 us f_162d90
+/* @implements 0x162d90 us ReplayOpDefineLocal2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 116.
    HOW: loads the target at +12, then its vtable slot 29, and calls it with the target with the constant 0 as the argument.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162d90(Wrapper *self)
+extern "C" int ReplayOpDefineLocal2(Wrapper *self)
 {
     return SLOT1(self->target, 116)(self->target, 0);
 }
 
-/* @implements 0x162db8 us f_162db8
+/* @implements 0x162db8 us ReplayOpInitArray
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 264.
    HOW: loads the target at +12, then its vtable slot 66, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162db8(Wrapper *self)
+extern "C" int ReplayOpInitArray(Wrapper *self)
 {
     return SLOT(self->target, 264)(self->target);
 }
 
-/* @implements 0x162de0 us f_162de0
+/* @implements 0x162de0 us ReplayOpInitObject
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 268.
    HOW: loads the target at +12, then its vtable slot 67, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162de0(Wrapper *self)
+extern "C" int ReplayOpInitObject(Wrapper *self)
 {
     return SLOT(self->target, 268)(self->target);
 }
 
-/* @implements 0x162e08 us f_162e08
+/* @implements 0x162e08 us ReplayOpTypeOf
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 224.
    HOW: loads the target at +12, then its vtable slot 56, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162e08(Wrapper *self)
+extern "C" int ReplayOpTypeOf(Wrapper *self)
 {
     return SLOT(self->target, 224)(self->target);
 }
 
-/* @implements 0x162e30 us f_162e30
+/* @implements 0x162e30 us ReplayOpTargetPath
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 36.
    HOW: loads the target at +12, then its vtable slot 9, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162e30(Wrapper *self)
+extern "C" int ReplayOpTargetPath(Wrapper *self)
 {
     return SLOT(self->target, 36)(self->target);
 }
 
-/* @implements 0x162e58 us f_162e58
+/* @implements 0x162e58 us ReplayOpEnumerate
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 120.
    HOW: loads the target at +12, then its vtable slot 30, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162e58(Wrapper *self)
+extern "C" int ReplayOpEnumerate(Wrapper *self)
 {
     return SLOT(self->target, 120)(self->target);
 }
 
-/* @implements 0x162e80 us f_162e80
+/* @implements 0x162e80 us ReplayOpAdd2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 128.
    HOW: loads the target at +12, then its vtable slot 32, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162e80(Wrapper *self)
+extern "C" int ReplayOpAdd2(Wrapper *self)
 {
     return SLOT(self->target, 128)(self->target);
 }
 
-/* @implements 0x162ea8 us f_162ea8
+/* @implements 0x162ea8 us ReplayOpLess2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 180.
    HOW: loads the target at +12, then its vtable slot 45, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162ea8(Wrapper *self)
+extern "C" int ReplayOpLess2(Wrapper *self)
 {
     return SLOT(self->target, 180)(self->target);
 }
 
-/* @implements 0x162ed0 us f_162ed0
+/* @implements 0x162ed0 us ReplayOpEquals2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 172.
    HOW: loads the target at +12, then its vtable slot 43, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162ed0(Wrapper *self)
+extern "C" int ReplayOpEquals2(Wrapper *self)
 {
     return SLOT(self->target, 172)(self->target);
 }
 
-/* @implements 0x162ef8 us f_162ef8
+/* @implements 0x162ef8 us ReplayOpToNumber
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 216.
    HOW: loads the target at +12, then its vtable slot 54, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162ef8(Wrapper *self)
+extern "C" int ReplayOpToNumber(Wrapper *self)
 {
     return SLOT(self->target, 216)(self->target);
 }
 
-/* @implements 0x162f20 us f_162f20
+/* @implements 0x162f20 us ReplayOpToString
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 220.
    HOW: loads the target at +12, then its vtable slot 55, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162f20(Wrapper *self)
+extern "C" int ReplayOpToString(Wrapper *self)
 {
     return SLOT(self->target, 220)(self->target);
 }
 
-/* @implements 0x162f48 us f_162f48
+/* @implements 0x162f48 us ReplayOpPushDuplicate
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 88.
    HOW: loads the target at +12, then its vtable slot 22, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162f48(Wrapper *self)
+extern "C" int ReplayOpPushDuplicate(Wrapper *self)
 {
     return SLOT(self->target, 88)(self->target);
 }
 
-/* @implements 0x162f70 us f_162f70
+/* @implements 0x162f70 us ReplayOpStackSwap
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 92.
    HOW: loads the target at +12, then its vtable slot 23, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162f70(Wrapper *self)
+extern "C" int ReplayOpStackSwap(Wrapper *self)
 {
     return SLOT(self->target, 92)(self->target);
 }
 
-/* @implements 0x162f98 us f_162f98
+/* @implements 0x162f98 us ReplayOpGetMember
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 108.
    HOW: loads the target at +12, then its vtable slot 27, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162f98(Wrapper *self)
+extern "C" int ReplayOpGetMember(Wrapper *self)
 {
     return SLOT(self->target, 108)(self->target);
 }
 
-/* @implements 0x162fc0 us f_162fc0
+/* @implements 0x162fc0 us ReplayOpSetMember
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 112.
    HOW: loads the target at +12, then its vtable slot 28, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162fc0(Wrapper *self)
+extern "C" int ReplayOpSetMember(Wrapper *self)
 {
     return SLOT(self->target, 112)(self->target);
 }
 
-/* @implements 0x162fe8 us f_162fe8
+/* @implements 0x162fe8 us ReplayOpIncrement
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 196.
    HOW: loads the target at +12, then its vtable slot 49, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_162fe8(Wrapper *self)
+extern "C" int ReplayOpIncrement(Wrapper *self)
 {
     return SLOT(self->target, 196)(self->target);
 }
 
-/* @implements 0x163010 us f_163010
+/* @implements 0x163010 us ReplayOpDecrement
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 200.
    HOW: loads the target at +12, then its vtable slot 50, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163010(Wrapper *self)
+extern "C" int ReplayOpDecrement(Wrapper *self)
 {
     return SLOT(self->target, 200)(self->target);
 }
 
-/* @implements 0x1630d0 us f_1630d0
+/* @implements 0x1630d0 us ReplayOpBitAnd
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 148.
    HOW: loads the target at +12, then its vtable slot 37, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1630d0(Wrapper *self)
+extern "C" int ReplayOpBitAnd(Wrapper *self)
 {
     return SLOT(self->target, 148)(self->target);
 }
 
-/* @implements 0x1630f8 us f_1630f8
+/* @implements 0x1630f8 us ReplayOpBitOr
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 152.
    HOW: loads the target at +12, then its vtable slot 38, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1630f8(Wrapper *self)
+extern "C" int ReplayOpBitOr(Wrapper *self)
 {
     return SLOT(self->target, 152)(self->target);
 }
 
-/* @implements 0x163120 us f_163120
+/* @implements 0x163120 us ReplayOpBitXor
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 156.
    HOW: loads the target at +12, then its vtable slot 39, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163120(Wrapper *self)
+extern "C" int ReplayOpBitXor(Wrapper *self)
 {
     return SLOT(self->target, 156)(self->target);
 }
 
-/* @implements 0x163148 us f_163148
+/* @implements 0x163148 us ReplayOpBitLShift
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 160.
    HOW: loads the target at +12, then its vtable slot 40, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163148(Wrapper *self)
+extern "C" int ReplayOpBitLShift(Wrapper *self)
 {
     return SLOT(self->target, 160)(self->target);
 }
 
-/* @implements 0x163170 us f_163170
+/* @implements 0x163170 us ReplayOpBitRShift
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 164.
    HOW: loads the target at +12, then its vtable slot 41, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163170(Wrapper *self)
+extern "C" int ReplayOpBitRShift(Wrapper *self)
 {
     return SLOT(self->target, 164)(self->target);
 }
 
-/* @implements 0x163198 us f_163198
+/* @implements 0x163198 us ReplayOpBitURShift
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 168.
    HOW: loads the target at +12, then its vtable slot 42, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163198(Wrapper *self)
+extern "C" int ReplayOpBitURShift(Wrapper *self)
 {
     return SLOT(self->target, 168)(self->target);
 }
 
-/* @implements 0x1632d0 us f_1632d0
+/* @implements 0x1632d0 us ReplayOpInstanceOf
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 244.
    HOW: loads the target at +12, then its vtable slot 61, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1632d0(Wrapper *self)
+extern "C" int ReplayOpInstanceOf(Wrapper *self)
 {
     return SLOT(self->target, 244)(self->target);
 }
 
-/* @implements 0x1632f8 us f_1632f8
+/* @implements 0x1632f8 us ReplayOpEnumerate2
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 124.
    HOW: loads the target at +12, then its vtable slot 31, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_1632f8(Wrapper *self)
+extern "C" int ReplayOpEnumerate2(Wrapper *self)
 {
     return SLOT(self->target, 124)(self->target);
 }
 
-/* @implements 0x163320 us f_163320
+/* @implements 0x163320 us ReplayOpStrictEquals
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 176.
    HOW: loads the target at +12, then its vtable slot 44, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163320(Wrapper *self)
+extern "C" int ReplayOpStrictEquals(Wrapper *self)
 {
     return SLOT(self->target, 176)(self->target);
 }
 
-/* @implements 0x163348 us f_163348
+/* @implements 0x163348 us ReplayOpGreater
    WHAT IT DOES: forwards the call to the target's virtual method at vtable offset 184.
    HOW: loads the target at +12, then its vtable slot 46, and calls it with the target.
    WAITS: no
    entry: a0 = wrapper; exit: the target method's result */
-extern "C" int f_163348(Wrapper *self)
+extern "C" int ReplayOpGreater(Wrapper *self)
 {
     return SLOT(self->target, 184)(self->target);
 }
@@ -537,222 +537,222 @@ extern "C" int f_163348(Wrapper *self)
 /* The wrapper's slots that do nothing: 22 empty virtual methods of the object, each just a
    return. Their callers are the object's vtable and nothing in code. */
 
-/* @implements 0x1624cc us f_1624cc
+/* @implements 0x1624cc us ReplayOpEmpty0b
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1624cc(Wrapper *)
+extern "C" void ReplayOpEmpty0b(Wrapper *)
 {
 }
 
-/* @implements 0x1624d4 us f_1624d4
+/* @implements 0x1624d4 us ReplayOpEmpty0c
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1624d4(Wrapper *)
+extern "C" void ReplayOpEmpty0c(Wrapper *)
 {
 }
 
-/* @implements 0x1624dc us f_1624dc
+/* @implements 0x1624dc us ReplayOpEmpty0d
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1624dc(Wrapper *)
+extern "C" void ReplayOpEmpty0d(Wrapper *)
 {
 }
 
-/* @implements 0x1624e4 us f_1624e4
+/* @implements 0x1624e4 us ReplayOpEmpty0e
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1624e4(Wrapper *)
+extern "C" void ReplayOpEmpty0e(Wrapper *)
 {
 }
 
-/* @implements 0x1624ec us f_1624ec
+/* @implements 0x1624ec us ReplayOpAdd
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1624ec(Wrapper *)
+extern "C" void ReplayOpAdd(Wrapper *)
 {
 }
 
-/* @implements 0x16256c us f_16256c
+/* @implements 0x16256c us ReplayOpEquals
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_16256c(Wrapper *)
+extern "C" void ReplayOpEquals(Wrapper *)
 {
 }
 
-/* @implements 0x162574 us f_162574
+/* @implements 0x162574 us ReplayOpLess
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_162574(Wrapper *)
+extern "C" void ReplayOpLess(Wrapper *)
 {
 }
 
-/* @implements 0x1625f4 us f_1625f4
+/* @implements 0x1625f4 us ReplayOpStringEquals
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1625f4(Wrapper *)
+extern "C" void ReplayOpStringEquals(Wrapper *)
 {
 }
 
-/* @implements 0x162728 us f_162728
+/* @implements 0x162728 us ReplayOpStringAdd
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_162728(Wrapper *)
+extern "C" void ReplayOpStringAdd(Wrapper *)
 {
 }
 
-/* @implements 0x162730 us f_162730
+/* @implements 0x162730 us ReplayOpGetProperty
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_162730(Wrapper *)
+extern "C" void ReplayOpGetProperty(Wrapper *)
 {
 }
 
-/* @implements 0x162738 us f_162738
+/* @implements 0x162738 us ReplayOpSetProperty
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_162738(Wrapper *)
+extern "C" void ReplayOpSetProperty(Wrapper *)
 {
 }
 
-/* @implements 0x1627e0 us f_1627e0
+/* @implements 0x1627e0 us ReplayOpEndDrag
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1627e0(Wrapper *)
+extern "C" void ReplayOpEndDrag(Wrapper *)
 {
 }
 
-/* @implements 0x1627e8 us f_1627e8
+/* @implements 0x1627e8 us ReplayOpStringLess
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1627e8(Wrapper *)
+extern "C" void ReplayOpStringLess(Wrapper *)
 {
 }
 
-/* @implements 0x162818 us f_162818
+/* @implements 0x162818 us ReplayOpMBStringLength
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_162818(Wrapper *)
+extern "C" void ReplayOpMBStringLength(Wrapper *)
 {
 }
 
-/* @implements 0x1628c0 us f_1628c0
+/* @implements 0x1628c0 us ReplayOpMBStringExtract
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1628c0(Wrapper *)
+extern "C" void ReplayOpMBStringExtract(Wrapper *)
 {
 }
 
-/* @implements 0x1628c8 us f_1628c8
+/* @implements 0x1628c8 us ReplayOpMBCharToAscii
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1628c8(Wrapper *)
+extern "C" void ReplayOpMBCharToAscii(Wrapper *)
 {
 }
 
-/* @implements 0x1628d0 us f_1628d0
+/* @implements 0x1628d0 us ReplayOpMBAsciiToChar
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1628d0(Wrapper *)
+extern "C" void ReplayOpMBAsciiToChar(Wrapper *)
 {
 }
 
-/* @implements 0x1628d8 us f_1628d8
+/* @implements 0x1628d8 us ReplayOpEmpty31
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_1628d8(Wrapper *)
+extern "C" void ReplayOpEmpty31(Wrapper *)
 {
 }
 
-/* @implements 0x162b18 us f_162b18
+/* @implements 0x162b18 us ReplayOpCall
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_162b18(Wrapper *)
+extern "C" void ReplayOpCall(Wrapper *)
 {
 }
 
-/* @implements 0x163200 us f_163200
+/* @implements 0x163200 us ReplayOpConstantPool
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_163200(Wrapper *)
+extern "C" void ReplayOpConstantPool(Wrapper *)
 {
 }
 
-/* @implements 0x163370 us f_163370
+/* @implements 0x163370 us ReplayOpStringGreater
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_163370(Wrapper *)
+extern "C" void ReplayOpStringGreater(Wrapper *)
 {
 }
 
-/* @implements 0x163378 us f_163378
+/* @implements 0x163378 us ReplayOpExtends
    WHAT IT DOES: an empty virtual method of the wrapper; does nothing.
    HOW: returns at once.
    WAITS: no
    entry: a0 = wrapper; exit: nothing
    (unreached: only the object's vtable refers to it) */
-extern "C" void f_163378(Wrapper *)
+extern "C" void ReplayOpExtends(Wrapper *)
 {
 }

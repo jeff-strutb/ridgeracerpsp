@@ -12,24 +12,24 @@ void ReadDataFile(int, void *, int);
 void CloseDataFile(int);
 
 extern "C" {
-int f_10bdb8(int size, void *config);
-void f_110e54(int);
-void f_1114f0(int, int, int, int);
-void f_111554(void);
-void f_1112a8(int, int);
-void f_1131dc(int, int);
-int f_113644(void);
-void f_114154(float);
-int f_10bf1c(int);
+int StartNuSound(int size, void *config);
+void InitDiscStreams(int);
+void SetStreamBuffers(int, int, int, int);
+void AllocStreamBuffers(void);
+void SetStreamLoopCallback(int, int);
+void InitAtracChannels(int, int);
+int CreateSound3D(void);
+void Sound3DSetDopplerScale(float);
+int NuSoundSetOutputMode(int);
 float GetBusVolume(int channel);
 void SetBusPanVolume(int, int, float);
 void SetBusVolume(int channel, float volume);
 int NuSoundLoadBank(void *hd, void *bd, unsigned short *id);
-int f_114184(void *hd, void *bd, unsigned short *id);
+int Sound3DLoadBank(void *hd, void *bd, unsigned short *id);
 void NuSoundReleaseLastBank(void);
 int NuSoundGetBankStatus(unsigned short id, unsigned short *status);
-void f_114210(int);
-void f_10be80(int);
+void Sound3DStep(int);
+void StepNuSound(int);
 void Printf(char *buf, int size, const char *fmt, ...);
 }
 
@@ -73,8 +73,8 @@ public:
 };
 
 CSound g_sound;
-int D_23be74;
-int D_23be78;
+int g_soundUpdateTick;
+int g_soundExtraMs;
 
 /* @implements 0x01c2cc us _ZN6CSound5StartEPv
    WHAT IT DOES: Starts the sound library with the given configuration, or with the one in
@@ -86,7 +86,7 @@ void CSound::Start(void *config)
     int r;
 
     if (config) {
-        r = f_10bdb8(0x4b0000, config);
+        r = StartNuSound(0x4b0000, config);
         if (r) {
             Printf(g_logBuffer, 128, "NU Sound Init Error : %x \n", r);
             for (;;)
@@ -94,7 +94,7 @@ void CSound::Start(void *config)
         }
     } else {
         config = ReadFile("Sound/nus_config_ps2.txt");
-        r = f_10bdb8(0x4b0000, config);
+        r = StartNuSound(0x4b0000, config);
         if (r) {
             Printf(g_logBuffer, 128, "NU Sound Init Error : %x \n", r);
             for (;;)
@@ -102,14 +102,14 @@ void CSound::Start(void *config)
         }
         free(config);
     }
-    f_110e54(1);
-    f_1114f0(0, 0x20000, 0x4000, 1);
-    f_111554();
-    f_1112a8(0, 0);
-    f_1131dc(0, 0);
-    f_113644();
-    f_114154(1.0f);
-    f_10bf1c(1);
+    InitDiscStreams(1);
+    SetStreamBuffers(0, 0x20000, 0x4000, 1);
+    AllocStreamBuffers();
+    SetStreamLoopCallback(0, 0);
+    InitAtracChannels(0, 0);
+    CreateSound3D();
+    Sound3DSetDopplerScale(1.0f);
+    NuSoundSetOutputMode(1);
     count = -10;
     top = -1;
     volume[0] = GetBusVolume(28);
@@ -133,7 +133,7 @@ int CSound::PushBank(void *h, void *b, int is3d, unsigned short *out)
     int r;
 
     if (is3d == 1) {
-        r = f_114184(h, b, &id);
+        r = Sound3DLoadBank(h, b, &id);
         if (r != 0) {
             Printf(g_logBuffer, 128, "Bank Puch Failed. code:%x\n", r);
             return r;
@@ -201,14 +201,14 @@ void CSound::Update()
     int i, done;
     unsigned short status;
 
-    if (D_23be74++ % 3 == 0) {
-        f_114210(D_23be78 + 16);
-        f_10be80(D_23be78 + 16);
+    if (g_soundUpdateTick++ % 3 == 0) {
+        Sound3DStep(g_soundExtraMs + 16);
+        StepNuSound(g_soundExtraMs + 16);
     } else {
-        f_114210(D_23be78 + 17);
-        f_10be80(D_23be78 + 17);
+        Sound3DStep(g_soundExtraMs + 17);
+        StepNuSound(g_soundExtraMs + 17);
     }
-    D_23be78 = 0;
+    g_soundExtraMs = 0;
     for (i = 0, done = 0; i <= count; i++) {
         if (state[i] == 1) {
             NuSoundGetBankStatus(i, &status);

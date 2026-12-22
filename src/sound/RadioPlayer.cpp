@@ -185,8 +185,8 @@ public:
     int GetScriptNum(unsigned short id);
     int GetCondition(unsigned short voice, short cond);
     int GetTableNo(int set);
-    int f_0f7850();
-    int f_0f7858();
+    int RadioPlayerReturnMinusOne();
+    int RadioPlayerReturnZero();
     int QueueChain(unsigned short voice, short cond, Opt *opt, int b);
     int FindSelectOnStream(int ch);
     int FindBusySelect(int ch);
@@ -589,16 +589,16 @@ int CPlayer::GetTableNo(int set)
     return RadioDataGetTableNo(data, set);
 }
 
-/* @implements 0x0f7850 us f_0f7850
+/* @implements 0x0f7850 us RadioPlayerReturnMinusOne
    WHAT IT DOES: Returns -1. */
-int CPlayer::f_0f7850()
+int CPlayer::RadioPlayerReturnMinusOne()
 {
     return -1;
 }
 
-/* @implements 0x0f7858 us f_0f7858
+/* @implements 0x0f7858 us RadioPlayerReturnZero
    WHAT IT DOES: Returns 0. */
-int CPlayer::f_0f7858()
+int CPlayer::RadioPlayerReturnZero()
 {
     return 0;
 }

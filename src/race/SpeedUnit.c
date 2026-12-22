@@ -29,10 +29,10 @@ int ConvertSpeed(int kmh)
     return kmh;
 }
 
-/* @implements 0x06b748 us f_06b748
+/* @implements 0x06b748 us MenuTrackToCourse
    WHAT IT DOES: Maps an index 0 to 8 to a fixed code (0, 1, 3, 9, 5, 7, 11, 255, 0); any other
    index gives 0. */
-int f_06b748(unsigned int i)
+int MenuTrackToCourse(unsigned int i)
 {
     switch (i) {
     case 1:

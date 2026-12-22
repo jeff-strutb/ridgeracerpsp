@@ -6,13 +6,13 @@
 
 extern "C" {
 void f_1164c8(void *list);
-void f_1165dc(int mode, int what);
-void f_1166d4(int state);
-void f_116898(int state);
-void f_116dfc(int prim, int vtype, int count, const void *indices, const void *vertices);
-void f_11776c(int psm, int sx, int sy, int width, int height, int srcw, void *src, int dx, int dy,
+void GuSync(int mode, int what);
+void GuEnable(int state);
+void GuDisable(int state);
+void GuDrawArray(int prim, int vtype, int count, const void *indices, const void *vertices);
+void GuCopyImage(int psm, int sx, int sy, int width, int height, int srcw, void *src, int dx, int dy,
               int destw, void *dest);
-void f_1181c0(unsigned int color);
+void GuColor(unsigned int color);
 }
 
 unsigned char *AllocFrameData(unsigned int size);
@@ -58,7 +58,7 @@ struct Vec2 { float u, v; };
    WHAT IT DOES: waits until the graphics engine has finished drawing. */
 void WaitDrawDone(void)
 {
-    f_1165dc(0, 0);
+    GuSync(0, 0);
 }
 
 /* @implements 0x021ff8 us _Z13SetClearColorj
@@ -157,11 +157,11 @@ void DrawLineStrip2D(const Pos16 *v, unsigned int n, unsigned int color)
         v++;
         d++;
     }
-    f_116898(7);
-    f_116898(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(2, 0x800100, n, 0, buf);
+    GuDisable(7);
+    GuDisable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(2, 0x800100, n, 0, buf);
 }
 
 /* @implements 0x02231c us _Z10DrawRect2DPK5Pos16j
@@ -177,12 +177,12 @@ void DrawRect2D(const Pos16 *v, unsigned int color)
     buf[1].x = v[1].x;
     buf[1].y = v[1].y;
     buf[1].z = v[1].z;
-    f_116898(5);
-    f_116898(7);
-    f_116898(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(6, 0x800100, 2, 0, buf);
+    GuDisable(5);
+    GuDisable(7);
+    GuDisable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(6, 0x800100, 2, 0, buf);
 }
 
 /* @implements 0x022400 us _Z18DrawTexturedRect2DPK5Pos16PK4UV16j
@@ -202,12 +202,12 @@ void DrawTexturedRect2D(const Pos16 *v, const UV16 *uv, unsigned int color)
     buf[1].z = v[1].z;
     buf[1].u = uv[1].u;
     buf[1].v = uv[1].v;
-    f_116898(5);
-    f_116898(7);
-    f_1166d4(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(6, 0x800102, 2, 0, buf);
+    GuDisable(5);
+    GuDisable(7);
+    GuEnable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(6, 0x800102, 2, 0, buf);
 }
 
 /* @implements 0x022530 us _Z14DrawTriStrip2DPK5Pos16jj
@@ -226,12 +226,12 @@ void DrawTriStrip2D(const Pos16 *v, unsigned int n, unsigned int color)
         v++;
         d++;
     }
-    f_116898(5);
-    f_116898(7);
-    f_116898(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(4, 0x800100, n, 0, buf);
+    GuDisable(5);
+    GuDisable(7);
+    GuDisable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(4, 0x800100, n, 0, buf);
 }
 
 /* @implements 0x02261c us _Z22DrawTexturedTriStrip2DPK5Pos16PK4UV16jj
@@ -254,12 +254,12 @@ void DrawTexturedTriStrip2D(const Pos16 *v, const UV16 *uv, unsigned int n, unsi
         uv++;
         d++;
     }
-    f_116898(5);
-    f_116898(7);
-    f_1166d4(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(4, 0x800102, n, 0, buf);
+    GuDisable(5);
+    GuDisable(7);
+    GuEnable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(4, 0x800102, n, 0, buf);
 }
 
 /* @implements 0x022738 us _Z15DrawLineStrip3DPK4Vec4jj
@@ -278,11 +278,11 @@ void DrawLineStrip3D(const Vec4 *v, unsigned int n, unsigned int color)
         v++;
         d++;
     }
-    f_116898(7);
-    f_116898(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(2, 384, n, 0, buf);
+    GuDisable(7);
+    GuDisable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(2, 384, n, 0, buf);
 }
 
 /* @implements 0x022848 us _Z14DrawTriStrip3DPK4Vec4jj
@@ -301,12 +301,12 @@ void DrawTriStrip3D(const Vec4 *v, unsigned int n, unsigned int color)
         v++;
         d++;
     }
-    f_116898(5);
-    f_116898(7);
-    f_116898(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(4, 384, n, 0, buf);
+    GuDisable(5);
+    GuDisable(7);
+    GuDisable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(4, 384, n, 0, buf);
 }
 
 /* @implements 0x022960 us _Z22DrawTexturedTriStrip3DPK4Vec4PK4Vec2jj
@@ -329,17 +329,17 @@ void DrawTexturedTriStrip3D(const Vec4 *v, const Vec2 *uv, unsigned int n, unsig
         uv++;
         d++;
     }
-    f_116898(5);
-    f_116898(7);
-    f_1166d4(9);
-    f_116898(10);
-    f_1181c0(color);
-    f_116dfc(4, 387, n, 0, buf);
+    GuDisable(5);
+    GuDisable(7);
+    GuEnable(9);
+    GuDisable(10);
+    GuColor(color);
+    GuDrawArray(4, 387, n, 0, buf);
 }
 
 /* @implements 0x022ac8 us _Z21CopyImageToDrawBufferiiiiiiPvii
    WHAT IT DOES: copies a rectangle of an image into the buffer being drawn this frame. */
 void CopyImageToDrawBuffer(int psm, int sx, int sy, int height, int width, int srcw, void *src, int dx, int dy)
 {
-    f_11776c(psm, sx, sy, width, height, srcw, src, dx, dy, 512, GetDrawBufferAddress());
+    GuCopyImage(psm, sx, sy, width, height, srcw, src, dx, dy, 512, GetDrawBufferAddress());
 }

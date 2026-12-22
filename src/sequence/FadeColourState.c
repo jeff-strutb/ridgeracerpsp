@@ -16,51 +16,51 @@ static inline int Is(int x, int k)
     return x == k;
 }
 
-/* @implements 0x0e9dc0 us f_0e9dc0
+/* @implements 0x0e9dc0 us RallyXSeedStaticInit
    WHAT IT DOES: Clears the fade flag when called with a == 1 and b == 0xffff. Its caller
    passes those two values for the reset. */
-void f_0e9dc0(int a, int b)
+void RallyXSeedStaticInit(int a, int b)
 {
     if (Is(b, 0xffff) & Is(a, 1))
         g_rallyXRandomSeed = 0;
 }
 
-/* @implements 0x0e9de8 us f_0e9de8
+/* @implements 0x0e9de8 us RallyXSeedGlobalCtor
    WHAT IT DOES: The reset of the fade flag, with the two values the reset checks. */
-void f_0e9de8(void)
+void RallyXSeedGlobalCtor(void)
 {
-    f_0e9dc0(1, 0xffff);
+    RallyXSeedStaticInit(1, 0xffff);
 }
 
-/* @implements 0x0e9e08 us f_0e9e08
+/* @implements 0x0e9e08 us ResetGlow
    WHAT IT DOES: Marks the fade on (g_glowSteps = 1) and clears the two packed colour words that
    follow the fade colour. */
-void f_0e9e08(void)
+void ResetGlow(void)
 {
     g_glowSteps = 1;
     g_glowPackedLevel = 0;
     g_glowThreshold = 0;
 }
 
-/* @implements 0x0e9e28 us f_0e9e28
-   WHAT IT DOES: The same start-of-fade setup as f_0e9e08: fade on, and the two colour words
+/* @implements 0x0e9e28 us ResetGlowDup
+   WHAT IT DOES: The same start-of-fade setup as ResetGlow: fade on, and the two colour words
    cleared. It is a second copy of that routine in retail. */
-void f_0e9e28(void)
+void ResetGlowDup(void)
 {
     g_glowSteps = 1;
     g_glowPackedLevel = 0;
     g_glowThreshold = 0;
 }
 
-/* @implements 0x0e9e48 us f_0e9e48
+/* @implements 0x0e9e48 us GlowEmptyHook
    WHAT IT DOES: An empty hook that does nothing. */
-void f_0e9e48(void)
+void GlowEmptyHook(void)
 {
 }
 
-/* @implements 0x0e9e50 us f_0e9e50
+/* @implements 0x0e9e50 us GlowEmptyHook2
    WHAT IT DOES: An empty hook that does nothing. */
-void f_0e9e50(void)
+void GlowEmptyHook2(void)
 {
 }
 

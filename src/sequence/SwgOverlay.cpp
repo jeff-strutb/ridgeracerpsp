@@ -8,7 +8,7 @@ void _ZN6Select10CPauseMenuC1Ev(void *);
 void _ZN6Select10CPauseMenuD1Ev(void *);
 void _ZN6Select14CPauseMenuDataC1Ev(void *);
 void _ZN6Select14CPauseMenuDataD1Ev(void *);
-void f_09299c(void);
+void MenuVoiceCloseStub(void);
 }
 
 /* The two players' cars of the race setup. */
@@ -18,7 +18,7 @@ struct Slot {
 };
 struct Cars {
     Slot e[2];
-    void f_017968();
+    void PlayerCarsSetupStub();
 };
 
 /* A message read from the overlay (made and destroyed by the message code). */
@@ -66,9 +66,9 @@ extern unsigned char g_swgMessageTaken;
 
 CSwg g_swgOverlay;
 
-/* @implements 0x017968 us f_017968
+/* @implements 0x017968 us PlayerCarsSetupStub
    WHAT IT DOES: Sets up the race setup's car slots: nothing to do. */
-void Cars::f_017968()
+void Cars::PlayerCarsSetupStub()
 {
 }
 
@@ -124,7 +124,7 @@ void StopSwgOverlay()
         return;
     g_swgOverlayRunning = 0;
     g_swgOverlay.Close();
-    f_09299c();
+    MenuVoiceCloseStub();
 }
 
 /* @implements 0x017b18 us __static_initialization_and_destruction_0

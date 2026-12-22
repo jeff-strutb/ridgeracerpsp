@@ -11,7 +11,7 @@ int strncmp(const char *a, const char *b, unsigned int n);
 int atoi(const char *s);
 /* atof. Declared non-throwing: the call ends no EH region, so dbr sees the counter dead at
    the float path and fills the scan's branch slot with its increment, as in retail. */
-double f_125954(const char *s) throw();
+double atof(const char *s) throw();
 
 void f_114d6c(void *r, const char *text, const char *end);
 void f_114dac(void *r);
@@ -92,14 +92,14 @@ static inline int IsFloat(const char *s)
     do {                                       \
         const char *k_ = key;                  \
         if ((r).Find(k_))                      \
-            out = f_125954((r).Get(k_, 0));    \
+            out = atof((r).Get(k_, 0));    \
         else                                   \
             out = def;                         \
     } while (0)
 
 extern "C" {
 
-/* @implements 0x10e198 us f_10e198
+/* @implements 0x10e198 us ParseMixerConfig
    WHAT IT DOES: Parses the mixer configuration text. BusN rows give the parent bus ("None"
    or BusK; bus 0 must be the root), the volume out of 127, the pan and the FX send ("None"
    or FXK); FXN rows give a list of int or float parameters; GROUPN rows one number; the 3D_
@@ -108,7 +108,7 @@ extern "C" {
    The FX value loop keeps a float pointer and an int pointer to the values (two locals), so
    loop gives each its own strength-reduced pointer, both copied from one base, as retail
    does. */
-int f_10e198(const char *text)
+int ParseMixerConfig(const char *text)
 {
     char name[16];
     CReader r(text, "//end of");
@@ -168,7 +168,7 @@ int f_10e198(const char *text)
             for (j = 0; j < n; j++) {
                 s = r.Get(name, j);
                 if (IsFloat(s))
-                    fv[j] = f_125954(s);
+                    fv[j] = atof(s);
                 else
                     iv[j] = atoi(s);
             }

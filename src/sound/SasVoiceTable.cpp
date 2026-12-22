@@ -1,6 +1,6 @@
 /* The SAS voice table (retail 0x10c948 to 0x10d334): the state of the 32 SAS voices and of
    8 extra voices, and three masks of voices waiting for a pitch update, a key off and a
-   key-off check. One global instance (D_27f16c), used through the plain functions at the
+   key-off check. One global instance (g_sasVoices), used through the plain functions at the
    end of the file. Each frame the update walks the voices: a starting voice (state 1) times
    out after 120 frames, a playing voice (state 2) has its send levels recomputed from its
    two buses and moved at most 256 a frame towards them, and an ending voice (state 3) is
@@ -17,14 +17,14 @@ struct BusMix {
 
 extern "C" {
 int MixBusChain(short id, BusMix *m);
-int f_110630(int t, int level);
-void f_110664(int pan, int *l, int *r);
-void f_110d24(int ch);
-int f_11aeb0(int ch);
-int f_11aeec(int ch);
-int f_11af28(int ch, int l, int r, int sl, int sr);
-int f_11af8c(int ch, int pitch);
-unsigned int f_11b1fc(void);
+int CurveLevel(int t, int level);
+void PanGains(int pan, int *l, int *r);
+void FreeGroupVoice(int ch);
+int SasSetKeyOn(int ch);
+int SasSetKeyOff(int ch);
+int SasSetVolume(int ch, int l, int r, int sl, int sr);
+int SasSetPitch(int ch, int pitch);
+unsigned int SasGetEndFlag(void);
 }
 
 /* A voice (76 bytes). */
@@ -84,7 +84,7 @@ public:
     void f_10cfec();
 };
 
-CSasVoices *D_27f16c;
+CSasVoices *g_sasVoices;
 
 /* @implements 0x10c948 us _ZN10CSasVoices8f_10c948Ev
    WHAT IT DOES: Clears the masks and every voice. */
@@ -160,13 +160,13 @@ int CSasVoices::f_10ca04()
             float s;
 
             MixBusChain(v->busA, &a);
-            v->level = f_110630(v->curve, (int)(a.vol * v->gain * (v->mod * v->vol + v->base) * 255.0f)) << 4;
+            v->level = CurveLevel(v->curve, (int)(a.vol * v->gain * (v->mod * v->vol + v->base) * 255.0f)) << 4;
             MixBusChain(v->busB, &b);
             if (b.n == 1 && b.bus[0] == 1)
                 s = b.vol * v->send / 127.0f;
             else
                 s = 0.0f;
-            f_110664(v->pan + v->pan2 + a.pan - 64, &l, &r);
+            PanGains(v->pan + v->pan2 + a.pan - 64, &l, &r);
             l = l * v->level / 256;
             r = r * v->level / 256;
             sl = (int)(l * s);
@@ -195,7 +195,7 @@ int CSasVoices::f_10ca04()
                 sl = 4096;
             if (sr > 4096)
                 sr = 4096;
-            f_11af28(i, l, r, sl, sr);
+            SasSetVolume(i, l, r, sl, sr);
             v->last[0] = l;
             v->last[1] = r;
             v->last[2] = sl;
@@ -204,7 +204,7 @@ int CSasVoices::f_10ca04()
             break;
         }
         case 3:
-            f_110d24(i);
+            FreeGroupVoice(i);
             v->age = 0;
             v->state = 0;
             v->key = 0;
@@ -262,7 +262,7 @@ int CSasVoices::f_10cd98(int a)
    voice that has stopped sounding to ending. */
 void CSasVoices::f_10ce10()
 {
-    unsigned int m = f_11b1fc();
+    unsigned int m = SasGetEndFlag();
     unsigned int i;
 
     for (i = 0; i < 32; i++) {
@@ -301,7 +301,7 @@ void CSasVoices::f_10cec4()
 
     for (i = 0; pitchMask; i++) {
         if (pitchMask & 1)
-            f_11af8c(i, voice[i].pitch);
+            SasSetPitch(i, voice[i].pitch);
         pitchMask >>= 1;
     }
 }
@@ -329,7 +329,7 @@ void CSasVoices::f_10cf70()
 
     for (i = 0; offMask; i++) {
         if (offMask & 1)
-            f_11aeb0(i);
+            SasSetKeyOn(i);
         offMask >>= 1;
     }
 }
@@ -352,7 +352,7 @@ void CSasVoices::f_10cfec()
     for (i = 0; endMask; i++) {
         if (endMask & 1) {
             if (voice[i].state == 2)
-                f_11aeec(i);
+                SasSetKeyOff(i);
             else if (voice[i].state == 1)
                 keep |= 1 << i;
         }
@@ -362,118 +362,118 @@ void CSasVoices::f_10cfec()
 }
 
 extern "C" {
-/* @implements 0x10d0a4 us f_10d0a4
+/* @implements 0x10d0a4 us CreateSasVoices
    WHAT IT DOES: Creates the voice table. */
-void f_10d0a4(void)
+void CreateSasVoices(void)
 {
-    D_27f16c = new CSasVoices;
-    D_27f16c->f_10c948();
+    g_sasVoices = new CSasVoices;
+    g_sasVoices->f_10c948();
 }
 
-/* @implements 0x10d0d0 us f_10d0d0
+/* @implements 0x10d0d0 us ClearSasVoices
    WHAT IT DOES: Clears the voice table. */
-void f_10d0d0(void)
+void ClearSasVoices(void)
 {
-    D_27f16c->f_10c948();
+    g_sasVoices->f_10c948();
 }
 
-/* @implements 0x10d0f4 us f_10d0f4
+/* @implements 0x10d0f4 us DeleteSasVoices
    WHAT IT DOES: Deletes the voice table. */
-void f_10d0f4(void)
+void DeleteSasVoices(void)
 {
-    D_27f16c->f_10c9fc();
-    delete D_27f16c;
-    D_27f16c = 0;
+    g_sasVoices->f_10c9fc();
+    delete g_sasVoices;
+    g_sasVoices = 0;
 }
 
-/* @implements 0x10d140 us f_10d140
+/* @implements 0x10d140 us UpdateSasVoices
    WHAT IT DOES: The per frame voice update. */
-int f_10d140(void)
+int UpdateSasVoices(void)
 {
-    return D_27f16c->f_10ca04();
+    return g_sasVoices->f_10ca04();
 }
 
-/* @implements 0x10d160 us f_10d160
+/* @implements 0x10d160 us GetSasVoice
    WHAT IT DOES: Returns voice ch, of the extra voices when a is set. */
-SasVoice *f_10d160(int a, int ch)
+SasVoice *GetSasVoice(int a, int ch)
 {
-    return D_27f16c->f_10cd34(a, ch);
+    return g_sasVoices->f_10cd34(a, ch);
 }
 
-/* @implements 0x10d18c us f_10d18c
+/* @implements 0x10d18c us FindSasVoiceByKey
    WHAT IT DOES: Returns the voice playing this key. */
-int f_10d18c(int a, int key)
+int FindSasVoiceByKey(int a, int key)
 {
-    return D_27f16c->f_10cd5c(a, key);
+    return g_sasVoices->f_10cd5c(a, key);
 }
 
-/* @implements 0x10d1b8 us f_10d1b8
+/* @implements 0x10d1b8 us FindFreeSasVoice
    WHAT IT DOES: Returns a free voice. */
-int f_10d1b8(int a)
+int FindFreeSasVoice(int a)
 {
-    return D_27f16c->f_10cd98(a);
+    return g_sasVoices->f_10cd98(a);
 }
 
-/* @implements 0x10d1dc us f_10d1dc
+/* @implements 0x10d1dc us CopySasVoiceStates
    WHAT IT DOES: Copies every voice's state out. */
-void f_10d1dc(char *out)
+void CopySasVoiceStates(char *out)
 {
-    D_27f16c->f_10ce80(out);
+    g_sasVoices->f_10ce80(out);
 }
 
-/* @implements 0x10d204 us f_10d204
+/* @implements 0x10d204 us StepSasVoiceStates
    WHAT IT DOES: Advances the voice states from what is sounding. */
-void f_10d204(void)
+void StepSasVoiceStates(void)
 {
-    D_27f16c->f_10ce10();
+    g_sasVoices->f_10ce10();
 }
 
-/* @implements 0x10d228 us f_10d228
+/* @implements 0x10d228 us MarkSasVoicePitch
    WHAT IT DOES: Marks voice ch for a pitch update. */
-void f_10d228(int ch)
+void MarkSasVoicePitch(int ch)
 {
-    D_27f16c->f_10ceac(ch);
+    g_sasVoices->f_10ceac(ch);
 }
 
-/* @implements 0x10d250 us f_10d250
+/* @implements 0x10d250 us SetMarkedPitches
    WHAT IT DOES: Sets the pitch of every marked voice. */
-void f_10d250(void)
+void SetMarkedPitches(void)
 {
-    D_27f16c->f_10cec4();
+    g_sasVoices->f_10cec4();
 }
 
-/* @implements 0x10d274 us f_10d274
+/* @implements 0x10d274 us MarkSasVoiceKeyOn
    WHAT IT DOES: Marks voice ch for a key off. */
-void f_10d274(int ch)
+void MarkSasVoiceKeyOn(int ch)
 {
-    D_27f16c->f_10cf38(ch);
+    g_sasVoices->f_10cf38(ch);
 }
 
-/* @implements 0x10d29c us f_10d29c
+/* @implements 0x10d29c us UnmarkSasVoiceKeyOn
    WHAT IT DOES: Unmarks voice ch for a key off (see 0x10cf50). */
-void f_10d29c(int ch)
+void UnmarkSasVoiceKeyOn(int ch)
 {
-    D_27f16c->f_10cf50(ch);
+    g_sasVoices->f_10cf50(ch);
 }
 
-/* @implements 0x10d2c4 us f_10d2c4
+/* @implements 0x10d2c4 us KeyOnMarkedVoices
    WHAT IT DOES: Keys off every marked voice. */
-void f_10d2c4(void)
+void KeyOnMarkedVoices(void)
 {
-    D_27f16c->f_10cf70();
+    g_sasVoices->f_10cf70();
 }
 
-/* @implements 0x10d2e8 us f_10d2e8
+/* @implements 0x10d2e8 us MarkSasVoiceKeyOff
    WHAT IT DOES: Marks voice ch for a key-off check. */
-void f_10d2e8(int ch)
+void MarkSasVoiceKeyOff(int ch)
 {
-    D_27f16c->f_10cfd4(ch);
+    g_sasVoices->f_10cfd4(ch);
 }
 
-/* @implements 0x10d310 us f_10d310
+/* @implements 0x10d310 us KeyOffMarkedVoices
    WHAT IT DOES: Keys off every marked voice that is playing. */
-void f_10d310(void)
+void KeyOffMarkedVoices(void)
 {
-    D_27f16c->f_10cfec();
+    g_sasVoices->f_10cfec();
 }
 }

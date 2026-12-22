@@ -2,7 +2,7 @@
    hook at the start. The fade words live in the bss next to the fade colour (FadeColourState.c). */
 
 extern int g_secondViewInUse;            /* a fade state word, read by SecondViewInUse */
-extern int D_27ec8c;            /* a fade state word, read by f_0ea89c */
+extern int g_fadeUnusedState;            /* a fade state word, read by GetFadeUnusedState */
 
 /* @implements 0x0ea894 us PictureFadeUpdate
    WHAT IT DOES: An empty hook that does nothing. */
@@ -10,11 +10,11 @@ void PictureFadeUpdate(void)
 {
 }
 
-/* @implements 0x0ea89c us f_0ea89c
-   WHAT IT DOES: Returns the fade state word D_27ec8c. */
-int f_0ea89c(void)
+/* @implements 0x0ea89c us GetFadeUnusedState
+   WHAT IT DOES: Returns the fade state word g_fadeUnusedState. */
+int GetFadeUnusedState(void)
 {
-    return D_27ec8c;
+    return g_fadeUnusedState;
 }
 
 /* @implements 0x0ea8a8 us SecondViewInUse

@@ -9,7 +9,7 @@
 extern "C" {
 void _ZdlPv(void *);
 void *memset(void *, int, unsigned int);
-void f_161e48(void *, int, void *);
+void RunReplayScript(void *, int, void *);
 int f_15c07c(void *, int, int);
 char *_ZN3swg5Movie9GetStringEii(void *, int, int);
 void f_15bbac(void *, const void *);

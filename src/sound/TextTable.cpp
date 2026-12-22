@@ -9,7 +9,7 @@ int strncmp(const char *a, const char *b, unsigned int n);
 int strcmp(const char *a, const char *b);
 char *strcpy(char *d, const char *s);
 int atoi(const char *s);
-void f_125b5c(int status) __attribute__((noreturn)); /* exit */
+void exit(int status) __attribute__((noreturn)); /* exit */
 }
 
 /* A row: its name, the line it was read from and its value count (40 bytes). */
@@ -198,7 +198,7 @@ int CReader::ParseLine(const char *line)
     while (GetField(line, r->n + 2, b))
         r->n++;
     if (++count == 128)
-        f_125b5c(-1);
+        exit(-1);
     return 0;
 }
 

@@ -113,9 +113,9 @@ int BuildBuses(void)
     return 0;
 }
 
-/* @implements 0x10dc48 us f_10dc48
+/* @implements 0x10dc48 us BusEmptyCall
    WHAT IT DOES: Does nothing and returns 0. */
-int f_10dc48(void)
+int BusEmptyCall(void)
 {
     return 0;
 }
