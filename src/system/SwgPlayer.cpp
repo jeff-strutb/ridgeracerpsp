@@ -12306,60 +12306,63 @@ int ASSObjectSetMember(swgB::swg04Object *self, const swgB::swg04Key &key, const
 
 /* --- SwgHeapDump: allocator dump --- */
 int iprintf(const char *, ...); int puts(const char *);
-extern char kSwgHeapDumpTitle[], kSwgHeapDumpFree[], kSwgHeapDumpUsed[], kSwgHeapDumpClass[], kSwgHeapDumpClassTotals[], kSwgHeapDumpFreeBlock[], kSwgHeapDumpBlock[], kSwgHeapDumpBlockBytes[], kSwgHeapDumpLeak[];
-extern char kSwgHeapDumpStat[], kSwgHeapDumpTotal[], kSwgHeapDumpMaxUsed[], kSwgHeapDumpHeaderBytes[], kSwgHeapDumpFreeBytes[], kSwgHeapDumpUsedBytes[], kSwgHeapDumpLeakBytes[];
 extern unsigned g_swgHeapClassCount; extern int g_swgHeapClassShift, g_swgHeapSize, g_swgHeapLeastLeft, g_swgHeapBytesLeft;
 extern int **g_swgHeapFreeLists; extern int *g_swgHeapUsedBlocks; extern int *g_swgHeapLargeBlocks;
 
-/* @draft 0x04d8a4 us SwgHeapDump
+/* @implements 0x04d8a4 us SwgHeapDump
    WHAT IT DOES: prints the state of the player's heap: for every size class the number of free blocks and the bytes they take, with their addresses; then the blocks in use, the large blocks given back ("leak") and the totals.
    HOW: a block costs its rounded size plus a 16-byte header; a size word below the number of classes is a class number and stands for 1 << (class + smallest shift + 1) bytes.
    WAITS: no
-   entry: none; exit: none
-   Remaining difference: 740 bytes against 744, 150 of 186 words: the high half of g_swgHeapClassShift gets s8 (priority 21) ahead of the free byte count (19), which goes on the stack; retail has it the other way. Two more instructions in each of the last two loops when the registers' lives are measured, gone later, would turn them. A bool test for the class adds one but leaves an andi. */
+   entry: none; exit: none */
 struct swg04HeapBlock { swg04HeapBlock *next, *prev; unsigned size; int pool; };
-static inline unsigned swg04BlockBytes(unsigned size) {
-    unsigned bytes;
-    if (size < g_swgHeapClassCount) bytes = 1 << (size + g_swgHeapClassShift + 1);
-    else bytes = (size + 15) & ~15u;
-    return bytes;
-}
 void SwgHeapDump(void) {
     unsigned i = 0;
     int freeBytes = 0, leakBytes = 0, usedBytes = 0;
     swg04HeapBlock *b;
-    puts(kSwgHeapDumpTitle);
-    puts(kSwgHeapDumpFree);
+    puts("lwalloc: dump ");
+    puts("  free:");
     for (; i < g_swgHeapClassCount; i++) {
-        iprintf(kSwgHeapDumpClass, i);
+        iprintf("    %d: ", i);
         int n = 0;
         for (b = (swg04HeapBlock *)g_swgHeapFreeLists[i]; b; b = b->next) n++;
         int size = 1 << (i + g_swgHeapClassShift + 1);
         freeBytes += (size + 16) * n;
-        iprintf(kSwgHeapDumpClassTotals, size, 16, n, (size + 16) * n);
-        for (b = (swg04HeapBlock *)g_swgHeapFreeLists[i]; b; b = b->next) iprintf(kSwgHeapDumpFreeBlock, b);
+        iprintf("%d+%d %d %d\n", size, 16, n, (size + 16) * n);
+        for (b = (swg04HeapBlock *)g_swgHeapFreeLists[i]; b; b = b->next) iprintf("        %08x\n", b);
     }
-    puts(kSwgHeapDumpUsed);
+    puts("  used:");
     for (b = (swg04HeapBlock *)g_swgHeapUsedBlocks; b; b = b->next) {
-        iprintf(kSwgHeapDumpBlock, b, b->size);
-        unsigned bytes = swg04BlockBytes(b->size);
-        usedBytes = usedBytes + bytes + 16;
-        iprintf(kSwgHeapDumpBlockBytes, bytes, 16);
+        iprintf("\t%08x %d", b, b->size);
+        unsigned size;
+        if (b->size < g_swgHeapClassCount) {
+            size = 1 << (b->size + g_swgHeapClassShift + 1);
+            usedBytes += size + 16;
+        } else {
+            size = (b->size + 15) & ~15u;
+            usedBytes += size + 16;
+        }
+        iprintf("(%d+%d)\n", size, 16);
     }
-    puts(kSwgHeapDumpLeak);
+    puts("  leak:");
     for (b = (swg04HeapBlock *)g_swgHeapLargeBlocks; b; b = b->next) {
-        iprintf(kSwgHeapDumpBlock, b, b->size);
-        unsigned bytes = swg04BlockBytes(b->size);
-        leakBytes = leakBytes + bytes + 16;
-        iprintf(kSwgHeapDumpBlockBytes, bytes, 16);
+        iprintf("\t%08x %d", b, b->size);
+        unsigned size;
+        if (b->size < g_swgHeapClassCount) {
+            size = 1 << (b->size + g_swgHeapClassShift + 1);
+            leakBytes += size + 16;
+        } else {
+            size = (b->size + 15) & ~15u;
+            leakBytes += size + 16;
+        }
+        iprintf("(%d+%d)\n", size, 16);
     }
-    puts(kSwgHeapDumpStat);
-    iprintf(kSwgHeapDumpTotal, g_swgHeapSize);
-    iprintf(kSwgHeapDumpMaxUsed, g_swgHeapSize - g_swgHeapLeastLeft);
-    iprintf(kSwgHeapDumpHeaderBytes, g_swgHeapClassCount * 4);
-    iprintf(kSwgHeapDumpFreeBytes, freeBytes, g_swgHeapBytesLeft);
-    iprintf(kSwgHeapDumpUsedBytes, usedBytes);
-    iprintf(kSwgHeapDumpLeakBytes, leakBytes);
+    puts("  stat: ");
+    iprintf("     total: %d\n", g_swgHeapSize);
+    iprintf("  max used: %d\n", g_swgHeapSize - g_swgHeapLeastLeft);
+    iprintf("    header: %d\n", g_swgHeapClassCount * 4);
+    iprintf("      free: %d+%d\n", freeBytes, g_swgHeapBytesLeft);
+    iprintf("      used: %d\n", usedBytes);
+    iprintf("      leak: %d\n", leakBytes);
 }
 
 /* --- ASContextUnregisterClip: unregister an object from the player --- */
@@ -15210,6 +15213,57 @@ void ASContextTrace(char *self) {
 #undef FLD
 #undef DBL
 /* TU 117 wave 3, worker swg11c */
+struct SwgTable; struct SwgFile; struct ItemOwner; struct ItemRecord;
+extern "C" { extern char SwgButtonControllerVtable[]; extern char SwgControllerVtable[]; }
+/* a range over records of the movie file, copied as a view: its destructor only walks it */
+struct swg08Entry { int a, b; };                                            /* 8 bytes */
+struct swg08EntryRange {
+    swg08Entry *first, *last, *cap;
+    swg08EntryRange() {}
+    swg08EntryRange(const swg08EntryRange &o) : first(o.first), last(o.last), cap(o.cap) {}
+    ~swg08EntryRange() { for (swg08Entry *e = last, *p = first; p != e; ++p) { } }
+};
+struct swg08Choice { int w[9]; };                                           /* 36 bytes */
+struct swg08ChoiceRange {
+    swg08Choice *first, *last, *cap;
+    swg08ChoiceRange() {}
+    swg08ChoiceRange(const swg08ChoiceRange &o) : first(o.first), last(o.last), cap(o.cap) {}
+    ~swg08ChoiceRange() { for (swg08Choice *e = last, *p = first; p != e; ++p) { } }
+};
+/* the vtable pointer: a store through it may change any other object, as the compiler takes a real one */
+typedef void *swg08Vtable __attribute__((may_alias));
+namespace swg {
+struct Controller {
+    swg08Vtable vt;
+    Controller() {}
+    Controller(void *v) : vt(v) {}
+    ~Controller() { vt = SwgControllerVtable; }
+};
+/* a button of the screen, made from its table in the movie file */
+struct ButtonController : Controller {                                      /* 44 bytes */
+    int w4, w8, w12;
+    swg08EntryRange entries;    /* +16 */
+    int w28, w32;
+    ButtonController *prev, *next;   /* +36 */
+    static void *operator new(unsigned, void *p) throw() { return p; }
+    ButtonController(SwgTable *table);
+    ButtonController(const ButtonController &o)
+        : Controller(SwgButtonControllerVtable), w4(o.w4), w8(o.w8), w12(o.w12), entries(o.entries),
+          w28(o.w28), w32(o.w32), prev(o.prev), next(o.next) {}
+    ~ButtonController() { vt = SwgButtonControllerVtable; }
+};
+}
+/* a list to choose an item from */
+struct ItemSelector {                                                      /* 56 bytes */
+    int w0, w4, w8;
+    swg08ChoiceRange choices;   /* +12 */
+    int w24, w28, w32, w36, w40, w44, w48, w52;
+    static void *operator new(unsigned, void *p) throw() { return p; }
+    ItemSelector(ItemOwner *owner, void *screen, SwgFile *file, int index, ItemRecord *record);
+    ItemSelector(const ItemSelector &o)
+        : w0(o.w0), w4(o.w4), w8(o.w8), choices(o.choices), w24(o.w24), w28(o.w28), w32(o.w32), w36(o.w36),
+          w40(o.w40), w44(o.w44), w48(o.w48), w52(o.w52) {}
+};
 namespace swg11c {
 extern "C" {
 void *SwgHeapAlloc(unsigned);
@@ -15387,76 +15441,31 @@ void swg09InsertButton(swg09ButtonVector *v, swg09Button *place, const swg09Butt
     }
 }
 
-/* a range over records of the movie file, copied as a view: its destructor only walks it */
-struct swg08Entry { int a, b; };                                            /* 8 bytes */
-struct swg08EntryRange {
-    swg08Entry *first, *last, *cap;
-    swg08EntryRange() {}
-    swg08EntryRange(const swg08EntryRange &o) : first(o.first), last(o.last), cap(o.cap) {}
-    ~swg08EntryRange() { for (swg08Entry *e = last, *p = first; p != e; ++p) { } }
-};
-struct swg08Choice { int w[9]; };                                           /* 36 bytes */
-struct swg08ChoiceRange {
-    swg08Choice *first, *last, *cap;
-    swg08ChoiceRange() {}
-    swg08ChoiceRange(const swg08ChoiceRange &o) : first(o.first), last(o.last), cap(o.cap) {}
-    ~swg08ChoiceRange() { for (swg08Choice *e = last, *p = first; p != e; ++p) { } }
-};
-/* the vtable pointer: a store through it may change any other object, as the compiler takes a real one */
-typedef void *swg08Vtable __attribute__((may_alias));
-struct swg08Controller {
-    swg08Vtable vt;
-    swg08Controller() {}
-    swg08Controller(void *v) : vt(v) {}
-    ~swg08Controller() { vt = SwgControllerVtable; }
-};
-struct swg08Button : swg08Controller {                                      /* 44 bytes */
-    int w4, w8, w12;
-    swg08EntryRange entries;    /* +16 */
-    int w28, w32;
-    swg08Button *prev, *next;   /* +36 */
-    static void *operator new(unsigned, void *p) throw() { return p; }
-    swg08Button() {}
-    swg08Button(const swg08Button &o)
-        : swg08Controller(SwgButtonControllerVtable), w4(o.w4), w8(o.w8), w12(o.w12), entries(o.entries),
-          w28(o.w28), w32(o.w32), prev(o.prev), next(o.next) {}
-    ~swg08Button() { vt = SwgButtonControllerVtable; }
-};
-struct swg08Selector {                                                      /* 56 bytes */
-    int w0, w4, w8;
-    swg08ChoiceRange choices;   /* +12 */
-    int w24, w28, w32, w36, w40, w44, w48, w52;
-    static void *operator new(unsigned, void *p) throw() { return p; }
-    swg08Selector() {}
-    swg08Selector(const swg08Selector &o)
-        : w0(o.w0), w4(o.w4), w8(o.w8), choices(o.choices), w24(o.w24), w28(o.w28), w32(o.w32), w36(o.w36),
-          w40(o.w40), w44(o.w44), w48(o.w48), w52(o.w52) {}
-};
 /* the vectors' iterators, made from the vector's own fields */
-struct swg08ButtonIter { swg08Button *at; explicit swg08ButtonIter(swg08Button *const &p) : at(p) {} };
-struct swg08SelectorIter { swg08Selector *at; explicit swg08SelectorIter(swg08Selector *const &p) : at(p) {} };
+struct swg08ButtonIter { swg::ButtonController *at; explicit swg08ButtonIter(swg::ButtonController *const &p) : at(p) {} };
+struct swg08SelectorIter { ItemSelector *at; explicit swg08SelectorIter(ItemSelector *const &p) : at(p) {} };
 struct swg08Buttons {
     int alloc;
-    swg08Button *first, *last, *cap;
+    swg::ButtonController *first, *last, *cap;
     swg08ButtonIter begin() { return swg08ButtonIter(first); }
     swg08ButtonIter end() { return swg08ButtonIter(last); }
     void erase(swg08ButtonIter from, swg08ButtonIter to) __asm__("ButtonVectorErase");
     void reserve(unsigned n) __asm__("ButtonVectorReserve");
-    void grow(swg08ButtonIter pos, const swg08Button &x) __asm__("ButtonVectorInsertAux");
+    void grow(swg08ButtonIter pos, const swg::ButtonController &x) __asm__("ButtonVectorInsertAux");
     void clear() { erase(begin(), end()); }
-    void push_back(const swg08Button &x) { if (last == cap) grow(end(), x); else { new (last) swg08Button(x); ++last; } }
+    void push_back(const swg::ButtonController &x) { if (last == cap) grow(end(), x); else { new (last) swg::ButtonController(x); ++last; } }
 };
 struct swg08Selectors {
     int alloc;
-    swg08Selector *first, *last, *cap;
+    ItemSelector *first, *last, *cap;
     swg08SelectorIter begin() { return swg08SelectorIter(first); }
     swg08SelectorIter end() { return swg08SelectorIter(last); }
     unsigned size() const { return last - first; }
     void erase(swg08SelectorIter from, swg08SelectorIter to) __asm__("SelectorVectorErase");
     void reserve(unsigned n) __asm__("SelectorVectorReserve");
-    void grow(swg08SelectorIter pos, const swg08Selector &x) __asm__("SelectorVectorInsertAux");
+    void grow(swg08SelectorIter pos, const ItemSelector &x) __asm__("SelectorVectorInsertAux");
     void clear() { erase(begin(), end()); }
-    void push_back(const swg08Selector &x) { if (last == cap) grow(end(), x); else { new (last) swg08Selector(x); ++last; } }
+    void push_back(const ItemSelector &x) { if (last == cap) grow(end(), x); else { new (last) ItemSelector(x); ++last; } }
 };
 struct swg08Symbol { int kind; int offset; };
 struct swg08Record { int a, b, c; };
@@ -15481,34 +15490,26 @@ struct swg08Screen {
     char pad44[8];
     int player;                 /* +52 */
 };
-void swg08ButtonCtor(swg08Button *self, char *table) __asm__("_ZN3swg16ButtonControllerC1EP8SwgTable");
-void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File *file, int index, swg08Record *record) __asm__("_ZN12ItemSelectorC1EP9ItemOwnerPvP7SwgFileiP10ItemRecord");
-
-/* @draft 0x059cd4 us SwgMemorySetUpMovie
+/* @implements 0x059cd4 us SwgMemorySetUpMovie
    WHAT IT DOES: sets a screen up from its movie file: one button controller for each entry of the file's button list, one item selector for each 12-byte record, then the member at +52 is told its owner.
    HOW: both vectors are emptied and given the room first; every element is built as a local and appended by copy. The ranges inside the elements are views: copying copies the three pointers, destroying only walks them.
    WAITS: no
-   entry: a0 = screen, a1 = owner, a2 = file; exit: none
-   Remaining difference: 1 of 210 words: retail loads the end of the button vector again (20(s3)) for the call that grows it, ours moves the value already loaded. screen->buttons.push_back(button) gives that load, but exchanges s2 and s3 (vector and screen, priorities 330 and 334), 29 words; with it the vector needs a life two instructions shorter, or the screen one three longer. */
+   entry: a0 = screen, a1 = owner, a2 = file; exit: none */
 void SwgMemorySetUpMovie(swg08Screen *screen, void *owner, swg08File *file) {
     screen->file = file;
     screen->owner = owner;
     const swg08NumberRange &numbers = file->buttons;
-    swg08Buttons &buttons = screen->buttons;
-    buttons.clear();
-    buttons.reserve(numbers.size());
+    screen->buttons.clear();
+    screen->buttons.reserve(numbers.size());
     for (int *i = numbers.begin(), *e = numbers.end(); i != e; ++i) {
-        swg08Button button;
-        swg08ButtonCtor(&button, screen->file->symbol(*i));
-        buttons.push_back(button);
+        swg::ButtonController button((SwgTable *)screen->file->symbol(*i));
+        screen->buttons.push_back(button);
     }
     const swg08RecordRange &records = screen->file->records;
-    swg08Selectors &selectors = screen->selectors;
-    selectors.clear();
-    selectors.reserve(records.size());
+    screen->selectors.clear();
+    screen->selectors.reserve(records.size());
     for (swg08Record *r = records.begin(), *e = records.end(); r != e; ++r) {
-        swg08Selector selector;
-        swg08SelectorCtor(&selector, screen->owner, screen, screen->file, selectors.size(), r);
+        ItemSelector selector((ItemOwner *)screen->owner, screen, (SwgFile *)screen->file, screen->selectors.size(), (ItemRecord *)r);
         screen->selectors.push_back(selector);
     }
     ReplayAttach(&screen->player, owner);

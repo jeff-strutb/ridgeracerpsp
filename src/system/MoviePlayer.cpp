@@ -651,7 +651,11 @@ static inline void mvp01WaitForPackets()
         sceKernelWaitSema(g_mpegFeeder->sema, 1, 0);
 }
 
-/* @draft 0x08bb10 us _ZN12CMoviePlayer6DecodeEPvP12MovieStreams
+/* The next unit of a registered stream is brought into its access unit: 0 when one was there. */
+static inline int mvp01NextSound(void *mpeg, void *stream, void *au, int *attr) { return sceMpegGetAtracAu(mpeg, stream, au, attr); }
+static inline int mvp01NextPicture(void *mpeg, void *stream, void *au, int *attr) { return sceMpegGetAvcAu(mpeg, stream, au, attr); }
+
+/* @implements 0x08bb10 us _ZN12CMoviePlayer6DecodeEPvP12MovieStreams
    WHAT IT DOES: The decode loop: while the movie plays, decodes sound units into free sound
    buffers and video frames into free display buffers, waiting for the feeder when nothing
    could be decoded; stops when the stream has been read and the ring buffer drained. Then
@@ -660,12 +664,7 @@ static inline void mvp01WaitForPackets()
    HOW: the feeder is read from its global again after each library call.
    WAITS: on the feeder's and the display ring's semaphores
    entry: rb is the ring buffer, s the registered streams; exit: the other threads are told to
-   quit, unless the decoder failed.
-   DRAFT: 21 words, size equal: this and the high half of g_movieDisplay have each other's register
-   (s4, s5). Their priorities are 203.7 and 202.2; retail needs them the other way round, by two
-   more instructions in the sound part (where only this is live) or a loop about 6% rarer against
-   the code after it. The same flag for the sound part as for the picture, the error code as a
-   local, and the error code as the result's first value do not do it. */
+   quit, unless the decoder failed. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;
@@ -682,7 +681,7 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
             break;
         }
         if (g_movieHasSound == 1 && g_movieAudioQueue->Space() > 0
-            && sceMpegGetAtracAu(this, s->audio, s->audioAu, &attr) == 0) {
+            && mvp01NextSound(this, s->audio, s->audioAu, &attr) == 0) {
             g_movieAudioQueue->Front(&abuf);
             if (sceMpegAtracDecode(this, s->audioAu, abuf, first) != 0) {
                 g_moviePhase = 2;
@@ -697,7 +696,7 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
         bool decoded = false;
 
         if (g_movieDisplay->Space() > 0) {
-            int r = sceMpegGetAvcAu(this, s->video, s->videoAu, &vattr);
+            int r = mvp01NextPicture(this, s->video, s->videoAu, &vattr);
 
             if (r == 0) {
                 g_movieDisplay->Front(&vbuf);
