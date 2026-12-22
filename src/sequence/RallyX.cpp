@@ -556,22 +556,17 @@ void RallyXResetRound(void)
     ClearMazeMarks();
 }
 
-/* @draft 0x02e8e8 us RallyXCountFuel
+/* @implements 0x02e8e8 us RallyXCountFuel
    WHAT IT DOES: Counts the fuel left into the score at the end of a round, 160 fuel units (8
    points) a frame. When asked to start, first remembers the gauge and the final score so the
    count can be skipped. Returns whether there was fuel left to count; with none, restores the
    remembered gauge and the final score.
-   REMAINING DIFFERENCE: 3 words: the counting flag's clear comes after the two address halves
-   around the first branch; retail does it first. The halves are joined to the first block before
-   the first schedule and have more instructions waiting on them; in retail they join it later. A
-   third instruction on that edge (the flag cleared in both arms) does not hold them back, and the
-   flag set in each arm or the globals read each time give the same words; the points worked out in
-   an inline helper, or the empty gauge tested first: worse. All three steps have priority 0 there,
-   so the number of dependents decides: 9 and 6 for the halves, 4 for the flag. A bool flag and
-   result: the same words. */
+   HOW: the empty gauge's arm returns 0 itself and the 1 stands after it. The arm then ends in a
+   jump, so the scheduler lifts its 0 to the top of the function, ahead of the globals' addresses.
+   WAITS: no
+   entry: start: 1 on the first frame of the count; exit: 1 while there is fuel left */
 int RallyXCountFuel(int start)
 {
-    int counting = 0;
     if (start) {
         int f = g_rallyXFuel;
         g_rallyXFuelBeforeCount = f;
@@ -586,12 +581,12 @@ int RallyXCountFuel(int start)
             g_rallyXFuel = f - 160;
             g_rallyXScore += 8;
         }
-        counting = 1;
     } else {
         g_rallyXFuel = g_rallyXFuelBeforeCount;
         g_rallyXScore = g_rallyXScoreAfterCount;
+        return 0;
     }
-    return counting;
+    return 1;
 }
 
 /* @implements 0x02e9e8 us RallyXEnd
