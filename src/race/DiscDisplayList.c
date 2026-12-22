@@ -24,17 +24,14 @@ static inline unsigned int CallCommand(const void *p)
     return ((unsigned int)p & 0x00ffffff) | 0x0a000000;
 }
 
-/* @draft 0x0e7114 us WriteDiscMask
+/* @implements 0x0e7114 us WriteDiscMask
    WHAT IT DOES: Writes a six-word block for the disc when the scale is above 0.01: the
    viewport commands 0x3a000000 and 0x3a000004 with two 0x3b float commands (the scale times
    37 over 100, doubled, and that times 0.5667), then the base and texture address commands of
    the command buffer. Returns the next command slot, or the same slot when the disc is too
    small to draw.
-   Open (15 of 48 words): the order of the entry block. The scale's compare has priority 8 in sched1
-   against 7 for the shift of the address, so it issues first; retail's order needs 9 there. In retail
-   the whole base command is made before the address of 0.01 is, both in v0, while the call command
-   comes after. Both commands made ahead of the test are further off (18 words).
-   Stepping p at each store (*p++) is further off: the steps stay in the code. */
+   HOW: the floats' upper 24 bits are masked to 24 bits as in the other matrix writers. That mask
+   costs nothing, but the call command shares its constant, which is therefore made first. */
 unsigned int *WriteDiscMask(unsigned int *p)
 {
     float w, h;
@@ -44,9 +41,9 @@ unsigned int *WriteDiscMask(unsigned int *p)
     w = g_discScale * 37.0f / 100.0f * 2.0f;
     h = w * 0.56666666f;
     p[0] = 0x3a000000;
-    p[1] = 0x3b000000 | (FloatBits(h) >> 8);
+    p[1] = 0x3b000000 | ((FloatBits(h) >> 8) & 0x00ffffff);
     p[2] = 0x3a000004;
-    p[3] = 0x3b000000 | (FloatBits(w) >> 8);
+    p[3] = 0x3b000000 | ((FloatBits(w) >> 8) & 0x00ffffff);
     p[4] = BaseCommand(g_discCommands);
     p[5] = CallCommand(g_discCommands);
     return p + 6;
