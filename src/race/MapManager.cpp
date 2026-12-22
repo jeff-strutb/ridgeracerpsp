@@ -105,6 +105,7 @@ struct Pack {
 
 struct ShadeBase {
     ShadeBase() { EventListInit(this); }
+    ~ShadeBase() {}
     int m[13];
 };
 
@@ -134,7 +135,7 @@ extern "C" void SetClipPushDirection(Dir *d);
 
 class MapManager {
 public:
-    MapManager() { m_isValid = 0; seed = 0; }
+    MapManager() { seed = 0; m_isValid = 0; }
     void AllocateFree(void *pack, int area);
     void Allocate(void *motionPack, void *classPack, int eventArg, int shadeArg, int motionA,
                   int motionB, int classArg, int a8, int a9, int a10, int a11, int a12, int a13,
@@ -345,10 +346,9 @@ MapManager g_mapManager;
    WHAT IT DOES: Runs the start up half of the above. */
 /* @implements 0x029804 us _GLOBAL__D
    WHAT IT DOES: Runs the exit half of the above. */
-/* @draft 0x029824 us _ZN10MapManagerC1Ev
+/* @implements 0x029824 us _ZN10MapManagerC1Ev
    WHAT IT DOES: Constructs the map manager: the three course parts, the event data, two empty
    pack readers, the shading, motion and map class systems; nothing is loaded yet.
-   Remaining difference: retail keeps the one element shading array's construction loop (an
-   iteration counter from 0 down to -1, with -1 rematerialised inside the loop), and its
-   landing pad scales that counter; this compiler unrolls the single iteration away, which
-   shifts everything after it. */
+   HOW: the shading class's base has a destructor of its own, so its constructor is guarded; a
+   loop with a handler inside is left alone by the compiler, which keeps the one element array's
+   loop and its count down to -1. The flag is cleared after the seed in the source. */

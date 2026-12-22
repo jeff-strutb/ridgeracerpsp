@@ -186,26 +186,22 @@ struct View {
         zNear = nearest;
         zFar = farthest;
     }
-    /* Sets the clip volume: the picture's shape, the range and the half sizes. */
-    void SetClip(float shape, float nearest, float farthest)
+    /* Sets the picture: its shape, range and size, centred on the screen's 4096 by 4096. */
+    void SetScreen(float shape, float nearest, float farthest, int w, int h)
     {
+        float halfW = w * 0.5f;
+        float halfH = h * 0.5f;
         zNear = nearest;
         zFar = farthest;
         m528 = 1400.0f;
         m532 = 1400.0f;
         aspect = shape;
-    }
-    void SetOrigin(int x0, int y0)
-    {
-        m512 = x0;
-        m516 = y0;
-    }
-    void SetScreen(int w, int h)
-    {
+        m512 = 2048;
+        m516 = 2048;
         width = count * w;
         height = h;
-        cx = w * 0.5f;
-        cy = h * 0.5f;
+        cx = halfW;
+        cy = halfH;
     }
     View()
     {
@@ -214,9 +210,8 @@ struct View {
         y = 0.0f;
         z = 0.0f;
         SetFov(60.0f * 3.14159f / 180.0f);
-        SetClip(480.0f / 272.0f, 300.0f, 2000000.0f);
-        SetOrigin(2048, 2048);
-        SetScreen(480, 272);
+        SetScreen(480.0f / 272.0f, 300.0f, 2000000.0f, 480, 272);
+        SetScreen(480.0f / 272.0f, 300.0f, 2000000.0f, 480, 272);
         SetFov(60.0f * 3.14159f / 180.0f);
         SetRange(300.0f, 3000000.0f);
         SetFov(60.0f * 3.14159f / 180.0f);
@@ -406,13 +401,12 @@ void CSequenceBase::CreateCarCtrl()
     carCtrl = new RaceState;
 }
 
-/* @draft 0x0392b0 us _ZN7RacePSP13CSequenceBase11CreateViewsEv
+/* @implements 0x0392b0 us _ZN7RacePSP13CSequenceBase11CreateViewsEv
    WHAT IT DOES: Builds the two views: each full screen (480 by 272, centred), 30 degrees of
    field of view, with its depth range.
-   DIFFERS: 472 bytes against 464; the instructions and their order are retail's but for the
-   array loop's end value -1: kept in s8 here (saved and restored), set in v0 inside the loop in
-   retail, as in the map manager's constructor (0x029824). Besides that 1 and 2048 change
-   places in s3/s4 and three constants in f22/f24/f25. */
+   HOW: the view's constructor sets the screen twice, as it does the lens and the range. The first
+   set's stores are dropped, but they make the array's loop too large for its end value -1 to
+   be moved out of it. The half sizes are worked out before the stores. */
 void CSequenceBase::CreateViews()
 {
     views = new View[2];
