@@ -1944,7 +1944,9 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
    WHAT IT DOES: Projects the probe point (probeX, probeZ) onto the course segment between the points probePoint0 and probePoint1: takes the segment's direction, measures the probe's sideways distance from it (scaled by 1/1024 into probeLateral), corrects the along-segment distance for the two end points' headings, and stores the clamped fraction 0..1 in probeFrac and the wrapped course position (point probePoint0 plus the fraction) in probeCourse.
    Remaining difference: 2 words: the two sums after the first heading (den, num) are issued the
    other way round; here one of den's products has a dependent fewer (both its factors live
-   across calls), so den's sum is ready last. That product before the second heading call: 15. */
+   across calls), so den's sum is ready last. That product before the second heading call: 15.
+   u written over c gives retail's order (the later write is the missing dependent), but c then
+   lives to the last block and takes f25 for f23. */
 extern "C" void ProjectProbeOnRoad(CarPhys *p)
 {
     Angle a;
@@ -3382,9 +3384,10 @@ extern "C" void FollowProbeSegment(CarPhys *p)
    entry: p (car, position and segment); exit: p->probeStart
    The two calls give p the uses that keep it in s7; the found case is written first, so its first
    call follows the test directly.
-   Remaining difference: 10 of 362 words, registers only: the walk's two constants (the angle scale
-   and 0.0) have f22 and f23 swapped as the scale lives two instructions longer, and the angle's
-   load takes v0 and v1 in turn the other way round. */
+   Remaining difference: 4 of 362 words, registers only: the angle's load takes v0 and v1 in turn the
+   other way round. Reload hands the two out by turns, so retail has one more reload before the
+   walk's first load, which fits the high half of the scale's address being formed again there. The
+   side as -1, then 1 behind an if, does bring that half over, but the other registers move. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();
@@ -3415,7 +3418,7 @@ extern "C" void FindProbeStart(CarPhys *p)
     int lo = (int)segs[cur].pos;
     RingIndex end((int)segs[Cph02SegWrap(cur + 1)].pos);
     int mid = (IntAngleDiffWrap(&end.i, &lo) >> 1) + lo;
-    int m = CourseWrapInt(mid);
+    int m = CourseWrap(mid);
     RoadPoint *points = areas->points;
     int dir = CourseSide(v, points, m) < 0.0f ? 1 : -1;
     int found = -1;
@@ -3424,7 +3427,7 @@ extern "C" void FindProbeStart(CarPhys *p)
         lo = (int)segs[cur].pos;
         RingIndex next((int)segs[Cph02SegWrap(cur + 1)].pos);
         mid = (IntAngleDiffWrap(&next.i, &lo) >> 1) + lo;
-        int at = CourseWrapInt(mid);
+        int at = CourseWrap(mid);
         if (dir == 1 && CourseSide(v, points, at) >= 0.0f) {
             found = at;
             break;
