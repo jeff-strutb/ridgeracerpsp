@@ -114,7 +114,7 @@ struct Bar {
     float x, y, w, h;
 };
 extern const Bar g_beforeRaceBars[];
-extern const float g_beforeRaceBarColours[][4][4];
+extern float g_beforeRaceBarColours[][4][4];
 
 /* The overlay's 13 texts: position, text id and a base for the computed ids. */
 struct Item {
@@ -383,14 +383,11 @@ extern const int g_courseNameTexts[25] = {
    (four in a wireless battle) at their fade widths, then each visible text of the nine (13 in
    a wireless battle) at its position, filling in the computed ones first: the music track's
    name, its title and artist, the course and rank, the setting and the two times.
-   DRAFT: frame +16 and the bar loop differ: retail loads the bottom-right colour's second
-   and third words into f14/f15 and stores them before loading the top-left colour into
-   f14..f17 (sched1 puts the register-argument loads after the stack stores); here sched1
-   loads f14..f17 first, so those values take f20..f22 (saved). The draw call's clock takes
-   t0 here, a0 in retail (local-alloc tie). Case 12 cross-jumps into case 10 only from the
-   first SetText call: when case 12 falls through into the draw, sched1 orders its a1/a2
-   setup differently from case 10; with case 12 ending in a jump (shown by moving a case
-   after it) it matches retail's cross-jump at the "%03d" sprintf. */
+   DRAFT: 1544 against 1488 bytes. The bar loop: retail loads the top left colour into f14..f17
+   after the stack stores, here sched1 loads it before them, so the bottom right colour takes
+   f20..f22 (saved, frame +16); a table without const changes nothing. Case 12 joins case 10
+   at the second call, in retail at the "%03d" sprintf: that needs case 12 to end in a jump,
+   which the empty default after it does not give. */
 void C2DBeforeRace::DrawOverlay()
 {
     char buf[4][8];
@@ -409,7 +406,7 @@ void C2DBeforeRace::DrawOverlay()
     for (int i = 0; i < bars; i++) {
         const float *w = fade;
         const Bar *r = &g_beforeRaceBars[i];
-        const float (*c)[4] = g_beforeRaceBarColours[i];
+        float (*c)[4] = g_beforeRaceBarColours[i];
         SpriteGroupDrawBar(group, r->x, r->y, c[0][0], c[0][1], c[0][2], c[0][3],
                  r->x + r->w * w[i], r->y, c[1][0], c[1][1], c[1][2], c[1][3],
                  r->x, r->y + r->h, c[2][0], c[2][1], c[2][2], c[2][3],
@@ -486,8 +483,13 @@ void C2DBeforeRace::DrawOverlay()
             SetText(s, 2, buf[2], 0);
             break;
         }
+        default:
+            break;
         }
-        DrawTextFading(s, x, y, 1.0f, 1.0f, 1.0f, 1.0f, text, race->clock % 10 + 480, pos[i], rate[i]);
+
+        int frame = race->clock % 10;
+
+        DrawTextFading(s, x, y, 1.0f, 1.0f, 1.0f, 1.0f, text, frame + 480, pos[i], rate[i]);
     }
 }
 

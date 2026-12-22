@@ -58,48 +58,69 @@ void DrawGlyphNumber(int x, int y, int value, unsigned int color)
     } while (value != 0);
 }
 
+/* Whether a message goes on: neither its end mark nor its count is reached. */
+static inline bool HasGlyph(const unsigned char *text, bool done)
+{
+    return (*text != '>') & !done;
+}
+
 /* @draft 0x0e7db0 us DrawGlyphMessage
    WHAT IT DOES: Draws up to len glyphs of a message: '<' takes a colour from its three
    following bytes, '=' the pen position from two, '?' drops its following byte's count from
    len, '>' ends the text; codes 64 to 70 are the 24 x 24 icons (the first one drawn as the
    devil car when flag is set), 71 to 75 the 12 unit wide glyphs, the rest font glyphs.
    Returns 1 once len glyphs are drawn, 0 when the text ended first.
-   REMAINING DIFFERENCE: 568 against 612 bytes, not analysed further. */
+   HOW: whether the count is used up is a flag, worked out before the loop and at its end and
+   joined to the end mark's test; only the arms that change the count work it out again.
+   WAITS: no
+   entry: a0 text, a1 len, a2 flag; exit: v0 1 when the count was reached
+   REMAINING DIFFERENCE: 560 against 612 bytes: retail works the loop test out as a value (xori,
+   sltu, and) and repeats it at the loop's end; here it expands to two branches even through the
+   inline, and the loop keeps one test at its top. */
 int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 {
     int penX = 0, penY = 0;
+    bool done = len <= 0;
+
     AppendTextureEnable(1);
     SetSpriteSize(8, 8);
-    while (len > 0 && *text != '>') {
-        unsigned char c = *text;
-        if (c == '<') {
+    while (HasGlyph(text, done)) {
+        if (*text == '<') {
             AppendSpriteColour((text[3] << 16) | (text[2] << 8) | text[1] | 0xff000000u);
             text += 3;
-        } else if (c == '=') {
+        } else if (*text == '=') {
             penX = text[1];
             penY = text[2];
             text += 2;
-        } else if (c == '?') {
+        } else if (*text == '?') {
             len -= text[1];
             text++;
-        } else if (c >= 64 && c <= 70) {
-            int k = c - 64;
+            done = len <= 0;
+        } else if (*text >= 64 && *text <= 70) {
+            int k = *text - 64;
+
             SetSpriteSize(24, 24);
             if (flag && text[0] == 65)
                 DrawSprite(penX, penY, 0, 168);
             else
                 DrawSprite(penX, penY, g_rallyXIconU[k], g_rallyXIconV[k]);
+            text++;
             SetSpriteSize(8, 8);
-        } else if (c >= 71 && c <= 75) {
+            continue;
+        } else if (*text >= 71 && *text <= 75) {
+            int k = *text - 71;
+
             SetSpriteSize(12, 8);
-            DrawSprite(penX, penY, (c - 71) * 12, 248);
+            DrawSprite(penX, penY, k * 12, 248);
             SetSpriteSize(8, 8);
             len--;
             penX += 12;
+            done = len <= 0;
         } else {
-            DrawSprite(penX, penY, (c & 0x1f) * 8, (c >> 5) * 8 + 232);
+            DrawSprite(penX, penY, (*text & 0x1f) * 8, (*text >> 5) * 8 + 232);
             len--;
             penX += 8;
+            done = len <= 0;
         }
         text++;
     }

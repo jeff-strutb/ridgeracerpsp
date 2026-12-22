@@ -494,6 +494,12 @@ using namespace Fj;
         Group *g_ = group;                                   \
         SpriteGroupSetColor(g_, SpriteHandle(i), 1.0f, 1.0f, 1.0f, a);      \
     }
+/* Makes a sprite a grey (the alpha's 1 is loaded after the sprite is looked up). */
+#define GREY(i, c)                                           \
+    {                                                        \
+        Group *g_ = group;                                   \
+        SpriteGroupSetColor(g_, SpriteHandle(i), c, c, c, 1.0f);            \
+    }
 #define MOVE(i, x, y)                                        \
     {                                                        \
         Group *g_ = group;                                   \
@@ -536,7 +542,11 @@ static inline bool r2p01IsWireless(Race *race)
    scale (retail's constant order) and used only after the rotation; the offset between the
    two centres is worked out on its own before the scaled position is added.
    WAITS: no
-   entry: a0 this, f12 x, f13 z, a1 outX, a2 outY; exit: *outX, *outY */
+   entry: a0 this, f12 x, f13 z, a1 outX, a2 outY; exit: *outX, *outY
+   REMAINING DIFFERENCE: 40 words: after the cosine retail adds 375 and 2 and forms the sine's
+   products before it loads the cosine; here the cosine is loaded first. Its load order of the
+   four centres comes with the angle worked out after them. Scaling x and z in place gives
+   retail's registers there, but moves outX out of a1 (4 bytes long). */
 void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 {
     const float left = 375.0f, top = 2.0f;
@@ -567,15 +577,16 @@ void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 /* @draft 0x10207c us _ZN2Fj12C2DCourseMap14PlaceMapSpriteEv
    WHAT IT DOES: Places the map sprite: 104 pixels square at the course's map centre, its left
    and right edges swapped over when the course runs reversed.
-   HOW: the map's place on the screen is worked out first, then the square's edges around the
-   centre; the corners are written in pairs (x, y, right, bottom, then the texture
-   rectangle), which is the order retail's stores give.
+   HOW: the square's edges around the centre are worked out first, then the map's place on the
+   screen (a pair of constants, as in WorldToMap); the corners are written in pairs (x, y,
+   right, bottom, then the texture rectangle), which is the order retail's stores give.
    WAITS: no
    entry: a0 this; exit: none
-   Earlier try with the 104 pairs ahead of the zero pairs and the right edge added before the
-   left: 32 words, against 28 for corners written one by one. */
+   REMAINING DIFFERENCE: 24 words: retail loads 375, 2, 104 in that order; here 104 comes first and
+   the height's arithmetic before the width's, which moves the registers. */
 void C2DCourseMap::PlaceMapSprite()
 {
+    const float left = 375.0f, top = 2.0f;
     const MapInfo *m = &g_courseMaps[course];
     float mx = m->mx;
     float my = m->my;
@@ -583,20 +594,20 @@ void C2DCourseMap::PlaceMapSprite()
     float px, py, x0, x1, y0, y1;
 
     flip = OVERLAY(race)->IsCourseMirrored();
-    px = mx + 375.0f;
-    py = my + 2.0f;
     x1 = 104.0f - mx;
     x0 = -mx;
     y1 = 104.0f - my;
     y0 = -my;
+    px = mx + left;
+    py = my + top;
     if (flip) {
         x1 = -x1;
         x0 = mx;
     }
-    x0 = px + x0;
-    y0 = py + y0;
     x1 = px + x1;
     y1 = py + y1;
+    x0 = px + x0;
+    y0 = py + y0;
     c[0].x = c[2].x = x0;
     c[0].y = c[1].y = y0;
     c[1].x = c[3].x = x1;
@@ -730,11 +741,12 @@ int C2DCourseMapNormal::Draw()
    keeps the entry's in s2 for the whole function; with the kind compared in place the
    wireless arm re-forms it).
    WAITS: no
-   entry: a0 this; exit: v0 = 0 */
+   entry: a0 this; exit: v0 = 0
+   REMAINING DIFFERENCE: 10 words: s1 and s2 swapped (g_raceInfo's high part and the marker's
+   handle): the high part ranks above the handle here, below it in retail. */
 int C2DCourseMapNormal::StepPiece()
 {
     float mx, my;
-    int s;
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
@@ -747,7 +759,9 @@ int C2DCourseMapNormal::StepPiece()
     if (g_raceInfo->cars < 2)
         return 0;
     WorldToMap(g_raceInfo->car->x, g_raceInfo->car->z, &mx, &my);
-    s = SpriteHandle(8);
+
+    int s = SpriteHandle(8);
+
     if (!r2p01IsWireless(race))
         PlaceMarker(s, 2, 1, mx, my);
     else if (g_raceInfo->car->m76 == 0 || g_raceInfo->m84 == 0)
@@ -792,7 +806,9 @@ int C2DCourseMapWbattle::Draw()
    HOW: the marker's sprite and rectangle are two variables both arms set, so they live in the
    argument registers and the reads of the car list use the free result registers.
    WAITS: no
-   entry: a0 this; exit: v0 = 0 */
+   entry: a0 this; exit: v0 = 0
+   REMAINING DIFFERENCE: 17 words: retail loads g_raceInfo into v0 after the handle has left it, here
+   it is loaded before that and takes v1, in both arms. */
 int C2DCourseMapWbattle::StepPiece()
 {
     float m[2];
@@ -975,7 +991,7 @@ int C2DNitro::StepPiece()
     return 0;
 }
 
-/* @draft 0x103138 us C2DNitro9ShowStock
+/* @implements 0x103138 us C2DNitro9ShowStock
    WHAT IT DOES: Places the three sprites of one nitro gauge bar (bar i, three bars across 35
    pixels apart from x 6, y at 139 plus an offset): the first sprite is drawn scaled by the
    bar's fill (70 percent size, the width scaled by it too), the other two at 70 percent
@@ -1018,16 +1034,16 @@ void C2DNitro::ShowStock(int i, float scale, float alpha, float dy)
         SpriteGroupSetCorners(g, SpriteHandle(idx[i]), c[0]);
     }
     for (k = 1; k < 3; k++) {
-        y0 = y + tbl[k][1] * size;
         x0 = x + tbl[k][0] * size;
+        y0 = y + tbl[k][1] * size;
         c[k][0].u = c[k][1].v = 0.0f;
         c[k][0].v = c[k][2].u = 0.0f;
-        c[k][3].u = c[k][1].u = tbl[k][2];
-        c[k][3].v = c[k][2].v = tbl[k][3];
+        c[k][1].u = c[k][3].u = tbl[k][2];
+        c[k][2].v = c[k][3].v = tbl[k][3];
         c[k][0].y = c[k][1].y = y0;
         c[k][0].x = c[k][2].x = x0;
         c[k][1].x = c[k][3].x = x0 + tbl[k][2] * size;
-        c[k][3].y = c[k][2].y = y0 + tbl[k][3] * size;
+        c[k][2].y = c[k][3].y = y0 + tbl[k][3] * size;
         {
             Group *g = group;
 
@@ -1184,9 +1200,13 @@ int C2DPositionTour::Draw()
    position is better than the one needed to qualify, the two ring sprites pulse with the
    clock's low phase and the position blinks; otherwise they are plain white. Returns 0.
    HOW: the brightness and the half added to it are two variables set to 0.5 before the test
-   (retail loads one and copies it to a second saved register ahead of the branch).
+   (retail loads one and copies it to a second saved register ahead of the branch); the sum is
+   a local of the pulsing arm.
    WAITS: no
-   entry: a0 this; exit: v0 = 0 */
+   entry: a0 this; exit: v0 = 0
+   REMAINING DIFFERENCE: 12 bytes short: the two 0.5 share f21 here, retail copies the first to f22
+   (it changes that variable in place). Changed in place here, the copy is there but the
+   brightness and the 1.0 swap f20 and f21. */
 int C2DPositionTour::StepPiece()
 {
     if (!C2DDecorationBase::StepPiece())
@@ -1198,14 +1218,14 @@ int C2DPositionTour::StepPiece()
     float half = 0.5f;
 
     if (g_raceInfo->position < OVERLAY(race)->GetQualifyPosition()) {
-        b = race->clk.lo * b;
-        b += half;
+        float grey = race->clk.lo * b + half;
+
         blink = 1;
-        Tint(4, b, 1.0f);
-        Tint(5, b, 1.0f);
+        GREY(4, grey);
+        GREY(5, grey);
     } else {
-        Tint(4, 1.0f, 1.0f);
-        Tint(5, 1.0f, 1.0f);
+        GREY(4, 1.0f);
+        GREY(5, 1.0f);
     }
     ShowPosition(g_raceInfo->position + 1, g_raceInfo->cars, blink);
     return 0;
@@ -1954,8 +1974,8 @@ void C2DInfoWin::ShowNameTag(float x, float y, int a, int b)
    two arms end in the same call and share it.
    WAITS: no
    entry: a0 this, a1 slot, a2 value, a3 p, t0 flag; exit: none
-   Keeping the colour row's address in a variable from the colon on was worse (317 words, 4
-   bytes short). */
+   REMAINING DIFFERENCE: 4 bytes long: retail keeps the high part of the 11.0 constant's address in s3
+   from its first use to the colon; here it is formed again there, and the rest follows. */
 void C2DInfoWin::ShowTime(int slot, int value, float *p, int flag)
 {
     float x = 0.0f;

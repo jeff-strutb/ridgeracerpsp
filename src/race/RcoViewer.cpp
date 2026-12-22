@@ -272,12 +272,15 @@ void SetupSpotLight(Light *l, int idx, int cls);
 /* Sets up the lens and screen settings that go with the viewer's picture size: its own
    size scaled by the lens and the clip volume's depth range (the second pass overrides the
    near and far planes). */
-static inline void SetScreen(RcoViewer *v, int w, int h, float half)
+static inline void SetScreen(RcoViewer *v, float half)
 {
-    v->w = v->m500 * w;
-    v->h = h;
     v->x = 2048;
     v->y = 2048;
+
+    int h = 272, w = 480;
+
+    v->h = h;
+    v->w = v->m500 * w;
     v->halfW = w * half;
     v->halfH = h * half;
     v->m528 = 1400.0f;
@@ -288,18 +291,19 @@ static inline void SetScreen(RcoViewer *v, int w, int h, float half)
    WHAT IT DOES: The viewer at the start: a lens of 60 degrees with its scale, an aspect of
    1.7647, the near and far planes, a 480 by 272 picture and the camera at the origin; and the
    screen switched to the 32 bit format.
-   DRAFT (both copies): same size; the four constants kept in float registers across the calls
-   take other registers (retail f21 = 1.0, f22 = 0.0, f23 = 0.5; here 0.0, 0.5, 1.0), 46 of 88
-   words. The lens set through an inline helper is 12 bytes short. */
+   DRAFT (both copies): see the complete-object copy. */
 /* @draft 0x0e55c0 us _ZN9RcoViewerC1Ev
    WHAT IT DOES: The complete-object copy of the constructor.
    HOW: the lens (half the angle and the scale that goes with it) is set three times, after the
    origin, after the screen and after the second pair of planes. The angle and the zero are
    variables: the zero keeps a saved float register for the two groups of stores (without it
    the function is 12 bytes short); the other constants are literals where they are used,
-   which gives retail's constant order.
+   which gives retail's constant order. The aspect is a const
+   declared ahead of the planes and stored after them.
    WAITS: no
-   entry: a0 this; exit: none */
+   entry: a0 this; exit: none
+   REMAINING DIFFERENCE: 11 words: 480, 272 and 2048 in a1, a2, a3 in retail, a2, a3, a1 here, and the
+   centre's second store comes before the height's in retail. */
 RcoViewer::RcoViewer()
 {
     float angle = 1.0471967f;
@@ -311,10 +315,13 @@ RcoViewer::RcoViewer()
     pos.z = zero;
     halfAngle = angle * 0.5f;
     scale = 1.0f / TanRational(halfAngle);
-    aspect = 1.7647059f;
+
+    const float ratio = 1.7647059f;
+
     zNear = 300.0f;
     zFar = 2000000.0f;
-    SetScreen(this, 480, 272, 0.5f);
+    aspect = ratio;
+    SetScreen(this, 0.5f);
     halfAngle = angle * 0.5f;
     scale = 1.0f / TanRational(halfAngle);
     zNear = 300.0f;
@@ -339,7 +346,7 @@ RcoViewer::~RcoViewer()
 
 extern "C" {
 void *LoadTexturesIntoArea(int area, void *file, int id);
-void _ZN9CCarModel10SetupModelEPviS0_i(Scene *s, void *a, int b, void *c, void *d);
+int _ZN9CCarModel10SetupModelEPviS0_i(Scene *s, void *a, int b, void *c, void *d);
 void CCarModelC1Ev(void *p);
 void MapManager12AllocateFree(MapMgr *mm, void *pack, int area);
 void MapManager8AllocateE(MapMgr *mm, void *model, void *texMem, void *mapClip, void *event, void *envC,
@@ -359,7 +366,7 @@ static inline Scene *rco01NewScene()
     return s;
 }
 
-/* @draft 0x0e5760 us RcoViewerInit
+/* @implements 0x0e5760 us RcoViewerInit
    WHAT IT DOES: Initialises the viewer from an RTS file ("RCOViewerInit"): hands the course
    data (model, textures, clip, event, environment and motion data) to the map manager and
    sets up the course's collision areas, the camera at the origin, and creates the car model
@@ -511,18 +518,11 @@ static inline unsigned int *WriteDither(unsigned int *p)
    three lights up from the course lighting and the viewer's two lights, records the course
    map's display list and the scene's two passes (the second one through the stencil end
    commands) and closes the list.
-   DRAFT: 1724 bytes against 1732, 390 of 433 words differ (the score counts a one word
-   shift as a mismatch from there on). All 48 calls are in retail's order with the same
-   arguments; the difference is instruction scheduling and registers: the colour packing and
-   the copies onto the scene (the first 120 instructions after the second call) load and
-   store in another order with other float registers, and the closing commands compute the
-   list end as a second pointer (retail: addiu v1,v0,16; move a0,v1) rather than adding to the
-   returned pointer.
-   Tried for that list end: '*p++ = ...' four times then CloseCallList(p): each increment stays a
-   separate addiu (no auto-inc folding outside a loop), 1740 bytes, 392 words; reverted.
-   Retail's v1 = p + 16 then a0 = v1 means p + 16 lives in its own pseudo that is not the
-   argument register (and v1 also carried the first command word): untried candidates are a
-   named end pointer computed before the stores. */
+   DRAFT: 1724 bytes against 1732. All 48 calls are in retail's order with the same arguments.
+   Retail reads the car's angles through a pointer of their own (car + 64) and stores the light's
+   direction after the colours are loaded; here the direction is stored first and the scene and
+   the colours take other registers. The end of the last list: retail works it out in v1 and
+   copies it to a0, here it is formed in a0. Stepping the pointer at each store is longer. */
 extern "C" void RcoViewerDraw(RcoViewer *v, float t)
 {
     MapMgr *mm;

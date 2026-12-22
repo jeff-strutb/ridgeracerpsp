@@ -173,7 +173,10 @@ static inline int Row(int c, int w) { return c / w; }
    before the row, cells are addressed through `cell + c` pointers, and the flag states are set
    through g_rallyXFlags[0], [1] and [k].
    WAITS: no
-   entry: a0 the maze (unused, read through g_rallyMap); exit: none */
+   entry: a0 the maze (unused, read through g_rallyMap); exit: none
+   REMAINING DIFFERENCE: 4 bytes short, in the flag loop only: retail stores the random seed before
+   the first used[r] test, here the store lands in that branch's delay slot (cause not known);
+   the registers of k, the seed and the row follow. */
 void PlaceMazeMarks(void *map)
 {
     int used[16];
@@ -196,11 +199,9 @@ void PlaceMazeMarks(void *map)
             r = (r + 1) % 16;
         short c = g_rallyMap->markCells[r];
         g_rallyXFlags[k].cell = c;
-        int cx = Col(c, 32);
-        int cy = Row(c, 32);
-        g_rallyXFlags[k].cx = cx;
-        g_rallyXFlags[k].cy = cy;
-        unsigned char *q = g_rallyMap->cell + (cy * 32 + cx);
+        g_rallyXFlags[k].cx = Col(c, 32);
+        g_rallyXFlags[k].cy = Row(c, 32);
+        unsigned char *q = g_rallyMap->cell + (Row(c, 32) * 32 + Col(c, 32));
         *q = (*q & 0x80) | 0x14;
         used[r] = 0;
     }
