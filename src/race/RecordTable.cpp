@@ -722,7 +722,7 @@ extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, Anim
     PopTransformCall();
 }
 
-/* @draft 0x0dd880 us BlendNodesByNodeWeight
+/* @implements 0x0dd880 us BlendNodesByNodeWeight
    WHAT IT DOES: The 0x0dcc00 blend with a blend weight of its own for every node, read from an
    array indexed by the node number.
    HOW: as 0x0dcc00.
@@ -730,10 +730,8 @@ extern "C" void BlendNodesWithTranslationAnim(AnimData *from, AnimData *to, Anim
    entry: from, to, pos = the animations, out = matrix array, weights = one per node; exit: out
    filled.
    Retail blends y (translation and scale) from x: y0 + (y1 - x0) * t, kept here as written.
-   Remaining difference: 6 words, one register: z0 is $f3 in retail and $f0 here (both blends). The
-   weight likes $f0 (the turns' products) and hands that on to the product it dies in, the last of the
-   three. Here that is y's, which ranks above z0, so z0 may take $f0; in retail it ranks below z0, as
-   x's product would if it came last. */
+   The plain translation goes through the same three variables as the blended one, which ranks z0 below
+   the last product and leaves it $f3. */
 extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *pos, Matrix *out,
                                        const float *weights)
 {
@@ -819,11 +817,14 @@ extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *p
                 case 7: {
                     Bytes4 tx, ty, tz;
                     LOAD4(tx, m);
+                    x0 = tx.f;
                     m += 4;
                     LOAD4(ty, m);
+                    y0 = ty.f;
                     m += 4;
                     LOAD4(tz, m);
-                    Translate(tx.f, ty.f, tz.f);
+                    z0 = tz.f;
+                    Translate(x0, y0, z0);
                     UnpackAngles(from, d, &l.from[0], &l.from[1], &l.from[2]);
                     UnpackAngles(to, e, &l.to[0], &l.to[1], &l.to[2]);
                     ChooseShorterAngleTriple(&l);

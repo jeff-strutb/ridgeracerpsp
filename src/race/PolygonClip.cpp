@@ -49,12 +49,11 @@ struct TexVertex {
    to the display list; the ends of both outputs are returned through outEnd and dlEnd.
    HOW: the distance loop's vector code names the distances it writes, so it is not a volatile one and
    the index is stepped ahead of it; two vertices are the first arm. Both distances and the vertices of
-   an edge are read before the first of them is copied.
-   Still 60 of 437 words, nearly all registers: retail has the loop counter in a3 and an edge's
-   vertices in a0 and a2, here a2, a2 and a1. The first distance is stored before the address of the
-   first vertex is formed, in retail after it: here the load of the second distance waits for that
-   store, in retail it does not. An array of the two distances gives retail's order, but takes a slot
-   of 16 bytes where retail has two of 4.
+   an edge are read before the first of them is copied. The distances the vector unit reads are volatile:
+   only then does the compiler know their slots from the array, and the second load passes the first store.
+   Still 56 of 437 words, all registers, in retail's order: retail has the edge loop's remainder in a1 and
+   the buffer's address in a2, here a0 and a1. The loop counter (a3, here a2), the edge's vertices (a0 and
+   a2, here a2 and a1) and the plane (a2, here a3) follow from those two.
    WAITS: no
    entry: the plane bits, the output, the strip and its vertex count, the display list, the two ends to
    write, whether to take quads; exit: none */
@@ -64,8 +63,6 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
     TexVertex *buf[2];
     int cnt[2];
     float dist[12];
-    float di;
-    float dj;
     int k;
     int i;
 
@@ -138,15 +135,16 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
                     int j = (i + 1) % cnt[cur];
                     TexVertex *kept = &buf[1 - cur][m];
                     const TexVertex *a = &buf[cur][i];
-                    di = dist[i];
-                    dj = dist[j];
+                    float d = dist[i];
+                    volatile float di = d;  /* in memory for the vector unit */
+                    volatile float dj = dist[j];
                     const TexVertex *b = &buf[cur][j];
 
-                    if (di >= 0.0f) {
+                    if (d >= 0.0f) {
                         *kept = *a;
                         m++;
                     }
-                    if (di * dj < 0.0f) {
+                    if (d * dj < 0.0f) {
                         /* t = |di| / max(|di| + |dj|, e); the new vertex is a + (b - a) t,
                            the colour converted to floats and back. */
                         __asm__ volatile(

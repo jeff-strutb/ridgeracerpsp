@@ -420,7 +420,7 @@ void RefillStreamRing(int part);
 int SasSetVoice(int ch, int a, int b, int c);
 void StartStreamVoices(int ch);
 
-/* @draft 0x111f98 us ReadDiscStream
+/* @implements 0x111f98 us ReadDiscStream
    WHAT IT DOES: The disc stream's reader step. A stopping stream (state 5) stops voices 29 and
    30 and closes the file once its last async call is done; a stream whose voice 29 has ended is
    closed. From phase 8 on it tracks the play position (g_samplesPlayed samples, 28 per 16-byte block,
@@ -429,15 +429,14 @@ void StartStreamVoices(int ch);
    start offset, read and copy the 2048-byte header, read the first 0x40000 bytes (or seek to a
    resume position), set up and start the voices, and in phase 8 refill the voice ring as the
    position crosses 0x4000 and 0x8000. Returns 0, or 0x80000000 when the header read is short.
-   DRAFT: 7 words: the order of the header field loads after the division, all of one priority. Retail
-   takes the three halfwords (+48, +32, +36) with +20 ahead of the rest: in its second scheduling each
-   of them has one dependent insn more than a plain load and its store give. The width of the header's
-   fields (int or unsigned short) does not matter. */
+   The header is read through a pointer: its loads then wait for the stores to the stream, and the
+   three narrowed ones, each with one store more behind it, go first. */
 int ReadDiscStream(int ch)
 {
     long long res = 0;
     int pos, old, bs, off;
     int size;
+    struct StreamHeader *header;
 
     if (g_discStream.state == 0)
         return 0;
@@ -556,17 +555,18 @@ int ReadDiscStream(int ch)
         if (res < 2048)
             return 0x80000000;
         sceKernelDcacheWritebackAll();
-        size = g_streamHeader.length;
-        g_discStream.channels = g_streamHeader.channels;
-        g_discStream.blockSize = g_streamHeader.blockSize;
+        header = &g_streamHeader;
+        size = header->length;
+        g_discStream.channels = header->channels;
+        g_discStream.blockSize = header->blockSize;
         g_discStream.length = size;
-        g_discStream.loopPoint = g_streamHeader.loopPoint;
-        g_discStream.rate = g_streamHeader.rate;
-        g_discStream.volUnits = g_streamHeader.volUnits;
-        g_discStream.busA = g_streamHeader.busA;
-        g_discStream.busB = g_streamHeader.busB;
-        g_discStream.send = g_streamHeader.send;
-        g_discStream.pan = g_streamHeader.pan;
+        g_discStream.loopPoint = header->loopPoint;
+        g_discStream.rate = header->rate;
+        g_discStream.volUnits = header->volUnits;
+        g_discStream.busA = header->busA;
+        g_discStream.busB = header->busB;
+        g_discStream.send = header->send;
+        g_discStream.pan = header->pan;
         g_discStream.totalSize = (size + 2047) / g_discStream.blockSize * g_discStream.blockSize * 2;
         if (g_discStream.resumePos == 0 || size < g_discStream.resumePos + 0x40000) {
             g_discStream.resumePos = 0;

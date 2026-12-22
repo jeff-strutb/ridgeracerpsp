@@ -122,14 +122,14 @@ int CVoiceGroups::VoiceLimit(int grp)
     return m[grp].max;
 }
 
-/* @draft 0x110a04 us _ZN12CVoiceGroups8FindSlotEiPii
+/* @implements 0x110a04 us _ZN12CVoiceGroups8FindSlotEiPii
    WHAT IT DOES: Finds a slot in group grp for a sound of priority prio: the first free one,
    or else the lowest priority voice's (the older on a tie), whose voice is stopped.
-   DRAFT: 4 words: on a tie retail has the best voice's age in v0 and the other's in v1, here the other
-   way round: the age loaded last has the shorter life and is given v0 first. */
+   One pointer serves the best voice in the comparison and at the end. */
 int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
 {
     int i;
+    SasVoice *v;
 
     *slot = 0;
     if (m[grp].max <= 0)
@@ -145,15 +145,15 @@ int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
                     *slot = i;
                 } else {
                     SasVoice *a = GetSasVoice(0, m[grp].ch[i]);
-                    SasVoice *b = GetSasVoice(0, m[grp].ch[*slot]);
-                    if (b->age < a->age)
+                    v = GetSasVoice(0, m[grp].ch[*slot]);
+                    if (v->age < a->age)
                         *slot = i;
                 }
             }
         }
         if (prio < m[grp].prio[*slot] || m[grp].prio[*slot] == -1)
             return 0x80000019;
-        SasVoice *v = GetSasVoice(0, m[grp].ch[*slot]);
+        v = GetSasVoice(0, m[grp].ch[*slot]);
         if (v->on == 1) {
             v->on = 0;
             UnmarkSasVoiceKeyOn(m[grp].ch[*slot]);
