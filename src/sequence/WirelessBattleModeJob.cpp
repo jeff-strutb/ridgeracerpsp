@@ -1053,7 +1053,9 @@ void EndSession(void)
    before the lap record (+6b8), here the other way round. Both loads have the same priority, but
    the lap record's register is written again by the event queue's address (12 insns wait for it,
    11 for the course record), so it goes first. Another type for the record time (long) moves its
-   store, and storing both through one inline call swaps the registers. */
+   store, and storing both through one inline call swaps the registers.
+   Also without effect: the two values read into locals first, in either order; the statements
+   swapped (6 words); either record array, or both, as long (17 words and more). */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();
