@@ -326,7 +326,7 @@ static inline float cds01_Length(const cds01_Vec4 &v)
     return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-/* @draft 0x0fd80c us CarSlideDriveStep
+/* @implements 0x0fd80c us CarSlideDriveStep
    WHAT IT DOES: The drive step of a sliding car: turns the yaw correction toward the travel
    angle, sets the turn correction and the grip, ends the slide when the car is slow, straight
    or not steered, and works out the slip and the boost it earns.
@@ -338,41 +338,14 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    is read from the car each time, and the speed is read again into its variable for the boost.
    The slip is the push angle over the tuning's full angle, faded in between 50 and 100 km/h.
    The boost charge rises with the speed, up to 300.
+   A few locals serve more than once, which the registers need: push (also the 1.5708 it is
+   divided by), low (the zero, the turn's share, the boost's low share), bent (the push angle,
+   then its part of 90 degrees, kept for the grip while share becomes the blend) and angle (the
+   turn of this frame, then the push angle of the stick part). The first use of bent and the
+   second of angle are copied into push: combine removes those copies, but REG_FREQ still counts
+   them, so local-alloc serves the turn's product before 0.2 and the kept share before 1.
    WAITS: no
-   entry: the car and its drive bits; exit: nothing
-   Remaining difference (10 of 379 words, registers only), all in the first arm of the turn's share: retail has
-   1 / 60 and the turn's product in f0, 1 and 1 - turnShare in f3, 0.2 in f1; here f1, f0 and f0.
-   Cause: local-alloc serves by uses over life. 0.2 (2 uses, life 2 half instructions) ranks 2500 and takes f0 ahead of
-   the product that starts with 1 / 60 (8 uses, life 26: 2307). The copy of the share lies inside the product's life and
-   is what makes it that long; without the copy share * turnShare does not get its f4.
-   HOW the rest was found: variables that serve again later in the function are values of the whole function. The push
-   is one with the push of the stick part and holds 1.5708 for the division; the zero, the turn's share and the boost's
-   low share are one; the share becomes the blend while its old value is kept for the grip, and that copy lasts to
-   local-alloc and gives share * turnShare its f4. The push shared with the stick part alone is 20 to 10 words.
-   MEASURED: the push not shared, 1.5708 in it or not: 20; shared, 1.5708 not in it: 14 to 26; without the copy of the
-   share: 32; turnShare * share worked out after 1 - turnShare: 53; a variable for the limit used in the pull part too: 36.
-   From here: the product in a local of its own 10, in one of the whole function 52; 1 shared by both arms 17; the grip
-   stored first 31, worked out in the push's variable 41, in the low share's 4 bytes longer; the old share kept in the push 37.
-   The arm written out for each sign of the push with every value named: 39 to 50. A model of the first schedule and
-   local-alloc, checked against our dumps, tried every split of the arm's values into local and function-wide
-   variables with the order their reuse forces: none gives retail's registers while share * turnShare is
-   local to the block. With it, the turn's share and rate, 1 and 1 - turnShare all function-wide and no copy of the
-   share the local values are right (seen in a dump), but the function-wide ones then come out permuted, 41 words.
-   One more copy inside the product (10 uses, life 28) would do it in the model; combine or cse removes every one that
-   ordinary code makes, as nothing changes the copied variable while the copy is in use.
-   No boundary explains it: one after the share's copy and the three loads leaves the copy in the code (4 bytes longer).
-   MEASURED, the copy and the order: without the copy (the grip worked out before the share becomes the blend) the product's life is 24, a tie
-   with 0.2 that it wins as the earlier one: 1 / 60 in f0, 0.2 in f1 and 0.5 in f2 as retail, but then 1 and 1 - turnShare get f1 and move the
-   part, the rate and the share down one each (25 words). Retail's f3 needs a value in f1 beside them, which only the copy gives, and the copy
-   makes the product lose. So the product needs a higher rank with the copy inside it: two more references, or uses that go after the first life pass.
-   1 / 60 named at the start of the arm (it moves back to its use) changes nothing in its rank and gives 37 words; named ahead of the pull back's
-   test both arms share it, 8 bytes shorter. A rank counts the frequency of the block a constant was set in, but the arm's own blocks are all equal.
-   Whole versions with helpers: the blend, the limit and the absolute value as inline functions, by value (12 bytes longer: the absolute
-   value), by reference (60 to 71) or by const reference (22 and more); the turn as a class of one float, with its operators, no change; as a
-   union: a value held as an integer is not tied to the float products, 24 to 48 or 4 bytes longer. None beats the locals.
-   Tried before: a one float class with inline helpers, a second test on the drive state, the tail in both arms of the
-   limit or of the turn's sign, the turn's share in the grip's, push's, speed's or yaw correction's variable: 33 to 63 words
-   or longer; the 33 needed a test that means nothing. */
+   entry: the car and its drive bits; exit: nothing */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -395,7 +368,7 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
         }
     }
 
-    float turn, push, low;
+    float turn, low, push, bent, angle;
     if (body->driveState > 1) {
         turn = body->yawCorrection * 0.0166666675f * tuning->pullBack;
         turn = turn * drive->pedal;
@@ -418,19 +391,21 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
     if (body->driveState != 0) {
         float share;
         if (0.0f < tuning->pullBack) {
+            bent = body->pushAngle;
             low = 0.0f;
-            push = body->pushAngle;
-            if (push < low)
-                push = -push;
-            float bent = push < 0.785398185f ? push : 0.785398185f;
+            push = bent;
+            if (bent < low)
+                push = -bent;
+            float limited = push < 0.785398185f ? push : 0.785398185f;
             push = 1.57079637f;
-            share = bent / push;
-            float bentShare = share;
+            share = limited / push;
+            bent = share;
             low = tuning->turnShare;
             float part = share * low;
             share = (1.0f - low) + part;
-            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
-            drive->grip = (0.5f - bentShare) + 0.2f;
+            angle = turn * 0.0166666675f * tuning->turnRate * share;
+            body->turnCorrection = angle;
+            drive->grip = (0.5f - bent) + 0.2f;
         } else {
             share = body->sideShare + 1.0f;
             share = share * 0.5f;
@@ -439,7 +414,7 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
             drive->grip = 1.0f;
         }
     } else {
-        body->turnCorrection = 0.0f;
+        WR(&body->turnCorrection, 0) = 0;
     }
 
     if (body->turning == 0) {
@@ -456,9 +431,9 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
         if (stick < 0.0f)
             stick = -stick;
         if (stick <= 100.0f) {
-            push = body->pushAngle;
-            if (push < 0.0f)
-                push = -push;
+            angle = body->pushAngle;
+            low = 0.0f;
+            push = angle < low ? -angle : angle;
             if (push < steer->straightAngle) {
                 slide->sliding = 0;
                 drive->grip = 1.0f;
