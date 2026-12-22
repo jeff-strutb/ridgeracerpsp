@@ -4875,7 +4875,7 @@
 <rect x="1138.9" y="723.1" width="20.5" height="20.4" fill="#1f6feb"><title>DrawGlyphMessage  0x0e7db0 src/sequence/RallyXHud.cpp  612 B  M2  [Rally-X]</title></rect>
 <rect x="1160.0" y="723.1" width="20.1" height="20.4" fill="#1f6feb"><title>LaySmoke  0x0e930c src/sequence/RallyXCar.cpp  600 B  M2  [Rally-X]</title></rect>
 <rect x="1180.6" y="723.1" width="17.4" height="20.4" fill="#1f6feb"><title>RallyXDrawTitle  0x02ff40 src/sequence/RallyX.cpp  520 B  M2  [Rally-X]</title></rect>
-<rect x="1117.9" y="744.0" width="18.5" height="17.8" fill="#e3b341"><title>RallyXResetRound  0x02e704 src/sequence/RallyX.cpp  484 B  written  [Rally-X]</title></rect>
+<rect x="1117.9" y="744.0" width="18.5" height="17.8" fill="#1f6feb"><title>RallyXResetRound  0x02e704 src/sequence/RallyX.cpp  484 B  M2  [Rally-X]</title></rect>
 <rect x="1117.9" y="762.3" width="18.5" height="17.0" fill="#1f6feb"><title>AutopilotJunctionSteer  0x0e9bf0 src/sequence/RallyXCar.cpp  464 B  M2  [Rally-X]</title></rect>
 <rect x="1117.9" y="779.8" width="18.5" height="15.1" fill="#1f6feb"><title>RallyXStep  0x02ea2c src/sequence/RallyX.cpp  412 B  M2  [Rally-X]</title></rect>
 <rect x="1117.9" y="795.4" width="18.5" height="14.6" fill="#1f6feb"><title>CheckAheadCell  0x0e8ac8 src/sequence/RallyXCar.cpp  400 B  M2  [Rally-X]</title></rect>
