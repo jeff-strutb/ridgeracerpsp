@@ -823,10 +823,31 @@ struct Sub64 {
     }
 };
 
+/* A normal that is read as members or as an array. */
+union NormalUnion {
+    struct {
+        float x, y, z, w;
+    } s;
+    float f[4];
+    void Set(float a, float b, float c, float d)
+    {
+        f[0] = a;
+        f[1] = b;
+        f[2] = c;
+        f[3] = d;
+    }
+};
+
 /* @draft 0x0a737c us CarPhysSetPoint
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
-   HOW: the y, z, w stores of the normal go through an inline method (Sub64::Set).
-   Remaining difference: 18 words, all from one distance. The allocator sets each constant right
+   HOW: the normal is set through a vector that is a union (NormalUnion), so its stores wait for every
+   store before them, the lap's too.
+   Remaining difference: 10 words. The two constants now share v0 as in retail, and the lap, position,
+   heading and normal come out in retail's order. Left: the lap's store goes ahead of the normal's
+   address (four steps wait for it, three for the address), and the two flags come after the course
+   values, with ra's reload among the stores. With the flag set ahead of the normal it moves in front
+   of the heading (19 words), since the union's stores wait for it as well.
+   With the normal's stores as plain floats (Sub64::Set) 18 words are left, all from one distance. The allocator sets each constant right
    before its store and keeps a value's register one step longer on both sides, so -1 and 1 only
    share v0 when some step stands between the lap's store and the flag's in the first schedule.
    Ours puts them side by side: x, y and z go first (the normal's three stores wait for them),
@@ -849,17 +870,21 @@ struct Sub64 {
    Same 18 words: setters for every part, one inline for the whole placing with lap and heading as
    parameters, the lap as a class of one int, the flag first, int, enum and long. A normal built
    with braces takes 16 bytes of stack that retail does not have. Only 18 memory accesses are
-   pending, so the scheduler's limit of 32 plays no part. */
+   pending, so the scheduler's limit of 32 plays no part.
+   Also the same 18 words: setters that take const references, an assignment operator for the lap, the
+   flag worked out from the lap, the flags set again after the normal. Worse: x stored twice (21), the
+   normal assigned from a braced value (7 words too long). */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
+    float zero = 0.0f;
     CarPhysClear(p);
     p->lap = -1;
     p->posX = x;
     p->posY = y;
     p->posZ = z;
-    p->normal.x = p->heading = 0.0f;
+    p->heading = zero;
+    ((NormalUnion *)&p->normal)->Set(zero, 1.0f, zero, 1.0f);
     p->checkHeight = true;
-    ((Sub64 *)&p->normal.x)->Set(1.0f, 0.0f, 1.0f);
     p->smoothNormal = false;
     p->courseT = p->roadCourse = p->prevCourse = w;
     p->courseStep = p->lateralStep = p->lateral = 0.0f;

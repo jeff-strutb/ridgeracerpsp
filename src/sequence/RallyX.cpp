@@ -510,6 +510,11 @@ void RallyXDemoEnter(void)
    trail in a loop, one pointer for player and enemies, the shared reset with the speed by
    reference (56 words), the stage through a pointer or reference (4 bytes short), the stage's
    index in a local or in the loop counter's variable.
+   A field set twice also needs the stage's index to rank higher than it does: every such field (dir,
+   the heading helper, slides, spin, want, moved), with x or y and cells or places first, before and after
+   the speed's store, leaves 25 words or more. A do/while under its own test has retail's v1 and a0
+   (13 words), but the clear is then not the first step after the branch. An endless loop with a break
+   in it is 4 bytes short, a helper that leaves early when the stage has no enemies loses the loop.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
