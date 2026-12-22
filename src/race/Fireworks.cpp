@@ -276,7 +276,11 @@ float CurveValueAt(Fireworks *m, int i, float x)
    colour word (+0x2a4c0, displacements 4..16) and reads them the same way in the loop. Written so
    (GLOW_FROM(m, k)->curve[0]) it is 4 bytes too long: the 0x80000000 of the conversion to unsigned
    leaves the loop for s8 and m goes to the stack; retail keeps m in s6 and forms the constant in
-   place. More inline steps in the loop do not hold it there. */
+   place. More inline steps in the loop do not hold it there.
+   In that form m has 6 uses and priority 64, the constant 122, so the constant gets the last saved
+   register. In retail m comes between 170 and 175 (s6, between s5 and s7), which 8 uses give, the
+   two more in the inner loop's lead-in; the constant would then be rebuilt at its use. Those two
+   uses are not found. */
 void MakeCurveTables(Fireworks *m)
 {
     m->cfg.glow.curve[0] = LookupSizeCurve;

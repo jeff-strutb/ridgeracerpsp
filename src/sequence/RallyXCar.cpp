@@ -143,7 +143,9 @@ void BuySmoke(Car *c, int *score)
    kind is masked into an int, the byte itself tests bit 7.
    The last pair of tests is a flag of the innermost block, which keeps their or.
    REMAINING DIFFERENCE: 2 words: the sign extension of the kind is issued ahead of the other arm's
-   bound test, in retail after it, in the branch's delay slot. */
+   bound test, in retail after it, in the branch's delay slot. The enemy arm ends in a jump, which
+   gives the extension one more dependent. With the plain arm first in the source the order is
+   retail's, but that arm is then laid out first too. */
 int CanEnterCell(Car *c, int x, int y)
 {
     unsigned char k = GetMazeCellRaw(x, y);

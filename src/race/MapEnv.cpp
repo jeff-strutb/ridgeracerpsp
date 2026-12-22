@@ -579,9 +579,12 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
    HOW: the first distance and level are read once, into locals, ahead of the second ones; read
    again in the later blocks they would each cost a register copy. The start is worked out
    before the end: the end, as the last user of the line's terms, is then issued first.
-   DIFFERS: 39 words, the right size: retail puts the slope in f5 and the end in f1, loads the
-   blue part last and forms the end command after the colour is read (reusing its a2). Where
-   the end command stands in the source makes no difference.
+   The slope's variable also takes the span, which keeps it in f5; the colour parts are read
+   blue first, so red ends the pointer's life and is issued ahead of blue.
+   DIFFERS: 34 words, the right size: retail forms the end command only after the colour is read
+   (reusing its a2), here it fills the wait for the divisions; the 0xcd000000 then stands late,
+   not at the block's start. The first difference is in f2 for f1. Where the end command stands
+   in the source, or its shift taken early, makes no difference.
    WAITS: no
    entry: the fog, its colour; exit: its commands and the two distances */
 void CMapEnv::MakeFog(Fog *f, float *col)
@@ -597,12 +600,15 @@ void CMapEnv::MakeFog(Fog *f, float *col)
     float b = l0 - k * d0;
     f->start = (0.0f - b) / k;
     f->end = (255.0f - b) / k;
-    float span = f->end - f->start;
-    f->cmdColor = (int)(col[0] * 255.0f) | ((int)(col[1] * 255.0f) << 8) | ((int)(col[2] * 255.0f) << 16) | 0xcf000000;
-    if (span == 0.0f)
-        span = 1e-06f;
+    k = f->end - f->start;
+    int blue = (int)(col[2] * 255.0f);
+    int green = (int)(col[1] * 255.0f);
+    int red = (int)(col[0] * 255.0f);
+    f->cmdColor = red | (green << 8) | (blue << 16) | 0xcf000000;
+    if (k == 0.0f)
+        k = 1e-06f;
     f->cmdEnd = (Bits(f->end) >> 8) | 0xcd000000;
-    f->cmdDist = (Bits(1.0f / span) >> 8) | 0xce000000;
+    f->cmdDist = (Bits(1.0f / k) >> 8) | 0xce000000;
 }
 
 /* @implements 0x0da098 us _ZN3Map7CMapEnv6Update

@@ -477,9 +477,11 @@ float CourseAreas::GetHeightBelow(float x, float y, float z)
    HOW: the road set is asked first, then the run-off set; one id is tested after both. The
    found arm comes first and the return of 0 last, so the run-off query falls into the store and
    retail's branch to the epilogue with the 0 in its slot follows.
-   Open (7 of 39 words): cse takes the first id for the 0xffff, as the search returns an unsigned
-   short; retail has the constant in one register for both tests. An int prototype cures that, but
-   two exact functions need the unsigned short one.
+   Open (7 of 39 words): the 0xffff and the result's address have each other's register, and the
+   second test branches the other way. The constant's priority is 716, the address's 850: gcc guesses
+   both tests not equal (15 and 29 in 100), so the second search counts little. In retail it counts
+   more, and the 0 is set ahead of the second test. A result cleared before one shared test gives
+   the registers, but the first test then no longer jumps over the second.
    WAITS: no
    entry: the height's address, the point; exit: 1 and the height, or 0 */
 int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)

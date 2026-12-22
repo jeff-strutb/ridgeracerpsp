@@ -829,7 +829,9 @@ struct Sub64 {
    Remaining difference: 18 words: retail stores the lap first of all, so -1 and 1 share v0; here the
    scheduler puts it next to the flag, both constants are live together and the normal's address
    goes to a0. The stores of the floats come first because they may overlap the normal's; the lap,
-   an int, may not. As a member of a union it leaves 2 words here but breaks CarPhysClear. */
+   an int, may not. As a member of a union it leaves 2 words here but breaks CarPhysClear, and the 2
+   words are its own: the store then has 7 dependents against the address's 6 in the second pass. So
+   in retail it waits for no float; -1 and 1 already share one register in the first pass. */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     CarPhysClear(p);
