@@ -14006,7 +14006,8 @@ struct Vc9 { int al; Nd9 *b, *e, *c; };
 /* @draft 0x060f8c us SelectorVectorInsertAux
    WHAT IT DOES: vector<ItemSelector>::_M_insert_aux: inserts a copy of the 56-byte selector *x before pos.
    HOW: the library body, as HandleVectorInsertAux: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by SelectorRangeCopyNewIter. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
-   Remaining difference: 11 of 279 words, all in the loop over the old block: retail tests the range's start in one register and steps a copy of it (move v1,v0); ours has one register.
+   Remaining difference: 7 of 279 words, the walk over one old selector's items: retail tests the range's start as loaded (v0) and steps a copy of it (v1) in place; ours tests the copy, and steps through a second register.
+   The start is tested as loaded only when the walking pointer is still in memory (reached by reference) in the first cse; but then the step also goes through a register of its own. Whole iterator objects give retail's test, with the pointer kept in the frame (2 instructions more).
    The same destructor's loops after `*pos = copy` and in the handler have no such copy in retail either and match.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
@@ -14023,6 +14024,11 @@ struct Selector060f8c {     /* as swgV::swg11Selector, with +36 a pointer */
     int cantPressName, cantPassName, noFocusName;
     static void *operator new(unsigned, void *p) throw() { return p; }
 };
+/* the walk over a selector's items, its end test on two references as the library's iterators have it */
+static inline bool differ060f8c(swgV::swg11Choice *const &a, swgV::swg11Choice *const &b) { return a != b; }
+static inline void destroyChoices060f8c(swgV::swg11Choice *first, swgV::swg11Choice *last) {
+    for (swgV::swg11Choice *p = first; differ060f8c(p, last); ++p) { }
+}
 swgV::swg11Iter<Selector060f8c> copyNew060f8c(swgV::swg11Iter<Selector060f8c> from, swgV::swg11Iter<Selector060f8c> to, swgV::swg11Iter<Selector060f8c> out, int) __asm__("SelectorRangeCopyNewIter");
 void SelectorVectorInsertAux(swgV::swg11Vector<Selector060f8c> *v, swgV::swg11Iter<Selector060f8c> pos, const Selector060f8c &x) {
     using namespace swgV;
@@ -14052,7 +14058,7 @@ void SelectorVectorInsertAux(swgV::swg11Vector<Selector060f8c> *v, swgV::swg11It
         Selector060f8c *oldLast = v->last;
         for (;;) {
             if (old == oldLast) break;
-            old->~Selector060f8c();
+            destroyChoices060f8c(old->items.first, old->items.last);
             ++old;
         }
         if (oldBlock) swg11HeapFree((void *)oldBlock);
@@ -17515,7 +17521,8 @@ struct swg05ClipMap {
     }
     swg05ClipNode *nodeOf(Clip *const &k) {
         swg05ClipIter i = lowerBound(k);
-        if (i == end() || clipLess(k, i->first)) i = insert(i, swg05ClipPair(k, ClipEntry()));
+        swg05ClipIter last = end();
+        if (i == last || clipLess(k, i->first)) i = insert(i, swg05ClipPair(k, ClipEntry()));
         return (swg05ClipNode *)i.node;
     }
 };
@@ -17737,13 +17744,11 @@ inline swg05Text swg05ClipNode::name() const {
     return swg05CopyText(*value.second.key.name.key);
 }
 
-/* @draft 0x051ecc us ASContextTargetPath
+/* @implements 0x051ecc us ASContextTargetPath
    WHAT IT DOES: the "target path" action: pops a value and pushes the dotted path of its clip, built from the clip's name outwards through its parents; empty for a value that is no clip.
-   HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
+   HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The map lookup keeps the end of the map in an iterator of its own before it compares. The strings are freed by a call that cannot throw.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 4 of 388 words: s7 and s8 (the iterator's and the clip's stack place) are exchanged. Both rank equal, so the lower pseudo number wins, and those numbers follow the hash order of the common subexpression pass: 117 buckets here, 119 give retail's order. That is 456 to 463 or 472 to 479 instructions ahead of that pass, against 466.
-   The id tested through PropertyKey::known gives 469 but moves other registers; the text allocator made inside the release gives 421; the release written out in the destructor or through swg05ExchangeAndAdd stays at 466. */
+   entry: a0 = machine; exit: none */
 void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
