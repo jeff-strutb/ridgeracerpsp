@@ -182,6 +182,17 @@ public:
     CKeyLinkList() {}
     virtual ~CKeyLinkList() {}
     int Remove(unsigned int key);
+    /* Takes a node for a new key, at the front of the used list; 0 if the key is there already. */
+    T *Insert(unsigned int key, const T &v)
+    {
+        CLinkList<T> *l = this;
+        typename CLinkList<T>::Node *n = l->Insert(l->m_used.next, v);
+        if (!m_table.Insert(key, &n->data)) {
+            l->Erase(n);
+            return 0;
+        }
+        return &n->data;
+    }
 };
 
 using namespace RRBios::TextureManager;
@@ -266,43 +277,25 @@ CInfo *TextureInfoFind(unsigned int id)
     return g->m_table.Find(id);
 }
 
-/* @draft 0x0234a4 us _Z14TextureInfoAddj
+/* @implements 0x0234a4 us _Z14TextureInfoAddj
    WHAT IT DOES: Takes a record for a new texture id, at the front of the used list, and enters
    it in the table with its command lists cleared. If the id is already present the record goes
    back to the free list and 0 is returned.
-   Remaining: the block layout matches, but the id and the record pointer swap s1/s2, and the result goes through a2 instead of v0.
-   Retail returns 0 from the Erase arm and p from the other (a null p jumps to the `move v0,zero`
-   block), but writing two returns (`Erase; return 0;` / `return p;`) makes the success arm the
-   fall-through and still uses a2 (49 words).
-   w81 (-da dumps of the two-return form): sched1's interblock motion hoists the Erase arm's
-   `result = 0` (insn 131) into block 0, ahead of the Insert test, where v0 still holds Insert's
-   result; the result pseudo then conflicts with v0 and greg gives it a2. In retail the 0 block
-   is also the target of the null-p test (`beqz s1` to `move v0,zero`), so it is shared and
-   stays put. The source form that makes the null-p path reach the return-0 block (cse
-   substituting p == 0 there) is not found.
-   Also tried: Erase in the first arm, the clearing and `return p` in an `else if (p)`, one shared
-   `return 0` at the end: 39 words, not kept. */
+   HOW: the list's own Insert is an inline member returning the record or 0; the clearing sits
+   under the test of its result. */
 CInfo *TextureInfoAdd(unsigned int id)
 {
     CInfo tmp;
-    CKeyLinkList<CInfo> *g = &g_textureInfoStore;
-    CLinkList<CInfo> *l = &g_textureInfoStore;
-    InfoNode *n = l->Insert(l->m_used.next, tmp);
-    CInfo *p = &n->data;
-    CInfo *r = 0;
-    if (!g->m_table.Insert(id, p)) {
-        l->Erase(n);
-    } else {
-        if (p) {
-            p->clutList = 0;
-            p->clutCall = 0;
-            p->texList = 0;
-            p->clutData = 0;
-            p->image = 0;
-        }
-        r = p;
+    CInfo *p = g_textureInfoStore.Insert(id, tmp);
+    if (p) {
+        p->clutList = 0;
+        p->clutCall = 0;
+        p->texList = 0;
+        p->clutData = 0;
+        p->image = 0;
+        return p;
     }
-    return r;
+    return 0;
 }
 
 /* @implements 0x023588 us _Z17TextureInfoRemovej
@@ -312,15 +305,13 @@ int TextureInfoRemove(unsigned int id)
     return g_textureInfoStore.Remove(id);
 }
 
-/* @draft 0x0235ac us _Z16TextureInfoBuildPN6RRBios14TextureManager5CInfoEP9TexHeader
+/* @implements 0x0235ac us _Z16TextureInfoBuildPN6RRBios14TextureManager5CInfoEP9TexHeader
    WHAT IT DOES: Builds a texture's GE command lists from its file header: the palette load list
    (mode, address, load) if it has a palette, and the select list (texture mode, pixel format,
    then the address, buffer width and size of every mipmap level), and flushes both from the
    data cache so the GE sees them.
-   Remaining: the mipmap command giv shape (0xa0 + lv) << 24 is right; the rest is register allocation (img in a3 copied to t8 in retail) and the place of the divide-by-zero check.
-   Writing `int a = img;` right after the tex[0] store gives retail's separate copy (move t8,img)
-   but img lands in t2 not a3 and the function grows a word (189 words): retail's img in a3 is
-   decided elsewhere (the div check sits 16 insns after the div in retail, next to it here). */
+   HOW: level 0 is written with the loop's own expressions and lv = 0; the image address is
+   copied to its own variable right after the first select word. */
 void TextureInfoBuild(CInfo *info, TexHeader *h)
 {
     info->head = *h;
@@ -340,27 +331,37 @@ void TextureInfoBuild(CInfo *info, TexHeader *h)
     int n = D_1d1a00[h->format];
     int w = h->width;
     int levels = h->levels;
-    int bw = (w + n - 1) / n * n;
     info->tex[0] = (h->tmode << 8 | levels << 16) | 0xc2000001;
+    int a = img;
     info->tex[1] = h->format | 0xc3000000;
     int ht = h->height;
     unsigned int *start = info->tex;
     unsigned int *p = &info->tex[2];
-    int tw = Pow2(w);
-    int th = Pow2(ht);
-    *p++ = (img & 0xffffff) | 0xa0000000;
-    *p++ = (bw | 0xa8000000) | ((img >> 24) & 0xf) << 16;
+    int bw = (w + n - 1) / n * n;
+    int tw, th;
+    for (tw = 256; tw > 0; tw >>= 1)
+        if (tw & (w - 1)) {
+            tw <<= 1;
+            break;
+        }
+    for (th = 256; th > 0; th >>= 1)
+        if (th & (ht - 1)) {
+            th <<= 1;
+            break;
+        }
     int lv = 0;
-    *p++ = (0xb8000000 | Log2(tw)) | Log2(th) << 8;
-    int a = img;
+    *p++ = ((0xa0 + lv) << 24) | (a & 0xffffff);
+    *p++ = (((0xa8 + lv) << 24) | bw) | ((a >> 24) & 0xf) << 16;
+    *p++ = (((0xb8 + lv) << 24) | Log2(tw)) | Log2(th) << 8;
     while (lv < levels) {
         a += (w + n - 1) / n * ((ht + 7) / 8) * 128;
-        bw = ((bw >> 1) + n - 1) / n * n;
+        bw >>= 1;
+        bw = (bw + n - 1) / n * n;
         lv++;
-        tw >>= 1;
-        th >>= 1;
         w >>= 1;
         ht >>= 1;
+        tw >>= 1;
+        th >>= 1;
         *p++ = ((0xa0 + lv) << 24) | (a & 0xffffff);
         *p++ = (((0xa8 + lv) << 24) | bw) | ((a >> 24) & 0xf) << 16;
         *p++ = (((0xb8 + lv) << 24) | Log2(tw)) | Log2(th) << 8;

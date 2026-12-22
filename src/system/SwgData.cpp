@@ -86,8 +86,6 @@ extern "C" int SwgFindName(SwgTables *t, int list, const char *name)
     return -1;
 }
 
-/* A range of a data block: first, end and entry count. Init points it at a table inside the
-   block; its guard loop (end below first) never runs. */
 struct SwgOwner {
     char *data;
 };
@@ -104,55 +102,54 @@ struct Pair8 {
     int a, b;
 };
 
-struct PairSpan {
-    Pair8 *first;
-    Pair8 *last;
+/* A table of a data block: first, end and entry count. Attach lets go of the old entries (an
+   empty loop for these plain types) and takes a buffer, empty so far; Resize moves the end and
+   lets go of what falls behind it. */
+template <class T>
+struct Span {
+    T *first;
+    T *last;
     int n;
-    PairSpan() : n(0) {}
-    void Init(Pair8 *p, int cnt)
-    {
-        first = p;
-        last = p + cnt;
-        n = cnt;
-        if (last < first)
-            for (Pair8 *q = last; q != first; ++q) {
-            }
-    }
-};
-
-struct KeySpan {
-    KeyValue *first;
-    KeyValue *last;
-    int n;
-    KeySpan() : first(0), last(0), n(0) {}
+    Span() : first(0), last(0), n(0) {}
     void Release()
     {
-        for (KeyValue *p = first; p != last; ++p) {
+        T *end = last;
+        for (T *p = first; p != end; ++p) {
         }
     }
-    void Init(KeyValue *p, int cnt)
-    {
-        first = p;
-        last = p + cnt;
-        n = cnt;
-        if (last < first)
-            for (KeyValue *q = last; q != first; ++q) {
-            }
-    }
-    void Set(KeyValue *p, int cnt)
+    void Attach(T *p, int cnt)
     {
         Release();
-        Init(p, cnt);
+        first = p;
+        last = p;
+        n = cnt;
     }
-    KeyValue *Begin() { return first; }
-    KeyValue *End() { return last; }
+    void Resize(int cnt)
+    {
+        T *old = last;
+        last = first + cnt;
+        if (last < old)
+            for (T *q = last; q != old; ++q) {
+            }
+    }
+    T *Begin() { return first; }
+    T *End() { return last; }
 };
+
+/* Points a table at its entries inside the block. */
+#define SWG_TABLE(table, T, at, count) \
+    {                                  \
+        T *p = (T *)(at);              \
+        int n = count;                 \
+        table.Attach(p, n);            \
+        table.Resize(n);               \
+    }
 
 struct SwgIndex {
     SwgOwner *owner;
     SwgIndexHeader *hdr;
-    PairSpan pairs;
-    KeySpan keys;
+    Span<Pair8> pairs;
+    Span<KeyValue> keys;
     SwgIndex(SwgOwner *o, SwgIndexHeader *h);
     int Find(int key);
 };
@@ -164,15 +161,16 @@ struct SwgIndex {
    of key/value entries, both located by the header's offsets and counts.
    HOW: each range is pointed at owner->data + offset with its count; the key range releases
    (empty loop) its old entries first. The twin at 0x15acf8 has the same bytes.
-   Not exact: retail copies this to t0 first and keeps &pairs in a0, &keys in t1, and orders the
-   stores owner, hdr, keys.first, keys.last, pairs.first; ours allocates this to t1 and moves the
-   keys.first store earlier. Cause not named.
+   Not exact (204 against 200 bytes): the pairs table's start is copied (move a1,v1) before the
+   test of the new end against it, and retail compares with the one register; the word shifts
+   the rest. Everything else matches, registers of that start aside. Storing start, end and
+   count in one member function, as ItemSelector does, was not inlined here: not kept.
    WAITS: no
    entry: a0 this, a1 owner, a2 header; exit: none */
 SwgIndex::SwgIndex(SwgOwner *o, SwgIndexHeader *h) : owner(o), hdr(h)
 {
-    pairs.Init((Pair8 *)(owner->data + hdr->pairsOffset), hdr->pairsCount);
-    keys.Set((KeyValue *)(owner->data + hdr->keysOffset), hdr->keysCount);
+    SWG_TABLE(pairs, Pair8, owner->data + hdr->pairsOffset, hdr->pairsCount);
+    SWG_TABLE(keys, KeyValue, owner->data + hdr->keysOffset, hdr->keysCount);
 }
 
 /* @implements 0x15adc0 us _ZN8SwgIndex4FindEi
@@ -192,32 +190,6 @@ int SwgIndex::Find(int key)
     return -1;
 }
 
-#define SWG_SPAN(Name, Elem)                                  \
-    struct Name {                                             \
-        Elem *first;                                          \
-        Elem *last;                                           \
-        int n;                                                \
-        void Release()                                        \
-        {                                                     \
-            for (Elem *p = first; p != last; ++p) {           \
-            }                                                 \
-        }                                                     \
-        void Init(Elem *p, int cnt)                           \
-        {                                                     \
-            first = p;                                        \
-            last = first + cnt;                               \
-            n = cnt;                                          \
-            if (last < p)                                     \
-                for (Elem *q = last; q != p; ++q) {           \
-                }                                             \
-        }                                                     \
-        void Set(Elem *p, int cnt)                            \
-        {                                                     \
-            Release();                                        \
-            Init(p, cnt);                                     \
-        }                                                     \
-    }
-
 struct Rec64 { char b[64]; };
 struct Rec32 { char b[32]; };
 struct Rec12 { char b[12]; };
@@ -225,14 +197,6 @@ struct Rec12b { char b[12]; };
 struct Rec40 { char b[40]; };
 struct Rec8 { char b[8]; };
 struct Rec4 { int v; };
-
-SWG_SPAN(Span64, Rec64);
-SWG_SPAN(Span32, Rec32);
-SWG_SPAN(Span12, Rec12);
-SWG_SPAN(Span12b, Rec12b);
-SWG_SPAN(Span40, Rec40);
-SWG_SPAN(Span8, Rec8);
-SWG_SPAN(Span4, Rec4);
 
 /* The file header of a data block: tag, version, flags and, per table, an offset and a count. */
 struct SwgHeader {
@@ -256,26 +220,26 @@ struct SwgHeader {
 struct SwgBlock {
     char *data;
     SwgHeader *hdr;
-    Span64 t8;
-    Span32 t20;
-    Span12 t32;
-    Span40 t44;
-    Span8 t56;
-    Span12b t68;
-    Span4 t80;
-    Span4 t92;
-    Span4 t104;
-    Span4 lists[8];
+    Span<Rec64> t8;
+    Span<Rec32> t20;
+    Span<Rec12> t32;
+    Span<Rec40> t44;
+    Span<Rec8> t56;
+    Span<Rec12b> t68;
+    Span<Rec4> t80;
+    Span<Rec4> t92;
+    Span<Rec4> t104;
+    Span<Rec4> lists[8];
     void Open(char *block);
 };
 
-/* @draft 0x15a7b0 us _ZN8SwgBlock4OpenEPc
+/* @implements 0x15a7b0 us _ZN8SwgBlock4OpenEPc
    WHAT IT DOES: Sets up a data block: remembers it and its header, and when the header checks
    out points every table at its place in the block.
    HOW: each table's range is released and then set to data + header offset with the header
    count.
-   Not exact (956 against 964 bytes): the end is made from the stored start, which gives retail's
-   reload of first; two instructions are still missing.
+   Pointer and count are read into locals first; the end is made from the stored start, which
+   gives retail's reload of first.
    WAITS: no
    entry: a0 this, a1 block; exit: none */
 void SwgBlock::Open(char *block)
@@ -283,16 +247,16 @@ void SwgBlock::Open(char *block)
     data = block;
     hdr = (SwgHeader *)block;
     if (block && SwgDataIsValid((int *)block)) {
-        t8.Set((Rec64 *)(data + hdr->o52), hdr->n52);
-        t20.Set((Rec32 *)(data + hdr->o60), hdr->n60);
-        t32.Set((Rec12 *)(data + hdr->o68), hdr->n68);
-        t44.Set((Rec40 *)(data + hdr->o76), hdr->n76);
-        t56.Set((Rec8 *)(data + hdr->o92), hdr->n92);
-        t80.Set((Rec4 *)(data + hdr->o100), hdr->n100);
-        t68.Set((Rec12b *)(data + hdr->o84), hdr->n84);
-        t92.Set((Rec4 *)(data + hdr->o108), hdr->n108);
-        t104.Set((Rec4 *)(data + hdr->o116), hdr->n116);
+        SWG_TABLE(t8, Rec64, data + hdr->o52, hdr->n52);
+        SWG_TABLE(t20, Rec32, data + hdr->o60, hdr->n60);
+        SWG_TABLE(t32, Rec12, data + hdr->o68, hdr->n68);
+        SWG_TABLE(t44, Rec40, data + hdr->o76, hdr->n76);
+        SWG_TABLE(t56, Rec8, data + hdr->o92, hdr->n92);
+        SWG_TABLE(t80, Rec4, data + hdr->o100, hdr->n100);
+        SWG_TABLE(t68, Rec12b, data + hdr->o84, hdr->n84);
+        SWG_TABLE(t92, Rec4, data + hdr->o108, hdr->n108);
+        SWG_TABLE(t104, Rec4, data + hdr->o116, hdr->n116);
         for (int i = 0; i < 8; i++)
-            lists[i].Set((Rec4 *)(data + hdr->lists[i].offset), hdr->lists[i].count);
+            SWG_TABLE(lists[i], Rec4, data + hdr->lists[i].offset, hdr->lists[i].count);
     }
 }

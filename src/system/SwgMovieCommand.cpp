@@ -40,7 +40,7 @@ struct MovieCommand0 : MovieCommandBase {
 
 template <class T>
 struct MovieCommand1 : MovieCommandBase {
-    T arg;
+    const T arg;
     void (MovieController::*fn)(const T &);
     MovieCommand1(int id, bool imm, void (MovieController::*f)(const T &), const T &a)
         : MovieCommandBase(id, imm), arg(a), fn(f)
@@ -51,15 +51,12 @@ struct MovieCommand1 : MovieCommandBase {
 
 template <class A, class B>
 struct MovieCommand2 : MovieCommandBase {
-    A a;
-    B b;
+    const A a;
+    const B b;
     void (MovieController::*fn)(const A &, const B &);
     MovieCommand2(int id, bool imm, void (MovieController::*f)(const A &, const B &), const A &x, const B &y)
-        : MovieCommandBase(id, imm)
+        : MovieCommandBase(id, imm), a(x), b(y), fn(f)
     {
-        a = x;
-        b = y;
-        fn = f;
     }
     void Execute(MovieController *target);
 };
@@ -294,14 +291,13 @@ bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)())
 }
 
 
-/* @draft 0x15c8a4 us _ZN3swg5Movie13ApplyAndQueueIfEEbibMNS_15MovieControllerEFvRKT_ES5_
+/* @implements 0x15c8a4 us _ZN3swg5Movie13ApplyAndQueueIfEEbibMNS_15MovieControllerEFvRKT_ES5_
    WHAT IT DOES: Calls a one-argument controller function now on the display object of id (when it
    exists) and queues the same call as a MovieCommand1 holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
    HOW: as ApplyAndQueue; the command is 24 bytes.
-   Remaining difference (11 of 100 words): the argument store (swc1 12(a0)) is issued after the vtable
-   store here; retail issues it right after the second word of the pointer-to-member temp is loaded, before
-   the temp's second store. Here the temp stores carry alias set 0 and order every object store after them.
+   The command's argument is a const member, so its store may move above the stores of the
+   pointer-to-member temp, as in retail.
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0 argument; exit: v0 ran now */
 template <class A>
@@ -322,13 +318,12 @@ bool Movie::ApplyAndQueue(int id, bool imm, void (MovieController::*fn)(const A 
 
 template bool Movie::ApplyAndQueue<float>(int, bool, void (MovieController::*)(const float &), const float &);
 
-/* @draft 0x15c698 us _ZN3swg5Movie13ApplyAndQueueIffEEbibMNS_15MovieControllerEFvRKT_RKT0_ES5_S8_
+/* @implements 0x15c698 us _ZN3swg5Movie13ApplyAndQueueIffEEbibMNS_15MovieControllerEFvRKT_RKT0_ES5_S8_
    WHAT IT DOES: Calls a controller function taking two floats now on the display object of id (when it
    exists) and queues the same call as a MovieCommand holding the argument by value (always when
    there is no object, otherwise only when imm is set); returns whether the call ran now.
    HOW: as ApplyAndQueue (two floats (28 byte command)).
-   Remaining difference (14 of 105 words): as ApplyAndQueue, the two float stores come after the pointer-to-member temp
-   stores here and retail issues them between the temp's two words.
+   Both arguments are const members, as in the one-argument command.
    WAITS: no
    entry: a0 this, a1 id, a2 imm, a3 function pointer, t0.. arguments; exit: v0 ran now */
 template <class A, class B>

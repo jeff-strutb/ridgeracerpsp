@@ -1119,20 +1119,14 @@ int MemoryStick::StepReplayLoad()
     return r;
 }
 
-/* @draft 0x01b4e8 us _ZN11MemoryStick14StartGhostSaveEi
+/* @implements 0x01b4e8 us _ZN11MemoryStick14StartGhostSaveEi
    WHAT IT DOES: Starts saving a ghost to the given course's slot: writes it into a new stream
    and opens the save dialog with the ghost's texts and the result menu's icons and
    picture.
-   Remaining difference (8 words): register allocation. Retail has the slot (+200) in s6 and
-   the icon pointer p in s5; here local-alloc gives the slot s5 (it is set once and dies once in
-   the one block, so it is local, with ld in s4 ahead of it) and global-alloc then gives p
-   (set twice, so global) s6. Splitting p into one variable per icon makes them local and
-   fixes the slot (s6) but then p takes s4 ahead of ld; retail's mix (ld s4, p s5, slot s6)
-   needs the slot to be a global-alloc pseudo, and what makes it one is not found ('slot += 200;'
-   at the top compiles identically: the add is folded into one set). */
+   HOW: the sequence's address is written in place for each lookup and each icon has its own
+   variable; that gives retail's saved registers. */
 void MemoryStick::StartGhostSave(int slot)
 {
-    char *ld = g_sequence;
     g_replaySaveData.data = replayData;
     g_replaySaveData.size = replaySize;
     stream = new CSaveStream;
@@ -1144,16 +1138,15 @@ void MemoryStick::StartGhostSave(int slot)
     g_saveDataDialog.SetBuffer(buf, 0x4000, stream->TotalSize());
     const char *title = g_replaySaveData.GameTitle();
     g_saveDataDialog.SetTexts(title, g_replaySavedataTitleText[GetLanguage()], replayText);
-    void *p, *q;
-    p = FindNamedData((CSequence *)ld, "GIcon0");
+    void *icon = FindNamedData((CSequence *)g_sequence, "GIcon0");
     int icon0 = FindFileIndex("GIcon0", AddLanguageSuffix("ResultMenu"));
-    g_saveDataDialog.SetIcon(p, g_fileTable[icon0].size);
-    p = FindNamedData((CSequence *)ld, "GIcon1");
+    g_saveDataDialog.SetIcon(icon, g_fileTable[icon0].size);
+    void *animated = FindNamedData((CSequence *)g_sequence, "GIcon1");
     int icon1 = FindFileIndex("GIcon1", AddLanguageSuffix("ResultMenu"));
-    g_saveDataDialog.SetAnimatedIcon(p, g_fileTable[icon1].size);
-    q = FindNamedData((CSequence *)ld, "Pic");
+    g_saveDataDialog.SetAnimatedIcon(animated, g_fileTable[icon1].size);
+    void *picture = FindNamedData((CSequence *)g_sequence, "Pic");
     int pic = FindFileIndex("Pic", AddLanguageSuffix("ResultMenu"));
-    g_saveDataDialog.SetBackground(q, g_fileTable[pic].size);
+    g_saveDataDialog.SetBackground(picture, g_fileTable[pic].size);
     g_saveDataDialog.PrepareSave(slot + 200);
     g_saveDataDialog.OpenDialog();
 }

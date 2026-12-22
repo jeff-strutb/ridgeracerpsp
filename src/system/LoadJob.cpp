@@ -482,7 +482,9 @@ void System::CLoadJob::Begin()
    Remaining difference: the delay slot of the empty ring test takes the return path's
    lw ra (one word longer), the slot address is formed base first (addu a2,s1,v0, retail
    addu a2,v0,s1), and the package loop counter lands in s2 instead of s3. The pointer r
-   to cur reproduces retail's s2 = this+4 on every path into the start code. */
+   to cur reproduces retail's s2 = this+4 on every path into the start code.
+   Also tried: busy as bool with one ring pointer for Pop and TakeFront: 504 bytes against 520,
+   not kept. */
 int System::CLoadJob::Step()
 {
     Request *r;
@@ -800,9 +802,10 @@ extern "C" {
    Remaining difference: register allocation only. The file count is computed into v1
    (retail a0, with the pointer in v1), and the request fields are loaded with lhu and
    stored in a different order than retail's lh loads. `last - first` compiles identically to
-   the current spelling. The lh (not lhu) loads of first/last/sectors for the halfword
-   request fields mean retail's values pass through int (e.g. an inline Request builder
-   with int parameters); a plain short-to-short copy gives lhu. Look there next. */
+   the current spelling. Int accessors for first and last give retail's lh loads, but as many
+   words differ. Also tried: a Request filled by an inline member with int parameters, and int
+   locals for the packed request: both lose one of retail's two copies of the request (784 bytes
+   against 832), not kept. */
 void f_002734(CPackage *l, unsigned char nowait)
 {
     int n = -(g_packageTable[l->package].first - g_packageTable[l->package].last);

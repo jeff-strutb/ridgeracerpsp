@@ -21,19 +21,24 @@ struct IdMatch {
     bool operator()(const Item36 &item) const { return item.id == id; }
 };
 
-/* The selector's item array: first, one past the last, and the count. */
+/* The selector's item array: first, one past the last, and the count. Set lets go of the old
+   items (an empty loop for this plain type) and takes new ones; its guard loop (end below first)
+   never runs. */
 struct ItemVec {
     Item36 *first;
     Item36 *last;
     int n;
-    ItemVec() : n(0) {}
-    ~ItemVec()
+    ItemVec() : first(0), last(0), n(0) {}
+    ~ItemVec() { Release(); }
+    void Release()
     {
-        for (Item36 *q = first; q != last; ++q) {
+        Item36 *e = last;
+        for (Item36 *q = first; q != e; ++q) {
         }
     }
-    void Init(Item36 *p, int cnt)
+    void Set(Item36 *p, int cnt)
     {
+        Release();
         first = p;
         last = first + cnt;
         n = cnt;
@@ -43,6 +48,7 @@ struct ItemVec {
     }
     Item36 *begin() { return first; }
     Item36 *end() { return last; }
+    Item36 *At(int i) { return first + i; }
 };
 
 class ItemTable {
@@ -347,21 +353,17 @@ void ItemSelector::SelectItemById(const Command *c)
    entry: a0 = first, a1 = last, a2 = predicate by reference; exit: v0 = match or last */
 template Item36 *std::find_if<Item36 *, HitTest>(Item36 *, Item36 *, HitTest, std::random_access_iterator_tag);
 
-/* @draft 0x15fd18 us _ZN12ItemSelectorC1EP9ItemOwnerPvP7SwgFileiP10ItemRecord
+/* @implements 0x15fd18 us _ZN12ItemSelectorC1EP9ItemOwnerPvP7SwgFileiP10ItemRecord
    WHAT IT DOES: The complete-object constructor of ItemSelector: a second copy of the base-object
-   constructor below (no virtual bases), same differences.
+   constructor below (no virtual bases).
    WAITS: no
    entry: as 0x15fc18; exit: none */
 
-/* @draft 0x15fc18 us _ZN12ItemSelectorC2EP9ItemOwnerPvP7SwgFileiP10ItemRecord
+/* @implements 0x15fc18 us _ZN12ItemSelectorC2EP9ItemOwnerPvP7SwgFileiP10ItemRecord
    WHAT IT DOES: builds a selector over the items of one record of the movie file and looks up its
    three sounds by name ("_CANTPRESSBUTTON", "_CANTTHROUGHBUTTON", "_NOFOCUSRULE").
    WAITS: no
-   NOTE: DRAFT, size and cleanup pad match, 18 of 64 words differ in order only: retail issues the
-   record's offset load (insn 57) before its count load (59) and the owner and current stores before
-   the file's base load; sched1 here ranks the count load first (priority 9 against 7, through the
-   x36 chain). The field types are settled: p4 and p8 are pointers (int fields would pin the record
-   loads behind the stores), p24 and current are int.
+   p4 and p8 are pointers, p24 and current are int.
    entry: this, owner, p4, file, p24, record; exit: this filled in */
 ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemRecord *rec)
 {
@@ -370,7 +372,7 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
     owner = o;
     p4 = a;
     p8 = rec;
-    items.Init((Item36 *)(file->base + rec->offset), rec->count);
+    items.Set((Item36 *)(file->base + rec->offset), rec->count);
     cantPressName = SwgFindName(file, 5, "_CANTPRESSBUTTON");
     cantPassName = SwgFindName(file, 5, "_CANTTHROUGHBUTTON");
     noFocusName = SwgFindName(file, 5, "_NOFOCUSRULE");
@@ -381,63 +383,41 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
    current item's link in that direction, skipping items whose event table is of kind 8, and
    plays the sound of the link, of a blocked item (kind 4) or of running out of links.
    WAITS: no
-   NOTE: DRAFT, 456 bytes against 452, all the control flow and field accesses match. Retail keeps
-   one pseudo holding -1 from the entry compare through the first sound test (`li s1,-1` before the
-   first call; saved register s1) and puts the input in s2; here each compare loads its own -1 and the
-   input takes s1. What makes CSE share the constant across the call is not found. The item
-   addresses are pointer values (it = first + i), as in SetHotItem, which gives retail's
-   base + offset adds and (it + 8k) + 4 for the link. The loop's re-entry block (it = first +
-   l->next) is laid out before the sound calls here and after them in retail.
-   entry: this, the input; exit: nothing
-   Also tried: one joined condition for the three clearing exits with the calls after the loop:
-   464 bytes, not kept. */
+   NOTE: DRAFT, size matches, 37 of 113 words differ, from two causes. Retail keeps -1 in s1 and
+   the input, later the link, in s2; here the two are swapped. The step to the next link lies in
+   line, ahead of the kind 4 test; retail has it after the SetHotItem and blocked-sound calls
+   (`beq v1,8` jumps to it). The source form that puts it there is not found.
+   entry: this, the input; exit: nothing */
 void ItemSelector::MoveHotItem(const NavInput *in)
 {
-    int h = hot;
-    if (h == -1) {
-        h = current;
-        hot = h;
-        if (h == -1) {
-            hot = -1;
-            return;
-        }
-    }
-    Item36 *it = items.first + h;
-    EventTable *t = owner->lookup->Find(it->id);
-    if (!t) {
-        hot = -1;
-        return;
-    }
-    if (t->flags & 0xc) {
+    EventTable *t;
+
+    if (hot == -1)
+        hot = current;
+    if (hot == -1 || !(t = owner->lookup->Find(items.At(hot)->id)) || (t->flags & 0xc)) {
         hot = -1;
         return;
     }
     if (in->dir == 0)
         return;
     int k = g_linkOfDirection[in->dir - 1];
-    it = items.first + hot;
-    Link *l = &it->link[k];
+    Link *l = &items.At(hot)->link[k];
     if (l->sound != -1)
         CallFunction(owner, l->sound, owner->rootClip, 0);
     for (;;) {
-        int n = l->next;
-        if (n == -1) {
-            CallFunction(owner, noFocusName, owner->rootClip, 0);
+        if (l->next == -1)
+            break;
+        EventTable *u = owner->lookup->Find(items.At(l->next)->id);
+        if (!u || u->flags == 8) {
+            l = &items.At(l->next)->link[k];
+            continue;
+        }
+        if (u->flags == 4) {
+            CallFunction(owner, cantPassName, owner->rootClip, 0);
             return;
         }
-        it = items.first + n;
-        EventTable *u = owner->lookup->Find(it->id);
-        if (u) {
-            if (u->flags != 8) {
-                if (u->flags == 4) {
-                    CallFunction(owner, cantPassName, owner->rootClip, 0);
-                    return;
-                }
-                SetHotItem(this, l->next);
-                return;
-            }
-        }
-        it = items.first + l->next;
-        l = &it->link[k];
+        SetHotItem(this, l->next);
+        return;
     }
+    CallFunction(owner, noFocusName, owner->rootClip, 0);
 }
