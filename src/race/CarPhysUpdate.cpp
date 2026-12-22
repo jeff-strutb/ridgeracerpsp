@@ -23,6 +23,7 @@ struct Angle {
         v.f = x;
         WrapAngleSplitTurn(&v.f);
     }
+    Angle operator-() const { return Angle(-v.f); }
 };
 
 void RotatePair(Angle a, float &x, float &y);
@@ -408,14 +409,16 @@ extern "C" void CarUpdateWheels(Car *car)
     phys->roadTilt.a[2] = Angle(Atan2Poly(phys->roadNormal.v[VX], g->normalYZ));
 }
 
-/* @draft 0x0bdbdc us CarWheelsSetSpringForce
+/* @implements 0x0bdbdc us CarWheelsSetSpringForce
    WHAT IT DOES: works out each wheel's suspension force from its travel: the spring's pull
    towards the full travel, plus the damper's, which has one rate while the travel grows and
    another while it shrinks. A wheel on the road passes the force to its load.
    The travel's rate over 0.3 also goes to the 0.7 power, whose result is not used.
-   Remaining difference: 204 bytes against 212, two words: retail also saves and restores f22,
-   which no instruction uses (a pseudo given f22 whose uses were removed after allocation; not
-   found). The rest is retail's code. */
+   HOW: retail saves f22 without using it: the limit of the unused power keeps its register,
+   since the compare goes only after the loop's live registers are known. That limit's value
+   is not in the code; one (the power at a rate of 0.3) is assumed.
+   WAITS: no
+   entry: car; exit: none */
 extern "C" void CarWheelsSetSpringForce(Car *car)
 {
     Wheel *w = car->wheels.wheel;
@@ -423,14 +426,18 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
     do {
         float rate = w->susp.travelRate;
         float level = rate / 0.3f;
+        float leastPower = 1.0f;
+        float power;
         w->susp.force = -(w->susp.springRate * (w->susp.maxTravel - w->susp.travel));
         if (0.0f < rate) {
-            Pow07(level);
+            power = Pow07(level);
             w->susp.damping = w->susp.bumpRate * w->susp.travelRate;
         } else {
-            Pow07(-level);
+            power = Pow07(-level);
             w->susp.damping = w->susp.reboundRate * w->susp.travelRate;
         }
+        if (power < leastPower)
+            power = leastPower;
         int touching = w->hit.touching;
         n--;
         w->susp.spring = w->susp.force;
@@ -441,7 +448,7 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
     } while (n >= 0);
 }
 
-/* @draft 0x0bdcb0 us CarLiftSunkWheels
+/* @implements 0x0bdcb0 us CarLiftSunkWheels
    WHAT IT DOES: lifts the car when wheels sank past the end of their travel. The sunk wheels
    are sorted deepest first. The depth all of three or more share, or two on one diagonal, is
    a plain lift; the rest is taken out by turning the car, first about the line through the
@@ -449,13 +456,10 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    as a lift. The turns change the body's angles and turning speed; after a second turn, or a
    lift, the body's place moves too and its force upwards is limited. Then the body matrix
    and the straight down vector in the car's axes are rebuilt.
-   HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
+   HOW: the wheel at the other end of a diagonal has the index 3 less this one's. The angles are
+   negated by the class's own minus.
    WAITS: no
-   entry: car; exit: none
-   Remaining difference: 10 words, same size: the addresses of the turn and of the place turned
-   about have s0 and s7 the other way round. The two tie in the global pass and the lower number
-   is served first; they are numbered in the order of gcse's hash table, whose size follows the
-   function's length there: 484 insns here, retail needs 472 to 479 or 496 to 519. */
+   entry: car; exit: none */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
     Phys *phys = &car->phys;
@@ -561,9 +565,9 @@ extern "C" void CarLiftSunkWheels(Car *car)
     phys->world.SetIdentity();
     Mat34 m;
     m.SetIdentity();
-    m.RotatePlane(Angle(-phys->rot.a[2].v.f), 0, 1);
-    m.RotatePlane(Angle(-phys->rot.a[0].v.f), 1, 2);
-    m.RotatePlane(Angle(-phys->rot.a[1].v.f), 2, 0);
+    m.RotatePlane(-phys->rot.a[2], 0, 1);
+    m.RotatePlane(-phys->rot.a[0], 1, 2);
+    m.RotatePlane(-phys->rot.a[1], 2, 0);
     phys->world.rot = m;
     Vec4 &place = phys->world.pos;
     place = phys->pos;

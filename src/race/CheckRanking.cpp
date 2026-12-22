@@ -495,11 +495,11 @@ void CCheckRanking::UpdateTimeAttack()
    the race's best and marking the ranking finished.
    HOW: four arms of one test chain, each with its own loop over the records; the tracker is
    given the clock's remainder by 3 as the step within its interval.
-   Remaining difference (1200 of 1196 bytes): in the first arm the finishing time and the record's
-   address are swapped between a0 and a1; in the last lap's loop the record offset's step is moved
-   up over the store of the time, where retail keeps it at the loop's end. In the first arm the
-   address (7 uses) is given its register before the time (3 uses); in the last lap's loop the
-   step has priority 1 in the first scheduling pass and the store, last before the branch, 0.
+   Remaining difference (1200 of 1196 bytes, all from one place): in the last lap's loop the
+   record offset's step is moved up over the store of the time, where retail keeps it at the
+   loop's end. The step has priority 1 in the first scheduling pass, since nothing in the loop
+   follows the last branch, and the store, last before its branch, has 0; other forms of the
+   loop, of its test and of the call do not change that.
    WAITS: no
    entry: this; exit: nothing */
 void CCheckRanking::UpdateRaceRanking()
@@ -526,10 +526,9 @@ void CCheckRanking::UpdateRaceRanking()
                 continue;
             float at = 0;
             int step = clock % 3;
-            int t = clock + CrossingStep(c->posTracker, &at, 50, 3, step);
-            if (m_pSortBuffers[i].lap == race->laps) {
-                m_pSortBuffers[i].Finish(t);
-            }
+            r = CrossingStep(c->posTracker, &at, 50, 3, step);
+            if (m_pSortBuffers[i].lap == race->laps)
+                m_pSortBuffers[i].Finish(clock + r);
         }
     } else if (sector == sectors - 1) {
         if (lap == race->laps - 1) {
