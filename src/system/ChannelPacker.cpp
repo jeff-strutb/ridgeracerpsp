@@ -83,11 +83,8 @@ void CCodec::PutBits(int ch, int bits, int n)
     }
 }
 
-/* @draft 0x0443e0 us _ZN6CCodec7PutCodeEi4Code
-   WHAT IT DOES: Writes a left-aligned code of c.len bits to channel ch, a byte at a time.
-   Remaining difference: 3 words: the 8 of the loop shares the minimum's register (a0), retail
-   has it in v1; with a name of its own the loop pass moves it out of the loop. m = 8 and then
-   if (n < m) m = n stays a compare and branch: the compiler does not make a minimum of it. */
+/* @implements 0x0443e0 us _ZN6CCodec7PutCodeEi4Code
+   WHAT IT DOES: Writes a left-aligned code of c.len bits to channel ch, a byte at a time. */
 void CCodec::PutCode(int ch, Code c)
 {
     Word w;
@@ -97,8 +94,10 @@ void CCodec::PutCode(int ch, Code c)
     m = 8 - m;
     w.w <<= m;
     for (int k = 2; n != 0; k--) {
-        m = 8;
-        m = n < m ? n : m;
+        if (n >= 8)
+            m = 8;
+        else
+            m = n;
         n -= m;
         PutBits(ch, w.b[k], m);
     }
@@ -164,17 +163,13 @@ void CCodec::StartSave(int ch)
     chan[ch].saveState = 12;
 }
 
-/* @draft 0x044644 us _ZN6CCodec8SaveByteEi
+/* @implements 0x044644 us _ZN6CCodec8SaveByteEi
    WHAT IT DOES: The next byte of channel ch's saved form: a serialiser that gives the channel
    number, its flag, its bit count, the written and put byte counts, then the data bytes; 0 once
-   done (and after the last data byte it rewinds the channel).
-   Remaining difference: 17 words: the result and the channel base swap s0 and s1 (priorities 374
-   and 344; retail's are the other way round). The result's life is 50 insns, counted twice for
-   each of the two r = 0 that come before its other values: 5 more insns of life, or 2 fewer in
-   the base's 18, would turn them round. */
+   done (and after the last data byte it rewinds the channel). */
 int CCodec::SaveByte(int ch)
 {
-    unsigned char r = 0;
+    unsigned char r;
     Word t;
     switch (chan[ch].saveState) {
     case 0:
@@ -219,6 +214,9 @@ int CCodec::SaveByte(int ch)
     case 12:
         r = ch;
         chan[ch].saveState--;
+        break;
+    default:
+        r = 0;
         break;
     }
     return r;

@@ -47,13 +47,9 @@ int CCodec::EncodeZeroRun(int ch)
     return 1;
 }
 
-/* @draft 0x04506c us _ZN6CCodec10DecodeByteEP4Chan
+/* @implements 0x04506c us _ZN6CCodec10DecodeByteEP4Chan
    WHAT IT DOES: Reads the next byte of channel c: from a pending zero run, or by decoding the
-   bits read ahead and refilling them.
-   Remaining difference: 4 words, the last refill: which of the two copies of the code length is
-   made first, and a1 and a2 in its halfword. It is one cause: with the halfword in a2, the copy
-   to a2 gains a dependent in the second scheduling pass and goes first. Here the halfword is
-   loaded after the shifted word is stored, so a1 is free for it. */
+   bits read ahead and refilling them. */
 int CCodec::DecodeByte(Chan *c)
 {
     int r = 0;
@@ -67,8 +63,8 @@ int CCodec::DecodeByte(Chan *c)
         r = (unsigned char)q.bits;
         q = GetBits(c, len);
         c->ahead.w <<= len;
-        c->ahead.h[1] = 0;
-        c->ahead.h[0] |= q.bits;
+        int next = c->ahead.h[0] | q.bits;
+        c->ahead.Set(next);
     }
     return r;
 }

@@ -43,7 +43,6 @@ extern DB::CDataBase g_raceDataBase;  /* the races */
 
 extern unsigned char g_cellCopy[];
 extern const int s_cellSize[2];   /* the database field sizes */
-extern const int g_raceCellSize __asm__("s_cellSizeByte");      /* the same, second entry */
 extern int g_comCarCount;            /* the number of computer cars */
 
 /* A computer car's settings. */
@@ -53,20 +52,17 @@ static inline Pair GetS(int i)
     return r;
 }
 
-/* Whether a race record has the given sequence number. */
-static inline bool IsSequence(const Pair &r, int n)
+/* Whether a byte field of a database record has the given value. */
+static inline bool CellIs(const char *f, int size, int n)
 {
-    char *f = g_raceDataBase.Get("SequenceNumber", r.a, 0, 0);
-    int size = g_raceCellSize;
-
     memcpy(g_cellCopy, f, size);
     return g_cellCopy[0] == n;
 }
 
 /* Whether a car plays the Pac-Man music. */
-static inline bool PlaysPackman(Pair car)
+static inline bool PlaysPackman(Pair car, int size)
 {
-    memcpy(g_cellCopy, g_carDataBase.Get("BgmPackman", car.a, 0, 0), g_raceCellSize);
+    memcpy(g_cellCopy, g_carDataBase.Get("BgmPackman", car.a, 0, 0), size);
     return g_cellCopy[0] != 0;
 }
 
@@ -329,18 +325,19 @@ int CBgm::MenuNumberToPlaceInGroup(int n)
     return n - first;
 }
 
-/* @draft 0x0967c4 us _ZN6Stream4CBgm9IsPackmanEv
+/* @implements 0x0967c4 us _ZN6Stream4CBgm9IsPackmanEv
    WHAT IT DOES: Says whether the current race plays the Pac-Man music: race type 5 with the
-   first computer car's "BgmPackman" flag set.
-   DRAFT: 8 words: retail keeps the field size in s1 and the race record's address in s2; here the
-   address has the higher allocation priority (3 uses over 58 insns, the size 3 over 74). */
+   first computer car's "BgmPackman" flag set. */
 int CBgm::IsPackman()
 {
     bool r;
     Pair seq = g_sequence.seq;
-    if (IsSequence(seq, 5)) {
+    char *f = g_raceDataBase.Get("SequenceNumber", seq.a, 0, 0);
+    int size = s_cellSize[1];
+
+    if (CellIs(f, size, 5)) {
         if (g_comCarCount > 0) {
-            r = PlaysPackman(GetS(0));
+            r = PlaysPackman(GetS(0), size);
         } else {
             SoundDebugPrint("CBgm: IsPackman Failed! Invalid ComCar Num:%d\n", g_comCarCount);
             r = false;
