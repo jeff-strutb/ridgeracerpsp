@@ -20,17 +20,13 @@ struct Quat {
     Quat &SetProduct(const Quat &a, const Quat &b);
 };
 
-/* @draft 0x09c43c us _ZN4Quat9NormalizeEv
+/* @implements 0x09c43c us _ZN4Quat9NormalizeEv
    WHAT IT DOES: Normalises the quaternion in place and returns it.
-   Remaining: 20 words, registers: retail loads x, y, z, w into f6, f5, f4, f3 and scales w in
-   place, here f6, f3, f5, f4. Retail copies this to v0 after the division: here the copy
-   fills the wait for the load of 1.0, so in retail it was not free to go there, as if in a later block.
-   A second read of w in that block would also give w its one register. An inline Set, scaling by
-   1 / Norm(), operator /=, inv * v[i], the 1.0 in a local (same words) and the four values in locals
-   (kept across the call, worse) tried. */
+   HOW: the 1.0f is a local set before the square root, as in Mat33::Orthonormalize. */
 Quat &Quat::Normalize()
 {
-    float inv = 1.0f / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
+    float one = 1.0f;
+    float inv = one / sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2] + v[3] * v[3]);
     v[0] *= inv;
     v[1] *= inv;
     v[2] *= inv;

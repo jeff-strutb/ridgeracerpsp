@@ -111,17 +111,14 @@ void SendFileTexture(TexHeader *h)
     }
 }
 
-/* @draft 0x024d24 us _Z13UploadTextureP9TexHeaderPjS1_j
+/* @implements 0x024d24 us _Z13UploadTextureP9TexHeaderPjS1_j
    WHAT IT DOES: Copies a texture into video memory. Its palette goes to the palette area when
    one is given (a 64 byte palette, while the area has room below 0x883c0) or else to the
    texture area's fill point; its pixels, every mipmap level, follow at the texture area's fill
    point, which then moves past them. The header's palette and pixel addresses are pointed at
    the copies. Stops when the area has no room left.
-   Remaining: 10 words: retail sets the level count before the test of the first copy, and in the
-   level loop the trap for n of 0 comes before the copy's arguments. The loop needs a block
-   boundary between the new size and the count that is gone after register allocation (a live
-   test placed there moves the trap to retail's place); with the count set early it must also
-   lengthen size's life by one step, or n and size swap registers. */
+   HOW: every level works out its buffer width, as SendFileTexture does. Nothing here uses it, so
+   only its test for n of 0 is left, which joins the one of the level's size. */
 int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end)
 {
     if (h->clutOfs) {
@@ -184,15 +181,15 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
     unsigned int d = *pos;
     unsigned int size = (w + n - 1) / n * ((ht + 7) / 8) * 128;
     unsigned int e = d + size;
+    int lv = 0;
     if (end < e)
         return 0;
-    int lv = 0;
     memcpy((void *)d, (void *)img, size);
     d = e;
     for (; lv < levels;) {
         w >>= 1;
         ht >>= 1;
-        bw >>= 1;
+        bw = (w + n - 1) / n * n;
         src += size;
         lv++;
         size = (w + n - 1) / n * ((ht + 7) / 8) * 128;

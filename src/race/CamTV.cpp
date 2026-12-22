@@ -816,9 +816,12 @@ static inline void ctv01_SetBack(Vec4 &v)
    test's first load, retail moves them after it: they rank one above the load here (7 to 6), as the
    copy of the result follows the call in its block. With an arm after it that block ends in a jump and
    the load comes first (storing lookBlend in two arms does it, for one word more), so retail had
-   something behind the copy that left no code. A switch, an early return, a local shot, a named
-   result, the result through a pointer and an int result of RotatePair give the same; the whole
-   function written anew with vectors by value is further off (114 words).
+   something behind the copy that left no code. The 7 and 6 are priorities, not numbers of dependents;
+   the copy's stores are at known, other offsets of this, so the shot's type cannot tie them to its load.
+   One argument move between the loads of the shot and of its kind is enough. A switch, an early return,
+   a local shot, a named result, the result through a pointer and an int result of RotatePair give the
+   same; lookBlend stored in the arm and cleared in an else is a word longer; the whole function written
+   anew with vectors by value is further off (114 words).
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
