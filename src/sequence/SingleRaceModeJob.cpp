@@ -1065,11 +1065,11 @@ void Sequence::CSingleRaceModeJob::SingleRaceState3ClearSaveStatus()
    race kind (normal race, time attack or the others), fills in what the race needs (seeds,
    the course's records, car, colour and options) and starts the race (event 4, or 5 for a
    sequence that waits for something to load).
-   Remaining difference: 24 of 817 words, the size is retail's; two spots at the race start.
-   At +0x5dc retail loads the lap and time records into v1 and a1 and stores them one and four
-   words later than here (a0 and a1). At +0x640 the addresses of g_chosenCarOption and
-   g_chosenEmblem are formed in the other order, and the option is stored last instead of
-   second; the source order of the option's load and store changes nothing. */
+   Remaining difference: 14 of 817 words, the size is retail's, all at +0x640 where the two cars
+   are set. Retail keeps the first car's option in a2 past the forming of g_chosenPlayers'
+   address and forms g_chosenCarOption's address before g_chosenEmblem's; here the option is in
+   v0 and stored last. The place of the option's store and of g_chosenPlayers = 1 among these
+   statements, and a local for the option, leave it so. */
 void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
 {
     randomA = g_gameModeJob.Rand();
@@ -1227,21 +1227,19 @@ void Sequence::CSingleRaceModeJob::SingleRaceState4SetupScreens()
     int k = cls * 24 + index;
     if (m15788)
         k += 168;
-    int lapRecord = recordLapTime[k];
-    int timeRecord = recordTime[k];
-    g_chosenRecordLapTime = lapRecord;
-    g_chosenRecordTime = timeRecord;
-    for (int i = 0; i < 3; i++)
-        g_chosenRecordSplits[i] = recordSplits[i][k];
+    g_chosenRecordLapTime = recordLapTime[k];
+    g_chosenRecordTime = recordTime[k];
+    Tri *splits = g_chosenRecordSplits;
+    for (int i = 0; i < 3; i++, splits++)
+        *splits = recordSplits[i][k];
     g_chosenCar[0] = selectedCar;
     g_chosenCarColour[0] = carColour - 1;
-    int option = m15788;
+    g_chosenCarOption[0] = m15788;
+    g_chosenPlayers = 1;
     g_chosenCar[1] = 0;
-    g_chosenCarOption[0] = option;
     g_chosenEmblem[1] = -1;
     g_chosenCarColour[1] = 0;
     g_chosenCarOption[1] = 0;
-    g_chosenPlayers = 1;
     ClearSecondCarAndGhosts();
     D_1d1640 = m15786;
     if (customTour) {
@@ -1480,7 +1478,7 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
     queue.push(2);
 }
 
-/* @draft 0x00b100 us SingleRaceState24Result
+/* @implements 0x00b100 us SingleRaceState24Result
    WHAT IT DOES: State 24: shows the race result. It finds the record slot of the chosen
    course and car class, opens the result screen (marking a first win of a special event),
    fills the result message with the player's place, finishing time, lap times and average,
@@ -1489,10 +1487,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState23LeaveRaceSceneStopMusic()
    tour (and the tour's extra reward), or the series progress. It adds the course length to
    the total distance driven when the race counts, hands the records to the race settings
    and moves the screen on (to the special page when a tour was completed).
-   Remaining difference: 46 of 645 words, the size is retail's. Retail's frame is 16 bytes
-   larger, which shifts 44 stack offsets: the race row passed to the last ChosenCourse has a
-   slot of its own there (224), while here it reuses the first one's (32). At +0x7cc the split
-   records' address is added one word early. */
+   HOW: the cell size is read once for the two checks of the sequence number and the two reads
+   after them; the row of the second check stays alive to the end of the block. */
 void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
 {
     int me = g_raceResult.me;
@@ -1572,7 +1568,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
         char *kind = g_raceDataBase.Field("SequenceNumber", (char *)race.a);
         int size = s_cellSize[1];
         memcpy(g_cellValue, kind, size);
-        bool tourSequence = CellIs(4) || SequenceIs(Param(D_1dd7c4), 5, size);
+        Param again;
+        bool tourSequence = CellIs(4) || (again = D_1dd7c4, SequenceIs(again, 5, size));
         if (tourSequence) {
             m.m112 = 0;
             if (Qualifies(Param(D_1dd7c4), m.place, size)) {
@@ -1613,8 +1610,9 @@ void Sequence::CSingleRaceModeJob::SingleRaceState24Result()
     m.m116 = m15484;
     m.m120 = tourRaces;
     _ZN9ScreenMgr13SetRaceResultERK14RaceResultData(&g_screenManager, &m);
-    for (int i = 0; i < 3; i++)
-        g_chosenRecordSplits[i] = recordSplits[i][k];
+    Tri *splits = g_chosenRecordSplits;
+    for (int i = 0; i < 3; i++, splits++)
+        *splits = recordSplits[i][k];
     g_chosenRecordLapTime = recordLapTime[k];
     g_chosenRecordTime = recordTime[k];
     if (tourDone) {
@@ -1646,18 +1644,14 @@ void Sequence::CSingleRaceModeJob::SingleRaceState26Idle()
 {
 }
 
-/* @draft 0x00bbc0 us SingleRaceState27ResultMenu
+/* @implements 0x00bbc0 us SingleRaceState27ResultMenu
    WHAT IT DOES: State 27: runs the menu after the race result. Its first four choices go to
    the replay, the result branch or the save branch. When the player confirms a choice, it
    frees the race data buffer and acts on it: back to the menus (the race kind's mode), to the
    series next race (moving on in the series, or preparing the next race of a time attack and
    its course records) or to retrying the race.
-   Remaining difference: 82 of 319 words, 1268 bytes against 1276. Retail keeps the menu's
-   choice in v1 and the constant 2 in s0; here they are in s0 and s2, because cse replaces the
-   inner switch's constant 2 with the choice register (known equal on that edge), so the
-   choice lives across operator delete[]. The mode is then in a0 instead of v1, which makes
-   the ends of cases 2 and 3 equal, and they are joined two words earlier than in retail. One
-   variable for the choice and the mode puts 2 in s0 but the choice in a0. */
+   HOW: the menu's choice and the race mode share one variable, and each mode stores the
+   selected course itself. */
 void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 {
     switch (g_screenManager.layer->v10(3)) {
@@ -1679,7 +1673,8 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
 
     ScreenReq req;
     g_screenManager.layer->v3(&req, 0);
-    switch (req.m12) {
+    int choice = req.m12;
+    switch ((unsigned int)choice) {
     case 1:
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
@@ -1725,22 +1720,21 @@ void Sequence::CSingleRaceModeJob::SingleRaceState27ResultMenu()
     case 2: {
         if (ghostSaveBuffer)
             ::operator delete[](ghostSaveBuffer);
-        int mode = g_selectedMode;
-        switch (mode) {
+        choice = g_selectedMode;
+        switch (choice) {
         case 2:
-            mode = 4;
+            g_selectedCourse = 4;
             break;
         case 1:
-            mode = 5;
+            g_selectedCourse = 5;
             break;
         case 3:
-            mode = 3;
+            g_selectedCourse = 3;
             break;
         default:
-            mode = 4;
+            g_selectedCourse = 4;
             break;
         }
-        g_selectedCourse = mode;
         if (customTour && !customTourDone)
             tour = 1;
         queue.push(9);
@@ -1755,17 +1749,25 @@ void Sequence::CSingleRaceModeJob::SingleRaceState28Idle()
 {
 }
 
-/* @draft 0x00c0c4 us SingleRaceState29SaveGhostStart
+/* @implements 0x00c0c4 us SingleRaceState29SaveGhostStart
    WHAT IT DOES: State 29: starts saving the race's ghost to the memory stick, with a title
    naming the course, the car (and its class, unless it is a special car) and the finishing
    time in minutes, seconds and milliseconds, in the console's language.
-   Remaining difference (5 words at +0x98): retail loads the car table's count (lw v0,8(a0))
-   before the course copy's first store (sw v1,0(sp)); here the store comes first. A pointer
-   as the copy's second word, a reference to the copy, and the record's address taken before
-   selectedCar is read all leave it so. */
+   HOW: the number of cars is read before the course's record is copied. */
 void Sequence::CSingleRaceModeJob::SingleRaceState29SaveGhostStart()
 {
-    Rec course = ChosenCourse(D_1dd7c4);
+    Rec course;
+    {
+        Param sel = D_1dd7c4;
+        Rec r;
+        char *n = g_raceDataBase.Field("CourseNumber", (char *)sel.a);
+        if (n)
+            r.rec = _ZN2DB9CDataBase6LookupEPKciPij(&g_courseDataBase, n, 0, (int *)g_courseDataBase.index, g_courseDataBase.count);
+        else
+            r.rec = 0;
+        int cars = g_carDataBase.count;
+        course = r;
+    }
     Row carRow;
     FIND_SELECT_INTO(&carRow, g_carDataBase, selectedCar);
     int time = g_raceResult.time[g_raceResult.me] / 3;
