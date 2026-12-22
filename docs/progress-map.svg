@@ -4796,7 +4796,7 @@
 <rect x="1057.5" y="731.9" width="18.7" height="14.9" fill="#1f6feb"><title>_ZN7CamCtrl6CCamTV11ApplyToViewEv  0x07f8cc src/race/CamTV.cpp  440 B  M2  [Cameras]</title></rect>
 <rect x="1076.7" y="731.9" width="18.7" height="14.9" fill="#1f6feb"><title>_ZN7CamCtrl11CCamScenery5StartEPi  0x0f4ac4 src/race/CamScenery.cpp  440 B  M2  [Cameras]</title></rect>
 <rect x="1095.9" y="731.9" width="18.5" height="14.9" fill="#1f6feb"><title>_ZN7CamCtrl6CCamTV14PlaceFixedShotEv  0x081b10 src/race/CamTV.cpp  436 B  M2  [Cameras]</title></rect>
-<rect x="1037.9" y="747.3" width="16.3" height="16.3" fill="#e3b341"><title>_ZN7CamCtrl6CCamTV3AimEv  0x0804bc src/race/CamTV.cpp  420 B  written  [Cameras]</title></rect>
+<rect x="1037.9" y="747.3" width="16.3" height="16.3" fill="#1f6feb"><title>_ZN7CamCtrl6CCamTV3AimEv  0x0804bc src/race/CamTV.cpp  420 B  M2  [Cameras]</title></rect>
 <rect x="1037.9" y="764.1" width="16.3" height="15.3" fill="#1f6feb"><title>_ZN7CamSway10SetDefaultEv  0x0f3f30 src/race/CamSway.cpp  396 B  M2  [Cameras]</title></rect>
 <rect x="1037.9" y="779.9" width="16.3" height="15.2" fill="#1f6feb"><title>__static_initialization_and_destruction_0  0x08271c src/race/CamTable.cpp  392 B  M2  [Cameras]</title></rect>
 <rect x="1037.9" y="795.6" width="16.3" height="14.4" fill="#1f6feb"><title>_ZN7CamSway4StepEf  0x0f411c src/race/CamSway.cpp  372 B  M2  [Cameras]</title></rect>

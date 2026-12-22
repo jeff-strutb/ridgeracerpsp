@@ -105,13 +105,13 @@ How the port is made: [native/PORT.md](native/PORT.md).
 ## Progress
 
 <!-- progress:start -->
-Measured 2026-12-22 by `python3 tools/progress.py` at `d05f970`.
+Measured 2026-12-22 by `python3 tools/progress.py` at `f84dd84c`.
 
 | | Routines | Bytes | Share |
 |---|---|---|---|
 | Game code (the official count) | 3,369 | 897,740 | |
-| **M1** byte exact | 3,365 | 894,712 | **99.7%** |
-| **M2** byte exact and fully symbolic | 3,365 | 894,712 | **99.7%** |
+| **M1** byte exact | 3,366 | 895,132 | **99.7%** |
+| **M2** byte exact and fully symbolic | 3,366 | 895,132 | **99.7%** |
 
 Support code (decompiled and tracked, not counted until its origin is proven): M1 100.0%, M2 100.0% of
 239,632 B. Library code is its own project. The image rebuilds with 0 differing bytes.
@@ -120,7 +120,7 @@ Support code (decompiled and tracked, not counted until its origin is proven): M
 
 ![Every routine by part of the game, coloured by status](docs/progress-map.svg)
 
-3 of the byte exact routines have one inferred line: the retail game shows no trace of that line, and it is
+4 of the byte exact routines have one inferred line: the retail game shows no trace of that line, and it is
 there only because the bytes match with it and not without it. Their headers say so under `INFERRED LINE`.
 
 Every box is one routine, sized by its code bytes and grouped by part of the game: dark blue M2, light
