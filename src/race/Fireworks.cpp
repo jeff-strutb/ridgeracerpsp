@@ -273,27 +273,28 @@ float CurveValueAt(Fireworks *m, int i, float x)
     return GLOW_FROM(m, i)->curve[0](x / m->cfg.tableLen);
 }
 
-/* @draft 0x0e4a9c us MakeCurveTables
-   WHAT IT DOES: Makes the four curve tables: a byte per entry of the response curve (0 to 255).
-   DIFFERS: same size, 108 of 118 words. Retail stores the four curves through a pointer to the
-   colour word (+0x2a4c0, displacements 4..16) and reads them the same way in the loop. Written so
-   (GLOW_FROM(m, k)->curve[0]) it is 4 bytes too long: the 0x80000000 of the conversion to unsigned
-   leaves the loop for s8 and m goes to the stack; retail keeps m in s6 and forms the constant in
-   place. More inline steps in the loop do not hold it there.
-   In that form m has 6 uses and priority 64, the constant 122, so the constant gets the last saved
-   register. In retail m comes between 170 and 175 (s6, between s5 and s7), which 8 uses give, the
-   two more in the inner loop's lead-in; the constant would then be rebuilt at its use. Those two
-   uses are not found. */
+/* Sets one of the four response curves. */
+static inline void SetCurve(Fireworks *m, int k, CurveFunc f)
+{
+    m->cfg.glow.curve[k] = f;
+}
+
+/* @implements 0x0e4a9c us MakeCurveTables
+   WHAT IT DOES: Sets the four response curves and makes a table of each: a byte per entry,
+   0 to 255, ended by a zero.
+   HOW: the curves are set through SetCurve; its calls work out the manager's address anew each
+   time, and these uses give m its saved register (s6). In the loop the curve is read as in
+   CurveValueAt. */
 void MakeCurveTables(Fireworks *m)
 {
-    m->cfg.glow.curve[0] = LookupSizeCurve;
-    m->cfg.glow.curve[1] = LookupUnusedBurstCurve;
-    m->cfg.glow.curve[2] = LookupColorMixCurve;
-    m->cfg.glow.curve[3] = LookupDimCurve;
+    SetCurve(m, 0, LookupSizeCurve);
+    SetCurve(m, 1, LookupUnusedBurstCurve);
+    SetCurve(m, 2, LookupColorMixCurve);
+    SetCurve(m, 3, LookupDimCurve);
     for (int k = 0; k < 4; k++) {
         m->cfg.table[k] = new unsigned char[(int)m->cfg.tableLen + 1];
         for (int i = 0; i < (int)m->cfg.tableLen; i++)
-            m->cfg.table[k][i] = (unsigned int)(m->cfg.glow.curve[k](i / m->cfg.tableLen) * 255.0f);
+            m->cfg.table[k][i] = (unsigned int)(GLOW_FROM(m, k)->curve[0](i / m->cfg.tableLen) * 255.0f);
         m->cfg.table[k][(int)m->cfg.tableLen] = 0;
     }
 }
