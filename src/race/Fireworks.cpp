@@ -30,7 +30,7 @@ Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out);
 void SetIdentityTransform(void);
 void MultiplyTransform(const Matrix *m);
 void Translate(float x, float y, float z);
-int sceKernelDcacheWritebackRange(void *p, unsigned int size);
+void sceKernelDcacheWritebackRange(const void *p, unsigned int size);
 float sinf(float x);
 float cosf(float x);
 }
@@ -191,40 +191,40 @@ void FreeCurveTables(Fireworks *m, void *owner)
     }
 }
 
-/* One corner of the spark quad. */
-static inline void SetV(Vtx *q, int u, int v, int x, int y, int z)
-{
-    q->x = x;
-    q->y = y;
-    q->z = z;
-    q->u = u;
-    q->v = v;
-}
-
-/* @draft 0x0e5394 us SetSparkQuadCorners
-   DRAFT: same instructions and size; the register numbers of the byte constants and the order
-   of the last corner's last two stores differ (18 words).
-   w81 (-da dump): local-alloc gives the shared 127 (pseudo 211, first set after the vertex
-   array offset 0x2a420 in v1 has died) v1, and -63/a/63/b then take a2/a3/t0/t1. Retail never
-   reuses v1 after the offset and puts 127 in a2, -63 a3, a t0, 63 t1, b t2: in retail 127's
-   life overlaps the offset's, so it is born earlier than ours. The last corner's z/u store
-   order (which one fills the call's delay slot) follows from the same register change in
-   sched2. The source form that makes 127 live that early is not found yet.
+/* @implements 0x0e5394 us SetSparkQuadCorners
    WHAT IT DOES: Sets the corners of the spark quad: a square 126 wide, its height spanning
-   one unit about the given offset. */
+   one unit about the given offset.
+   HOW: the corners are stored field by field through q; an inline helper's copy of q changes the
+   registers. The write back call returns nothing, which settles the last two stores. */
 void SetSparkQuadCorners(Fireworks *m, float v)
 {
     int a = (int)((v + -0.5f) * 127.0f);
     int b = (int)((v + 0.5f) * 127.0f);
     Vtx *q = m->vtx;
 
-    SetV(q, 0, 0, -63, a, 0);
+    q->x = -63;
+    q->y = a;
+    q->z = 0;
+    q->u = 0;
+    q->v = 0;
     q++;
-    SetV(q, 0, 127, -63, b, 0);
+    q->x = -63;
+    q->y = b;
+    q->z = 0;
+    q->u = 0;
+    q->v = 127;
     q++;
-    SetV(q, 127, 0, 63, a, 0);
+    q->x = 63;
+    q->y = a;
+    q->z = 0;
+    q->u = 127;
+    q->v = 0;
     q++;
-    SetV(q, 127, 127, 63, b, 0);
+    q->x = 63;
+    q->y = b;
+    q->z = 0;
+    q->u = 127;
+    q->v = 127;
     sceKernelDcacheWritebackRange(m->vtx, 20);
 }
 
@@ -245,34 +245,50 @@ unsigned int *WriteSparkRenderState(Fireworks *m, unsigned int *p)
     return p;
 }
 
+/* One entry of the table list and of the curve list. */
+struct TableSlot {
+    unsigned char *level;
+};
+struct CurveSlot {
+    CurveFunc curve;
+};
+
+/* The curves counted from 1: the word of the colour stands before the first. */
+static inline CurveFunc *CurveAt(Fireworks *m, int i)
+{
+    return &((CurveSlot *)&m->cfg.glow + i)->curve;
+}
+
 /* @draft 0x0e49dc us CurveValueAt
-   DRAFT: same instructions; the registers of the settings base and the table flag differ
-   (a3/a2 for t0/a3, 15 words), also with the curve array addressed plainly.
    WHAT IT DOES: A curve value at the given position along its length, from the table when
    tables are in use (the entry at the position, a byte scaled to 0..1) and otherwise from
-   the curve itself. */
+   the curve itself.
+   DIFFERS: 15 of 48 words, registers and the place of one addu: retail adds the scaled index
+   first (addu v0,v0,a0) and keeps m and i; here it is m + index in a0, which moves the settings
+   base and the table flag down one register each. */
 float CurveValueAt(Fireworks *m, int i, float x)
 {
-    unsigned char **table = &m->cfg.table[i];
-    CurveFunc *curve = &m->cfg.glow.curve[i];
+    int useTable = m->cfg.useTable;
+    unsigned char **table = &((TableSlot *)m->cfg.table + i)->level;
+    CurveFunc *curve = CurveAt(m, i);
 
-    if (m->cfg.useTable) {
+    if (useTable) {
         if (x < 0)
             x = 0;
         if (m->cfg.tableLen - 1.0f < x)
             x = m->cfg.tableLen - 1.0f;
         return (*table)[(int)x] / 255.0f;
     }
-    return (*curve)(x / m->cfg.tableLen);
+    return curve[1](x / m->cfg.tableLen);
 }
 
 /* @draft 0x0e4a9c us MakeCurveTables
-   DRAFT: same size and structure; retail addresses the four curve pointers from the colour
-   word (base +0x2a4c0, displacements 4..16, an `ori 0xa4c0` constant) where this builds
-   +0x2a4c4 (108 words, graded before the sparks became four component vectors). Casting to the
-   colour word, an array indexed from it, a struct at the colour and a union were all tried;
-   setting the four through one inline member of that struct is 8 bytes too long.
-   WHAT IT DOES: Makes the four curve tables: a byte per entry of the response curve (0 to 255). */
+   WHAT IT DOES: Makes the four curve tables: a byte per entry of the response curve (0 to 255).
+   DIFFERS: same size, 108 of 118 words. Retail stores the four curves through a pointer to the
+   colour word (+0x2a4c0, displacements 4..16) and reads them the same way in the loop. Written so
+   (a Glow pointer, CurveAt(m, k)[1]) it is 8 bytes too long: the 0x80000000 of the conversion
+   to unsigned takes s8 and m goes to the stack, where retail keeps m in s6 and forms the constant
+   in place. */
 void MakeCurveTables(Fireworks *m)
 {
     m->cfg.glow.curve[0] = LookupSizeCurve;
@@ -288,21 +304,11 @@ void MakeCurveTables(Fireworks *m)
 }
 
 /* @draft 0x0e428c us FireworksSetup
-   DRAFT: same size; 7 words differ, all in the flag/zero stores before the first
-   SetSparkQuadCorners call. The two flags are set by one chained assignment, which is what puts the
-   constant 1 in $a3 at the top as retail does.
-   Cycle 2026-11-16: the 740 store came before the 130.0 store because sched1 emitted li 740
-   (and li 4) ahead of the 270.0 constant's lui/lwc1, so after reload v0 reuse fixed that
-   order in sched2. Writing speed = 270.0f before maxDelay = 740 puts the 270.0 load first: 16 -> 7
-   words. Remaining difference: retail stores m84, visible, frozen, lowest, bigChance, useTable,
-   fadeRate, then infoIndex in the call's delay slot; here useTable goes first (leftmost of the
-   chained assignment) and bigChance lands in the delay slot. Untried lever: the chain written as
-   visible = useTable = 1 (handbook: leftmost element first, the rest right to left).
-   Tried (2026-11-16): visible = useTable = 1 stores visible then useTable back to back (still
-   7 words); separate statements in retail's store order lose the shared 1 that retail loads
-   at entry (li a3,1 first) and cost 39 words.
    WHAT IT DOES: Sets the fireworks up: the spark texture of the event's object, the settings,
-   the quad, all sixteen shells ready to burst, the curve tables and the quad again. */
+   the quad, all sixteen shells ready to burst, the curve tables and the quad again.
+   DIFFERS: 6 of 88 words, one store: useTable is stored first of its group here and between
+   bigChance and fadeRate in retail. The chained assignment is what loads the 1 at the top (a3);
+   a local for it, or the chain placed later, loses that (39 and 43 words). */
 void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;
@@ -323,9 +329,9 @@ void FireworksSetup(Fireworks *m, Data *data)
     m->cfg.useTable = m->cfg.visible = 1;
     m->cfg.frozen = 0;
     m->cfg.lowest = -0.2f;
-    m->cfg.bigChance = 0;
-    m->cfg.fadeRate = 0.2f;
     m->cfg.infoIndex = 0;
+    m->cfg.fadeRate = 0.2f;
+    m->cfg.bigChance = 0;
     SetSparkQuadCorners(m, m->cfg.lowest);
     for (int i = 0; i < 16; i++)
         ReadyShell(m, &m->shell[i].body);
@@ -371,33 +377,45 @@ void ReadyShell(Fireworks *m, Body *b)
         SetSparkQuadCorners(m, m->cfg.lowest);
 }
 
+/* The two colours a shell fades between. */
+struct ColourFade {
+    Vec4 from, to;
+};
+
 /* @draft 0x0e486c us WriteShellColour
    WHAT IT DOES: Works out a shell's colour for this moment of its burst: its palette pair mixed
    by the second curve, dimmed by the third. Writes the colour (0 to 1 each) into the shell
    and the colour command for the display list. Returns the end of the list.
-   DRAFT: 43 of 92 words differ, from the palette lookup on: retail keeps 1.0 in f0 and one row
-   address (v1) for the second colour's y and z. */
+   HOW: the second colour goes through a pointer: y and z are read off it, x off the pair.
+   DIFFERS: 8 of 92 words, one addu: retail adds index + sp into v0, here it is sp + index into
+   a0, and the second colour's address follows in v0 instead of v1. */
 unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
 {
     CurveValueAt(m, 1, b->age);
     float g = CurveValueAt(m, 2, b->age);
     float h = CurveValueAt(m, 3, b->age);
-    Vec4 pal[4][2] = {
+    ColourFade pal[4] = {
         {{1.0f, 0.4f, 0.4f, 0}, {0.4f, 0.4f, 1.0f, 0}},
         {{0.4f, 1.0f, 0.4f, 0}, {1.0f, 0.4f, 0.4f, 0}},
         {{1.0f, 1.0f, 0.4f, 0}, {0.4f, 1.0f, 1.0f, 0}},
         {{1.0f, 0.4f, 1.0f, 0}, {0.4f, 0.4f, 1.0f, 0}},
     };
+    const Vec4 *from = &(pal + b->palette)->from;
+    const Vec4 *to = &(pal + b->palette)->to;
 
-    b->col[1] = (g * pal[b->palette][1].y + (1.0f - g) * pal[b->palette][0].y) * h;
-    b->col[2] = (g * pal[b->palette][1].z + (1.0f - g) * pal[b->palette][0].z) * h;
-    b->col[0] = (g * pal[b->palette][1].x + (1.0f - g) * pal[b->palette][0].x) * h;
+    b->col[0] = (g * to->x + (1.0f - g) * from->x) * h;
+    b->col[1] = (g * to->y + (1.0f - g) * from->y) * h;
+    b->col[2] = (g * to->z + (1.0f - g) * from->z) * h;
     *p++ = (int)(b->col[0] * 255.0f) | (int)(b->col[1] * 255.0f) << 8 | (int)(b->col[2] * 255.0f) << 16 | 0xe0000000;
     return p;
 }
 
 /* A display list command that carries the top 24 bits of a float. */
 #define FLOAT_COMMAND(command, bits) ((((bits) >> 8) & 0xffffff) | (command))
+
+/* The two commands that give the address of the vertices. */
+#define BASE_COMMAND(address) ((((address) >> 24) & 0xf) << 16 | 0x10000000)
+#define VERTEX_COMMAND(address) (((address) & 0xffffff) | 0x01000000)
 
 /* @draft 0x0e4d28 us FireworksDraw
    WHAT IT DOES: Draws the fireworks into the display list: loads the settings' sphere scale,
@@ -406,35 +424,39 @@ unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
    draws the quad scaled to the shell's size in its colour, counting the shell on and
    starting it over when it is done. The sum of the shells' colours, scaled and kept to 1, is
    left as the manager's colour. Returns the end of the list.
-   DRAFT: same size, 324 of 411 words differ, from +0xb8 on: registers and the order of the
-   first display list stores, which shift the stack slots of the vertex address, the base word
-   and the view matrix. */
+   HOW: one pointer (scale) gives the scale commands, first of the settings, then of the shell.
+   DIFFERS: 1648 bytes against 1644. The vertex address is spilled as soon as it is made (retail
+   holds it in a3 and stores it before the texture call); from there the first stores, the zeroed
+   sums and the loop's constants are issued earlier than in retail, r and b swap registers, and
+   the shell's scale reads its commands' operands in another order. */
 unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, float y, float z)
 {
     Setup *c = &m->cfg;
     Matrix *vm;
-    float r, g, b;
+    unsigned int base;
+    int addr;
+    unsigned int *scale;
+    float g, b, r;
 
     if (!c->visible)
         return p;
+    scale = (unsigned int *)&m->cfg.m8;
     *p++ = 0x3a000000;
-    *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&m->cfg.m8);
+    *p++ = FLOAT_COMMAND(0x3b000000, *scale);
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
-    *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&m->cfg.m8);
+    *p++ = FLOAT_COMMAND(0x3b000000, *scale);
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
-    *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&m->cfg.m8);
+    *p++ = FLOAT_COMMAND(0x3b000000, *scale);
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x3b000000;
     *p++ = 0x12000081;
-    int addr = (int)&m->vtx;
-    unsigned int base = ((addr >> 24) & 0xf) << 16 | 0x10000000;
-    *p++ = base;
-    *p++ = (addr & 0xffffff) | 0x01000000;
+    *p++ = BASE_COMMAND((int)m->vtx);
+    *p++ = VERTEX_COMMAND((int)m->vtx);
     *p++ = 0xe7000001;
     *p++ = 0x1d000000;
     *p++ = 0x1f000000;
@@ -444,6 +466,8 @@ unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, 
     *p++ = 0xdf0000aa;
     *p++ = 0xdbff0306;
     *p++ = 0x22000000;
+    addr = (int)m->vtx;
+    base = BASE_COMMAND(addr);
     p = WriteTextureSelect(((CInfo **)m)[c->infoIndex], p);
     *p++ = 0x1e000001;
     *p++ = 0x55ffffff;
@@ -489,39 +513,43 @@ unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, 
             b += sh->col[2];
             if (!c->frozen)
                 sh->age += 1.0f;
-            if (c->tableLen <= sh->age)
+            if (sh->age >= c->tableLen)
                 ReadyShell(m, sh);
-            sceKernelDcacheWritebackRange(&size, 4);
+            scale = (unsigned int *)&size;
+            sceKernelDcacheWritebackRange(scale, 4);
             *p++ = 0x3a000000;
-            *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&size);
+            *p++ = FLOAT_COMMAND(0x3b000000, *scale);
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
-            *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&size);
+            *p++ = FLOAT_COMMAND(0x3b000000, *scale);
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
-            *p++ = FLOAT_COMMAND(0x3b000000, *(unsigned int *)&size);
+            *p++ = FLOAT_COMMAND(0x3b000000, *scale);
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = 0x3b000000;
             *p++ = base;
-            *p++ = (addr & 0xffffff) | 0x01000000;
+            *p++ = VERTEX_COMMAND(addr);
             *p++ = 0x04040004;
         }
     }
     *p++ = 0xe7000000;
     *p++ = 0xdf0000aa;
     r *= c->fadeRate;
-    b *= c->fadeRate;
     g *= c->fadeRate;
+    b *= c->fadeRate;
     if (1.0f < r)
         r = 1.0f;
     if (1.0f < g)
         g = 1.0f;
     if (1.0f < b)
         b = 1.0f;
-    m->cfg.glow.color = (int)(r * 255.0f) | (int)(g * 255.0f) << 8 | (int)(b * 255.0f) << 16;
+    r *= 255.0f;
+    b *= 255.0f;
+    g *= 255.0f;
+    m->cfg.glow.color = (int)r | (int)g << 8 | (int)b << 16;
     p = _ZN5CView3Put(view, p);
     *p++ = 0x22000001;
     return p;

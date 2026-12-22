@@ -58,6 +58,11 @@ struct MapMgr {
     LightSetup light;
 };
 extern MapMgr g_mapManager;
+/* The manager a lighting setup belongs to. */
+static inline MapMgr *ManagerOf(LightSetup *light)
+{
+    return (MapMgr *)((char *)light - 12512);
+}
 extern char g_debugText[];
 extern "C" float MapEnvFogAt(LightSetup *l, float dir, float n) __asm__("_ZN3Map7CMapEnv5FogAt");
 
@@ -201,8 +206,11 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    vector unit registers are saved around it.
    HOW: the vector unit code does each step for the whole batch; the two pointers are stepped in
    place after each vertex copy, so the arms end alike and the compiler joins them.
-   DIFFERS: 1292 bytes against 1344: the two shorter arms join the common vertex copy near its
-   end in retail and at its start here; the strip's count and address words swap registers.
+   DIFFERS: 1292 bytes against 1344. In retail the first copy of each arm uses f0, f1, f0 and the
+   later ones f1, f0, f1, so the shorter arms join late; here every copy uses f1, f0, f1 and
+   they join at once. Known besides: the source address is (base & 0xff0000) << 8, the count is
+   one variable with the draw command (n = *src; n &= 0xff), and the next strip's command is
+   read into its own local, then copied to base. With these three it is 1300 bytes, 91 words.
    entry: the vertex buffer, the new list, the source list; exit: the two ends */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
@@ -467,9 +475,6 @@ extern "C" unsigned int PackColour4(Vec4 *c)
 }
 
 /* @draft 0x02d420 us LightCar
-   Remaining difference: 1536 bytes against 1544, register allocation: retail keeps the light
-   setup's address in a caller-saved register, saved round the calls (sp+240), and gives the
-   saved registers to the addresses of the colours.
    WHAT IT DOES: Works out the light on a car at the given position for this frame. It looks
    up the light colour 3000 units below the position, takes its brightness along the light
    direction, and from that the specular and shadow strengths (smooth steps between the
@@ -478,10 +483,18 @@ extern "C" unsigned int PackColour4(Vec4 *c)
    alpha by the shadow strength. A direction rate from the motion system then splits each of
    ambient, diffuse and specular into two packed colours (for the two directions blended), and
    records which of them dominates. The values are printed to the (compiled out) debug
-   text. */
+   text.
+   HOW: the two copies into the light go through a pointer to the member (retail: 48(t9) for x,
+   then 4, 8 and 12 off the member's address).
+   DIFFERS: 1540 bytes against 1544. Retail forms g_mapManager's address (s0) and takes the light
+   setup and the copied colours from it; here the setup's address is the base and mgr falls away.
+   Reading the colours through mgr folds their offsets (1516 bytes). The order of the first
+   copies follows from it. */
 extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
 {
+    MapMgr *mgr = &g_mapManager;
     LightSetup *ls = &g_mapManager.light;
+    const Vec4 *from;
     Vec4 p = *pos;
     Vec4 amb = g_mapManager.light.ambient;
     Vec4 dif = g_mapManager.light.diffuse;
@@ -505,7 +518,8 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     dif.z = dif.z * (r.z * (1.0f - k) + k);
     spec = Smooth(lit, ls->specLo, ls->specHi);
     shadow = Smooth(lit, ls->shadowLo, ls->shadowHi);
-    l->m80 = ls->m48;
+    from = &ls->m48;
+    l->m80 = *from;
     spc.x = spc.x * spec;
     spc.y = spc.y * spec;
     spc.z = spc.z * spec;
@@ -513,9 +527,10 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     l->m100 = 1.0f;
     l->m96 = 0;
     l->m104 = 0;
-    l->m112 = ls->m64;
+    from = &ls->m64;
+    l->m112 = *from;
     l->m76 = PackColour4(&shd);
-    rate = MapEnvFogAt(ls, dir, (float)g_mapManager.m12248);
+    rate = MapEnvFogAt(ls, dir, (float)ManagerOf(ls)->m12248);
     rest = 1.0f - rate;
     Vec3Scale(&t0, &amb, rest);
     Vec3Scale(&t1, &amb, rate);
