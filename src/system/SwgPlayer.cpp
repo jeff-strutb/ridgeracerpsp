@@ -6989,19 +6989,19 @@ void swg01SetSourceRef(void *source, int index, int ref) __asm__("SetMessageArgI
 /* the scaled place of a glyph, its x made from the running x by PLACE, and the running x behind it;
    the last glyph of a line has no gap after it */
 #define SWG01_SCALED_CORNERS(PLACE) \
-    if (j == rec->group[i].count - 1) { \
-        px[0] = PLACE(at); \
-        at += (int)((u[1] - u[0]) * sx); \
-        px[1] = PLACE(at); \
-        py[0] = top + y; \
-        py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
-    } else { \
+    if (j != rec->group[i].count - 1) { \
         px[0] = PLACE(at); \
         at += (int)((u[1] - u[0]) * sx); \
         px[1] = PLACE(at); \
         py[0] = top + y; \
         py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
         at = at + rec->group[i].glyph[j + 1].x - (rec->group[i].glyph[j].x + (u[1] - u[0])); \
+    } else { \
+        px[0] = PLACE(at); \
+        at += (int)((u[1] - u[0]) * sx); \
+        px[1] = PLACE(at); \
+        py[0] = top + y; \
+        py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
     }
 #define SWG01_FROM_X(at) ((at) + x)
 #define SWG01_FROM_LEFT(at) ((int)((at) + left))
@@ -12941,7 +12941,7 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
 /* @draft 0x04cb48 us SpriteGroupScaleRotate
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 22 of 185 words: retail negates left and top one after the other, here the width's product comes between them (all are ready at once and of equal weight), and f5 and f6 are exchanged. Neither the order of the statements nor the products inside right and bottom change it.
+   Remaining difference: 20 of 185 words: f5 and f6 (left and height) are exchanged, since local allocation takes the height first, and retail adds the start to y only after right and bottom. The order of the statements, and using left again for the smallest x, do not change it.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -12950,10 +12950,12 @@ void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float
         quad += index;
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float width = (quad->x[1] - startX) * sx;
-        float height = (quad->y[2] - startY) * sy;
+        float width = quad->x[1] - startX;
+        float height = quad->y[2] - startY;
         float left = -(cx * sx);
         float top = -(cy * sy);
+        width *= sx;
+        height *= sy;
         float right = width + left;
         float bottom = height + top;
         cx = cx + startX;
@@ -12984,10 +12986,9 @@ void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float
     }
 }
 
-/* @draft 0x04ce2c us SpriteGroupScaleRotateMove
+/* @implements 0x04ce2c us SpriteGroupScaleRotateMove
    WHAT IT DOES: like 0x04cb48, but the sprite is also moved: the point (cx, cy) of it, about which it is scaled and turned, comes to lie at (x + cx, y + cy).
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 6 of 185 words: the order of the two negations as in SpriteGroupScaleRotate.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale, f17, f18 = place; exit: none */
 void SpriteGroupScaleRotateMove(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy, float x, float y) {
@@ -12996,10 +12997,12 @@ void SpriteGroupScaleRotateMove(swg3a::Swg03Player *self, int index, float cx, f
         quad += index;
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float width = (quad->x[1] - startX) * sx;
-        float height = (quad->y[2] - startY) * sy;
+        float width = quad->x[1] - startX;
+        float height = quad->y[2] - startY;
         float left = -(cx * sx);
         float top = -(cy * sy);
+        width *= sx;
+        height *= sy;
         float right = width + left;
         float bottom = height + top;
         x = x + cx;
@@ -13563,19 +13566,20 @@ struct Rz {
     return *this;
   }
 };
-/* @draft 0x04f248 us ASPropertyHandlerGetProperty
+/* @implements 0x04f248 us ASPropertyHandlerGetProperty
    WHAT IT DOES: reads a member of an object with built-in methods: an own member first (slot 13); else, when the name is a built-in property, remembers who asks, with no arguments, and lets the object answer it (slot 43, how = 0). A name that is unknown or a method gives an empty handle.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0
-   Remaining difference: 2 of 69 words: where the empty handle is returned retail clears the first word of the result before `move a0,sp` of the first handle's destructor, ours after it. */
+   entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0 */
 swgB::swg04Handle ASPropertyHandlerGetProperty(swgB::swg04Hooked *self, swgB::swg04Variable *caller, const swgB::swg04Key &key) {
     swgB::swg04Handle own = self->getMember(key);
     if (own.get()) return own;
     swgB::swg04HookIter i = self->hooks.find(key);
-    if (i == self->hooks.end() || i->hook->isCall()) return swgB::swg04Handle(0);
-    self->caller = caller;
-    self->count = 0;
-    return self->invoke(0, i->hook);
+    if (!(i == self->hooks.end() || i->hook->isCall())) {
+        self->caller = caller;
+        self->count = 0;
+        return self->invoke(0, i->hook);
+    }
+    return swgB::swg04Handle(0);
 }
 
 /* @implements 0x050cc4 us ASContextEndActions
@@ -15437,7 +15441,7 @@ struct swg08Buttons {
     void reserve(unsigned n) __asm__("ButtonVectorReserve");
     void grow(swg08ButtonIter pos, const swg08Button &x) __asm__("ButtonVectorInsertAux");
     void clear() { erase(begin(), end()); }
-    void push_back(const swg08Button &x) { if (last != cap) { new (last) swg08Button(x); ++last; } else grow(end(), x); }
+    void push_back(const swg08Button &x) { if (last == cap) grow(end(), x); else { new (last) swg08Button(x); ++last; } }
 };
 struct swg08Selectors {
     int alloc;
@@ -15449,7 +15453,7 @@ struct swg08Selectors {
     void reserve(unsigned n) __asm__("SelectorVectorReserve");
     void grow(swg08SelectorIter pos, const swg08Selector &x) __asm__("SelectorVectorInsertAux");
     void clear() { erase(begin(), end()); }
-    void push_back(const swg08Selector &x) { if (last != cap) { new (last) swg08Selector(x); ++last; } else grow(end(), x); }
+    void push_back(const swg08Selector &x) { if (last == cap) grow(end(), x); else { new (last) swg08Selector(x); ++last; } }
 };
 struct swg08Symbol { int kind; int offset; };
 struct swg08Record { int a, b, c; };
@@ -15482,7 +15486,7 @@ void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File
    HOW: both vectors are emptied and given the room first; every element is built as a local and appended by copy. The ranges inside the elements are views: copying copies the three pointers, destroying only walks them.
    WAITS: no
    entry: a0 = screen, a1 = owner, a2 = file; exit: none
-   STILL DIFFERS: (18 of 210 words) both full-vector tests branch likely in retail, with the end iterator's load in the slot, and the range at +20 of a new button is copied in another order. `screen->buttons.push_back(button)` and `screen->selectors.push_back(selector)` give both exactly, but then s2 and s3 (vector and screen) are exchanged (29 words): their allocation priorities are 330 and 334. */
+   Remaining difference: 1 of 210 words: retail loads the end of the button vector again (20(s3)) for the call that grows it, ours moves the value already loaded. screen->buttons.push_back(button) gives that load, but then s2 and s3 (vector and screen) are exchanged, 29 words: their allocation priorities are 330 and 334, and one instruction less in the vector's range before the combining pass turns them. */
 void SwgMemorySetUpMovie(char *self, int a1, char *src) {
     swg08Screen *screen = (swg08Screen *)self;
     swg08File *file = (swg08File *)src;
@@ -15504,7 +15508,7 @@ void SwgMemorySetUpMovie(char *self, int a1, char *src) {
     for (swg08Record *r = records.begin(), *e = records.end(); r != e; ++r) {
         swg08Selector selector;
         swg08SelectorCtor(&selector, screen->owner, screen, screen->file, selectors.size(), r);
-        selectors.push_back(selector);
+        screen->selectors.push_back(selector);
     }
     ReplayAttach(&screen->player, (void *)a1);
 }
@@ -16701,17 +16705,16 @@ Clip *ASContextSetTarget2(ASContext *vm) {
     return c;
 }
 
-/* @draft 0x0525f4 us ASContextWith
+/* @implements 0x0525f4 us ASContextWith
    WHAT IT DOES: opens a "with" scope: pops a value and pushes it on the scope chain when it is an object with members, else pushes the current scope again; returns the value's clip (slot 9).
    HOW: the null test and the cast's result, a plain word, are joined in one condition as in ASContextRemoveSprite.
    WAITS: no
-   entry: a0 = machine; exit: v0 = clip
-   Remaining difference: 2 of 75 words: retail stores the iterator before it sets a3, so that `move a3,sp` fills the slot of the closing jump; ours ranks the argument above the store and leaves the slot empty. */
+   entry: a0 = machine; exit: v0 = clip */
 Clip *ASContextWith(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
-    if (h.object != 0 && swg05DynamicCast(h.object, VariableTypeInfo, SObjectTypeInfo, 0) != 0) vm->scopes.push_back(h);
-    else vm->scopes.push_back(vm->scopes.back());
+    if (h.object == 0 || swg05DynamicCast(h.object, VariableTypeInfo, SObjectTypeInfo, 0) == 0) vm->scopes.push_back(vm->scopes.back());
+    else vm->scopes.push_back(h);
     return h->clip();
 }
 
@@ -18484,12 +18487,11 @@ int SwgDrawTextCentred(TextDrawer *self, int x, int y, float r, float g, float b
     return 1;
 }
 
-/* @draft 0x047248 us SwgDrawTextScaled
+/* @implements 0x047248 us SwgDrawTextScaled
    WHAT IT DOES: as SwgDrawTextCentred with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
    HOW: the line's length and left edge are floats, and a glyph's x is cut to a whole pixel after the edge is added.
    WAITS: no
-   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 4 bytes short, 89 of 346 words: the scaled corners as in SwgDrawTextScaledLeft. */
+   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
 int SwgDrawTextScaled(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18581,12 +18583,11 @@ int SwgDrawTextLineOffsets(TextDrawer *self, int x, int y, float r, float g, flo
     return 1;
 }
 
-/* @draft 0x047f7c us SwgDrawTextScaledLeft
+/* @implements 0x047f7c us SwgDrawTextScaledLeft
    WHAT IT DOES: as SwgDrawText with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
    HOW: every line takes the height of the text's first glyph; the scaled sizes are cut to whole pixels one by one.
    WAITS: no
-   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 21 of 293 words, all in the scaled corners: retail makes the running x plus x (s2 + s6) ahead of the glyph loads. */
+   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
 int SwgDrawTextScaledLeft(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18646,12 +18647,11 @@ int SwgDrawTextFading(TextDrawer *self, int x, int y, float r, float g, float b,
     return 1;
 }
 
-/* @draft 0x048838 us SwgDrawTextScaledFading
+/* @implements 0x048838 us SwgDrawTextScaledFading
    WHAT IT DOES: draws a text scaled by sx and sy with the fading alpha of SwgDrawTextFading.
    HOW: a pen moves along each group by the scaled width of a glyph and the unscaled gap to the next one; the last glyph of a group has no gap after it.
    WAITS: no
-   entry: a0-t1 as SwgDrawTextFading, $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 41 of 313 words, in the scaled corners as in SwgDrawTextScaledLeft, then the fade factor's registers. */
+   entry: a0-t1 as SwgDrawTextFading, $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn, else 0 */
 int SwgDrawTextScaledFading(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int *textures, float from, float step) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18682,12 +18682,13 @@ int SwgDrawTextScaledFading(TextDrawer *self, int x, int y, float sx, float sy, 
     return 1;
 }
 
-/* @draft 0x048d1c us SwgDrawTextScrolling
+/* @implements 0x048d1c us SwgDrawTextScrolling
    WHAT IT DOES: draws one line that scrolls round and round in a window whose left edge is x.
    HOW: the scroll is kept between minus the line's length (with a gap) and 0; each glyph is wrapped by that length and cut at the window's edges, and glyphs outside are left out.
+   A glyph's place is written relative to the first glyph and the first glyph's place added back, as the
+   scaled drawer (0x049600) needs it; here the two cancel, but the registers show the same form.
    WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out
-   Remaining difference: 41 of 283 words: $f21 to $f24 and s4/s5 (the record and the glyph's left edge) are exchanged. */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out */
 int SwgDrawTextScrolling(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int width, int gap, int *textures, float *scroll) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18711,13 +18712,16 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, float r, float g, float
     }
     for (int j = 0; j < rec->group->count; j++) {
         SWG01_GLYPH_TEXTURE(rec->group->glyph[j]);
-        px[0] = (int)(rec->group->glyph[j].x + x + shift);
+        int across = (rec->group->glyph[j].x - rec->group->glyph[0].x) + rec->group->glyph[0].x;
+        px[0] = (int)(across + x + shift);
         if (px[0] < x - (u[1] - u[0])) px[0] += length;
         else if (px[0] > x + length) px[0] -= length;
         py[0] = top + y;
-        px[1] = u[1] - u[0] + px[0];
+        across = u[1] - u[0];
+        px[1] = across + px[0];
         py[1] = top + (v[1] - v[0]) + y;
-        if (px[1] < x || px[0] > x + width) continue;
+        if (px[1] < x) continue;
+        if (px[0] > x + width) continue;
         if (px[0] < x) {
             u[0] += x - px[0];
             px[0] = x;
@@ -18732,12 +18736,13 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, float r, float g, float
     return 1;
 }
 
-/* @draft 0x049188 us SwgDrawTextScrollingLine
+/* @implements 0x049188 us SwgDrawTextScrollingLine
    WHAT IT DOES: as SwgDrawTextScrolling with a window whose left edge is given apart from the text's x.
    HOW: glyphs are wrapped about x and cut at left and left + width.
+   A glyph's place is written relative to the first glyph and the first glyph's place added back, as the
+   scaled drawer (0x049600) needs it; here the two cancel, but the registers show the same form.
    WAITS: no
-   entry: a0-a3 as SwgDrawTextScrolling, t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll, $f12-$f15 = colour; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 41 of 286 words, as in SwgDrawTextScrolling. */
+   entry: a0-a3 as SwgDrawTextScrolling, t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll, $f12-$f15 = colour; exit: v0 = 1 when drawn, else 0 */
 int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int left, int width, int gap, int *textures, float *scroll) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18761,13 +18766,16 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, float r, float g, f
     }
     for (int j = 0; j < rec->group->count; j++) {
         SWG01_GLYPH_TEXTURE(rec->group->glyph[j]);
-        px[0] = (int)(rec->group->glyph[j].x + x + shift);
+        int across = (rec->group->glyph[j].x - rec->group->glyph[0].x) + rec->group->glyph[0].x;
+        px[0] = (int)(across + x + shift);
         if (px[0] < x - (u[1] - u[0])) px[0] += length;
         else if (px[0] > x + length) px[0] -= length;
         py[0] = top + y;
-        px[1] = u[1] - u[0] + px[0];
+        across = u[1] - u[0];
+        px[1] = across + px[0];
         py[1] = top + (v[1] - v[0]) + y;
-        if (px[1] < left || px[0] > left + width) continue;
+        if (px[1] < left) continue;
+        if (px[0] > left + width) continue;
         if (px[0] < left) {
             u[0] += left - px[0];
             px[0] = left;
@@ -18782,12 +18790,11 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, float r, float g, f
     return 1;
 }
 
-/* @draft 0x049600 us SwgDrawTextScaledScrolling
+/* @implements 0x049600 us SwgDrawTextScaledScrolling
    WHAT IT DOES: as SwgDrawTextScrolling with the glyphs scaled by sx and sy.
    HOW: the parts cut off at the window's edges are divided by sx to go back to texture units.
    WAITS: no
-   entry: a0-t3 as SwgDrawTextScrolling, $f12/$f13 = sx, sy, $f14-$f17 = colour; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 37 of 334 words, as in SwgDrawTextScrolling. */
+   entry: a0-t3 as SwgDrawTextScrolling, $f12/$f13 = sx, sy, $f14-$f17 = colour; exit: v0 = 1 when drawn, else 0 */
 int SwgDrawTextScaledScrolling(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int gap, int *textures, float *scroll) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18812,13 +18819,16 @@ int SwgDrawTextScaledScrolling(TextDrawer *self, int x, int y, float sx, float s
     }
     for (int j = 0; j < rec->group->count; j++) {
         SWG01_GLYPH_TEXTURE(rec->group->glyph[j]);
-        px[0] = (int)((int)((rec->group->glyph[j].x - rec->group->glyph[0].x) * sx + rec->group->glyph[0].x) + x + shift);
+        int across = (int)((rec->group->glyph[j].x - rec->group->glyph[0].x) * sx + rec->group->glyph[0].x);
+        px[0] = (int)(across + x + shift);
         if (px[0] < x - (u[1] - u[0]) * sx) px[0] += length;
         else if (px[0] > x + length) px[0] -= length;
-        px[1] = (int)((u[1] - u[0]) * sx) + px[0];
+        across = (int)((u[1] - u[0]) * sx);
+        px[1] = across + px[0];
         py[0] = top + y;
         py[1] = top + (int)((v[1] - v[0]) * sy) + y;
-        if (px[1] < x || px[0] > x + width) continue;
+        if (px[1] < x) continue;
+        if (px[0] > x + width) continue;
         if (px[0] < x) {
             u[0] += (int)((x - px[0]) / sx);
             px[0] = x;
