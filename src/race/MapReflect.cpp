@@ -96,14 +96,14 @@ struct RingList {
 };
 extern RingList D_23fbb0;
 
-/* @draft 0x02bbc0 us BuildReflectionRing
+/* @implements 0x02bbc0 us BuildReflectionRing
    WHAT IT DOES: Builds the ring display list once per course: render state (blending on,
    depth test off, through mode 16 bit positions with 32 bit colour), then a triangle strip
    ring round the centre of a 64 x 64 texture, from radius 33 at the settings' alpha out to the
    settings' inner radius at half alpha.
-   HOW: one pointer to the list, taken first, serves the vertices' address, the commands and the
-   loop. The centre 32.0 is a local of the loop: loop.c hoists the constants in body order (33,
-   32, 1/32, pi).
+   HOW: a pointer to the list, taken first, serves the vertices' address and the loop; the
+   commands name the global list, so the compiler knows their stores apart. The centre 32.0 is
+   a local of the loop: loop.c hoists the constants in body order (33, 32, 1/32, pi).
    WAITS: no
    entry: nothing; exit: the list built */
 void BuildReflectionRing(void)
@@ -111,19 +111,19 @@ void BuildReflectionRing(void)
     RingList *l = &D_23fbb0;
     int a = (int)l->v;
 
-    l->cmd[0] = 0x21000001;
-    l->cmd[1] = 0xe0000000;
-    l->cmd[2] = 0xdf00006a;
-    l->cmd[3] = 0x23000000;
-    l->cmd[4] = 0x1d000000;
-    l->cmd[5] = 0x22000000;
-    l->cmd[6] = 0x17000000;
-    l->cmd[7] = 0x1e000000;
-    l->cmd[8] = 0x1280011c;
-    l->cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    l->cmd[10] = (a & 0xffffff) | 0x01000000;
-    l->cmd[11] = 0x04040042;
-    l->cmd[12] = 0x0b000000;
+    D_23fbb0.cmd[0] = 0x21000001;
+    D_23fbb0.cmd[1] = 0xe0000000;
+    D_23fbb0.cmd[2] = 0xdf00006a;
+    D_23fbb0.cmd[3] = 0x23000000;
+    D_23fbb0.cmd[4] = 0x1d000000;
+    D_23fbb0.cmd[5] = 0x22000000;
+    D_23fbb0.cmd[6] = 0x17000000;
+    D_23fbb0.cmd[7] = 0x1e000000;
+    D_23fbb0.cmd[8] = 0x1280011c;
+    D_23fbb0.cmd[9] = ((a >> 24) & 0xf) << 16 | 0x10000000;
+    D_23fbb0.cmd[10] = (a & 0xffffff) | 0x01000000;
+    D_23fbb0.cmd[11] = 0x04040042;
+    D_23fbb0.cmd[12] = 0x0b000000;
     for (int i = 0; i < 33; i++) {
         float r0 = 33.0f;
         float c = 32.0f;
@@ -169,18 +169,35 @@ struct ModelData {
     int m0;
     ObjGroup *group;
 };
-extern ModelData D_23f790;
 
-/* The course colour: green and blue (the red comes from the map manager). */
+/* The course colour, each part 0 to 1. */
 struct CourseColor {
-    int m0;
+    float r;
     float g;
     float b;
 };
-extern CourseColor D_23f9a0;
 
-/* The map manager (src/race/MapManager.cpp): the course red and its frame counter. */
-extern char g_mapManager[];
+/* The map manager (src/race/MapManager.cpp): the course's models, its colour and the frame
+   counter. */
+struct MapMgr {
+    /* The material colour command for the course colour. */
+    unsigned int ColourCommand() const
+    {
+        const CourseColor *c = &colour;
+        int r = (int)(c->r * 255.0f);
+        int g = (int)(c->g * 255.0f);
+        int b = (int)(c->b * 255.0f);
+        return (r | g << 8 | b << 16) | 0x5c000000;
+    }
+
+    char m0[12144];
+    ModelData models;
+    char m12152[520];
+    CourseColor colour;     /* +12672 */
+    char m12684[320];
+    int frame;              /* +13004 */
+};
+extern MapMgr g_mapManager;
 
 /* A scrolling texture: kind 1 scrolls by (u, v) every (uFrames, vFrames) frames. */
 struct Scroll {
@@ -193,7 +210,7 @@ struct Scroll {
 
 /* One textured piece of a mesh: its texture and the offset of its vertex data. */
 struct Piece {
-    void *tex;
+    unsigned int tex;   /* the texture's address, 0 for none */
     int m4;
     int m8;
     unsigned short data;
@@ -274,7 +291,11 @@ static inline int FloatBits(float f)
    ring list is called when enabled and the render state restored.
    HOW: the list's end is copied from the argument into a local ahead of the frame's vertex
    buffer; f_02b854 moves both on, so both live in the frame, the buffer first. The two matrix
-   uploads are written out in full, each naming its matrix at every word.
+   uploads are written out in full, each naming its matrix at every word. A piece's texture is an
+   address kept as a number: it is read again after the select command is stored.
+   DIFFERS: 256 bytes short: retail keeps both matrix uploads whole (list pointer in a0 for the
+   second matrix, a1 for the first), here both use a1 and their tails are merged. The first
+   five commands are issued too early: retail stores them after the matrix's first two words.
    WAITS: no
    entry: the course part, the view, the list's end; exit: the new end */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
@@ -284,21 +305,23 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
     unsigned int *p = list;
     TexMtx *tm;
     unsigned short *c;
-    int lastTex, group, reflect, step;
+    unsigned int lastTex;
+    int group, reflect, step;
+    ModelData *models = &g_mapManager.models;
 
     buf = f_021b38(0x30000);
     PushTransform();
-    tm = (TexMtx *)((int)&D_1d1a1c | 0x40000000);
-    tm->f[10] = 0.0f;
-    pos = *view;
-    tm->f[9] = pos.x * g_mapReflect.m80;
-    pos = *view;
-    tm->f[11] = pos.z * g_mapReflect.m80;
     *p++ = 0xc9010100;
     *p++ = 0x18000000;
     *p++ = 0x19000000;
     *p++ = 0x1a000000;
     *p++ = 0x1b000000;
+    tm = (TexMtx *)((int)&D_1d1a1c | 0x40000000);
+    pos = *view;
+    tm->f[9] = pos.x * g_mapReflect.m80;
+    tm->f[10] = 0.0f;
+    pos = *view;
+    tm->f[11] = pos.z * g_mapReflect.m80;
     c = (unsigned short *)(part + 20);
     lastTex = -1;
     group = -1;
@@ -336,7 +359,7 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                 break;
             }
         } else {
-            ObjGroup *g = &D_23f790.group[group];
+            ObjGroup *g = &models->group[group];
             ObjList *ol = g->objs->lists[*c];
             unsigned int i, j;
             for (i = 0; i < ol->count; i++) {
@@ -347,34 +370,36 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                     *p++ = 0x4a000000;
                     *p++ = 0x4b000000;
                 } else if (s->kind == 1) {
-                    int frame = *(int *)(g_mapManager + 13004);
-                    float u = s->u * (float)(frame / (int)s->uFrames);
-                    float v = s->v * (float)(frame / (int)s->vFrames);
+                    int frame = g_mapManager.frame;
+                    float us = (float)(frame / (int)s->uFrames);
+                    float vs = (float)(frame / (int)s->vFrames);
+                    float u = s->u * us;
+                    float v = s->v * vs;
                     u -= floorf(u);
                     v -= floorf(v);
                     if (u < 0)
                         u += 1.0f;
                     if (v < 0)
                         v += 1.0f;
-                    *p++ = (FloatBits(u) >> 8) | 0x4a000000;
-                    *p++ = (FloatBits(v) >> 8) | 0x4b000000;
+                    int uBits = FloatBits(u);
+                    *p++ = (uBits >> 8) | 0x4a000000;
+                    int vBits = FloatBits(v);
+                    *p++ = (vBits >> 8) | 0x4b000000;
                 }
-                if (g->flags & 1) {
-                    int r = (int)(*(float *)(g_mapManager + 12672) * 255.0f);
-                    int gr = (int)(D_23f9a0.g * 255.0f);
-                    int b = (int)(D_23f9a0.b * 255.0f);
-                    *p++ = (r | gr << 8 | b << 16) | 0x5c000000;
-                } else {
+                if (g->flags & 1)
+                    *p++ = g_mapManager.ColourCommand();
+                else
                     *p++ = 0x5cffffff;
-                }
                 for (j = 0; j < m->count; j++) {
                     Piece *pc = m->piece[j];
-                    if (pc->tex == 0) {
+                    if (pc->tex) {
+                        if (pc->tex != lastTex) {
+                            p = WriteTextureSelect((void *)pc->tex, p);
+                            *p++ = 0x1e000001;
+                            lastTex = pc->tex;
+                        }
+                    } else {
                         *p++ = 0x1e000000;
-                    } else if ((int)pc->tex != lastTex) {
-                        p = WriteTextureSelect(pc->tex, p);
-                        *p++ = 0x1e000001;
-                        lastTex = (int)pc->tex;
                     }
                     f_02b854(reflect, buf, p, (char *)pc + pc->data * 16 + 96, &buf, &p);
                 }
@@ -392,14 +417,13 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
     return p;
 }
 
-/* @draft 0x02c650 us _ZN10MapReflectC2Ev
+/* @implements 0x02c650 us _ZN10MapReflectC2Ev
    WHAT IT DOES: Sets the reflection settings to their defaults (the base object constructor;
-   the same body as the complete object constructor that follows). The values that reset the
-   running state come after the shared state is cleared.
+   the same body as the complete object constructor that follows).
    HOW: the word cleared by name on the global settings (0x23ff70) is g_mapReflect + 116. The
-   fields after it are set in address order, m100 to m112 last: the scheduler issues the last
-   user of each constant (m152, m160, m108, m112) ahead of the others, which gives retail's
-   order.
+   fields from m136 on are set in address order, then that word, then m8: the scheduler issues
+   the last user of each register (m152, m160, m108, m112, m116, and m8 for the object itself)
+   ahead of the others, which gives retail's order.
    WAITS: no */
 MapReflect::MapReflect()
 {
@@ -428,12 +452,10 @@ MapReflect::MapReflect()
     m124 = 0;
     m128 = 0;
     m136 = 10;
-    m152 = 10;
-    g_mapReflect.m116 = 0;
-    m8 = 0;
     m140 = 0;
     m144 = 11;
     m148 = 0;
+    m152 = 10;
     m156 = 0;
     m160 = 11;
     m164 = 0;
@@ -441,9 +463,11 @@ MapReflect::MapReflect()
     m104 = 0;
     m108 = 1.0f;
     m112 = -1.0f;
+    g_mapReflect.m116 = 0;
+    m8 = 0;
 }
 
-/* @draft 0x02c760 us _ZN10MapReflectC1Ev
+/* @implements 0x02c760 us _ZN10MapReflectC1Ev
    WHAT IT DOES: The complete object constructor: the same defaults as above. */
 
 /* @implements 0x02c870 us SelectReflectionScenery

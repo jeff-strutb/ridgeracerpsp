@@ -196,9 +196,9 @@ extern "C" void LeafLoopSetup(void *snd);
 extern "C" void LeafLoopTick(void *snd);
 extern "C" void LeafLoopStop(void *snd);
 extern "C" void LeafLoopStart(void *snd);
-extern "C" void StopLeaves(void *snd);
+extern "C" void StopLeaves();
 extern "C" void FireworksSetup(EffectMgr *m, void *data);
-extern "C" void FireworksFree(EffectMgr *m, void *owner);
+extern "C" void FireworksFree(EffectMgr *m);
 
 /* The frame counter. */
 extern int g_frameCounter;
@@ -1260,13 +1260,15 @@ float CEvent23::Eval(EventWork *w)
     return r;
 }
 
-/* @draft 0x0d1964 us _ZN8CEvent233Run
+/* @implements 0x0d1964 us _ZN8CEvent233Run
    WHAT IT DOES: Draws the event's frames at the event's position (rotated when the event
    says): the current frame of the cycle fully, fading in over the event's fade time, and the
    other frames fading out over the fade time after their turn.
    HOW: the number of periods the event gives is a signed count, and the arm without a fade time
    comes first: the branch then goes to the fade arm on "more than 1", which the compiler takes
    as likely, so that arm stays in line as in retail. The zero moves up ahead of the test.
+   The time within the period is written out again in the fade arm: the second division goes but
+   its test for a zero period stays.
    WAITS: no
    entry: the job, the display list's end; exit: the new end */
 int CEvent23::Run(EventWork *w, int arg)
@@ -1310,9 +1312,8 @@ int CEvent23::Run(EventWork *w, int arg)
     for (i = 0; i < count; i++) {
         cycle = count * period;
         if (i == cur) {
-            float f = (float)(t % period);
-            if (f < fade) {
-                f = f / fade;
+            if ((float)(t % period) < fade) {
+                float f = (float)(t % period) / fade;
                 if (f < 0.0f)
                     f = 0.0f;
                 if (1.0f < f)
@@ -1601,7 +1602,11 @@ void CEvent17::Release(EventWork *w)
    event's end distance), then scores like type 0; without keys it never runs.
    HOW: the map manager is named at each use, not kept in a local: its address is dead once the
    course length is read (the key's distance takes its register) and is built again for the
-   score. The event is read from the job at each use, as in the other types.
+   score. The event is read from the job at each use, as in the other types. The distance between
+   the two keys is a local tested against 0, which leaves the plain arm in line, and the
+   distance past the first key is worked out ahead of that test.
+   DIFFERS: s1 and s2 are swapped (retail: job in s2, map manager and key distance in s1), and
+   the "no keys" branch fills its delay slot from its target, one word more; cause not known.
    WAITS: no
    entry: the job; exit: the score, -1 not to run */
 float CEvent19::Eval(EventWork *w)
@@ -1618,7 +1623,8 @@ float CEvent19::Eval(EventWork *w)
     p.x = ev->pos.x;
     p.y = ev->pos.y;
     p.z = ev->pos.z;
-    box = g_mapManager.eventData.objs[obj].boxes;
+    EvObject *shown = &g_mapManager.eventData.objs[obj];
+    box = shown->boxes;
     Vec3Add(&c, box, &p);
     if (!CViewInSphere(g_eventView, c, box->w))
         r = -1.0f;
@@ -1647,10 +1653,12 @@ float CEvent19::Eval(EventWork *w)
                 pa = na;
                 na = 0;
             }
-            if (nd - pd == 0)
+            int span = nd - pd;
+            int past = d - pd;
+            if (span == 0)
                 w->typeState = na;
             else
-                w->typeState = ((nd - d) * pa + (d - pd) * na) / (nd - pd);
+                w->typeState = ((nd - d) * pa + past * na) / span;
             o = &g_mapManager.eventData.objs[obj];
             r2 = o->radius;
             dist = o->dist;
@@ -2330,11 +2338,6 @@ void CHanabiWork::Setup(::Event *e)
     }
 }
 
-/* FireworksFree takes the effect manager alone and StopLeaves nothing (it is an empty function):
-   neither is handed the job. */
-extern "C" void evj01_FireworksFree(EffectMgr *m) __asm__("FireworksFree");
-extern "C" void evj01_StopLeaves() __asm__("StopLeaves");
-
 /* @implements 0x0d4980 us _ZN3Map5Event11CHanabiWork4Stop
    WHAT IT DOES: Stops the firework if it is running.
    HOW: the call takes the effect manager only (0x0e43ec reads no other argument), so the job
@@ -2345,7 +2348,7 @@ void CHanabiWork::Stop()
 {
     if (active == 1) {
         active = 0;
-        evj01_FireworksFree(&g_effectMgr);
+        FireworksFree(&g_effectMgr);
     }
 }
 
@@ -2394,7 +2397,7 @@ void CLeafWork::Stop()
 {
     if (active == 1) {
         active = 0;
-        evj01_StopLeaves();
+        StopLeaves();
     }
 }
 

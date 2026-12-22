@@ -116,24 +116,27 @@ int FreeEventBlock(EventList *l)
 /* Whether an event belongs to a group: group 0 holds those without a group parameter. */
 #define IN_GROUP(e, group)                                                  \
     (((group == 0) & (((e->flags >> 19) ^ 1) & 1)) ||                       \
-     ((e->flags & 0x80000) && *GetEventParam(e, 0x80000, 0) == group))
+     ((e->flags & 0x80000) && group == *GetEventParam(e, 0x80000, 0)))
 
-/* @draft 0x0da50c us PackEventGroup
+/* @implements 0x0da50c us PackEventGroup
    WHAT IT DOES: Packs the events of a file that belong to a group (group 0: those without
    a group parameter) into one new block: "EVE", the count, the offsets, then the events.
    HOW: the group test is written in the condition itself (a macro): the event count is then
    reloaded only after the calls. As an inline function its two outcomes meet before the test
-   and the count is read again on every pass.
-   DIFFERS: 38 words, the right size: s2, s3, s5 and s7 are permuted (the size, the count, the
-   index and the mask), and one load of the count is issued later.
+   and the count is read again on every pass. The new block is an event file like the one read:
+   its magic word and the read file's count are then different fields, so the count is loaded
+   ahead of the magic's store. The offset table's size is a variable of its own, apart from the
+   running offset.
+   WAITS: no
    entry: the list (not used), the event file, the group; exit: the new block, 0 without a file */
 int *PackEventGroup(EventList *l, EventFile *f, int group)
 {
     int shift;
     int *offs;
-    int wrap, i, count, off;
+    int wrap, i, count, table, off;
     unsigned int size;
-    int *buf, *o;
+    EventFile *out;
+    int *o;
     Event *e;
 
     if (f == 0)
@@ -150,19 +153,19 @@ int *PackEventGroup(EventList *l, EventFile *f, int group)
             count++;
         }
     }
-    off = (count + 3) / 4 * 16;
-    size += off;
+    table = (count + 3) / 4 * 16;
+    size += table;
     size += (size + 15) & ~15;
-    buf = new int[size / 4];
-    buf[1] = count;
-    buf[0] = 0x455645;
-    off += 16;
-    o = buf + 4;
+    out = (EventFile *)new int[size / 4];
+    out->count = count;
+    out->m0 = 0x455645;
+    off = table + 16;
+    o = out->offs;
     for (i = 0; i < f->count; i++) {
         e = (Event *)(offs[i] + (int)f);
         if (IN_GROUP(e, group)) {
             *o = off;
-            Event *d = (Event *)((char *)buf + off);
+            Event *d = (Event *)((char *)out + off);
             memcpy(d, e, GetEventSize(e));
             o++;
             if (shift && d->rzpBegin && d->rzpEnd) {
@@ -174,7 +177,7 @@ int *PackEventGroup(EventList *l, EventFile *f, int group)
             off += GetEventSize(e);
         }
     }
-    return buf;
+    return (int *)out;
 }
 
 /* @implements 0x0da780 us UnpackEvent
@@ -467,89 +470,101 @@ void SetupParamBlock(AnimData *pb, char *d)
 }
 
 /* The data of a frame table step: the entry's own offset, moved on by whole frames of the
-   record's kind when the entry covers a continuous run. */
+   record's kind when the entry covers a continuous run. The entry's word becomes the offset in
+   place, which keeps the masking inside each arm. */
 static inline char *StepData(AnimData *pb, unsigned int frame, int idx)
 {
     AnimTab *t = pb->tab;
-    unsigned int w = t->w[frame / t->n + idx * t->stride];
-    unsigned int off;
+    unsigned int *e = &t->w[frame / t->n + idx * t->stride];
+    unsigned int w = *e;
 
     if ((w & 0xff000000) == 0)
-        off = w & 0xffffff;
-    else
-        off = (w & 0xffffff) + g_recordKindFrameSize[pb->recs[idx].kind] * (frame % t->n);
-    return (char *)t + off;
+        w &= 0xffffff;
+    else {
+        w &= 0xffffff;
+        w += g_recordKindFrameSize[pb->recs[idx].kind] * (frame % t->n);
+    }
+    return (char *)t + w;
 }
 
-/* @draft 0x0daf64 us GetRecordData
+/* @implements 0x0daf64 us GetRecordData
    WHAT IT DOES: The data of record idx at a frame: none when the record is switched off;
    from the frame table (a word per step: offset, and a top byte saying the step is
    continuous); else the still frame or the record's frames laid out by frame size.
    HOW: the header is reached through the block at every use, so its flags are read again after
    the switch-off test; the frame table step is StepData, whose remainder is taken only in the
-   continuous arm.
+   continuous arm. The keyed test and the frame's are nested, one branch each, and the still
+   record's arm comes first. The table's address is one variable, set in the keyed and in the
+   still arm.
    WAITS: no
    entry: the block, the frame, the record; exit: the data or 0 */
 char *GetRecordData(AnimData *pb, unsigned int frame, int idx)
 {
+    char *base;
+
     if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
     if (pb->hdr->flags & 8)
         return StepData(pb, frame, idx);
-    if ((pb->hdr->flags & 4) && frame) {
-        if (!(pb->recs[idx].flags & 4))
-            return (char *)pb->tab + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
-        frame = 0;
+    if (pb->hdr->flags & 4) {
+        if (frame) {
+            if (pb->recs[idx].flags & 4)
+                frame = 0;
+            else {
+                base = (char *)pb->tab;
+                return base + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
+            }
+        }
     }
-    return (char *)pb->tab + (frame * pb->head[3] + pb->recs[idx].still);
+    base = (char *)pb->tab;
+    return base + (frame * pb->head[3] + pb->recs[idx].still);
 }
 
-/* The frame scaled by the header's divider. */
-static inline int Scaled(AnimData *pb, int frame)
+/* The offset of a record's still data at a frame, the frame scaled by the divider k. */
+static inline int StillOffset(AnimData *pb, int frame, int idx, unsigned int k)
 {
-    unsigned int k = pb->hdr->mode >> 28;
-    if (k >= 2)
-        frame = frame / (int)k;
-    return frame;
-}
-
-/* The offset of a record's still data at a frame, the frame scaled by the header's divider. */
-static inline int StillOffset(AnimData *pb, int frame, int idx)
-{
-    unsigned int k = pb->hdr->mode >> 28;
     if (k < 2)
         return frame * pb->head[3] + pb->recs[idx].still;
     return frame / (int)k * pb->head[3] + pb->recs[idx].still;
 }
 
-/* @draft 0x0db0d0 us GetRecordDataDivided
+/* @implements 0x0db0d0 us GetRecordDataDivided
    WHAT IT DOES: The same with the frame first divided by the header's divider.
    HOW: the header is reached through the block at every use. The frame itself is divided, in
    place, before the frame table and the keyed frames; the still frame's offset is an inline
-   function with a return for the plain and one for the divided frame, so the table's address is
-   read once, ahead of its test.
+   function with a return for the plain and one for the divided frame. The divider and the
+   table's address are one variable each for all arms. The nesting is GetRecordData's.
    WAITS: no
    entry: the block, the frame, the record; exit: the data or 0 */
 char *GetRecordDataDivided(AnimData *pb, int frame, int idx)
 {
+    unsigned int divider;
+    char *base;
+
     if ((pb->hdr->flags & 2) && (pb->recs[idx].flags & 2))
         return 0;
     if (pb->hdr->flags & 8) {
-        unsigned int divider = pb->hdr->mode >> 28;
+        divider = pb->hdr->mode >> 28;
         if (divider >= 2)
             frame /= (int)divider;
         return StepData(pb, frame, idx);
     }
-    if ((pb->hdr->flags & 4) && frame) {
-        if (!(pb->recs[idx].flags & 4)) {
-            unsigned int divider = pb->hdr->mode >> 28;
-            if (divider >= 2)
-                frame /= (int)divider;
-            return (char *)pb->tab + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
+    if (pb->hdr->flags & 4) {
+        if (frame) {
+            if (pb->recs[idx].flags & 4)
+                frame = 0;
+            else {
+                divider = pb->hdr->mode >> 28;
+                if (divider >= 2)
+                    frame /= (int)divider;
+                base = (char *)pb->tab;
+                return base + (pb->head[3] + (frame - 1) * pb->hdr->frameSize + pb->recs[idx].start);
+            }
         }
-        frame = 0;
     }
-    return (char *)pb->tab + StillOffset(pb, frame, idx);
+    divider = pb->hdr->mode >> 28;
+    base = (char *)pb->tab;
+    return base + StillOffset(pb, frame, idx, divider);
 }
 
 }
