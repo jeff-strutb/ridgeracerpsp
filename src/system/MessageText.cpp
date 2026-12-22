@@ -50,8 +50,8 @@ struct MsgId {
 /* One positioned glyph of a laid out line (16 bytes). */
 struct MsgGlyph {
     short x;
-    short m2;
-    short m4[6];
+    short y;        /* always 0 */
+    short texel[6]; /* the glyph's rectangle in the font (x0, y0, x1, y1), its code, unused */
 };
 
 struct CMessageText {
@@ -331,12 +331,12 @@ extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
             MsgGlyphImg *e = &((MsgGlyphImg *)m->font[font].glyphs)[*s - 1];
             MsgGlyph *g = &out->line[line].g[n];
 
-            g->m4[4] = *s;
-            g->m4[0] = e->x0;
-            g->m4[1] = e->y0;
-            g->m4[2] = e->x1;
-            g->m4[3] = e->y1;
-            g->m2 = 0;
+            g->texel[4] = *s;
+            g->texel[0] = e->x0;
+            g->texel[1] = e->y0;
+            g->texel[2] = e->x1;
+            g->texel[3] = e->y1;
+            g->y = 0;
             n++;
             g->x = x;
             x += e->x1 - e->x0;
