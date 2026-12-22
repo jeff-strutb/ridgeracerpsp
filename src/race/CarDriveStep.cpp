@@ -341,17 +341,20 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    WAITS: no
    entry: the car and its drive bits; exit: nothing
    Remaining difference (40 of 379 words, registers only; instructions, their order and the
-   constants are retail's): in the first arm of the turn's share retail has 1.5708 in f1 and
-   1 / 60 in f0, here f0 and f1, and the limit, the push, the zero and the turn follow from that.
-   No order of the arm as one block gives retail's registers; a block boundary ahead of the
-   division, gone after the register allocation, does. No natural source for it was found: a
-   ratio helper with a test for a zero divisor, one with a division in each arm of the limit, and
-   the whole tail in both arms are all longer (347 to 363 of 345) and are not joined again.
-   From the dumps: 1.5708 is local to the arm's last block here, so it is served first and takes
-   f0; for f1 it must be a value of the whole function, served after the limited push. A local set
-   ahead of the push does not do it: the later test against 1.5708 shares the address half, so the
-   load is not moved back to the division (4 bytes longer). 1 / 60 set there: 4 bytes longer too;
-   1.5708 put in the push's variable: 41 words. */
+   constants are retail's): in the first arm of the turn's share retail has the limited push and
+   1 / 60 in f0, the push and 1.5708 in f1, the turn's share in f2; here push and 1.5708 are in f0,
+   the others in f1 and f3. The limit, the zero and the turn follow from that.
+   Cause: the arm's last block is served in order of uses over life. 0.2 lives one instruction and
+   takes f0 ahead of the product that starts with 1 / 60, which is one instruction too long to go
+   first. A model of that pass, checked against our own registers, never gives retail's while all
+   values are local to the block. It does once the turn's share, alone or with 1.5708, is a value of
+   the whole function: a block boundary after the division that is gone after the allocation. No
+   natural source for one was found.
+   Tried: one variable for the share and the blend (40 words; grip stored first 47); the turn's share
+   and the grip in one variable, 1.5708 in the push's (41, 42); one variable for the limits, here or
+   in the whole function (41 to 57); the product in the limit's variable (4 bytes longer); a ratio
+   helper with a test for a zero divisor, a division in each arm of the limit, the whole tail in both
+   arms (all longer). */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;

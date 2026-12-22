@@ -220,17 +220,20 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    WAITS: no
    entry: the event list, the car; exit: none
    Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
-   the third copy and loads them back; here the pass after reload drops the two stores as repeats.
-   Retail had a block boundary ahead of them at the first schedule: the copies' four words are in
-   the registers of values that live across blocks, and the third copy's first store has moved up
-   past wallHitDamage. A loop that never runs gives back the three instructions, but is folded too
-   early to split the block (368 words); a loop over z and w stays a loop. The same two stores in
-   both arms of a test bring them back too, but the rest then no longer reaches the edges from the
-   body's address (s6 + 1120) as retail does: the first pass saw through the boundary. A test
-   without an else around a second, equal copy to wallPush does all of that and gives the stores
-   retail's order, one word too long; what the source had there is open. The registers follow: retail has the edge pointer in s2 and the sum in s7, here the address of
-   slide is kept in s8. All four words of out cleared again, or the 0.95 set in a local ahead of the
-   test: the two stores are still dropped (1772 bytes). */
+   the third copy and loads them back; here the first schedule moves the second pair up to the first
+   one, and the pass after reload drops it as a repeat.
+   Cause: retail had a block boundary between the copy to wallPush and the pair, gone after reload.
+   A test whose arm only repeats stores already made does that: `if (kind != 0) wallPush = out` again
+   gives all of the first part's instructions, 4 bytes too long in all, but has no sense as source.
+   Two things stay open with it. The four words of out are in t3, t1, t0, a3 in retail, in a0, a1,
+   v0, v1 here: something that is gone now held the lower registers. And with a contact the 1 for
+   hitWall is held in v1 across the copies in retail, so the last word of dir needs s0 and the edge
+   pointers move up; here it is set next to its store. That leaves s8 for the address of slide, the
+   word too many.
+   Tried: a loop that never runs, on either side of wallHitDamage (three instructions back, other
+   order of the first stores); the pair, or all of out, cleared as doubles (worse); speed as a struct
+   like the angle; hitWall set first, before wallDirection or last (same registers for the copies);
+   the two stores in both arms of a test; all four words cleared again; 0.95 in a local. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;
