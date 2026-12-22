@@ -499,7 +499,9 @@ void CCheckRanking::UpdateTimeAttack()
    record offset's step is moved up over the store of the time, where retail keeps it at the
    loop's end. The step has priority 1 in the first scheduling pass, since nothing in the loop
    follows the last branch, and the store, last before its branch, has 0; other forms of the
-   loop, of its test and of the call do not change that.
+   loop, of its test and of the call do not change that. With the finish written out in both arms
+   of the best time's test the step stays at the end, as the jump between the arms holds it, but
+   so does the count's, which retail does lift.
    WAITS: no
    entry: this; exit: nothing */
 void CCheckRanking::UpdateRaceRanking()

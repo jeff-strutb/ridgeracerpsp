@@ -80,7 +80,7 @@ struct Data4 {
     struct Tex16 *m16;
 };
 struct Tex16 {
-    CInfo *info;
+    int info;           /* +0: the texture's address, a word of the data file */
 };
 struct Data8 {
     char p0[4];
@@ -295,20 +295,16 @@ void MakeCurveTables(Fireworks *m)
     }
 }
 
-/* @draft 0x0e428c us FireworksSetup
+/* @implements 0x0e428c us FireworksSetup
    WHAT IT DOES: Sets the fireworks up: the spark texture of the event's object, the settings,
    the quad, all sixteen shells ready to burst, the curve tables and the quad again.
-   DIFFERS: 2 of 88 words, one store: bigChance is stored before lowest here, after it in retail.
-   The 33rd pending memory insn is a barrier in sched1; with lowest first the barrier moves and the
-   1 is loaded late (39 words): retail has one more memory insn ahead of it, dropped later.
-   With lowest and fadeRate both loaded before the stores the barrier is right, but bigChance then
-   goes last: it ends no register's life, the three stores after it do. m84 set between m80 and m88,
-   as a position, moves none of this. */
+   HOW: the texture's address is an int in the data. The int settings then wait for its load,
+   which puts it ahead of the load of lowest and keeps the 1 in a3. */
 void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;
     m->cfg.m88 = 1250.0f;
-    m->shell[0].info = data->m8->m4->m16->info;
+    m->shell[0].info = (CInfo *)data->m8->m4->m16->info;
     m->cfg.sphereScale = 1200.0f;
     m->cfg.tableLen = 130.0f;
     m->cfg.speed = 270.0f;
@@ -323,8 +319,8 @@ void FireworksSetup(Fireworks *m, Data *data)
     m->cfg.m84 = 0;
     m->cfg.visible = 1;
     m->cfg.frozen = 0;
-    m->cfg.bigChance = 0;
     m->cfg.lowest = -0.2f;
+    m->cfg.bigChance = 0;
     m->cfg.useTable = 1;
     m->cfg.fadeRate = 0.2f;
     m->cfg.infoIndex = 0;

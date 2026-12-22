@@ -344,7 +344,9 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    constants are retail's): in the first arm of the turn's share retail has 1.5708 in f1 and
    1 / 60 in f0, here f0 and f1, and the limit, the push, the zero and the turn follow from that.
    No order of the arm as one block gives retail's registers; a block boundary ahead of the
-   division, gone after the register allocation, does. No natural source for it was found. */
+   division, gone after the register allocation, does. No natural source for it was found: a
+   ratio helper with a test for a zero divisor, one with a division in each arm of the limit, and
+   the whole tail in both arms are all longer (347 to 363 of 345) and are not joined again. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -612,7 +614,10 @@ extern "C" float CarAngleToRoadAhead(void *car, int k)
    gear test's branch, here that is in the arm. Written before the test, the order is retail's but
    the revs rank above the 1000 (422 against 398) and the two swap registers (11 words). They rank
    below it once they live 26 insns instead of 24: a limit written as a choice does that (390), but
-   then the revs over the mark have too few uses and lose their register (12).
+   then the revs over the mark have too few uses and lose their register (12). A constant set next
+   to the 2000 and used once in the arm does it too, as its two instructions move to the use after
+   the first schedule: with 0.32 so, all up to the arm is retail's, but it then shares the arm's
+   registers wrongly with the 0.5 (11). Which value retail sets there is open.
    WAITS: no
    entry: the car; exit: nothing */
 extern "C" void CarWheelSpinStep(void *cp)

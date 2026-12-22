@@ -226,8 +226,9 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    past wallHitDamage. A loop that never runs gives back the three instructions, but is folded too
    early to split the block (368 words); a loop over z and w stays a loop. The same two stores in
    both arms of a test bring them back too, but the rest then no longer reaches the edges from the
-   body's address (s6 + 1120) as retail does: the first pass saw through the boundary. The
-   registers follow: retail has the edge pointer in s2 and the sum in s7, here the address of
+   body's address (s6 + 1120) as retail does: the first pass saw through the boundary. A test
+   without an else around a second, equal copy to wallPush does all of that and gives the stores
+   retail's order, one word too long; what the source had there is open. The registers follow: retail has the edge pointer in s2 and the sum in s7, here the address of
    slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
