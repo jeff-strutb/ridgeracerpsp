@@ -6558,48 +6558,49 @@ extern swg04Block *swg04LargeBlocks __asm__("g_swgHeapLargeBlocks");
 extern swg04Block **swg04FreeBlocks __asm__("g_swgHeapFreeLists");
 extern swg04Block *swg04HeapTop __asm__("g_swgHeapTop");
 
-/* @draft 0x04dfa0 us SwgHeapAlloc
+/* the address n bytes past a block */
+static inline unsigned swg04After(void *p, unsigned n) { return (unsigned)((char *)p + n); }
+
+/* @implements 0x04dfa0 us SwgHeapAlloc
    WHAT IT DOES: takes a block of n bytes from the movie player's heap: from the free list of its size class, else from the top of the heap, else out of a large block that was given back. The block goes on the list of blocks in use; the address after its 16-byte header is returned. Asking for 0 bytes, a free list that points outside the heap and a full heap are reported and give 0.
-   HOW: a large block is taken whole when it has the exact size, or loses its tail when more than a header would be left.
+   HOW: a large block is taken whole when it has the exact size, or loses its tail when more than a header would be left. The second read of the heap top goes through a volatile address because retail loads it again.
    WAITS: no
-   entry: a0 = byte count; exit: v0 = block address or 0
-   Remaining difference: 508 bytes against 512, 111 of 128 words: retail fills the slot of the test for an empty class list from the branch target (`li v0,-16`, which it then has twice), so that test was not taken for a pointer's; holding the block as a plain word does not give it. The block, its size and what is left of it are in a0, a1 and v1, in retail v1, a0 and a1. The second read of the heap top goes through a volatile pointer only because retail loads it again. */
+   entry: a0 = byte count; exit: v0 = block address or 0 */
 void *SwgHeapAlloc(unsigned n) {
     if (n == 0) {
         puts(kSwgHeapErrorMallocZero);
         return 0;
     }
     int cls = SwgHeapSizeClass((n - 1) >> g_swgHeapClassShift);
-    swg04Block *b;
-    if (cls != -1 && (b = swg04FreeBlocks[cls]) != 0) {
-        if ((unsigned)b < g_swgHeapBase || (unsigned)b >= g_swgHeapBase + g_swgHeapSize) {
-            iprintf(kSwgHeapErrorHeader, b);
+    unsigned at, first;
+    if (cls != -1 && (first = g_swgHeapFreeLists[cls]) != 0) {
+        at = first;
+        if (at < g_swgHeapBase || at >= g_swgHeapBase + g_swgHeapSize) {
+            iprintf(kSwgHeapErrorHeader, at);
             return 0;
         }
-        swg04FreeBlocks[cls] = b->next;
+        g_swgHeapFreeLists[cls] = *(unsigned *)at;
     } else {
         unsigned size = n + 15;
         size &= ~15u;
-        b = swg04HeapTop;
+        at = g_swgHeapTop;
         if (cls != -1) size = 1u << (g_swgHeapClassShift + cls + 1);
         unsigned total = size + 16;
         if (g_swgHeapBytesLeft < total) {
             swg04Block *f;
             for (f = swg04LargeBlocks; f; f = f->next) {
                 unsigned whole = ((f->size + 15) & ~15u) + 16;
-                unsigned spare = whole - total;
-                if (spare == 0) {
-                    swg04Block *prev = f->prev;
-                    if (prev) prev->next = f->next;
-                    swg04Block *next = f->next;
-                    if (next) next->prev = prev;
-                    if (swg04LargeBlocks == f) swg04LargeBlocks = next;
-                    b = f;
+                at = whole - total;
+                if (at == 0) {
+                    if (f->prev) f->prev->next = f->next;
+                    if (f->next) f->next->prev = f->prev;
+                    if (swg04LargeBlocks == f) swg04LargeBlocks = f->next;
+                    at = (unsigned)f;
                     break;
                 }
-                if (spare > 16) {
+                if (at > 16) {
                     f->size = f->size - total;
-                    b = (swg04Block *)((char *)f + spare);
+                    at = swg04After(f, at);
                     break;
                 }
             }
@@ -6609,11 +6610,12 @@ void *SwgHeapAlloc(unsigned n) {
             }
         } else {
             unsigned left = g_swgHeapBytesLeft - total;
-            *(char *volatile *)&swg04HeapTop += total;
+            *(volatile unsigned *)&g_swgHeapTop += total;
             g_swgHeapBytesLeft = left;
             if (left < g_swgHeapLeastLeft) g_swgHeapLeastLeft = left;
         }
     }
+    swg04Block *b = (swg04Block *)at;
     if (cls == -1) b->size = n;
     else b->size = cls;
     swg04Block *used = swg04UsedBlocks;
@@ -7405,13 +7407,15 @@ struct Swg03Quad {
 };
 struct Swg03Corner { float x, y, u, v; };
 
-/* the empty allocator object the player's containers and allocations take */
-struct Swg03Allocator { ~Swg03Allocator() {} };
 void *Swg03Alloc(unsigned) __asm__("SwgHeapAlloc");
 void Swg03Free(void *) __asm__("SwgHeapFree");
-static inline void *Swg03Storage(unsigned n) { Swg03Allocator g; return Swg03Alloc(n); }
+/* the empty allocator object the player's containers and allocations take; it lives to the end of the expression it is made in */
+struct Swg03Allocator {
+    ~Swg03Allocator() {}
+    void *allocate(unsigned n) { return Swg03Alloc(n); }
+    void deallocate(void *p) { if (p) Swg03Free(p); }
+};
 static inline void Swg03Release(void *p) { Swg03Allocator g; Swg03Free(p); }
-static inline void Swg03Deallocate(void *p) { if (p) Swg03Free(p); }
 /* each container has an allocator type of its own: temporaries of different types never share a stack slot */
 struct Swg03BlockAllocator { ~Swg03BlockAllocator() {} };
 struct Swg03GroupAllocator { ~Swg03GroupAllocator() {} };
@@ -7465,7 +7469,7 @@ struct Swg03BlockVectorBase {
     int alloc;
     Swg03Block *first, *last, *cap;
     Swg03BlockVectorBase() : first(0), last(0), cap(0) {}
-    ~Swg03BlockVectorBase() { Swg03Deallocate(first); }
+    ~Swg03BlockVectorBase() { Swg03Allocator().deallocate(first); }
 };
 struct Swg03BlockVector : Swg03BlockVectorBase {
     Swg03BlockVector(const Swg03BlockAllocator &a = Swg03BlockAllocator()) {}
@@ -7477,7 +7481,11 @@ struct Swg03GroupVector {
     int alloc;
     Swg03Group *first, *last, *cap;
     Swg03GroupVector(const Swg03GroupAllocator &a = Swg03GroupAllocator()) : first(0), last(0), cap(0) {}
-    ~Swg03GroupVector() { Swg03DestroyGroupRange(first, last); Swg03FreeGroups(this, first, cap - first); }
+    ~Swg03GroupVector() {
+        Swg03DestroyGroupRange(first, last);
+        Swg03GroupAllocator g;
+        Swg03FreeGroups(this, first, cap - first);
+    }
 };
 struct Swg03List {
     int alloc;
@@ -7609,7 +7617,7 @@ struct Swg03ObjectPart {
     void *vt;
     int tag;
     int members[4];
-    Swg03ObjectPart(void *derived) { new ((void *)this) Swg03Object; vt = derived; }
+    Swg03ObjectPart() { new ((void *)this) Swg03Object; vt = Swg03PropertyVtable; }
     ~Swg03ObjectPart() { Swg03ObjectEnd(this); }
 };
 struct Swg03HookLess { Swg03HookLess() {} };
@@ -7632,7 +7640,7 @@ struct Swg03Handler : Swg03Sized {
     int w40[4];
     Swg03HookName *names;       /* +56 */
     void *hook;                 /* +60 */
-    Swg03Handler() : object(Swg03PropertyVtable) { object.vt = Swg03HandlerVtable; names = 0; }
+    Swg03Handler() { object.vt = Swg03HandlerVtable; names = 0; }
 };
 struct Swg03ContextBase {
     void *vt;
@@ -7640,7 +7648,7 @@ struct Swg03ContextBase {
     Swg03ContextBase() { Swg03ContextInit(this); }
 };
 struct Swg03Context : Swg03ContextBase, Swg03Sized {
-    void *handler;              /* +388 */
+    Swg03Handler *handler;      /* +388 */
     bool handlerReady;          /* +392 */
     Swg03Context() { vt = Swg03ContextVtable; handler = 0; handlerReady = false; }
 };
@@ -9801,21 +9809,20 @@ struct swg08Text {
     unsigned length() const { return *(unsigned *)(p - 12); }
     void reserve(unsigned n) __asm__("SwgStringReserve");
     swg08Text &replace(unsigned pos, unsigned n, const char *s, unsigned len) __asm__("SwgStringReplace");
-    swg08Text &append(const char *s, unsigned n) { return replace(length(), 0, s, n); }
+    swg08Text &append(const char *first, const char *last) { return replace(length(), 0, first, last - first); }
     swg08Text &append(const swg08Text &o) __asm__("SwgStringAppend");
 };
 
-/* @draft 0x05a44c us SwgStringConcatChars
+/* @implements 0x05a44c us SwgStringConcatChars
    WHAT IT DOES: puts a C string and a string together in a new string.
-   HOW: the result starts as the shared empty text (counted up with interrupts off, in a throw() constructor, hence the filter in the unwinding path), gets the room for both, then the C string at its end and the second string after it.
+   HOW: the result starts as the shared empty text (counted up with interrupts off, in a throw() constructor, hence the filter in the unwinding path), gets the room for both, then the C string at its end as a range of characters and the second string after it.
    WAITS: no
-   entry: a0 = result, a1 = characters, a2 = second string; exit: v0 = result
-   STILL DIFFERS: (2 of 75 words) order only: retail sets t0 (length) before a3 (characters) for the call of SwgStringReplace. */
+   entry: a0 = result, a1 = characters, a2 = second string; exit: v0 = result */
 swg08Text SwgStringConcatChars(const char *s, const swg08Text &b) {
     unsigned n = swg08Length(s);
     swg08Text r;
     r.reserve(n + b.length());
-    r.append(s, n);
+    r.append(s, s + n);
     r.append(b);
     return r;
 }
@@ -12015,16 +12022,16 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 4 of 229 words. Two are order: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer, ours after; the clears are ready first whichever is declared first. The other two point at the switch's table of five places, where only the byte after the table differs. */
+   Remaining difference: 4 of 229 words. Two are order: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after, whichever is declared first. The other two point at the switch's table of five places, where only the byte after the table differs. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
     T5 argumentTypes = *(T5 *)kSwgHandlerHookArgTypes;
     T5 answerTypes = *(T5 *)kASNativeResultTypes;
     float number = 0;
+    long *words = 0;
     swg05Word answer;
     answer.i = 0;
-    long *words = 0;
     if (self->count > 0) {
         words = (long *)SwgHeapAllocSized(self, self->count * 4);
         int i = 0, n = 0;
@@ -12122,25 +12129,31 @@ struct Core : CoreB {
 };
 inline void *operator new(unsigned, void *p) throw() { return p; }
 
-/* @draft 0x04e1a0 us ASContextConstruct
+/* @implements 0x04e1a0 us ASContextConstruct
    WHAT IT DOES: constructs the script machine (swg::ASContext<>) in place: no names of its own, fifteen empty member keys, empty handles for the global, locals, root and "this" objects and the four registers, an empty operand stack and scope chain, no clips, an empty third list and empty handles for the clip and sound classes.
-   HOW: the member constructors; when one runs out of memory the members built before it are taken down in reverse order.
+   HOW: the member constructors; when one runs out of memory the members built before it are taken down in reverse order. Every block is asked for and given back through an allocator made on the spot.
    WAITS: no
-   entry: a0 = storage for the machine; exit: none
-   Remaining difference: 16 of 197 words, registers only: retail keeps the address of the root handle in the stack slot and that of the locals handle in s8, ours the other way round. In retail the two weigh the same, which needs a life one or two instructions shorter for both: one landing pad fewer in the clean-up. */
+   entry: a0 = storage for the machine; exit: none */
 void swg04RegisterReset(void *) throw() __asm__("SwgHandleReset");
-struct swg04NodeGuard { ~swg04NodeGuard() {} };
+struct swg04NodeAllocator {
+    ~swg04NodeAllocator() {}
+    void *allocate(unsigned n) { return SwgHeapAlloc(n); }
+    void deallocate(void *p) { SwgHeapFree(p); }
+};
 struct swg04CountGuard { ~swg04CountGuard() {} };
-struct swg04ClipGuard { ~swg04ClipGuard() {} };
+struct swg04ClipAllocator {
+    ~swg04ClipAllocator() {}
+    void *allocate(unsigned n) { return SwgHeapAlloc(n); }
+    void deallocate(void *p) { SwgHeapFree(p); }
+};
 struct swg04Less { char unused; };
 struct swg04Links { int colour; swg04Links *parent, *left, *right; };
 /* a map: the owner of the header node, and the map that empties itself before the header goes */
-static inline void swg04ReleaseHeader(void *p) { SwgHeapFree(p); }
-struct swg04NameSetHeader : swg04NodeGuard {
+struct swg04NameSetHeader : swg04NodeAllocator {
     int alloc;
     swg04Links *header;
-    swg04NameSetHeader() : header(0) { swg04NodeGuard g; header = (swg04Links *)SwgHeapAlloc(20); }
-    ~swg04NameSetHeader() { swg04ReleaseHeader(header); }
+    swg04NameSetHeader() : header(0) { header = (swg04Links *)swg04NodeAllocator().allocate(20); }
+    ~swg04NameSetHeader() { swg04NodeAllocator().deallocate(header); }
 };
 struct swg04NameSet : swg04NameSetHeader {
     int count;
@@ -12162,16 +12175,16 @@ struct swg04NameSet : swg04NameSetHeader {
         }
     }
 };
-struct swg04ClipMapHeader : swg04ClipGuard {
+struct swg04ClipMapHeader : swg04ClipAllocator {
     int alloc;
     swg04Links *header;
-    swg04ClipMapHeader() : header(0) { swg04ClipGuard g; header = (swg04Links *)SwgHeapAlloc(44); }
-    ~swg04ClipMapHeader() { swg04ReleaseHeader(header); }
+    swg04ClipMapHeader() : header(0) { header = (swg04Links *)swg04ClipAllocator().allocate(44); }
+    ~swg04ClipMapHeader() { swg04ClipAllocator().deallocate(header); }
 };
 struct swg04ClipMap : swg04ClipMapHeader {
     int count;
     int compare;
-    swg04ClipMap(const swg04Less &c = swg04Less(), const swg04ClipGuard &a = swg04ClipGuard()) {
+    swg04ClipMap(const swg04Less &c = swg04Less(), const swg04ClipAllocator &a = swg04ClipAllocator()) {
         count = 0;
         header->colour = 0;
         header->parent = 0;
@@ -12194,13 +12207,12 @@ struct swg04HandleList {
     int alloc;
     swg04ListNode *head;
     swg04HandleList() {
-        swg04NodeGuard g;
-        swg04ListNode *n = (swg04ListNode *)SwgHeapAlloc(16);
+        swg04ListNode *n = (swg04ListNode *)swg04NodeAllocator().allocate(16);
         head = n;
         n->next = n;
         n->prev = n;
     }
-    ~swg04HandleList() { HandleListClear(this); SwgHeapFree(head); }
+    ~swg04HandleList() { HandleListClear(this); swg04NodeAllocator().deallocate(head); }
 };
 struct swg04Register {
     void *object;
@@ -12302,7 +12314,7 @@ extern int **g_swgHeapFreeLists; extern int *g_swgHeapUsedBlocks; extern int *g_
    HOW: a block costs its rounded size plus a 16-byte header; a size word below the number of classes is a class number and stands for 1 << (class + smallest shift + 1) bytes.
    WAITS: no
    entry: none; exit: none
-   Remaining difference: 740 bytes against 744, 154 of 186 words: ours moves one symbol's high half more out of each loop (the format string's in the first, g_swgHeapClassShift's in the others); that takes a saved register and puts the free byte count on the stack. */
+   Remaining difference: 740 bytes against 744, 152 of 186 words: ours moves one symbol's high half more out of each loop (the format string's in the first, g_swgHeapClassShift's in the others); that takes a saved register and puts the free byte count on the stack. */
 struct swg04HeapBlock { swg04HeapBlock *next, *prev; unsigned size; int pool; };
 static inline unsigned swg04BlockBytes(unsigned size) {
     unsigned bytes = (size + 15) & ~15u;
@@ -12795,7 +12807,7 @@ struct Swg03OpenObjectPart {
     void *vt;
     int tag;
     int members[4];
-    Swg03OpenObjectPart(void *derived) { new ((void *)this) swg3a::Swg03Object; vt = derived; }
+    Swg03OpenObjectPart() { new ((void *)this) swg3a::Swg03Object; vt = swg3a::Swg03PropertyVtable; }
     ~Swg03OpenObjectPart() { ((Swg03OpenObject *)this)->~Swg03OpenObject(); }
 };
 struct Swg03NameList { const char *text[5]; };
@@ -12805,13 +12817,16 @@ struct Swg03OpenHandler : swg3a::Swg03Sized {
     int w40[4];
     swg3a::Swg03HookName *names;        /* +56 */
     void *hook;                         /* +60 */
-    Swg03OpenHandler() : object(swg3a::Swg03PropertyVtable) { object.vt = swg3a::Swg03HandlerVtable; names = 0; }
+    Swg03OpenHandler() { object.vt = swg3a::Swg03HandlerVtable; names = 0; }
 };
 
-/* @draft 0x04a648 us SwgMovieCreate
+/* the handler's two constant tables */
+extern const Swg03NameList kHookNames __asm__("kSwgHandlerHookNames");
+extern const Swg03NameList kHookTypes __asm__("kSwgHandlerHookArgTypes");
+
+/* @implements 0x04a648 us SwgMovieCreate
    WHAT IT DOES: opens a SWG movie for a player, in place of the one it had. A renderer, a sound controller and a callback object can be passed in; the player makes, and later frees, the ones that are not.
    HOW: makes the movie's memory, the missing objects and the movie; when the file asks for scripts, a script machine with the handler of the game's own functions; restarts the movie, gives it the textures, and turns the file's two lists of offsets (pictures and texts) into tables of addresses for the player's own callback object.
-   Remaining difference: 1748 bytes against 1768, 314 of 442 words. (1) Retail saves the address of a new sound controller, callback object or renderer (move s4,v0) before it writes the vtable, here after. (2) The landing pad of the block vector has its own copy of the free (the 20 bytes), here it jumps into the usual path. (3) s1, s2, s4 and s5 are handed out in another order. An empty base class with its own vtable does not give (1).
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = textures, a3 = unused, t0 = callback object, t1 = sound controller, t2 = renderer (each may be 0); exit: v0 = 1, or 0 when there is no valid file */
 int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textures, int unused, swg3a::Swg03CallBack *callBack,
@@ -12821,37 +12836,37 @@ int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textur
     if (!SwgDataIsValid(file)) return 0;
     swg3a::Swg03Memory *memory = new swg3a::Swg03Memory;
     swg3a::Swg03Renderer *movieRenderer;
-    if (!renderer) {
-        self->ownsRenderer = 1;
-        movieRenderer = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Renderer))) swg3a::Swg03Renderer;
-        movieRenderer->hook = self->hook;
-    } else {
+    if (renderer) {
         self->ownsRenderer = 0;
         movieRenderer = renderer;
+    } else {
+        self->ownsRenderer = 1;
+        movieRenderer = new (swg3a::Swg03Allocator().allocate(sizeof(swg3a::Swg03Renderer))) swg3a::Swg03Renderer;
+        movieRenderer->hook = self->hook;
     }
     swg3a::Swg03Sound *movieSound;
-    if (!sound) {
-        self->ownsSound = 1;
-        movieSound = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Sound))) swg3a::Swg03Sound;
-        movieSound->stop = 0;
-        movieSound->play = 0;
-    } else {
+    if (sound) {
         self->ownsSound = 0;
         movieSound = sound;
+    } else {
+        self->ownsSound = 1;
+        movieSound = new (swg3a::Swg03Allocator().allocate(sizeof(swg3a::Swg03Sound))) swg3a::Swg03Sound;
+        movieSound->stop = 0;
+        movieSound->play = 0;
     }
     swg3a::Swg03CallBack *movieCallBack;
-    if (!callBack) {
+    if (callBack) {
+        self->ownsCallBack = 0;
+        movieCallBack = callBack;
+    } else {
         self->ownsCallBack = 1;
-        movieCallBack = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03CallBack))) swg3a::Swg03CallBack;
+        movieCallBack = new (swg3a::Swg03Allocator().allocate(sizeof(swg3a::Swg03CallBack))) swg3a::Swg03CallBack;
         movieCallBack->hook = 0;
         movieCallBack->state = 0;
         movieCallBack->hook = self->hook;
         movieCallBack->pictures = 0;
         movieCallBack->texts = 0;
         movieCallBack->repeats = 0;
-    } else {
-        self->ownsCallBack = 0;
-        movieCallBack = callBack;
     }
     swg3a::Swg03Movie *movie = new (swg3a::Swg03Alloc(sizeof(swg3a::Swg03Movie))) swg3a::Swg03Movie(memory, file, movieRenderer, movieSound, movieCallBack);
     if (movie->header->flags & 1) MovieSetScriptContext(movie, new swg3a::Swg03Context);
@@ -12859,11 +12874,11 @@ int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textur
     if (movie->context && (context = swg3a::Swg03CastContext(movie->context)) != 0) {
         void *hook = self->hook;
         Swg03OpenHandler *handler = new Swg03OpenHandler;
-        ((swg3a::Swg03Context *)context)->handler = handler;
+        ((swg3a::Swg03Context *)context)->handler = (swg3a::Swg03Handler *)handler;
         /* the table of built-in functions: the name and, as many letters as arguments, the types */
-        Swg03NameList name = *(Swg03NameList *)kSwgHandlerHookNames;
-        Swg03NameList types = *(Swg03NameList *)kSwgHandlerHookArgTypes;
         handler->hook = hook;
+        Swg03NameList name = kHookNames;
+        Swg03NameList types = kHookTypes;
         handler->names = (swg3a::Swg03HookName *)SwgHeapAllocSized(handler, 6 * sizeof(swg3a::Swg03HookName));
         for (int i = 0; i < 5; i++)
             handler->names[i] = swg3a::Swg03HookName(name.text[i], 2, types.text[i] ? strlen(types.text[i]) : 0, i);
@@ -13661,10 +13676,9 @@ void ASHookMapConstruct(void *, void *, void *);
 void AnCASContextSWGHandlerSetup(void *, int);
 
 
-/* @draft 0x04b9c4 us MovieLoad
+/* @implements 0x04b9c4 us MovieLoad
    WHAT IT DOES: opens a SWG movie whose sprites the player draws itself, in place of the one it had. The renderer it makes only collects the movie's quads; the texture numbers passed in are looked up in place.
    HOW: makes the movie's memory, the renderer, sound controller, callback object and the movie; when the file asks for scripts, a script machine with the handler of the game's own functions; restarts the movie, then turns each sprite's texture number into the texture.
-   Remaining difference: 1312 bytes against 1332, 104 of 333 words: (1) and (2) of SwgMovieCreate, and s1 and s2 are exchanged.
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = texture numbers, a3, t0 = two words kept in the player; exit: v0 = 1, or 0 when there is no valid file ("NotSWGFILE" is printed for a bad one) */
 int MovieLoad(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a4) {
@@ -13676,13 +13690,13 @@ int MovieLoad(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a
     }
     swg3a::Swg03Memory *memory = new swg3a::Swg03Memory;
     self->ownsRenderer = 1;
-    swg3a::Swg03Renderer2 *renderer = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Renderer2))) swg3a::Swg03Renderer2;
+    swg3a::Swg03Renderer2 *renderer = new (swg3a::Swg03Allocator().allocate(sizeof(swg3a::Swg03Renderer2))) swg3a::Swg03Renderer2;
     self->ownsSound = 1;
-    swg3a::Swg03Sound *sound = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03Sound))) swg3a::Swg03Sound;
+    swg3a::Swg03Sound *sound = new (swg3a::Swg03Allocator().allocate(sizeof(swg3a::Swg03Sound))) swg3a::Swg03Sound;
     sound->stop = 0;
     sound->play = 0;
     self->ownsCallBack = 1;
-    swg3a::Swg03CallBack *callBack = new (swg3a::Swg03Storage(sizeof(swg3a::Swg03CallBack))) swg3a::Swg03CallBack;
+    swg3a::Swg03CallBack *callBack = new (swg3a::Swg03Allocator().allocate(sizeof(swg3a::Swg03CallBack))) swg3a::Swg03CallBack;
     callBack->hook = 0;
     callBack->state = 0;
     callBack->hook = self->hook;
@@ -14637,7 +14651,7 @@ struct swg08MovieEntry { void *movie; char *owner; };
    HOW: the object is built with a placement new on a block from the inline allocator; its placement delete takes the same argument, so the unwinding path holds a second allocation that runs into the first one's return.
    WAITS: no
    entry: a0 = owner, a1, a2 = the constructor's id and file, a3 = movie header (first word: slot count), t0 = slot or -1, t1 = do not tell the listener; exit: v0 = movie, null without memory
-   STILL DIFFERS: (16 bytes short) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack; ours uses the first pointer. */
+   STILL DIFFERS: (556 bytes against 572, 135 of 143 words) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack; ours uses the first pointer. How the base part is constructed, and which allocator form the two blocks come from, does not change it. */
 void *SwgMemoryNewMovieController(char *s, int a1, int a2, int *n, int k, unsigned char fl) {
     swg08MovieAllocator allocator;
     swg08Movie *movie = new (allocator.allocate(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), *(void **)(s + 4), a1, a2, n, k);
@@ -17300,20 +17314,20 @@ struct __attribute__((may_alias)) swg05HandleArg {
     ~swg05HandleArg() { HandleDestroy(this); }
 };
 
-/* @draft 0x050754 us AnCASContextStartMovie
+/* @implements 0x050754 us AnCASContextStartMovie
    WHAT IT DOES: makes the host's extension object available to scripts, once: starts the machine (ASContextStartMovie), attaches the object at +388, wraps it in a handle and installs it as the __proto__ of a new object that becomes the member "SWG" of the global object.
-   HOW: both handles passed by value are copied by the out-of-line copy constructor and share one stack place; the first is destroyed in line, the second by the out-of-line destructor.
+   HOW: both handles passed by value are copied by the out-of-line copy constructor and share one stack place; the first is destroyed in line, the second by the out-of-line destructor. The first handle is held by reference before the second is made: that keeps the address of the second from being shared across its construction.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 568 bytes against 584, 142 of 146 words: retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5); ours joins the two and keeps one register, whichever way the handle is constructed. */
+   entry: a0 = machine; exit: none */
 void AnCASContextStartMovie(ASContext *vm) {
     if (vm->extension && !vm->extensionReady) {
         ContextStart(vm);
         vm->extension->attach(vm);
         {
             VarHandle proto(vm->extension);
+            const VarHandle &prototype = proto;
             VarHandle object(new SObject);
-            swg05Members<HandleArgA>(object.object)->setMember(vm->keyProto, proto);
+            swg05Members<HandleArgA>(object.object)->setMember(vm->keyProto, prototype);
             swg05Members<swg05HandleArg>(vm->global.object)->setMember((const PropertyKey &)MemberKeyOut(vm, kASNameSWG), object);
         }
         vm->extensionReady = true;
@@ -17405,12 +17419,14 @@ VarHandle ASContextFindVariable(ASContext *vm, const PropertyKey &key) {
     return VarHandle(new swg07Undefined);
 }
 
-/* @draft 0x05b964 us ASContextEnterFunction
+/* a list position kept on the operand stack; its prototype word is the pointer of swg07Value */
+struct swg07StackPos : swg07Value { ListIter pos; swg07StackPos(ListIter p) : swg07Value(ASStackPosValueVtable), pos(p) {} };
+
+/* @implements 0x05b964 us ASContextEnterFunction
    WHAT IT DOES: enters a script function: makes its locals object, pops the argument count and that many arguments, binding each to its parameter's name; then saves the frame on the operand stack ("this" when asked for, the old frame position, the return position, the old locals and the old "this") and switches to the new ones. A null function only drops the arguments.
    HOW: the operand stack is reached through one reference taken after the locals are made; the counterpart is ASContextReturn.
    WAITS: no
-   entry: a0 = machine, a1 = "this" handle (by value), a2 = function or null, a3 = return position, t0 = also push "this" for a constructor; exit: v0 = the function's first position, or a3 for a null function
-   STILL DIFFERS: (2 of 296 words) order only: in making the value that keeps the old frame position retail copies the position to the stack before it writes the block's size, ours after. */
+   entry: a0 = machine, a1 = "this" handle (by value), a2 = function or null, a3 = return position, t0 = also push "this" for a constructor; exit: v0 = the function's first position, or a3 for a null function */
 int ASContextEnterFunction(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSelf) {
     VarHandle locals;
     int start = fn ? fn->entry : ret;
@@ -17427,7 +17443,7 @@ int ASContextEnterFunction(ASContext *vm, VarHandle self, ASFunction *fn, int re
     }
     if (fn) {
         if (pushSelf) stack.push_back(self);
-        stack.push_back(VarHandle(new ASStackPos(vm->frame)));
+        stack.push_back(VarHandle(new swg07StackPos(vm->frame)));
         vm->frame = stack.end();
         --vm->frame;
         vm->pushInteger(ret);
@@ -17702,8 +17718,10 @@ swg05Text swg05CopyText(const Str &o) __asm__("SwgStringCopy");
 swg05Text swg05Prefix(const char *front, const swg05Text &text) __asm__("SwgStringConcatChars");
 swg05Text swg05Join(const swg05Text &front, const swg05Text &back) __asm__("SwgStringConcat");
 inline swg05Text swg05ClipNode::name() const {
-    if (value.second.key.id != -1)
-        return swg05TextFromChars(MovieGetString(value.second.key.owner->movie, 7, value.second.key.id), CharAllocator());
+    if (value.second.key.id != -1) {
+        const char *s = MovieGetString(value.second.key.owner->movie, 7, value.second.key.id);
+        return swg05TextFromChars(s, CharAllocator());
+    }
     return swg05CopyText(*value.second.key.name.key);
 }
 
@@ -17712,7 +17730,7 @@ inline swg05Text swg05ClipNode::name() const {
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 1556 bytes against 1552, 130 of 389 words: retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; s7/s8 and s2/s3 (last string destructor) are exchanged. Taking the movie's string first, or the name in place with ?:, is 8 bytes too long. */
+   Remaining difference: 1560 bytes against 1552, 103 of 390 words: s7 and s8 (the clip's stack place and the iterator's) are exchanged, the result's address is made ahead of the call that builds the name where retail makes it in the slot, and one clean-up path has a jump of its own. The string destructor through a temporary allocator and the push through a named handle change nothing. */
 void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
