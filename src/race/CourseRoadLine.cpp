@@ -1151,7 +1151,7 @@ extern "C" void StepLateralMove(MapOwner *o)
     }
 }
 
-/* @draft 0x0fc6e8 us MeasureRoadBend
+/* @implements 0x0fc6e8 us MeasureRoadBend
    WHAT IT DOES: Measures the road's bend ahead of the car. The look-ahead distance is the
    speed clamped to 10..100. Starting from the heading difference between the steering target
    and physics +992, it walks the road from the point a distance / 2.5 ahead, one record per
@@ -1163,13 +1163,9 @@ extern "C" void StepLateralMove(MapOwner *o)
    behind it, which becomes retail's copy into f22, the register the entry test reads. The walk
    runs over a copy of it (`while (0.0f < rest)`). The heading is formed in its own register and
    the quarter turn added in a second step (f13); it is formed again for the next step at the
-   end of each round. The sums are a two-float array; the positive one is stored first.
-   Open (12 of 328 words): peak has f27 and the loops' zero f28, retail the other way round. The
-   zero ranks below peak (138 and 164 against 166); a use in the loop that is gone before the first
-   scheduling pass would put it between peak and the turn's half, as retail; a lasting one, too high.
-   The sizes, or the record's heading, through an inline function leave every rank as it is; the wrap
-   into -pi..pi through one is further off.
-   WAITS: no
+   end of each round. The sums are a two-float array; the positive one is cleared first.
+   The results are stored in the order of the block's fields; that keeps peak in use to the end of
+   the function, so the loops' zero is given its register first (f27, then f28 for peak).
    entry: o, the car; exit: none */
 extern "C" void MeasureRoadBend(MapOwner *o)
 {
@@ -1282,11 +1278,11 @@ extern "C" void MeasureRoadBend(MapOwner *o)
             i = _ZN11CourseAreas9WrapIndexEi(areas, i + 1);
         }
     }
-    c->bendPeak = peak;
-    c->bendTotal = sum;
-    c->bendRate = sum * (1.0f / 60.0f);
-    c->bendPos = acc[1];
     c->bendNeg = acc[0];
+    c->bendPos = acc[1];
+    c->bendTotal = sum;
+    c->bendPeak = peak;
+    c->bendRate = sum * (1.0f / 60.0f);
 }
 
 /* @implements 0x0fcc08 us StartWobble
