@@ -62,7 +62,7 @@ int sceMpegAtracDecode(void *mpeg, void *au, void *buf, int init);
 }
 
 void SwitchPixelFormat(int psm, unsigned int fill);
-void DrawTextScaled(void *layer, int x, int y, int id, float sx, float sy, float r, float g, float b, float a, int w)
+void DrawTextScaled(void *layer, int x, int y, float sx, float sy, float r, float g, float b, float a, int id, int w)
     __asm__("_ZN10CMenuLayer14DrawTextScaledEiiiiffffff");
 
 extern char g_debugText[];
@@ -92,6 +92,11 @@ public:
     char *FindFile(const char *name);
     int package;
     int pad4[69];
+};
+
+/* A character of the subtitle text, kept as the byte it is. */
+struct TextByte {
+    char c;
 };
 
 /* The hard subtitle table. */
@@ -306,7 +311,7 @@ CMovieHardSub::~CMovieHardSub()
 {
 }
 
-/* @draft 0x08a488 us _ZN13CMovieHardSub4LoadEv
+/* @implements 0x08a488 us _ZN13CMovieHardSub4LoadEv
    WHAT IT DOES: Opens the MovieHardSub package and parses its Hardsub text: for each "STR"
    line it reads the start, end and id numbers into the next table entry; "END" stores the
    entry count. An unknown word prints an error and returns 1; otherwise returns 0.
@@ -357,11 +362,13 @@ int CMovieHardSub::Load()
             }
             p++;
             c = 0;
-            char ch = *p;
-            while (ch != '\n') {
+            TextByte next = *(TextByte *)p;
+            TextByte digit = next;
+            while (next.c != '\n') {
                 p++;
-                c = c * 10 + ch - '0';
-                ch = *p;
+                next = *(TextByte *)p;
+                c = c * 10 + digit.c - '0';
+                digit = next;
             }
             start[n] = a;
             end[n] = b;
@@ -486,7 +493,8 @@ int GetMovieState(void)
    finished. */
 /* @draft 0x08ae24 us _ZN12CMoviePlayerC1EPKci
    WHAT IT DOES: The same constructor (complete object version).
-   DRAFT (both): 1108 of 1112 bytes, 124 words; the block order of the failure paths. */
+   DRAFT (both): 1108 of 1112 bytes, 124 words, nearly all of them moved branches: retail keeps the
+   hard subtitle arm in line and reads g_movieHardSub again for Load; ours puts it at the end. */
 CMoviePlayer::CMoviePlayer(const char *name, int sound)
 {
     displayThread = 0;
@@ -700,8 +708,9 @@ int CMoviePlayer::Start(const char *name)
 /* @draft 0x08b910 us _ZN12CMoviePlayer5ReadyEv
    WHAT IT DOES: Once every display buffer is filled and the stream is either fully read or
    the ring buffer full, signals the display thread to start and returns 0; else -1.
-   DRAFT: 6 words, 128 of 124 bytes: the result lives in a2 instead of v0. One joined test gives v0
-   and 124 bytes but places the return -1 in line (21 words). */
+   DRAFT: 6 words, 128 of 124 bytes: the result lives in a2 instead of v0, probably because
+   the scheduler lifts the first -1 above the test. One joined test gives v0 and 124 bytes but
+   places the return -1 in line (21 words). */
 int CMoviePlayer::Ready()
 {
     if (*g_movieDisplay->count != *g_movieDisplay->filled)
@@ -762,13 +771,6 @@ int MovieDecodeThread(SceSize args, void *argp)
     return 0;
 }
 
-/* One more digit of a decimal number. The digit comes by reference, which keeps the character
-   a byte in its register. */
-static inline int mvp01AddDigit(int number, const char &digit)
-{
-    return number * 10 + digit - '0';
-}
-
 /* Waits for the feeder while the stream is not all read and the ring buffer has room. */
 static inline void mvp01WaitForPackets()
 {
@@ -785,7 +787,9 @@ static inline void mvp01WaitForPackets()
    HOW: the feeder is read from its global again after each library call.
    WAITS: on the feeder's and the display ring's semaphores
    entry: rb is the ring buffer, s the registered streams; exit: the other threads are told to
-   quit, unless the decoder failed. */
+   quit, unless the decoder failed.
+   DRAFT: 29 words, 900 of 904 bytes: retail sets the high half of g_movieDisplay before the test
+   for a drained ring buffer, ours after it, which also swaps this and that half in s4 and s5. */
 int CMoviePlayer::Decode(void *rb, MovieStreams *s)
 {
     int attr;
@@ -809,12 +813,9 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
                 g_moviePhase = 2;
                 return -1;
             }
-            if (first) {
-                first = 0;
-            } else {
+            if (!first)
                 g_movieAudioQueue->Push();
-                first = 0;
-            }
+            first = 0;
         } else {
             mvp01WaitForPackets();
         }
@@ -838,7 +839,9 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
         } else {
             mvp01WaitForPackets();
         }
-        if (*g_mpegFeeder->state == 1 || sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) == 0)
+        bool idle = *g_mpegFeeder->state == 1 || sceMpegRingbufferAvailableSize(g_mpegFeeder->ring) == 0;
+
+        if (idle)
             sceKernelWaitSema(g_mpegFeeder->sema, 1, 0);
         status = g_movieRunStatus;
     }
@@ -848,15 +851,16 @@ int CMoviePlayer::Decode(void *rb, MovieStreams *s)
     if (g_movieHasSound)
         *g_movieAudioQueue->quit = 1;
     for (;;) {
-        if (g_movieDisplay->Front(&vbuf) > 0)
+        if (g_movieDisplay->Front(&vbuf) > 0) {
+            g_movieDecodeBuffer = vbuf;
+            if (sceMpegAvcDecodeStop(this, 512, &g_movieDecodeBuffer, &n) != 0)
+                return -1;
+            if (n > 0)
+                g_movieDisplay->Push();
             break;
+        }
         sceKernelWaitSema(g_movieDisplay->wait, 1, 0);
     }
-    g_movieDecodeBuffer = vbuf;
-    if (sceMpegAvcDecodeStop(this, 512, &g_movieDecodeBuffer, &n) != 0)
-        return -1;
-    if (n > 0)
-        g_movieDisplay->Push();
     *g_movieDisplay->quit = 1;
     return status;
 }
@@ -885,12 +889,11 @@ int ReadMoviePackets(void *data, int packets, void *param)
     return r / unit;
 }
 
-/* @draft 0x08bfa8 us _ZN13CMovieHardSub4DrawEv
+/* @implements 0x08bfa8 us _ZN13CMovieHardSub4DrawEv
    WHAT IT DOES: Draws the subtitles whose time span holds the player's frame count: the
    message (one line lower when it has a single line) with its shadow offsets for modes 1
    and 2, after a debug print of the alpha. Returns 0.
-   DRAFT: 6 words: at each of the three text calls retail loads the alpha before the text number, so
-   the number and width follow the colour in DrawTextScaled's parameters. */
+   HOW: the number and the width follow the colour in DrawTextScaled's parameters. */
 int CMovieHardSub::Draw()
 {
     int frame = g_moviePlayer->frames;
@@ -907,12 +910,12 @@ int CMovieHardSub::Draw()
                 lineY = y;
             BeginCallList();
             if (shadowMode == 2 && g_movieShowSubtitles)
-                DrawTextScaled(g_movieTextLayer, x - shadowOffset, lineY - shadowOffset, id[i], scale, scale, 1.0f, 1.0f, 1.0f, alpha, 0);
+                DrawTextScaled(g_movieTextLayer, x - shadowOffset, lineY - shadowOffset, scale, scale, 1.0f, 1.0f, 1.0f, alpha, id[i], 0);
             if (shadowMode > 0 && g_movieShowSubtitles)
-                DrawTextScaled(g_movieTextLayer, x + shadowOffset, lineY + shadowOffset, id[i], scale, scale, 1.0f, 1.0f, 1.0f, alpha, 0);
+                DrawTextScaled(g_movieTextLayer, x + shadowOffset, lineY + shadowOffset, scale, scale, 1.0f, 1.0f, 1.0f, alpha, id[i], 0);
             DebugPrint(g_debugText, 0x400000, 2, 10, 0, "m_nAlpha : %.2f", alpha);
             if (g_movieShowSubtitles)
-                DrawTextScaled(g_movieTextLayer, x, lineY, id[i], scale, scale, 0.0f, 0.0f, 0.0f, alpha, 480);
+                DrawTextScaled(g_movieTextLayer, x, lineY, scale, scale, 0.0f, 0.0f, 0.0f, alpha, id[i], 480);
             EndCallList();
         }
     }

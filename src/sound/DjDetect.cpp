@@ -255,10 +255,13 @@ void CCorneringJudge::Free()
    the previous corner's limit and process times); state 1 shows the progress through the corner
    as dots, records the time of entry and, once past the corner's end, the time of exit, moving to
    state 2; state 2 goes back to 0. An unknown state is logged and reset. Returns the state.
-   DRAFT: 97 words, 1384 of 1388 bytes: one instruction short, cause not found. */
+   HOW: the bar's width is named first.
+   DRAFT: 3 words: in the first line printed in state 0 retail moves the text buffer into a0 after
+   the two halves of the double, ours before; order of the scheduler. */
 int CCorneringJudge::Process()
 {
     CCar *p = g_raceInfo->player;
+    float width = 60.0f;
     if (cornerCount == 0) {
         nState = 0;
         return nState;
@@ -277,7 +280,7 @@ int CCorneringJudge::Process()
         DebugPrint(g_debugText, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", g_raceInfo->lapPosition);
         {
             int prev = corner - 1;
-            if (corner == 0)
+            if (prev == -1)
                 prev = cornerCount - 1;
             DebugPrint(g_debugText, 0x800000, 1, 21, 0xffffff, "Limit time = %d",
                      record[p->lapsDone][prev].limitTime);
@@ -289,7 +292,7 @@ int CCorneringJudge::Process()
             nState = 1;
     } else if (nState == 1) {
         int n = (int)((g_raceInfo->lapPosition - record[p->lapsDone][corner].start)
-                      / (record[p->lapsDone][corner].end - record[p->lapsDone][corner].start) * 60.0f);
+                      / (record[p->lapsDone][corner].end - record[p->lapsDone][corner].start) * width);
         DebugPrint(g_debugText, 0x800000, 1, 18, 0xffffff, "timing......");
         DebugPrint(g_debugText, 0x800000, 1, 19, 0xffffff, "MyCar Rzp = %.1f", g_raceInfo->lapPosition);
         for (int i = 0; i < n; i++)
@@ -1114,6 +1117,12 @@ int CDjDetect::WatchCarBehind()
     return 0;
 }
 
+/* Whether a count of frames has gone past its limit. */
+static inline int djd01Past(int count, int limit)
+{
+    return count > limit;
+}
+
 /* The size of a number without its sign. */
 static inline double djd01Magnitude(double x)
 {
@@ -1164,7 +1173,7 @@ int CDjDetect::WatchCarAhead()
     return 1;
 }
 
-/* @draft 0x091714 us _ZN9CDjDetect13WatchOvertakeEv
+/* @implements 0x091714 us _ZN9CDjDetect13WatchOvertakeEv
    WHAT IT DOES: Overtake check. Measures the gaps to the cars ahead and behind (500 when there
    is none) and forgets a pending overtake once both are beyond 15. When the player's place
    changed, notes an overtake made (1) or suffered (-1), or cancels it if the place went back.
@@ -1239,27 +1248,26 @@ int CDjDetect::WatchOvertake()
         int wait = 48;
 
         if (++overtakeFrames > wait) {
-            overtakeFrames = 0;
             overtake = 0;
+            overtakeFrames = 0;
             return 0;
         }
-        if (!(behind > lim))
-            return 0;
-        overtakeFrames = 0;
-        overtake = 0;
-        return 1;
-    }
-    if (overtake == -1) {
+        if (behind > lim) {
+            overtake = 0;
+            overtakeFrames = 0;
+            return 1;
+        }
+    } else if (overtake == -1) {
         int wait = 48;
 
         if (++overtakeFrames > wait) {
-            overtakeFrames = 0;
             overtake = 0;
+            overtakeFrames = 0;
             return 0;
         }
         if (ahead > lim) {
-            overtakeFrames = 0;
             overtake = 0;
+            overtakeFrames = 0;
             return -1;
         }
     }
@@ -1345,21 +1353,22 @@ int CDjDetect::CarHitLevel()
     return 0;
 }
 
-/* @draft 0x091d9c us _ZN9CDjDetect12WallHitLevelEv
+/* @implements 0x091d9c us _ZN9CDjDetect12WallHitLevelEv
    WHAT IT DOES: A wall hit: when the player hit a wall with a damage of at least 1.5, returns 1
    on 20 of every 100 frames below 3, and 2 from 3 up; otherwise 0. The 100 held in a local is what
    the remainder's multiplier uses.
-   DRAFT: 19 words, 220 of 216 bytes: the result lives in a1 instead of v0. One joined test of the hit
-   and the damage gives 216 bytes but 34 words. */
+   HOW: the two limits are named first, as in CarHitLevel. */
 int CDjDetect::WallHitLevel()
 {
+    float lo = 1.5f;
+    float hi = 3.0f;
     int n = 100;
     if (!PlayerCar()->wallHit)
         return 0;
-    float v = PlayerCar()->wallHitDamage;
-    if (v < 1.5f)
+    CCar *p = PlayerCar();
+    if (p->wallHitDamage < lo)
         return 0;
-    if (v < 3.0f)
+    if (p->wallHitDamage < hi)
         return frames % 100 < 20;
     if (frames % 100 < n)
         return 2;
@@ -1439,10 +1448,10 @@ int CDjDetect::CountFullGauges()
     return 0;
 }
 
-/* @draft 0x09211c us _ZN9CDjDetect9WatchSpinEv
+/* @implements 0x09211c us _ZN9CDjDetect9WatchSpinEv
    WHAT IT DOES: Spin check: adds up the player's heading change (wrapped into -pi to pi);
    a change of direction or 199 frames restart it, and a full turn either way returns 1.
-   DRAFT: 54 words, 396 of 388 bytes; two instructions long, cause not found. */
+   HOW: the limit of 198 frames is an inline test of its own, apart from the change of direction. */
 int CDjDetect::WatchSpin()
 {
     float a[4];
@@ -1456,29 +1465,22 @@ int CDjDetect::WatchSpin()
     float sum = turned + d;
     turned = sum;
     turnFrames++;
-    if (sum > 0 && d < 0) {
-        turnFrames = 0;
+    if ((sum > 0 && d < 0) || (sum < 0 && d > 0)) {
         turned = 0;
+        turnFrames = 0;
         return 0;
     }
-    if (sum < 0 && d > 0) {
-        turnFrames = 0;
+    if (djd01Past(turnFrames, 198)) {
         turned = 0;
+        turnFrames = 0;
         return 0;
     }
-    if (turnFrames > 198) {
-        turnFrames = 0;
+    if (djd01Magnitude(turned) > 6.28318548202514648) {
         turned = 0;
-        return 0;
+        turnFrames = 0;
+        return 1;
     }
-    double v = turned;
-    if (v < 0)
-        v = -v;
-    if (!(v > 6.28318548202514648))
-        return 0;
-    turnFrames = 0;
-    turned = 0;
-    return 1;
+    return 0;
 }
 
 /* @implements 0x0922a0 us _ZN9CDjDetect8JumpSizeEv
