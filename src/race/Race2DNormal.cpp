@@ -289,6 +289,19 @@ void CRace2DNormal::Draw()
     fade->Draw();
 }
 
+/* Writes a part's name with a suffix after it. */
+static inline void NameWithSuffix(char *out, const char *name, const char *suffix)
+{
+    sprintf(out, "%s%s", name, suffix);
+}
+
+/* A piece of the player car's own package ("<car name>_M"). */
+static inline void *FindCarPart(const char *name)
+{
+    sprintf(g_sceneName, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get("CarName", g_raceInfo->car, 0, 0));
+    return ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_sceneName))->FindFile(name);
+}
+
 /* @draft 0x089cd4 us LoadPanelParts
    WHAT IT DOES: Loads the race panel's parts. Takes the panel package for the panel type
    (soukou_pm_swg for type 20, soukou_rx_swg for 21, soukou_nm_swg otherwise) from the
@@ -297,17 +310,15 @@ void CRace2DNormal::Draw()
    player car's own package ("<car name>_M"), using the "_MPH" variant of the speedometer
    parts for American English. Each part is registered as a texture (kind 0) or in area 1
    by its id, and its object and id are kept in the overlay's tables. Returns 0.
-   Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here (priority
+   Remaining difference (138 words, mostly shifted branches): s8 holds the constant 21 here (priority
    .105) and the g_sceneName address in retail (.083 with 5 uses). With the "_MPH" body written out in
-   each of the three type tests it has 9 uses and gets s8, and everything up to that body is retail's,
-   but the function is 28 bytes too long: the first loop pass moves the upper half of "%s%s" out and
-   leaves "_MPH"'s inside, as retail has it; the second then moves that too, the bodies take their
-   arguments in different orders and only two merge. A helper for the name moves both the same. */
+   each of the three type tests the address has 9 uses and gets s8, but the function is 28 bytes too
+   long: the second loop pass moves the upper half of "_MPH" out as well, with the helpers or without,
+   the bodies take their arguments in different orders and only two merge. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];
     char mph[32];
-    char *buf;
     int i;
 
     if (type == 20)
@@ -316,7 +327,6 @@ int CRace2DNormal::LoadPanelParts(int arg)
         panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile("soukou_rx_swg");
     else
         panelFile = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile("soukou_nm_swg");
-    buf = g_sceneName;
     for (i = 0; i < 36; i++) {
         int kind;
         int id;
@@ -346,12 +356,10 @@ int CRace2DNormal::LoadPanelParts(int arg)
                  || (type == 21 && (id == 0x400001e && IsAmericanEnglish()))
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
                                                     && IsAmericanEnglish())))) {
-            sprintf(mph, "%s%s", name, "_MPH");
-            sprintf(buf, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get("CarName", g_raceInfo->car, 0, 0));
-            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(mph);
+            NameWithSuffix(mph, name, "_MPH");
+            obj = FindCarPart(mph);
         } else {
-            sprintf(buf, "%s_M", ((DB::CDataBase *)&g_carDataBase)->Get("CarName", g_raceInfo->car, 0, 0));
-            obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(buf))->FindFile(name);
+            obj = FindCarPart(name);
         }
         if (kind == 0)
             EnterTextureFile(obj, id);
