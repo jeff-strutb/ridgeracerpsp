@@ -55,27 +55,27 @@ struct CarModel {
     void DrawFirstPass() __asm__("_ZN9CCarModel13DrawFirstPassEv");
     void DrawFaded(int arg) __asm__("_ZN9CCarModel9DrawFadedEi");
     void StepLights() __asm__("_ZN9CCarModel10StepLightsEv");
-    unsigned int *f_01f2f0(unsigned int *list);
+    unsigned int *DrawHeadLightFlares(unsigned int *list);
 };
 
 extern "C" {
-unsigned int *f_0251b4(unsigned int *p);
-unsigned int *f_025264(unsigned int *p);
-unsigned int *f_025068(unsigned int *p);
-unsigned int *f_025190(unsigned int *p);
+unsigned int *WriteStencilBegin(unsigned int *p);
+unsigned int *WriteStencilOff(unsigned int *p);
+unsigned int *WriteRenderState(unsigned int *p);
+unsigned int *WriteStencilEnd(unsigned int *p);
 unsigned int *BeginLightTrails(unsigned int *p);
 unsigned int *EndLightTrails(unsigned int *p, const Mat *v);
-unsigned int *f_01f264(View *v, unsigned int *p);
+unsigned int *BeginFlarePass(View *v, unsigned int *p);
 unsigned int *f_01f9a0(unsigned int *p);
 unsigned int *DrawLightTrails(void *t, const Mat *m, signed char visible, unsigned int *p);
 void ApplyPalettes(void *res);
 void ResetLights(void *table);
-void f_0cb358(Model *m, unsigned int colour);
-int f_0cc8c8(View *view, Vec4 *pos, float r);
-void f_0e6854(void);
-int f_0e68f8(void);
-unsigned int *f_0e6920(unsigned int *p);
-void *f_0e698c(void *p);
+void SetModelTint(Model *m, unsigned int colour);
+int CViewInSphere(View *view, Vec4 *pos, float r);
+void LoadNameFont(void);
+int ReleaseNameFont(void);
+unsigned int *WriteNameState(unsigned int *p);
+void *EndNames(void *p);
 }
 
 /* A name sprite row (DispName.cpp, which defines its constructor and destructor). */
@@ -110,26 +110,26 @@ struct CarSwitch {
 
 class CCarManager {
 public:
-    int f_0ca814(int count);
-    void f_0ca98c();
-    void f_0caa5c(int i, CarModel *car, int kind, const char *name);
+    int CarListAllocate(int count);
+    void CarListFree();
+    void CarListSet(int i, CarModel *car, int kind, const char *name);
     void StepCarLights(CarSwitch *sw);
     void SortEntriesByDepth(int lo, int hi);
     void SortCars();
     unsigned int *DrawCars(int flags, View *view, unsigned int *dl);
-    unsigned int *f_0cb114(View *view, unsigned int *dl);
-    unsigned int *f_0cb2ac(int flags, View *view, unsigned int *dl);
+    unsigned int *CarManagerDrawSubScreenCars(View *view, unsigned int *dl);
+    unsigned int *CarManagerDrawNames(int flags, View *view, unsigned int *dl);
 
     int n;
     CarEntry *entries;
     CarEntry **order;
 };
 
-/* @implements 0x0ca814 us f_0ca814
+/* @implements 0x0ca814 us CarListAllocate
    WHAT IT DOES: Allocates the entry array (one entry per car, each with an empty name row) and
    the array of entry pointers, points each pointer at its entry, loads the name font and
    records the count. Returns 0, or -1 when an allocation fails (nothing kept then). */
-int CCarManager::f_0ca814(int count)
+int CCarManager::CarListAllocate(int count)
 {
     entries = new CarEntry[count];
     if (!entries)
@@ -143,18 +143,18 @@ int CCarManager::f_0ca814(int count)
     for (int i = 0; i < count; i++)
         order[i] = &entries[i];
     n = count;
-    f_0e6854();
+    LoadNameFont();
     return 0;
 }
 
-/* @implements 0x0ca98c us f_0ca98c
+/* @implements 0x0ca98c us CarListFree
    WHAT IT DOES: Frees every name row, unloads the name font, frees both arrays and clears the
    count. */
-void CCarManager::f_0ca98c()
+void CCarManager::CarListFree()
 {
     for (int i = 0; i < n; i++)
         entries[i].name.f_0e6b1c();
-    f_0e68f8();
+    ReleaseNameFont();
     if (order) {
         delete[] order;
         order = 0;
@@ -166,10 +166,10 @@ void CCarManager::f_0ca98c()
     n = 0;
 }
 
-/* @implements 0x0caa5c us f_0caa5c
+/* @implements 0x0caa5c us CarListSet
    WHAT IT DOES: Fills in one car's entry: its kind, its model and its name. Nothing when the
    list is not allocated or the index is out of range. */
-void CCarManager::f_0caa5c(int i, CarModel *car, int kind, const char *name)
+void CCarManager::CarListSet(int i, CarModel *car, int kind, const char *name)
 {
     CarEntry *e = entries;
     if (e && i < n) {
@@ -235,9 +235,11 @@ void CCarManager::SortCars()
    HOW: five passes over the entries, the last four in the sorted order: depth range, first
    pass (white up to 15000 units away, black from 30000, even steps between), second pass, light
    trails, flares. The third kind's second pass has an opacity, 128 or none.
-   Remaining difference: 124 of 291 words (1160 of 1164 bytes). Retail holds the
-   opacity in a register (a2) from before the kind test and copies it to the argument; here it is loaded straight into a1. The
-   depth and the trail matrix address also get other registers (a2 and t0 in retail).
+   Remaining difference: 105 of 292 words, nearly all from one word too many (1168 of 1164
+   bytes): the opacity pass sets a0 again before the test of the flag. The first loop forms the two
+   matrix addresses in the other order (w declared before m gives retail's order but was not
+   graded with this form), and the trail loop has w in v1 (t0 in retail). One depth function for
+   both passes with a plain || test is worse (141 words).
    WAITS: no
    entry: the flags, the view, the end of the GE list; exit: the new end of the list */
 unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
@@ -245,7 +247,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
     Vec4 k = { -32768.0f, 32767.0f, 500.0f, 0.0f };
     int i;
     CarModel *car;
-    CarEntry *e;
+    int amount;
 
     LoadTransform((const Matrix *)&view->proj);
     __asm__ volatile("lv.q C100.q, %0" : : "m"(k));
@@ -273,15 +275,15 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
                          : "=m"(depth) : "r"(w));
         m->m1628 = (depth >> 8) | 0x47000000;
     }
-    dl = f_0251b4(dl);
+    dl = WriteStencilBegin(dl);
     for (i = 0; i < n; i++) {
         int two = 2;
-        e = order[i];
+        CarEntry *e = order[i];
         car = e->car;
         if (car->hiddenBits)
             continue;
         if (!car->m2728) {
-            if (!f_0cc8c8(view, &car->model.box, 2500.0f)) {
+            if (!CViewInSphere(view, &car->model.box, 2500.0f)) {
                 car->hiddenBits = two;
                 continue;
             }
@@ -292,35 +294,35 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         if (kind == two)
             continue;
         float scale = view->scale;
-        int z = (int)(car->model.world.m[14] / scale);
+        amount = (int)(car->model.world.m[14] / scale);
         int level = 0;
         if (kind) {
             level = 1;
-            if (z < -19999) {
-                level = z < -29999;
+            if (amount < -19999) {
+                level = amount < -29999;
                 level += 2;
             }
         }
         car->m2726 = level;
         unsigned int col = 0xffffff;
-        if (z < -14999) {
-            if (z < -29999) {
+        if (amount < -14999) {
+            if (amount < -29999) {
                 col = 0;
             } else {
-                int c = -30000 - z;
+                int c = -30000 - amount;
                 c = c * 255 / -15000;
                 col = c | (c << 8) | (c << 16);
             }
         }
         Model *m = &car->model;
-        f_0cb358(m, col);
+        SetModelTint(m, col);
         m->dl = dl;
         car->DrawFirstPass();
         dl = m->dl;
     }
-    dl = f_025068(f_025264(dl));
+    dl = WriteRenderState(WriteStencilOff(dl));
     for (i = 0; i < n; i++) {
-        e = order[i];
+        CarEntry *e = order[i];
         car = e->car;
         if (car->hiddenBits)
             continue;
@@ -329,23 +331,23 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         Model *m = &car->model;
         m->dl = dl;
         ApplyPalettes(car->res);
-        int fade = 128;
+        amount = 128;
         if (order[i]->kind != 2) {
             car->Draw();
         } else {
             if (flags & 4) {
                 float scale = view->scale;
                 if ((int)(car->model.world.m[14] / scale) >= -1899)
-                    fade = 0;
+                    amount = 0;
             }
-            if (fade)
-                car->DrawFaded(fade);
+            if (amount)
+                car->DrawFaded(amount);
         }
         dl = m->dl;
     }
-    dl = BeginLightTrails(f_025190(dl));
+    dl = BeginLightTrails(WriteStencilEnd(dl));
     for (i = 0; i < n; i++) {
-        e = order[i];
+        CarEntry *e = order[i];
         car = e->car;
         if (e->kind == 0 && (flags & 2))
             continue;
@@ -357,28 +359,28 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         else
             dl = DrawLightTrails(car->table, w, car->m2725, dl);
     }
-    dl = f_01f264(view, EndLightTrails(dl, &view->view));
+    dl = BeginFlarePass(view, EndLightTrails(dl, &view->view));
     for (i = 0; i < n; i++) {
-        e = order[i];
+        CarEntry *e = order[i];
         car = e->car;
         if (car->hiddenBits)
             continue;
         if (e->kind == 0 && (flags & 1))
             continue;
-        dl = car->f_01f2f0(dl);
+        dl = car->DrawHeadLightFlares(dl);
     }
     return f_01f9a0(dl);
 }
 
-/* @implements 0x0cb114 us f_0cb114
+/* @implements 0x0cb114 us CarManagerDrawSubScreenCars
    WHAT IT DOES: Draws the shadow-side pass of the rival cars, last entry first: each car that
    is still visible (not marked hidden by bit 0) and is not a player kind is placed in the
    view, tested against the view (hidden and skipped when outside), given its fade level from
    its distance (none for the third kind) and drawn with its colour reset; the third kind gets
    a second draw when it is close enough. Returns the end of the list. */
-unsigned int *CCarManager::f_0cb114(View *view, unsigned int *dl)
+unsigned int *CCarManager::CarManagerDrawSubScreenCars(View *view, unsigned int *dl)
 {
-    dl = f_025068(dl);
+    dl = WriteRenderState(dl);
     for (int i = n - 1; i >= 0; i--) {
         int rival = 2;
         CarModel *car = order[i]->car;
@@ -387,7 +389,7 @@ unsigned int *CCarManager::f_0cb114(View *view, unsigned int *dl)
         if (order[i]->kind == 0)
             continue;
         car->UpdateWorldMatrix(&view->view);
-        if (!f_0cc8c8(view, &car->model.box, 2500.0f)) {
+        if (!CViewInSphere(view, &car->model.box, 2500.0f)) {
             car->hiddenBits = rival;
             continue;
         }
@@ -401,7 +403,7 @@ unsigned int *CCarManager::f_0cb114(View *view, unsigned int *dl)
         }
         car->m2726 = level;
         Model *m = &car->model;
-        f_0cb358(m, 0);
+        SetModelTint(m, 0);
         m->dl = dl;
         ApplyPalettes(car->res);
         if (order[i]->kind != rival) {
@@ -413,16 +415,16 @@ unsigned int *CCarManager::f_0cb114(View *view, unsigned int *dl)
         }
         dl = m->dl;
     }
-    return f_025190(dl);
+    return WriteStencilEnd(dl);
 }
 
-/* @implements 0x0cb2ac us f_0cb2ac
+/* @implements 0x0cb2ac us CarManagerDrawNames
    WHAT IT DOES: Draws the rivals' names: for every entry that is not a player kind and whose
    car is visible, adds the name row standing over the car's position. Returns the end of the
    list. */
-unsigned int *CCarManager::f_0cb2ac(int flags, View *view, unsigned int *dl)
+unsigned int *CCarManager::CarManagerDrawNames(int flags, View *view, unsigned int *dl)
 {
-    dl = f_0e6920(dl);
+    dl = WriteNameState(dl);
     for (int i = 0; i < n; i++) {
         if (order[i]->kind == 0)
             continue;
@@ -430,5 +432,5 @@ unsigned int *CCarManager::f_0cb2ac(int flags, View *view, unsigned int *dl)
             continue;
         dl = order[i]->name.f_0e6b88(view, &order[i]->car->model.box, dl);
     }
-    return (unsigned int *)f_0e698c(dl);
+    return (unsigned int *)EndNames(dl);
 }

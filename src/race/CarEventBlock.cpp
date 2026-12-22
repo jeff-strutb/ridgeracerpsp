@@ -4,7 +4,7 @@
 
 /* @cflags: -fno-schedule-insns2 */
 
-/* The global event block at D_245ec0 is constructed and destroyed by a pair of out-of-line
+/* The global event block at g_carEventList is constructed and destroyed by a pair of out-of-line
    functions of another object (0x0be85c, 0x0be86c; each is only a return). */
 class CCarEventBlock {
 public:

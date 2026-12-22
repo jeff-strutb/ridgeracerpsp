@@ -310,7 +310,7 @@ static inline Dir cwe01_Heading(const RaceCar *c)
    float argument, which the function does not read. */
 void cwe01_ThrowSparks(CarFxMgr *m, int i, float t, float load) __asm__("CarEffectsThrowSparks");
 
-/* @draft 0x1011fc us _Z14RearWheelSmokeP7RaceCarj
+/* @implements 0x1011fc us _Z14RearWheelSmokeP7RaceCarj
    WHAT IT DOES: The rear wheels' smoke. On a smoking surface, while the car is fast enough
    and the wheel slides, a smoke puff in the course's smoke colour tinted by the given colour
    leaves the wheel every 3000 units. On a dusty surface, while the wheel has load, a dust puff
@@ -320,10 +320,7 @@ void cwe01_ThrowSparks(CarFxMgr *m, int i, float t, float load) __asm__("CarEffe
    kinds of surface; any other wheel adds the car's speed to its distance. Both kinds of puff
    go through one tint of the particle's colour, from the course's words or from its own bytes.
    WAITS: no
-   entry: the car and the tint colour; exit: nothing
-   Remaining difference (217 of 222 words, 888 of 880 bytes): the -1 of the puff marks
-   takes s8 here and the puff mark's address goes to the stack; retail keeps the address in s7 and builds the -1 at each use.
-   The address lives two instructions too long to come before the -1. */
+   entry: the car and the tint colour; exit: nothing */
 void RearWheelSmoke(RaceCar *c, unsigned int col)
 {
     const unsigned char *tint = (const unsigned char *)&col;
@@ -334,7 +331,9 @@ void RearWheelSmoke(RaceCar *c, unsigned int col)
         const Surface *s = &g_surfaceEffects[t->surface[i]];
 
         if (s->smoke) {
-            if (c->speed < g_wheelEffectMinSpeed || c->slide[i] < g_smokeMinSlide)
+            if (c->speed < g_wheelEffectMinSpeed)
+                goto idle;
+            if (c->slide[i] < g_smokeMinSlide)
                 goto idle;
             if (g_smokePuffDistance <= c->dist[i]) {
                 c->puff[i] = 0;
@@ -420,7 +419,7 @@ void SkidMarks(RaceCar *c, int idx, int all)
 }
 
 /* The up direction. */
-static const Vec4 D_1b0590 = { 0.0f, 1.0f, 0.0f, 0.0f };
+static const Vec4 kSparkUpAxis = { 0.0f, 1.0f, 0.0f, 0.0f };
 
 /* @implements 0x10177c us _Z6FlamesP7RaceCari
    WHAT IT DOES: The flames. A car that has finished (and is not set to keep them) gets the
@@ -449,7 +448,7 @@ void Flames(RaceCar *c, int idx)
             goto quiet;
         if (c->speed < g_wheelEffectMinSpeed)
             goto quiet;
-        if (Vec3Dot(&D_1b0590, &m->r[1]) < 0.998f)
+        if (Vec3Dot(&kSparkUpAxis, &m->r[1]) < 0.998f)
             goto quiet;
         sum = c->load[3] + c->load[2];
         mean = sum * 0.5f;

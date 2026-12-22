@@ -35,8 +35,8 @@ extern "C" {
 void *memcpy(void *d, const void *s, unsigned int n) throw();
 int sprintf(char *buf, const char *fmt, ...) throw();
 void WrapAngleSplitTurn(void *a);
-void f_0a6f88(void *m);
-void f_0a6fac(void *m);
+void CarPhysConstruct(void *m);
+void CarPhysDestruct(void *m);
 void CCarModelC1Ev(void *m);
 void SetIdentityTransform(void);
 void PaintCarPalette(void *res, int r, int g, int b);
@@ -173,8 +173,8 @@ struct CarName {
 /* The car's motion state (made and destroyed elsewhere). */
 struct CMotion {
     char m0[624];
-    CMotion() { f_0a6f88(this); }
-    ~CMotion() { f_0a6fac(this); }
+    CMotion() { CarPhysConstruct(this); }
+    ~CMotion() { CarPhysDestruct(this); }
 };
 
 /* The car's hit state, set up from its hit model. */

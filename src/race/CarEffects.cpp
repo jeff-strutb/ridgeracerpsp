@@ -19,10 +19,10 @@ struct Matrix {
 struct CInfo;
 
 extern "C" {
-void *f_125c4c(unsigned int align, unsigned int size);
+void *memalign(unsigned int align, unsigned int size);
 void free(void *p);
-CInfo *f_02347c(unsigned int id);
-unsigned int *f_0249a0(CInfo *info, unsigned int *p);
+CInfo *FindTextureInfo(unsigned int id);
+unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
 char *f_021b38(unsigned int size);
 void f_0cdb2c(Matrix *m);
 Vec4 *Vec3Add(Vec4 *d, const Vec4 *a, const Vec4 *b);
@@ -140,10 +140,10 @@ struct CRand {
     }
 };
 
-CRand D_240610;
-CInfo *D_240614;
-CInfo *D_240618;
-CInfo *D_24061c;
+CRand g_carEffectsRandom;
+CInfo *g_sparkTexture;
+CInfo *g_backfireTexture;
+CInfo *g_nitroFlameTexture;
 
 /* Vertex of a spark streak: colour then position. */
 struct LineVtx {
@@ -174,12 +174,12 @@ extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
     int sparkBytes = nsparks * 80;
     int carBytes, bytes;
 
-    m->sparks = f_125c4c(64, sparkBytes);
+    m->sparks = memalign(64, sparkBytes);
     m->nsparks = nsparks;
     m->m4 = 0;
     m->m8 = 0;
     carBytes = ncars * (int)sizeof(CarFx);
-    m->cars = (CarFx *)f_125c4c(16, carBytes);
+    m->cars = (CarFx *)memalign(16, carBytes);
     bytes = sparkBytes + carBytes;
     for (i = 0; i < ncars; i++) {
         SparkRing *r;
@@ -191,16 +191,16 @@ extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
         for (j = 0; j < 18; j++)
             m->cars[i].flame[j] = 0;
         r = &m->cars[i].ring;
-        r->buf = (Spark *)f_125c4c(64, 10 * sizeof(Spark));
+        r->buf = (Spark *)memalign(64, 10 * sizeof(Spark));
         r->cap = 10;
         r->head = 0;
         r->tail = 0;
     }
     m->ncars = ncars;
     m->step = 0;
-    D_240614 = f_02347c(0xa000001);
-    D_240618 = f_02347c(0xa000002);
-    D_24061c = f_02347c(0xa000007);
+    g_sparkTexture = FindTextureInfo(0xa000001);
+    g_backfireTexture = FindTextureInfo(0xa000002);
+    g_nitroFlameTexture = FindTextureInfo(0xa000007);
     return bytes;
 }
 
@@ -386,7 +386,7 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *d
             continue;
         }
         if (first)
-            dl = f_0249a0(D_240618, dl);
+            dl = WriteTextureSelect(g_backfireTexture, dl);
         first = 0;
         if (e->backfire < 9) {
             dl = DrawBackfire(m, e, view, dl);
@@ -402,7 +402,7 @@ extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *d
         if (e->car->hidden || e->faded)
             continue;
         if (first)
-            dl = f_0249a0(D_24061c, dl);
+            dl = WriteTextureSelect(g_nitroFlameTexture, dl);
         first = 0;
         dl = DrawNitroFlames(m, e, view, dl);
     }
@@ -476,9 +476,9 @@ extern "C" void CarEffectsThrowSparks(CarFxMgr *m, int i, float t)
         s->pos[k].x = x;
         s->pos[k].y = y;
         s->pos[k].z = z;
-        dx = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
-        dy = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
-        dz = ((float)D_240610.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
+        dx = ((float)g_carEffectsRandom.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
+        dy = ((float)g_carEffectsRandom.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
+        dz = ((float)g_carEffectsRandom.Get() * 5.9604645e-08f - 0.5f) * g_sparkSpread;
         Vec3Scale(&s->vel[k], &v, 600.0f);
         s->vel[k].x += dx * 750.0f;
         s->vel[k].y += dy * 750.0f;
@@ -549,9 +549,8 @@ static inline void SetCorner(Vec4 *c, float x, float y)
    WAITS: no
    entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
    exit: the list's new end.
-   Remaining difference: 73 of 336 words, all in the vertex writes: retail works out addr late,
-   after v0 + 1/3, ours early, which moves the byte shifts and their registers. The order of
-   base and addr in the source makes no difference. */
+   Remaining difference: 4 of 336 words, the last vertex: retail stores the low byte of z before
+   the bytes of v, here it is the last of them (scheduling order). */
 extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
@@ -567,7 +566,6 @@ extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigne
     *dl++ = ((unsigned int)(e->fade * 255.0f) & 0xff) | 0x58000000;
     for (k = 0; k < e->car->info->npipes; k++) {
         Vec4 *p = &e->pipe[k];
-        unsigned int base, addr;
         float dx, dy, dz;
         int f, q, r;
         float u, v0;
@@ -586,8 +584,9 @@ extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigne
         u = (float)r * (1.0f / 3.0f);
         v0 = (float)q * (1.0f / 3.0f);
         v = (QuadVtx *)f_021b38(80);
-        addr = ((unsigned int)v & 0xffffff) | 0x01000000;
-        base = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
+        QuadVtx *quad = v;
+        float u1 = u + (1.0f / 3.0f);
+        float v1 = v0 + (1.0f / 3.0f);
         v->x = c[0].x;
         v->y = c[0].y;
         v->z = c[0].z;
@@ -597,22 +596,22 @@ extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigne
         v->x = c[1].x;
         v->y = c[1].y;
         v->z = c[1].z;
-        v->u = u + (1.0f / 3.0f);
+        v->u = u1;
         v->v = v0;
         v++;
         v->x = c[2].x;
         v->y = c[2].y;
         v->z = c[2].z;
         v->u = u;
-        v->v = v0 + (1.0f / 3.0f);
+        v->v = v1;
         v++;
         v->x = c[3].x;
         v->y = c[3].y;
         v->z = c[3].z;
-        v->u = u + (1.0f / 3.0f);
-        v->v = v0 + (1.0f / 3.0f);
-        *dl++ = base;
-        *dl++ = addr;
+        v->u = u1;
+        v->v = v1;
+        *dl++ = 0x10000000 | ((((unsigned int)quad >> 24) & 0xf) << 16);
+        *dl++ = ((unsigned int)quad & 0xffffff) | 0x01000000;
         *dl++ = 0x04040004;
     }
     return dl;
@@ -664,8 +663,7 @@ extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
    WAITS: no
    entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
    exit: the list's new end.
-   Remaining difference: 187 of 480 words (1920 of 1916 bytes). The vertex writes differ as in
-   DrawBackfire; the extra word is the inner loop's counter, stored and loaded again at its end. */
+   Remaining difference: 4 of 479 words, the same store as in DrawBackfire. */
 extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
@@ -688,7 +686,7 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
     }
     for (k = 0; k < e->car->info->npipes; k++) {
         if (m->step) {
-            float sp = ((float)D_240610.Get() * 5.9604645e-08f + 0.2f) * 160.0f * e->nitro;
+            float sp = ((float)g_carEffectsRandom.Get() * 5.9604645e-08f + 0.2f) * 160.0f * e->nitro;
             e->flamePos[k][idx].x = 0;
             e->flamePos[k][idx].y = 0;
             e->flamePos[k][idx].z = 0;
@@ -696,7 +694,6 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
         }
         for (j = 0; j < 18; j++) {
             int n = (j + idx) % 18;
-            unsigned int base, addr;
             int f, q, r;
             float u, v0;
             QuadVtx *v;
@@ -719,8 +716,9 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
             u = (float)r * (1.0f / 3.0f);
             v0 = (float)q * (1.0f / 3.0f);
             v = (QuadVtx *)f_021b38(80);
-            addr = ((unsigned int)v & 0xffffff) | 0x01000000;
-            base = 0x10000000 | ((((unsigned int)v >> 24) & 0xf) << 16);
+            QuadVtx *quad = v;
+            float u1 = u + (1.0f / 3.0f);
+            float v1 = v0 + (1.0f / 3.0f);
             v->x = c[0].x;
             v->y = c[0].y;
             v->z = c[0].z;
@@ -730,22 +728,22 @@ extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsi
             v->x = c[1].x;
             v->y = c[1].y;
             v->z = c[1].z;
-            v->u = u + (1.0f / 3.0f);
+            v->u = u1;
             v->v = v0;
             v++;
             v->x = c[2].x;
             v->y = c[2].y;
             v->z = c[2].z;
             v->u = u;
-            v->v = v0 + (1.0f / 3.0f);
+            v->v = v1;
             v++;
             v->x = c[3].x;
             v->y = c[3].y;
             v->z = c[3].z;
-            v->u = u + (1.0f / 3.0f);
-            v->v = v0 + (1.0f / 3.0f);
-            *dl++ = base;
-            *dl++ = addr;
+            v->u = u1;
+            v->v = v1;
+            *dl++ = 0x10000000 | ((((unsigned int)quad >> 24) & 0xf) << 16);
+            *dl++ = ((unsigned int)quad & 0xffffff) | 0x01000000;
             *dl++ = 0x04040004;
             if (m->step && k == 0)
                 e->flame[n]++;

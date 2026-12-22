@@ -27,9 +27,9 @@ void MultiplyTransform(void *m);
 void SetIdentityTransform(void);
 void Translate(float x, float y, float z);
 void RotateEulerZYX(float x, float y, float z);
-void WriteDitherAlternating(int);
+unsigned int *WriteDitherAlternating(unsigned int *p);
 void WriteDither(void);
-unsigned int *f_020cd4(short *pos, int a, unsigned int *list);
+unsigned int *WriteScreenSampleSum(short *pos, int a, unsigned int *list);
 void *AllocFrameData(int size) __asm__("_Z14AllocFrameDataj");
 }
 
@@ -278,7 +278,7 @@ public:
     void PlaceModelDefaultLight(Mat *world);
     void PlaceModelFromBody(Mat *world, void *pos, void *vel, void *c);
     void PlaceDefaultLight(Mat *world);
-    void f_01e648(CCarState *s, Mat *world, Vec4 *pos, Vec4 *vel, void *c);
+    void PlaceModelFromCar(CCarState *s, Mat *world, Vec4 *pos, Vec4 *vel, void *c);
     void UpdateWorldMatrix(Mat *world);
     void ComputeShadowVectors();
     void Draw();
@@ -286,8 +286,8 @@ public:
     void DrawFaded(int arg);
     void StepLights();
     void SetTexture(int a);
-    void f_01f264(int a);
-    unsigned int *f_01f2f0(unsigned int *list);
+    unsigned int *BeginFlarePass(unsigned int *p);
+    unsigned int *DrawHeadLightFlares(unsigned int *list);
     /* The matrix of one of the model's parts. */
     Mat *Part(int i) { return &model.part[i]; }
     /* The car's light colour scaled by a flare's strength (0 to 255). */
@@ -346,12 +346,12 @@ void BuildRearWheelMatrices(Vec4 *pos, Vec4 *at, const void *rot, Mat *a, Mat *b
 void BuildKnuckleMatrix(Vec4 *pivot, Vec4 *at, Mat *out, float angle);
 void TransformShadowVectors(float *out, Mat *m);
 
-extern Vec4 D_1d1750;
-extern Vec4 D_1d1760;
+extern Vec4 g_modelDownLight;
+extern Vec4 g_modelWheelScale;
 extern float g_defaultLight[];
-extern Vec4 D_1d1780;
-extern Vec4 D_1d1790;
-extern float D_1d17a0[];
+extern Vec4 g_carDownLight;
+extern Vec4 g_carWheelScale;
+extern float g_flareLook[];
 extern unsigned char g_bodyColours[][3];
 struct CColour12 {
     unsigned char r;
@@ -369,16 +369,16 @@ unsigned char LightColourRed(int i);
 unsigned char LightColourGreen(int i);
 unsigned char LightColourBlue(int i);
 unsigned int GetLightColourPacked(int i);
-int D_23c0c0;
-int D_23c0c4;
+int g_flareHalfWidth;
+int g_flareHalfHeight;
 
 /* A flare's outline offset. */
 struct FlarePoint {
     float x;
     float y;
 };
-extern FlarePoint D_23c0c8[13];
-extern FlarePoint D_23c130[13];
+extern FlarePoint g_flareStarOutline[13];
+extern FlarePoint g_flareCircleOutline[13];
 
 /* @implements 0x01dbc4 us f_01dbc4
    WHAT IT DOES: Sets the model up from its model data: the resource it draws with, the wheel,
@@ -859,11 +859,11 @@ void CCarModel::PlaceModelWithLights(Mat *world, void *p, void *v, void *c)
     VScaleTranslation();
     StoreTransform(&model.part[16]);
     LoadTransform(&model.inverse);
-    ApplyShadowProjection(&tmp, &D_1d1750);
+    ApplyShadowProjection(&tmp, &g_modelDownLight);
     MultiplyTransform(&model.part[0]);
     VScaleTranslation();
     StoreTransform(&model.part[15]);
-    VWheelScale(&D_1d1760);
+    VWheelScale(&g_modelWheelScale);
 
     wpos.x = wheel[0].x;
     wpos.y = wheel[0].y;
@@ -991,7 +991,7 @@ static inline unsigned char Level(float f)
     return (unsigned int)f;
 }
 
-/* @implements 0x01e648 us f_01e648
+/* @implements 0x01e648 us PlaceModelFromCar
    WHAT IT DOES: Updates the model from the car's physics state each frame: whether the car is
    hidden or braking, the drift light level (from the slip angle), the brake, head and reverse
    light levels, the steering in one mode and the engine glow in another, the body and inverse
@@ -1003,7 +1003,7 @@ static inline unsigned char Level(float f)
    WAITS: no
    entry: s = the car, world = the camera matrix, p, v = the light's place and direction (p is
    moved ahead), c = the lighting; exit: nothing. */
-void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
+void CCarModel::PlaceModelFromCar(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
 {
     Vec4 tmp;
     Mat save;
@@ -1072,11 +1072,11 @@ void CCarModel::f_01e648(CCarState *s, Mat *world, Vec4 *p, Vec4 *v, void *c)
     VScaleTranslation();
     StoreTransform(&model.part[16]);
     LoadTransform(&model.inverse);
-    ApplyShadowProjection(&tmp, &D_1d1780);
+    ApplyShadowProjection(&tmp, &g_carDownLight);
     MultiplyTransform(&model.part[0]);
     VScaleTranslation();
     StoreTransform(&model.part[15]);
-    VWheelScale(&D_1d1790);
+    VWheelScale(&g_carWheelScale);
 
     if (mode == 1) {
         wrot.x = 0;
@@ -1239,15 +1239,12 @@ void CCarModel::DrawFaded(int arg)
     DrawPartFaded(&model, anim, arg);
 }
 
-/* @draft 0x01eee4 us _ZN9CCarModel10StepLightsEv
+/* @implements 0x01eee4 us _ZN9CCarModel10StepLightsEv
    WHAT IT DOES: Steps the light levels each frame. While the lights are on, the head light
    brightens and the pop-up lights rise (the other two lights brighten once they are fully
    up); while off, everything dims and the pop-up lights fold away once dark. It then writes
    the levels to the model (and keeps the scaled values), sets the indicator lamp, steps the
-   model's animation table and, for a rotating light, turns it towards its target speed.
-   Remaining difference: 128 of 212 words (844 of 848 bytes), all behind the rotating light's
-   target: retail loads the least value into the target (f12) before the test and has m200 in f0.
-   That order written out turns the first branch round. */
+   model's animation table and, for a rotating light, turns it towards its target speed. */
 void CCarModel::StepLights()
 {
     float f;
@@ -1293,13 +1290,14 @@ levels:
     }
     FadeLights(&table);
     if (mode == 2) {
-        float target;
-        if (m200 < 0.06981317f) {
-            target = 0.06981317f;
-        } else if (m200 < 0.34906587f) {
-            target = m200;
+        float target = 0.06981317f;
+        float speed = m200;
+        if (speed < target) {
+            speed = target;
+        } else if (speed < 0.34906587f) {
+            target = speed;
         } else {
-            target = m200 - 0.34906587f;
+            target = speed - 0.34906587f;
             target = (float)fmod(target, 0.34906587f) + 0.34906587f;
         }
         if (target < 0.34906587f) {
@@ -1327,18 +1325,11 @@ void CCarModel::SetTexture(int a)
     m->m12 = FindTextureInfo(a);
 }
 
-/* @draft 0x01f264 us f_01f264
+/* @implements 0x01f264 us BeginFlarePass
    WHAT IT DOES: Prepares the flare drawing: loads the matrix stored at the model's +64,
    folds the depth into the flare size on the vector unit (size * -0.5 + depth * 0.5),
-   records half the flare viewport size and starts the flare pass.
-   Remaining difference: the two lui of the half size globals are issued in the other order
-   (retail HI(D_23c0c4) first). sched2 tie on luid: local-alloc's update_equiv_regs moves each
-   single-use HIGH next to its store, so the chain is hi0 st0 hi4 st4 and hi0 wins; a source
-   order giving hi4 first and still st0 before the call is not found. Retail's sched2 input must
-   have luid hi4 < hi0 with st0 < st4 (equal priorities, no store dependence), so HI(D_23c0c4)
-   was emitted ahead of the w store and not moved by update_equiv_regs (both are separate
-   .bss symbols in retail's relocations, so not one struct). */
-void CCarModel::f_01f264(int a)
+   records half the flare viewport size and starts the flare pass. */
+unsigned int *CCarModel::BeginFlarePass(unsigned int *p)
 {
     LoadTransform((char *)&model + 64);
     __asm__ volatile(
@@ -1352,9 +1343,9 @@ void CCarModel::f_01f264(int a)
     int *raw = (int *)this;
     int w = raw[126] / 2;
     int h = raw[127] / 2;
-    D_23c0c0 = w;
-    D_23c0c4 = h;
-    WriteDitherAlternating(a);
+    g_flareHalfWidth = w;
+    g_flareHalfHeight = h;
+    return WriteDitherAlternating(p);
 }
 
 /* A flare vertex: texture, colour and screen position. */
@@ -1399,17 +1390,17 @@ struct FlareLevels {
         *LIST++ = 0x0405000e;                                                              \
     } while (0)
 
-/* @implements 0x01f2f0 us f_01f2f0
+/* @implements 0x01f2f0 us DrawHeadLightFlares
    WHAT IT DOES: Draws the head light flares into the display list. The flare strength is the
    pop-up or the main light level; nothing is drawn when the car faces away or the lights are
    off. On the vector unit it projects both lights to the screen, works out each light's
    strength from how directly it faces the camera and its distance, and the flare sizes. Each
    visible light gets a small flare (with the drawing state set up first) and a large one.
    HOW: M400 is the model's world matrix, C320 and C330 the two lights in view space, M700 the
-   projection f_01f264 loaded. Every flare is a fan of fourteen vertices.
+   projection BeginFlarePass loaded. Every flare is a fan of fourteen vertices.
    WAITS: no
    entry: list = display list; exit: the list's new end. */
-unsigned int *CCarModel::f_01f2f0(unsigned int *list)
+unsigned int *CCarModel::DrawHeadLightFlares(unsigned int *list)
 {
     Vec4 scr[2];
     float size[4];
@@ -1417,10 +1408,10 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
     short pt[3];
     FlareVertex *v;
 
-    cmd01SetSmall((cmd01FlareLook *)D_1d17a0, m2723 ? m2712 : m2708);
+    cmd01SetSmall((cmd01FlareLook *)g_flareLook, m2723 ? m2712 : m2708);
     const Mat *place = &model.world;
     if (place->m[10] < 0.0f) {
-        cmd01FlareLook *look = (cmd01FlareLook *)D_1d17a0;
+        cmd01FlareLook *look = (cmd01FlareLook *)g_flareLook;
         if (0.0f < look->small) {
             look->large = look->small * 0.8f;
             __asm__ volatile(
@@ -1457,7 +1448,7 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                 "\tvf2iz.q R303.q, R303.q, 31\n"
                 "\tvi2uc.q S203.s, R303.q\n"
                 "\tsv.s S203.s, 0(%1)"
-                : : "r"(D_1d17a0), "r"(small), "r"(&light[0]));
+                : : "r"(g_flareLook), "r"(small), "r"(&light[0]));
             __asm__ volatile(
                 "vone.p R323.p\n"
                 "\tlv.s S203.s, %1\n"
@@ -1487,12 +1478,12 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                 int tint = small[k];
                 if (tint > 0) {
                     tint = FlareColour(tint);
-                    float cy = D_23c0c4;
-                    int cx = D_23c0c0;
+                    float cy = g_flareHalfHeight;
+                    int cx = g_flareHalfWidth;
                     pt[0] = (int)(scr[k].x * (float)cx + (float)__builtin_abs(cx));
                     pt[1] = (int)(cy - scr[k].y * cy);
                     pt[2] = (int)(scr[k].z * 65535.0f);
-                    list = f_020cd4(pt, 0, list);
+                    list = WriteScreenSampleSum(pt, 0, list);
                     *list++ = 0xdf0000a6;
                     *list++ = 0xe1ffffff;
                     *list++ = 0x21000001;
@@ -1500,12 +1491,12 @@ unsigned int *CCarModel::f_01f2f0(unsigned int *list)
                     *list++ = 0xe7000001;
                     *list++ = 0xc6000000;
                     *list++ = 0xc7000101;
-                    DRAW_FLARE(list, tint, pt, D_23c0c8, size[k]);
+                    DRAW_FLARE(list, tint, pt, g_flareStarOutline, size[k]);
                 }
                 tint = large[k];
                 if (tint > 0) {
                     tint = FlareColour(tint);
-                    DRAW_FLARE(list, tint, pt, D_23c130, size[k]);
+                    DRAW_FLARE(list, tint, pt, g_flareCircleOutline, size[k]);
                 }
             }
             *list++ = 0x23000001;
@@ -1600,7 +1591,7 @@ unsigned int LightColour25(void)
 
 /* The outlines of the two flare shapes, thirteen points each (the last closing the shape): a
    six-pointed star (the even points pulled in to 0.15 of the radius) and a circle. */
-FlarePoint D_23c0c8[13] = {
+FlarePoint g_flareStarOutline[13] = {
     { cosf(0.0f) * 0.5f * 0.15f, sinf(0.0f) * 0.5f * 0.15f },
     { cosf(0.5235988f) * 0.5f, sinf(0.5235988f) * 0.5f },
     { cosf(1.0471976f) * 0.5f * 0.15f, sinf(1.0471976f) * 0.5f * 0.15f },
@@ -1615,7 +1606,7 @@ FlarePoint D_23c0c8[13] = {
     { cosf(5.759587f) * 0.5f, sinf(5.759587f) * 0.5f },
     { cosf(6.2831855f) * 0.5f * 0.15f, sinf(6.2831855f) * 0.5f * 0.15f },
 };
-FlarePoint D_23c130[13] = {
+FlarePoint g_flareCircleOutline[13] = {
     { cosf(0.0f) * 0.5f * 9.0f / 15.0f, sinf(0.0f) * 0.5f * 9.0f / 15.0f },
     { cosf(0.5235988f) * 0.5f * 9.0f / 15.0f, sinf(0.5235988f) * 0.5f * 9.0f / 15.0f },
     { cosf(1.0471976f) * 0.5f * 9.0f / 15.0f, sinf(1.0471976f) * 0.5f * 9.0f / 15.0f },

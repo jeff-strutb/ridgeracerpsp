@@ -52,7 +52,7 @@ struct CarSub {
 
 struct Pad;
 /* The car's settings: how it changes gear, and whether its nitro runs out (+10088 set keeps the
-   charge at 300, see f_0fdee0 in CarDriveStep.cpp). One type: retail stores the first before it
+   charge at 300, see CarSteerStep in CarDriveStep.cpp). One type: retail stores the first before it
    reads the second, and neither store holds back the reads of int members. */
 enum CarSetting { Automatic = 0, Manual = 1, NitroLimited = 0, NitroEndless = 1 };
 /* A vector of four floats. */
@@ -207,8 +207,8 @@ void RidgeCarSetupRace(void *car, int type, int a, CarEntry n, int b, float z, f
 void RidgeMycarLoadSpec(void *car, int v);
 void RidgeCarPlaceAtStart(void *car);
 void RidgeCarLoadPointLists(void *car, char *rec);
-void f_0b9e04(void *car, int v);
-void f_0c42ac(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
+void RidgeCarSetWord9904(void *car, int v);
+void SettleCarGroup(int n, CCar **list, int nMine, CCar *mine, int nOther, CCar *other);
 }
 extern void *g_bodyRecord;
 extern char g_bodyRecordStorage[];
@@ -907,7 +907,7 @@ static inline int CarEach(int mode)
    two list values and, in modes with CCar_Each, a free pace (-1). Then the models are built,
    the cars set up from their specs and the course's point lists, the computer cars given the
    course's computer car line and their boost time, boost factor and time scale from the pace
-   table, and each its rival slot. The tables go to f_0c42ac.
+   table, and each its rival slot. The tables go to SettleCarGroup.
    HOW: as BuildTimeAttackCars, with a loop over the computer cars.
    The input record goes through an inline setter: its `this` is a value, so the store's address
    adds base first, as retail. The grid column names are in locals, as the key in CourseRow.
@@ -968,7 +968,7 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
         Row r = CourseRow(raceMode);
         RidgeCarLoadPointLists(myCars, r.rec);
     }
-    f_0b9e04(myCars, 0);
+    RidgeCarSetWord9904(myCars, 0);
     RidgeCarSetReplayState(myCars, myCars->replayState, 0);
     g_bodyRecord = g_bodyRecordStorage;
     myCars->Start();
@@ -981,7 +981,7 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&otherCars[i], r.rec);
         }
-        f_0b9e04(&otherCars[i], 0);
+        RidgeCarSetWord9904(&otherCars[i], 0);
         RidgeCarSetReplayState(&otherCars[i], otherCars[i].replayState, 0);
         otherCars[i].m9920 = g_comcarPace.f[44 + i];
         otherCars[i].boostFactor = g_comcarPace.f[31 + i];
@@ -999,7 +999,7 @@ void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
                 otherCars[i].m9720 = 0;
         }
     }
-    f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
+    SettleCarGroup(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }
 
 /* Loads the player's car's spec from the record it keeps. */
@@ -1019,7 +1019,7 @@ static inline void cjc01KeepReplayState(CCar *car)
    cars and uses one or two of them (two when the list has a second), fills the car tables,
    reads the start grid offsets of the player's grid slot from the course table, sets each car
    up at a random point (type 1, the second 0x8001) with its database entry and its two list
-   values, runs the per-car set up routines on the cars and hands the tables to f_0c42ac.
+   values, runs the per-car set up routines on the cars and hands the tables to SettleCarGroup.
    HOW: the record is fetched before the copy, so the copy's other arguments do not live across
    the Get. The car count is set in two arms, as retail branches there. The second car's name is
    a pointer: retail reads it (+8) ahead of the two int stores of SetListValues, which an int read
@@ -1075,7 +1075,7 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
         Row r = CourseRow(raceMode);
         RidgeCarLoadPointLists(myCars, r.rec);
     }
-    f_0b9e04(myCars, 0);
+    RidgeCarSetWord9904(myCars, 0);
     cjc01KeepReplayState(myCars);
     g_bodyRecord = g_bodyRecordStorage;
     myCars->Start();
@@ -1090,12 +1090,12 @@ void CCarJobCtrlPSP::BuildTimeAttackCars(CarList *l)
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&myCars[1], r.rec);
         }
-        f_0b9e04(&myCars[1], 0);
+        RidgeCarSetWord9904(&myCars[1], 0);
         cjc01KeepReplayState(&myCars[1]);
         myCars[1].Start();
         myCars[1].active = 0x8001;
     }
-    f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
+    SettleCarGroup(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }
 
 
@@ -1111,7 +1111,7 @@ struct CNetSession {
     NetMember *FindMemberByNumber(int n);
 };
 extern CNetSession g_netSession;
-extern char D_241808[];        /* the six bytes used when a member is not found */
+extern char g_noMemberAddress[];        /* the six bytes used when a member is not found */
 extern "C" void _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(CCar *car, const char *c);
 
 /* The address bytes of the session's first member, this machine. */
@@ -1128,7 +1128,7 @@ static inline const char *cjc01OwnMac(CNetSession *session)
    entry (the MAC address; a fixed default when the member is gone) as its colour bytes and
    its member's name. Then the models are built and the cars set up from their specs and the
    course's point lists, the net cars given the course's computer car line. The tables go to
-   f_0c42ac.
+   SettleCarGroup.
    HOW: as BuildCircuitCars, without the pace table.
    The member's colour bytes call is written in both arms of the member test: retail loads
    otherCars before the test and adds the car's offset after the join, as merged tails do.
@@ -1182,7 +1182,7 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
         if (m)
             _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], m->mac);
         else
-            _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], D_241808);
+            _ZN3Car13CCarBufferPSP14SetColourBytesEPKc(&otherCars[i], g_noMemberAddress);
         strcpy(otherCars[i].name, l->name[i]);
     }
     BuildCarModels();
@@ -1194,7 +1194,7 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
         Row r = CourseRow(raceMode);
         RidgeCarLoadPointLists(myCars, r.rec);
     }
-    f_0b9e04(myCars, 0);
+    RidgeCarSetWord9904(myCars, 0);
     RidgeCarSetReplayState(myCars, myCars->replayState, 0);
     g_bodyRecord = g_bodyRecordStorage;
     myCars->Start();
@@ -1207,9 +1207,9 @@ void CCarJobCtrlPSP::BuildNetRaceCars(CarList *l)
             Row r = CourseRow(raceMode);
             RidgeCarLoadPointLists(&otherCars[i], r.rec);
         }
-        f_0b9e04(&otherCars[i], 0);
+        RidgeCarSetWord9904(&otherCars[i], 0);
         RidgeCarSetReplayState(&otherCars[i], otherCars[i].replayState, 0);
         otherCars[i].Start();
     }
-    f_0c42ac(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
+    SettleCarGroup(myCarCount + otherCarCount, sortedCars, myCarCount, myCars, otherCarCount, otherCars);
 }

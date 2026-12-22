@@ -22,16 +22,16 @@ struct DriveBits {
 
 extern "C" {
 float AngleDifference(float a, float b);
-float f_0fe064(void *car, int k);
-void f_0fe674(void *car);
-void f_0fdee0(void *car, void *bits);
-void f_0fe2a8(void *car, void *bits);
-void f_0fe1b8(void *car, void *bits);
-void f_0bbcb0(void *sub, int a, float x, float y);
-void f_0bb840(void *sub, int a, int b, int c);
-void f_0bc240(void *sub, int v);
-void f_0fd6f8(void *car);
-void f_0fd80c(void *car, void *bits);
+float CarAngleToRoadAhead(void *car, int k);
+void CarWheelSpinStep(void *car);
+void CarSteerStep(void *car, void *bits);
+void CarBrakeStep(void *car, void *bits);
+void CarGasStep(void *car, void *bits);
+void CarEngineStep(void *sub, int a, float x, float y);
+void CarEngineStepGear(void *sub, int a, int b, int c);
+void CarEngineStepTurboPressure(void *sub, int v);
+void CarGripDriveStep(void *car);
+void CarSlideDriveStep(void *car, void *bits);
 float CourseAreas8f_0e26dc(void *obj, float x);
 void CourseAreas8f_0e2d10(void *obj, float *a, float *b, float *c, float x, float y);
 void Vec3ScaleSelf(void *v, float len);
@@ -43,12 +43,12 @@ float Atan2Poly(float x, float z);
 
 extern char g_mapManager[];
 
-/* @implements 0x0fe1b8 us f_0fe1b8
+/* @implements 0x0fe1b8 us CarGasStep
    WHAT IT DOES: Sets the sub-block's ratio (+32) from the 3 bit drive field (b8 / 7), then
    runs its two timers: when the field is non-zero the timer at +36 is raised toward the
    ratio, otherwise it is cleared or follows a rate; the level at +28 takes the timer and is
    squared at the end. */
-extern "C" void f_0fe1b8(void *car, void *bp)
+extern "C" void CarGasStep(void *car, void *bp)
 {
     DriveBits *bits = (DriveBits *)bp;
     char *s = (char *)car + 7816;
@@ -77,25 +77,25 @@ extern "C" void f_0fe1b8(void *car, void *bp)
     FR(s, 28) = FR(s, 28) * FR(s, 28);
 }
 
-/* @implements 0x0fddf8 us f_0fddf8
+/* @implements 0x0fddf8 us CarSetTurnCorrection
    WHAT IT DOES: Sets the car's per frame value at +916 from the result of the ground test
-   (f_0fe064 with k 2) run through the angle helper AngleDifference, scaled by 0.15 when the flag at
+   (CarAngleToRoadAhead with k 2) run through the angle helper AngleDifference, scaled by 0.15 when the flag at
    +1020 is set, and zero otherwise. */
-extern "C" void f_0fddf8(void *car)
+extern "C" void CarSetTurnCorrection(void *car)
 {
     char *ph = (char *)car + 5792;
-    float r = AngleDifference(f_0fe064(car, 2), FR(ph, 964));
+    float r = AngleDifference(CarAngleToRoadAhead(car, 2), FR(ph, 964));
     if (WR(ph, 1020) != 0)
         FR(ph, 916) = r * 0.15000000596f;
     else
         WR(ph, 916) = 0;
 }
 
-/* @implements 0x0fde50 us f_0fde50
+/* @implements 0x0fde50 us CarCalcSideShare
    WHAT IT DOES: Computes the car's steering-like value at +1088: the lateral term from the
    car's two gains and the input at +6040 over the speed at +8088, limited to a bound that is
    scaled from +1060 and the spec at +8048, with the sign of that term kept. */
-extern "C" void f_0fde50(void *car)
+extern "C" void CarCalcSideShare(void *car)
 {
     char *ph = (char *)car + 5792;
     char *q = *(char **)((char *)car + 8048);
@@ -111,13 +111,13 @@ extern "C" void f_0fde50(void *car)
     FR(ph, 1088) = s / bnd;
 }
 
-/* @implements 0x0fd6f8 us f_0fd6f8
+/* @implements 0x0fd6f8 us CarGripDriveStep
    WHAT IT DOES: Runs the car's per frame physics block: when the flag at +968 is set the
    speed term at +912 is advanced by the angle helper result (scaled by the spec's gain when
    the spec's value is above 1/60 s), the slip at +10092 is cleared, the term at +916 is
    scaled by 1/60 and 10, and the drive record's two flags (+4 and +36) are updated from the
    spec's threshold (27.78) and the flag at +470. */
-extern "C" void f_0fd6f8(void *car)
+extern "C" void CarGripDriveStep(void *car)
 {
     char *ph = (char *)car + 5792;
     char *d = (char *)car + 7092;
@@ -326,7 +326,7 @@ static inline float cds01_Length(const cds01_Vec4 &v)
     return sqrtf(v.x * v.x + v.y * v.y + v.z * v.z);
 }
 
-/* @draft 0x0fd80c us f_0fd80c
+/* @draft 0x0fd80c us CarSlideDriveStep
    WHAT IT DOES: The drive step of a sliding car: turns the yaw correction toward the travel
    angle, sets the turn correction and the grip, ends the slide when the car is slow, straight
    or not steered, and works out the slip and the boost it earns.
@@ -334,17 +334,17 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    push and travel angles have opposite signs, is pulled back while the car is nearly straight
    and is kept within 3 degrees. The turn correction is the angle to the road 2 units ahead,
    scaled by the blend of the tuning's turn share with the push angle's part of 90 degrees (or
-   with the side force's share). The pull back and the turn are one variable, and the speed is
-   read again into its variable for the boost. The slip is the push
-   angle over the tuning's full angle, faded in between 50 and 100 km/h. The boost charge
-   rises with the speed, up to 300.
+   with the side force's share). The pull back and the turn are one variable, the yaw correction
+   is read from the car each time, and the speed is read again into its variable for the boost.
+   The slip is the push angle over the tuning's full angle, faded in between 50 and 100 km/h.
+   The boost charge rises with the speed, up to 300.
    WAITS: no
    entry: the car and its drive bits; exit: nothing
-   Remaining difference (62 of 379 words, registers but for one store and one load): in the
+   Remaining difference (57 of 379 words, registers and the order of one block): in the
    turn's share retail has the limit in f0, the push in f1 and the zero in f2; here the push
-   comes first, so f2 is free for the turn, which retail has in f7. The pull back stores the yaw
-   before copying it, and the boost's share and low share have f2 and f3 swapped. */
-extern "C" void f_0fd80c(void *cp, void *bits)
+   comes first, so f2 is free for the turn, which retail has in f7. The boost's share and low
+   share have f2 and f3 swapped. */
+extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
     cds01_Body *body = &car->body;
@@ -367,33 +367,28 @@ extern "C" void f_0fd80c(void *cp, void *bits)
     }
 
     float turn;
-    float yaw = body->yawCorrection;
     if (body->driveState > 1) {
-        turn = yaw * 0.0166666675f * tuning->pullBack;
+        turn = body->yawCorrection * 0.0166666675f * tuning->pullBack;
         turn = turn * drive->pedal;
         float push = body->pushAngle;
         if (body->pushAngle < 0.0f)
             push = -body->pushAngle;
         if (push < 0.785398185f) {
-            if (yaw < 0.0f ? 0.0f < body->pushAngle : body->pushAngle < 0.0f) {
-                body->yawCorrection = yaw + turn;
-                yaw = body->yawCorrection;
-            }
+            if (body->yawCorrection < 0.0f ? 0.0f < body->pushAngle : body->pushAngle < 0.0f)
+                body->yawCorrection = body->yawCorrection + turn;
         }
     }
-    body->yawCorrection = yaw < 0.0523598827f ? yaw : 0.0523598827f;
+    body->yawCorrection = body->yawCorrection < 0.0523598827f ? body->yawCorrection : 0.0523598827f;
     body->yawCorrection = -0.0523598827f < body->yawCorrection ? body->yawCorrection : -0.0523598827f;
 
-    turn = AngleDifference(f_0fe064(car, 2), body->turnAngle);
+    turn = AngleDifference(CarAngleToRoadAhead(car, 2), body->turnAngle);
     if (body->driveState != 0) {
         float share;
         if (0.0f < tuning->pullBack) {
             float push = body->pushAngle;
             if (push < 0.0f)
                 push = -push;
-            float bent = 0.785398185f;
-            if (push < bent)
-                bent = push;
+            float bent = push < 0.785398185f ? push : 0.785398185f;
             share = bent / 1.57079637f;
             float grip = (0.5f - share) + 0.2f;
             share = (1.0f - tuning->turnShare) + share * tuning->turnShare;
@@ -485,31 +480,31 @@ extern "C" void f_0fd80c(void *cp, void *bits)
     }
 }
 
-/* @implements 0x0fe8a4 us f_0fe8a4
+/* @implements 0x0fe8a4 us CarDriveStep
    WHAT IT DOES: The car's drive step: clears the drive bits when the timer at +9912 is
-   negative, runs the sub-step f_0fe674, updates the tyre sub-block with the bits, runs the
+   negative, runs the sub-step CarWheelSpinStep, updates the tyre sub-block with the bits, runs the
    two drive helpers and the level helper, adds the level to the car's accumulator at +6648
-   when the flag at +972 is set, then runs the two force steps f_0fde50 and f_0fdee0. */
-extern "C" void f_0fe8a4(void *car)
+   when the flag at +972 is set, then runs the two force steps CarCalcSideShare and CarSteerStep. */
+extern "C" void CarDriveStep(void *car)
 {
     char *ph = (char *)car + 5792;
     char *s = (char *)car + 7816;
     DriveBits *bits = (DriveBits *)((char *)car + 7692);
     if (WR(car, 9912) < 0)
         WR(car, 7692) = 0;
-    f_0fe674(car);
-    f_0bbcb0(s, WR(ph, 972), FR(ph, 1136), FR(ph, 1096));
-    f_0bb840(s, bits->b14, bits->b15, WR(ph, 1020));
-    f_0fe1b8(car, bits);
-    f_0fe2a8(car, bits);
-    f_0bc240(s, bits->b8);
+    CarWheelSpinStep(car);
+    CarEngineStep(s, WR(ph, 972), FR(ph, 1136), FR(ph, 1096));
+    CarEngineStepGear(s, bits->b14, bits->b15, WR(ph, 1020));
+    CarGasStep(car, bits);
+    CarBrakeStep(car, bits);
+    CarEngineStepTurboPressure(s, bits->b8);
     if (WR(ph, 972) != 0)
         FR(car, 6648) = FR(car, 6648) + FR(s, 76);
-    f_0fde50(car);
-    f_0fdee0(car, bits);
+    CarCalcSideShare(car);
+    CarSteerStep(car, bits);
 }
 
-/* @implements 0x0fdee0 us f_0fdee0
+/* @implements 0x0fdee0 us CarSteerStep
    WHAT IT DOES: Steers the car: moves the travel angle by the stick, then runs the drive step
    of a gripping or a sliding car.
    HOW: the stick's size over 127 scales the limit of each side. The travel angle takes one step
@@ -518,7 +513,7 @@ extern "C" void f_0fe8a4(void *car)
    kept, up to 1. The boost charge is held at 300 while the boost is full.
    WAITS: no
    entry: the car and its drive bits; exit: nothing */
-extern "C" void f_0fdee0(void *cp, void *bp)
+extern "C" void CarSteerStep(void *cp, void *bp)
 {
     cds01_Car *car = (cds01_Car *)cp;
     DriveBits *bits = (DriveBits *)bp;
@@ -554,17 +549,17 @@ extern "C" void f_0fdee0(void *cp, void *bp)
 
     switch (slide->sliding) {
     case 0:
-        f_0fd6f8(car);
+        CarGripDriveStep(car);
         break;
     case 1:
-        f_0fd80c(car, bits);
+        CarSlideDriveStep(car, bits);
         break;
     }
     if (car->boostFull == 1)
         car->boostCharge = 300.0f;
 }
 
-/* @implements 0x0fe064 us f_0fe064
+/* @implements 0x0fe064 us CarAngleToRoadAhead
    WHAT IT DOES: Returns a float: the car's value from the input k (negated when the halfword
    at +468 is set), offset by the float at +2144, passed through the helper CourseAreas8f_0e26dc into the
    global block at g_mapManager; the three outputs of CourseAreas8f_0e2d10 (y and z negated) form a vector
@@ -577,7 +572,7 @@ struct Vec4Out {
     float x, y, z, w;
 };
 
-extern "C" float f_0fe064(void *car, int k)
+extern "C" float CarAngleToRoadAhead(void *car, int k)
 {
     char *ph = (char *)car + 5792;
     char *base = (char *)&g_mapManager;
@@ -602,7 +597,7 @@ extern "C" float f_0fe064(void *car, int k)
     return Atan2Poly(z, x);
 }
 
-/* @draft 0x0fe674 us f_0fe674
+/* @draft 0x0fe674 us CarWheelSpinStep
    WHAT IT DOES: The car's wheel spin at the start: when the drive is let go (the last replay
    state 2, the state 0) with high revs, the wheels spin and the grip is lost for a while; the
    grip then comes back over that time.
@@ -612,10 +607,11 @@ extern "C" float f_0fe064(void *car, int k)
    the revs over it after; its 2000 is a variable that both the mark and the range test use.
    Remaining difference (2 of 140 words): retail works out the revs over the mark before the
    gear test's branch, here that is in the arm. Written before the test, the revs and the 1000
-   swap registers (11 words), also with one mark and one variable for the revs over it.
+   swap registers (11 words), also with one mark and one variable for the revs over it, or with
+   the limited revs in a variable of their own (12).
    WAITS: no
    entry: the car; exit: nothing */
-extern "C" void f_0fe674(void *cp)
+extern "C" void CarWheelSpinStep(void *cp)
 {
     cds01_Car *car = (cds01_Car *)cp;
     cds01_Body *body = &car->body;
@@ -677,7 +673,7 @@ extern "C" void f_0fe674(void *cp)
     }
 }
 
-/* @implements 0x0fe2a8 us f_0fe2a8
+/* @implements 0x0fe2a8 us CarBrakeStep
    WHAT IT DOES: The car's brake step: follows the brake input, slows the car, and heats and
    lights the brakes.
    HOW: the input's seven steps give the target, which the brake reaches by a twelfth a frame;
@@ -688,7 +684,7 @@ extern "C" void f_0fe674(void *cp)
    fades in while the brake is on and out when it is off.
    WAITS: no
    entry: the car and its drive bits; exit: nothing */
-extern "C" void f_0fe2a8(void *cp, void *bp)
+extern "C" void CarBrakeStep(void *cp, void *bp)
 {
     cds01_Car *car = (cds01_Car *)cp;
     DriveBits *bits = (DriveBits *)bp;
