@@ -50,9 +50,9 @@ struct TexVertex {
    HOW: the distance loop's vector code names the distances it writes, so it is not a volatile one and
    the index is stepped ahead of it; two vertices are the first arm. Both distances and the vertices of
    an edge are read before the first of them is copied.
-   Still 67 of 437 words, nearly all registers: retail has the loop counter in a3 and an edge's
-   vertices in a0 and a2, here a2, a2 and a1. The trap of the division comes after the address of the
-   edge's first vertex, in retail before it.
+   Still 60 of 437 words, nearly all registers: retail has the loop counter in a3 and an edge's
+   vertices in a0 and a2, here a2, a2 and a1. The first distance is stored before the address of the
+   first vertex is formed, in retail after it.
    WAITS: no
    entry: the plane bits, the output, the strip and its vertex count, the display list, the two ends to
    write, whether to take quads; exit: none */
@@ -133,10 +133,10 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
                 }
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
+                    int j = (i + 1) % cnt[cur];
                     TexVertex *kept = &buf[1 - cur][m];
                     const TexVertex *a = &buf[cur][i];
                     di = dist[i];
-                    int j = (i + 1) % cnt[cur];
                     dj = dist[j];
                     const TexVertex *b = &buf[cur][j];
 
@@ -203,10 +203,9 @@ void ClipTexturedStrip(unsigned int planes, TexVertex *out, const TexVertex *in,
             }
         }
         {
-            int c = cnt[cur];
-
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -255,9 +254,10 @@ struct TexNormVertex {
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   One counter serves all the loops of a polygon. What still differs: in the quad arm retail stores the
-   count and two of the copied words in another order, with other registers. The trap of the division
-   comes after the address of the edge's first vertex, in retail before it.
+   One counter serves all the loops of a polygon. Still 25 of 441 words. In the quad arm retail stores the
+   count of 4 after the first sixteen words copied and has it in a0; no place tried for the statement
+   gives both.
+   The divisor of the edge loop is in a1 in retail, here in v0.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -300,9 +300,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
                               + buf[cur][i].z * pl->z + pl->w;
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    float di = dist[i];
                     LitVertex *a = &buf[cur][i];
                     int j = (i + 1) % cnt[cur];
+                    float di = dist[i];
                     LitVertex *b = &buf[cur][j];
                     float dj = dist[j];
 
@@ -338,10 +338,9 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
             }
         }
         {
-            int c = cnt[cur];
-
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -363,9 +362,11 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   One counter serves all the loops of a polygon. What still differs: in the quad arm retail stores the
-   count and two of the copied words in another order, with other registers. The trap of the division
-   comes after the address of the edge's first vertex, in retail before it.
+   One counter serves all the loops of a polygon. Still 33 of 483 words. In the quad arm retail stores the
+   count of 4 after the first sixteen words copied and has it in a0; no place tried for the statement
+   gives both.
+   The trap of the division comes after the address of the edge's first vertex, in retail before it;
+   taking the distance after the division cures that but moves the divisor from a1 to v0.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -448,10 +449,9 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
             }
         }
         {
-            int c = cnt[cur];
-
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
@@ -473,9 +473,10 @@ void ClipTexturedLitStrip(unsigned int planes, TexLitVertex *out, const TexLitVe
    through outEnd and dlEnd.
    HOW: a new vertex is written through the full index each time: the conversions of the colour to
    unsigned branch, and retail forms the address again after each.
-   One counter serves all the loops of a polygon. What still differs: in the quad arm retail stores the
-   count and two of the copied words in another order, with other registers. The trap of the division
-   comes after the address of the edge's first vertex, in retail before it.
+   One counter serves all the loops of a polygon. Still 13 of 376 words. In the quad arm retail stores the
+   count of 4 after the first sixteen words copied, here it comes five words earlier; no place tried
+   for the statement gives that.
+   The divisor of the edge loop is in a1 in retail, here in v0.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
@@ -518,9 +519,9 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
                               + buf[cur][i].z * pl->z + pl->w;
                 m = 0;
                 for (i = 0; i < cnt[cur]; i++) {
-                    float di = dist[i];
                     TexNormVertex *a = &buf[cur][i];
                     int j = (i + 1) % cnt[cur];
+                    float di = dist[i];
                     TexNormVertex *b = &buf[cur][j];
                     float dj = dist[j];
 
@@ -554,10 +555,9 @@ void ClipTexturedNormalStrip(unsigned int planes, TexNormVertex *out, const TexN
             }
         }
         {
-            int c = cnt[cur];
-
             *dl++ = ((((int)out >> 24) & 0xf) << 16) | 0x10000000;
             *dl++ = ((unsigned int)out & 0xffffff) | 0x01000000;
+            int c = cnt[cur];
             *dl++ = c | 0x04050000;
             for (i = 0; i < c; i++)
                 *out++ = buf[cur][i];
