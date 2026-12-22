@@ -47,7 +47,8 @@ On a phone it is played with the thumbs, held either way:
 - **Touch controls.** A steering wheel under the right thumb, which holds the gas as well, and boost and
   brake under the left. Menus take a tap on
   any entry and swipes, names are typed on the phone's keyboard, "press a button" reads "tap", and menus that can go
-  back have a back button in the corner. Portrait and landscape both work, each with menus and a race
+  back have a back button in the corner. The controls are drawn like the game's own displays: the boost
+  is a nitrous bottle that shows what is in it. Portrait and landscape both work, each with menus and a race
   display arranged for it, and the phone can be turned at any time.
 - **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**
   from one source.

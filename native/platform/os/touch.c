@@ -23,11 +23,11 @@
  *   a swipe     of 30 points or more is one step in a direction, and the content follows the finger: to the left is
  *               right, up is down. A value (os_touch_value_row) goes up with the finger.
  *   a finger    that rests while another taps holds SELECT, for the two things that the game asks that of.
- *   back        where a menu can go back (os_touch_back), a round button in the lower right corner. There is none in
+ *   back        where a menu can go back (os_touch_back), a red band with an arrow at the lower right. There is none in
  *               a race; the dialogs and the page of the controls have it for their cancel, over a race too.
  *
  * Anywhere a tap with two fingers is START, and one with three opens the page of the controls. The phone's own back,
- * where it has one, is pause in a race and goes on from there, and elsewhere does what the round button would.
+ * where it has one, is pause in a race and goes on from there, and elsewhere does what the red band would.
  *
  * Nothing here is drawn or pressed until a finger has touched the screen, or, on a phone, a controller or keyboard
  * has been used last. */
@@ -65,6 +65,7 @@ typedef struct Finger {
 static Finger   s_finger[FINGERS];
 static int      s_active;               /* the screen was touched last */
 static int      s_said, s_driving, s_manual;
+static float    s_nitrous[3];           /* the bottles, 0 to 1 */
 static float    s_below;                /* where the mirror ends, in the game's pixels */
 static int      s_below_ticks;          /* until it is gone */
 static int      s_value, s_value_said;
@@ -724,6 +725,13 @@ void os_touch_box(uint32_t button, float x0, float y0, float x1, float y1)
     s_boxes[0]++;
 }
 
+void os_touch_nitrous(const float level[3])
+{
+    int i;
+    for (i = 0; i < 3; i++)
+        s_nitrous[i] = fminf(fmaxf(level[i] / 100, 0), 1);
+}
+
 void os_touch_set_drive_buttons(uint32_t nitro, uint32_t view, uint32_t gear_up, uint32_t gear_down)
 {
     s_nitro = nitro;
@@ -927,75 +935,209 @@ static void word(GfxList *l, float x, float y, float size, Ink c, const char *te
 }
 
 /* ---- the controls of a race ---- */
+/* ---- as the race's display draws ---- */
+/* The controls are made of what is on that display: tubes of light, white in the middle, as the map and the position;
+   leaning letters in a glow; the nitrous bottle with what is in it; the rev counter's thin red line on a dark edge and
+   its panels with lit segments. */
+#define CYAN    0x18A0FF
+#define PALE    0xEAFBFF
+#define DEEP    0x0A38E8                /* round the small white figures */
+#define CRIMSON 0xE81040
+#define ROSE    0xFFE2EA
+#define NEEDLE  0xF0CC1C                /* the needle, and what is in a bottle */
+#define REV     0xE0341A                /* the rev counter's line and its red zone */
+
+/* light around a closed shape, outwards */
+static void glow_round(const Point *p, int n, float reach, Ink c)
+{
+    Point a[PATH], b[PATH];
+    offset(p, n, 1, reach * 0.35f, a);
+    fringe(p, a, n, 1, c, 0.6f, 0.26f);
+    offset(p, n, 1, reach, b);
+    fringe(a, b, n, 1, c, 0.26f, 0);
+}
+
+/* and on both sides of a line */
+static void glow_along(const Point *p, int n, int closed, float half, float reach, Ink c)
+{
+    Point a[PATH], b[PATH];
+    int side;
+    for (side = -1; side <= 1; side += 2) {
+        offset(p, n, closed, (float)side * half, a);
+        offset(p, n, closed, (float)side * (half + reach * 0.35f), b);
+        fringe(a, b, n, closed, c, 0.6f, 0.26f);
+        offset(p, n, closed, (float)side * (half + reach), a);
+        fringe(b, a, n, closed, c, 0.26f, 0);
+    }
+}
+
+static void tube(const Point *p, int n, int closed, float width, unsigned light, unsigned core, float a)
+{
+    line(p, n, closed, width + 2, ink(light, a));
+    line(p, n, closed, width * 0.72f, ink(core, a));
+}
+
 static Rect smaller(Rect r, int pressed)
 {
     float d = pressed ? 0.03f : 0;
     return (Rect){ r.x + r.w * d, r.y + r.h * d, r.w * (1 - 2 * d), r.h * (1 - 2 * d) };
 }
 
-static void pedal(GfxList *l, Rect r, unsigned rgb, const char *name, int pressed)
+/* a box that leans as the letters do */
+static int lean_path(Point *p, Rect r, float round, float lean)
 {
-    float a = pressed ? 0.85f : 0.45f, y;
-    Point p[PATH];
-    int n;
-
-    r = smaller(r, pressed);
-    r = (Rect){ r.x + 2, r.y + 2, r.w - 4, r.h - 4 };
-    n = box_path(p, r, 14);
-    fill(p, n, ink(pressed ? rgb : 0x141414, pressed ? 0.35f : 0.55f * a));
-    line(p, n, 1, 4, ink(rgb, a));
-    for (y = r.y + 14; y < r.y + r.h - 28; y += 13)
-        bar((Point){ r.x + 18, y }, (Point){ r.x + r.w - 18, y }, 5, ink(rgb, a));
-    word(l, r.x + r.w / 2, r.y + r.h - 15, 16, ink(pressed ? 0xFFFFFF : rgb, pressed ? 1 : 0.75f), name);
+    int i, n = box_path(p, (Rect){ r.x + lean / 2, r.y, r.w - lean, r.h }, round);
+    for (i = 0; i < n; i++)
+        p[i].x -= (p[i].y - r.y - r.h / 2) / r.h * lean;
+    return n;
 }
 
+static void neon(GfxList *l, float x, float y, float size, unsigned core, unsigned light, float a, const char *text)
+{
+    flush(l);
+    os_ui_neon(l, s_x + x * s_k, s_y + (y - size * 0.46f) * s_k, size * s_k,
+               GFX_RGBA(core >> 16 & 255, core >> 8 & 255, core & 255, (uint32_t)(a * 255)),
+               GFX_RGBA(light >> 16 & 255, light >> 8 & 255, light & 255, (uint32_t)(a * 255)), text);
+}
+
+/* the bottle's body: square behind, round shoulders in front; to: how much of its length */
+static int bottle_path(Point *p, Rect r, float to)
+{
+    float rx = fminf(r.h * 0.6f, r.w / 2), round = fminf(5, r.h / 3), end = r.x + r.w * to;
+    int i, n = 0;
+    for (i = 0; i <= 20; i++) {
+        float t = -1.5707963f + (float)i * 0.15707963f;
+        p[n++] = (Point){ r.x + r.w - rx + rx * cosf(t), r.y + r.h / 2 + r.h / 2 * sinf(t) };
+    }
+    for (i = 0; i <= 6; i++) {
+        float t = 1.5707963f + (float)i * 0.26179939f;
+        p[n++] = (Point){ r.x + round + round * cosf(t), r.y + r.h - round + round * sinf(t) };
+    }
+    for (i = 0; i <= 6; i++) {
+        float t = 3.1415927f + (float)i * 0.26179939f;
+        p[n++] = (Point){ r.x + round + round * cosf(t), r.y + round + round * sinf(t) };
+    }
+    for (i = 0; i < n; i++)
+        p[i].x = fminf(p[i].x, end);
+    return n;
+}
+
+/* The boost is one of the display's bottles: with a full one it is lit and pulses as they do, else it shows how far
+   the fullest has come. */
+static void draw_boost(GfxList *l, Rect r, int pressed)
+{
+    float level = fmaxf(s_nitrous[0], fmaxf(s_nitrous[1], s_nitrous[2])), a, pulse, y, x, valve;
+    int full = level >= 1, n;
+    Rect body, in;
+    Point p[PATH];
+
+    pulse = full ? 0.5f + 0.5f * sinf((float)(os_input_clock() % 60) * 0.10471976f) : 0;
+    a = pressed ? 1 : full ? 0.92f : 0.62f;
+    r = smaller(r, pressed);
+    valve = fminf(r.w * 0.14f, r.h * 0.42f);
+    body = (Rect){ r.x + 5, r.y + 5, r.w - valve - 10, r.h - 10 };
+    y = body.y + body.h / 2;
+    x = body.x + body.w;
+
+    n = bottle_path(p, body, 1);
+    if (full || pressed)
+        glow_round(p, n, 9 + 4 * pulse, ink(CYAN, a * (0.65f + 0.35f * pulse)));
+    fill(p, n, ink(0x0A1420, 0.34f));
+    if (level > 0.02f) {
+        in = (Rect){ body.x + 4, body.y + 4, body.w - 8, body.h - 8 };
+        fill(p, bottle_path(p, in, level), ink(NEEDLE, pressed ? 0.95f : full ? 0.8f : 0.6f));
+        in.h *= 0.36f;                  /* lit from above */
+        fill(p, box_path(p, (Rect){ in.x + 3, in.y + 2, fmaxf((in.w - in.h) * level - 6, 1), in.h * 0.55f }, 2),
+             ink(0xFFFFFF, 0.28f));
+    }
+    /* its neck and tap */
+    bar((Point){ x + 1, y }, (Point){ x + valve * 0.6f, y }, 6, ink(CYAN, a));
+    bar((Point){ x + valve * 0.6f, y - body.h * 0.2f }, (Point){ x + valve * 0.6f, y + body.h * 0.2f }, 6, ink(CYAN, a));
+    bar((Point){ x + valve * 0.6f, y - body.h * 0.2f }, (Point){ x + valve, y - body.h * 0.3f }, 5, ink(CYAN, a));
+    bar((Point){ x + 1, y }, (Point){ x + valve * 0.6f, y }, 3, ink(PALE, a));
+    bar((Point){ x + valve * 0.6f, y - body.h * 0.2f }, (Point){ x + valve * 0.6f, y + body.h * 0.2f }, 3, ink(PALE, a));
+    bar((Point){ x + valve * 0.6f, y - body.h * 0.2f }, (Point){ x + valve, y - body.h * 0.3f }, 2.5f, ink(PALE, a));
+    tube(p, bottle_path(p, body, 1), 1, 3, CYAN, PALE, a);
+    neon(l, body.x + body.w * 0.47f, y, fminf(body.h * 0.62f, body.w * 0.2f), 0xFFFFFF, DEEP, fmaxf(a, 0.85f), "BOOST");
+}
+
+/* The brake: the rev counter's line and scale, its red zone when it is down. */
+static void draw_brake(GfxList *l, Rect r, int pressed)
+{
+    float a = pressed ? 1 : 0.85f, lean, x, w, top, tall;
+    Point p[PATH];
+    int i, n;
+
+    r = smaller(r, pressed);
+    r = (Rect){ r.x + 5, r.y + 5, r.w - 10, r.h - 10 };
+    lean = r.h * 0.2f;
+    n = lean_path(p, r, 9, lean);
+    if (pressed)
+        glow_round(p, n, 13, ink(CRIMSON, 0.9f));
+    fill(p, n, pressed ? ink(REV, 0.72f) : ink(0x0C0E12, 0.34f));
+    line(p, n, 1, 6, ink(0x100808, a * 0.6f));
+    line(p, n, 1, 2.5f, ink(REV, a));
+    w = (r.w - lean - 20) / 10;
+    tall = r.h * 0.17f;
+    top = r.y + r.h * 0.16f;
+    for (i = 0; i < 10; i++) {
+        x = r.x + lean + 12 + ((float)i + 0.5f) * w - lean * (top - r.y) / r.h;
+        bar((Point){ x + tall * 0.1f, top }, (Point){ x - tall * 0.1f, top + tall }, fminf(w * 0.34f, 5),
+            ink(i < 7 || pressed ? 0xFFFFFF : REV, pressed ? 0.95f : 0.75f));
+    }
+    neon(l, r.x + r.w / 2 - lean * 0.12f, r.y + r.h * 0.65f, fminf(r.h * 0.42f, r.w * 0.19f), ROSE, CRIMSON, a, "BRAKE");
+}
+
+/* A gear is one of the counter's panels. */
 static void gear(Rect r, int up, int pressed)
 {
-    float a = pressed ? 0.95f : 0.5f, x, y, d = up ? -5 : 5;
-    Point p[PATH], v[3];
+    float x, y, d = up ? -6 : 6;
+    Ink lit = ink(pressed ? 0xFF6050 : 0xFF1A10, 1);
+    Point p[PATH];
     int n;
 
     r = smaller(r, pressed);
     x = r.x + r.w / 2;
     y = r.y + r.h / 2;
-    n = box_path(p, r, 11);
-    fill(p, n, ink(pressed ? 0xFFFFFF : 0x141414, pressed ? 0.35f : 0.3f));
-    line(p, n, 1, 2.5f, ink(0xFFFFFF, a));
-    v[0] = (Point){ x - 10, y - d };
-    v[1] = (Point){ x, y + d };
-    v[2] = (Point){ x + 10, y - d };
-    line(v, 3, 0, 4, ink(0xFFFFFF, a));
+    n = box_path(p, r, 6);
+    if (pressed)
+        glow_round(p, n, 9, ink(0xFF1A10, 0.8f));
+    fill(p, n, ink(0x050202, 0.85f));
+    fill(p, box_path(p, (Rect){ r.x + 3, r.y + 3, r.w - 6, r.h - 6 }, 4), ink(pressed ? 0x7A1C14 : 0x4C1814, 0.92f));
+    bar((Point){ x - 10, y - d }, (Point){ x - 1.5f, y + d }, 5, lit);
+    bar((Point){ x + 1.5f, y + d }, (Point){ x + 10, y - d }, 5, lit);
+}
+
+/* small signs, in the white and blue of the lap times */
+static void sign(const Point *p, int n, int pressed)
+{
+    glow_round(p, n, pressed ? 8 : 5, ink(pressed ? CYAN : DEEP, pressed ? 1 : 0.9f));
+    fill(p, n, ink(pressed ? 0xFFFFFF : 0xF0F2FF, pressed ? 1 : 0.92f));
 }
 
 static void draw_pause(Rect r, int pressed)
 {
-    float a = pressed ? 1 : 0.75f, x = r.x + r.w / 2, y = r.y + r.h / 2;
+    float x = r.x + r.w / 2, y = r.y + r.h / 2;
     Point p[PATH];
     int i;
-
-    for (i = -1; i <= 1; i += 2) {
-        fill(p, box_path(p, (Rect){ x + (float)i * 7 - 5.5f, y - 13.5f, 11, 27 }, 3.5f), ink(0, a * 0.4f));
-        fill(p, box_path(p, (Rect){ x + (float)i * 7 - 4, y - 12, 8, 24 }, 2), ink(0xFFFFFF, a));
-    }
+    for (i = -1; i <= 1; i += 2)
+        sign(p, lean_path(p, (Rect){ x + (float)i * 7 - 7, y - 12, 14, 24 }, 1.5f, 6), pressed);
 }
 
 static void draw_view(Rect r, int pressed)      /* a camera */
 {
-    float a = pressed ? 1 : 0.75f, x = r.x + r.w / 2 - 4, y = r.y + r.h / 2;
+    float x = r.x + r.w / 2 - 4, y = r.y + r.h / 2;
     Point p[PATH], t[4];
 
-    fill(p, box_path(p, (Rect){ x - 14.5f, y - 10.5f, 25, 21 }, 5.5f), ink(0, a * 0.4f));
-    t[0] = (Point){ x + 10.5f, y - 4.5f };
-    t[1] = (Point){ x + 20.5f, y - 10.5f };
-    t[2] = (Point){ x + 20.5f, y + 10.5f };
-    t[3] = (Point){ x + 10.5f, y + 4.5f };
-    fill(t, 4, ink(0, a * 0.4f));
-    fill(p, box_path(p, (Rect){ x - 13, y - 9, 22, 18 }, 4), ink(0xFFFFFF, a));
-    t[0] = (Point){ x + 11, y - 3 };
-    t[1] = (Point){ x + 19, y - 8 };
-    t[2] = (Point){ x + 19, y + 8 };
-    t[3] = (Point){ x + 11, y + 3 };
-    fill(t, 4, ink(0xFFFFFF, a));
+    t[0] = (Point){ x + 12, y - 3 };
+    t[1] = (Point){ x + 20, y - 8 };
+    t[2] = (Point){ x + 20, y + 8 };
+    t[3] = (Point){ x + 12, y + 3 };
+    /* (clockwise from the lower right, as box_path) */
+    p[0] = t[2], p[1] = t[3], p[2] = t[0], p[3] = t[1];
+    sign(p, 4, pressed);
+    sign(p, box_path(p, (Rect){ x - 14, y - 9, 23, 18 }, 3), pressed);
+    fill(p, circle_path(p, x - 2.5f, y, 4.5f), ink(DEEP, 0.9f));
 }
 
 static Point turned(float x, float y, float cs, float sn)       /* from the wheel's middle, 0 to 100 as drawn upright */
@@ -1006,29 +1148,38 @@ static Point turned(float x, float y, float cs, float sn)       /* from the whee
     return (Point){ s_wheel_x + x * cs - y * sn, s_wheel_y + x * sn + y * cs };
 }
 
+/* The wheel is drawn as the map is: the course's tube of light, and at its top the red point of a car. */
 static void draw_wheel(void)
 {
-    static const float spoke[3][4] = { { 50, 39.5f, 50, 9.5f }, { 59.1f, 55.3f, 85.1f, 70.3f }, { 40.9f, 55.3f, 14.9f, 70.3f } };
-    const Ink gold = ink(0xF5D34A, 0.88f);
+    static const float spoke[3][4] = { { 39, 50, 9, 46 }, { 61, 50, 91, 46 }, { 50, 61, 50, 91 } };
     float k = s_wheel_r / WHEEL_RIM, cs = cosf(s_steer * WHEEL_TURN), sn = sinf(s_steer * WHEEL_TURN);
-    Point p[PATH], q[PATH];
+    Point rim[PATH], hub[PATH], arm[3][2], top = turned(50, 50 - WHEEL_RIM, cs, sn);
+    const Ink light = ink(CYAN, 0.95f);
     int i, n;
 
-    /* a glow on either side of the rim */
-    n = circle_path(p, s_wheel_x, s_wheel_y, 48.5f * k);
-    circle_path(q, s_wheel_x, s_wheel_y, 48.5f * k + 9);
-    fringe(p, q, n, 1, gold, 0.3f, 0);
-    circle_path(p, s_wheel_x, s_wheel_y, 39.5f * k);
-    circle_path(q, s_wheel_x, s_wheel_y, 39.5f * k - 9);
-    fringe(p, q, n, 1, gold, 0.3f, 0);
-    n = circle_path(p, s_wheel_x, s_wheel_y, 44 * k);
-    line(p, n, 1, 9 * k, gold);
-    fill(p, circle_path(p, s_wheel_x, s_wheel_y, 11 * k), gold);
+    n = circle_path(rim, s_wheel_x, s_wheel_y, WHEEL_RIM * k);
+    circle_path(hub, s_wheel_x, s_wheel_y, 11 * k);
     for (i = 0; i < 3; i++) {
-        p[0] = turned(spoke[i][0], spoke[i][1], cs, sn);
-        p[1] = turned(spoke[i][2], spoke[i][3], cs, sn);
-        line(p, 2, 0, 7 * k, gold);
+        arm[i][0] = turned(spoke[i][0], spoke[i][1], cs, sn);
+        arm[i][1] = turned(spoke[i][2], spoke[i][3], cs, sn);
     }
+    fill(rim, n, ink(0x04101C, 0.2f));
+    glow_along(rim, n, 1, 3.5f * k, 9 * k, light);
+    glow_round(hub, n, 6 * k, light);
+    for (i = 0; i < 3; i++)
+        glow_along(arm[i], 2, 0, 2.5f * k, 6 * k, light);
+    line(rim, n, 1, 7 * k + 2, light);
+    for (i = 0; i < 3; i++)
+        line(arm[i], 2, 0, 5 * k + 2, light);
+    fill(hub, n, light);
+    line(rim, n, 1, 5.5f * k, ink(PALE, 1));
+    for (i = 0; i < 3; i++)
+        line(arm[i], 2, 0, 3.6f * k, ink(PALE, 1));
+    fill(hub, circle_path(hub, s_wheel_x, s_wheel_y, 9 * k), ink(PALE, 1));
+    n = circle_path(hub, top.x, top.y, 6.5f * k);
+    glow_round(hub, n, 9 * k, ink(CRIMSON, 1));
+    fill(hub, n, ink(CRIMSON, 1));
+    fill(hub, circle_path(hub, top.x, top.y, 3.6f * k), ink(0xFFFFFF, 1));
 }
 
 static int pad_down(int pad)
@@ -1047,8 +1198,8 @@ static void draw_driving(GfxList *l)
     Screen s = screen();
     Pads p = pads(&s);
 
-    pedal(l, p.boost, 0x4AA8F5, "BOOST", pad_down(PAD_BOOST));
-    pedal(l, p.brake, 0xE84A3C, "BRAKE", pad_down(PAD_BRAKE));
+    draw_boost(l, p.boost, pad_down(PAD_BOOST));
+    draw_brake(l, p.brake, pad_down(PAD_BRAKE));
     if (s_manual) {
         gear(p.up, 1, pad_down(PAD_UP));
         gear(p.down, 0, pad_down(PAD_DOWN));
@@ -1079,29 +1230,34 @@ static int button_down(uint32_t bits)
     return 0;
 }
 
+/* In the menus' style: the way back is their red band, fading out as the one behind the chosen row does, from the
+   screen's right edge with a white arrow; the others are plain dark plates that turn red. */
 static void draw_button(GfxList *l, int i, int plain)
 {
     Rect r = s_button[i].r;
     int pressed = button_down(s_button[i].bits), n;
     Point p[PATH];
 
-    r = smaller(r, pressed);
-    r = (Rect){ r.x + 1.5f, r.y + 1.5f, r.w - 3, r.h - 3 };
-    n = box_path(p, r, r.h / 2);
-    if (!s_button[i].label[0]) {           /* back: an arrow, on dark and on white pages */
-        Point c = { r.x + r.w / 2, r.y + r.h / 2 }, tip = { c.x - r.w * 0.24f, c.y };
-        Ink in = ink(pressed ? 0x101424 : 0xFFFFFF, 1);
-        fill(p, n, pressed ? ink(0xFFFFFF, 0.92f) : ink(0x101420, 0.8f));
-        line(p, n, 1, 2, ink(0xFFFFFF, 0.9f));
-        bar(tip, (Point){ c.x + r.w * 0.24f, c.y }, 4, in);
-        bar(tip, (Point){ c.x - r.w * 0.03f, c.y - r.h * 0.2f }, 4, in);
-        bar(tip, (Point){ c.x - r.w * 0.03f, c.y + r.h * 0.2f }, 4, in);
+    if (!s_button[i].label[0]) {
+        const Ink band = ink(pressed ? 0xFFFFFF : 0xF52A2E, 1), in = ink(pressed ? 0xE01C22 : 0xFFFFFF, 1);
+        Point c = { r.x + r.h / 2 + 2, r.y + r.h / 2 };
+        float y0 = c.y - 18, y1 = c.y + 18, x0 = r.x - 34, x1 = r.x + 14, end = screen().w + 1;
+        quad((Point){ x1, y0 }, (Point){ x1, y1 }, (Point){ x0, y0 }, (Point){ x0, y1 }, band, 0.95f, 0);
+        quad((Point){ x1, y0 }, (Point){ x1, y1 }, (Point){ end, y0 }, (Point){ end, y1 }, band, 0.95f, 0.95f);
+        p[0] = (Point){ c.x - 15, c.y };        /* the menus' own arrow, on a shaft */
+        p[1] = (Point){ c.x - 1, c.y - 9 };
+        p[2] = (Point){ c.x - 1, c.y + 9 };
+        fill(p, 3, in);
+        n = box_path(p, (Rect){ c.x - 2, c.y - 2.5f, 15, 5 }, 0.5f);
+        fill(p, n, in);
         return;
     }
-    fill(p, n, pressed ? ink(0xFFFFFF, 0.85f) : plain ? ink(0x2C3650, 0.95f) : ink(0x101420, 0.55f));
-    line(p, n, 1, 1.75f, ink(0xFFFFFF, plain ? 0.5f : 0.8f));
-    word(l, r.x + r.w / 2, r.y + r.h / 2, s_button[i].label[0] == '\xEE' ? 24 : 17, ink(pressed ? 0x101424 : 0xFFFFFF, 1),
-         s_button[i].label);
+    r = smaller(r, pressed);
+    r = (Rect){ r.x + 1.5f, r.y + 1.5f, r.w - 3, r.h - 3 };
+    n = box_path(p, r, 3);
+    fill(p, n, pressed ? ink(0xF52A2E, 0.95f) : ink(0x14161C, plain ? 0.92f : 0.6f));
+    line(p, n, 1, 1.5f, ink(0xFFFFFF, plain ? 0.55f : 0.8f));
+    word(l, r.x + r.w / 2, r.y + r.h / 2, s_button[i].label[0] == '\xEE' ? 24 : 17, ink(0xFFFFFF, 1), s_button[i].label);
 }
 
 static float pill_width(const Screen *s, const char *label, float tall)
@@ -1109,7 +1265,7 @@ static float pill_width(const Screen *s, const char *label, float tall)
     return fmaxf(tall, os_ui_width(label, 17 * s->game) / s->game + 28);
 }
 
-/* The way back: a round button in the lower right corner, the same on every screen. On a phone that is above the line
+/* The way back: a red band from the right edge, in the lower corner, the same on every screen. On a phone that is above the line
    of help at the menus' foot, which is as wide as the screen; a tablet has a strip free below it. */
 static void add_back(uint32_t button)
 {
@@ -1122,7 +1278,7 @@ static void add_back(uint32_t button)
     if (v->tall)                        /* above the menus' line of help, which is 39 high there (SwgTall.c) */
         y = (v->safe_y1 - 47 - v->y0) / s.game - SIZE;
 
-    add_button((Rect){ right - SIZE, y, SIZE, SIZE }, button, "");
+    add_button((Rect){ right - SIZE, y, s.w - (right - SIZE), SIZE }, button, "");
 }
 
 /* What the texts of this tick named, and those of the last third of a second: they may blink. */

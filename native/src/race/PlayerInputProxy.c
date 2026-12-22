@@ -118,8 +118,10 @@ static void SayDriving(void)
 {
     const RaceInfo *r = g_raceInfoOwner;
 
-    if (r && r->playerCar && !r->replay && r->phase != RACE_FINISHED && r->phase != RACE_RESULT)
+    if (r && r->playerCar && !r->replay && r->phase != RACE_FINISHED && r->phase != RACE_RESULT) {
         os_touch_driving(r->playerCar->engine.manual == TRANSMISSION_MANUAL);
+        os_touch_nitrous(r->boostGauge);
+    }
 }
 
 static void PutChange(CPlayerInputProxy *self, int ch, int32_t now, int32_t before)

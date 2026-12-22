@@ -4,6 +4,7 @@
  * The built-in font is a small dot-matrix one, kept here as its dots. When it is first needed the
  * dots are enlarged eight times with their corners rounded and softened, into one texture, so the
  * text stays smooth at the window's resolution. The game can put its own font in its place. */
+#include <math.h>
 #include <stdlib.h>
 
 #include "os/os_int.h"
@@ -284,6 +285,60 @@ void os_ui_text(GfxList *l, float x, float y, float size, GfxColor c, const char
         s_font.draw(s_font.user, l, x, y, size, c, text);
     else if (font_ready())
         own_draw(l, x, y, size, c, text);
+}
+
+/* own_draw for one line, wider and leaning */
+static void own_lean(GfxList *l, float x, float y, float size, float wide, GfxColor color, const char *text)
+{
+    const float k = size / LINE, lean = 0.26f;
+    GfxVtx *v;
+    uint32_t c;
+    int n = (int)strlen(text), i = 0, j;
+    if (!n)
+        return;
+    v = gfx_vtx(n * 6);
+    memset(v, 0, sizeof *v * (size_t)n * 6);
+    while ((c = os_utf8_next(&text)) != 0) {
+        static const int corner[6] = { 0, 1, 2, 1, 3, 2 };
+        int g = glyph_of(c);
+        float x0 = x - (float)s_left[g] * k * wide, y0 = y + 2 * k - (float)TOP * k;
+        for (j = 0; j < 6 && c != ' '; j++, i++) {
+            float right = (float)(corner[j] & 1), down = (float)(corner[j] >> 1);
+            v[i].y = y0 + down * (float)GH * k;
+            v[i].x = x0 + right * (float)GW * k * wide - lean * (v[i].y - y - size * 0.5f);
+            v[i].u = ((float)(g % PERROW) + right) * CW;
+            v[i].v = ((float)(g / PERROW) + down) * CH;
+            v[i].color = color;
+        }
+        x += (float)(s_wide[g] + 1) * k * wide;
+    }
+    if (!i)
+        return;
+    gfx_enable(l, GFX_TEXTURE);
+    gfx_texture(l, &s_tex);
+    gfx_tex_func(l, GFX_TF_MODULATE, 1);
+    gfx_tex_filter(l, GFX_LINEAR_MIP_LINEAR, GFX_LINEAR);
+    gfx_tex_wrap(l, 1, 1);
+    gfx_draw_2d(l, GFX_TRIANGLES, GFX_V_COLOR | GFX_V_UV, v, i);
+}
+
+void os_ui_neon(GfxList *l, float x, float y, float size, GfxColor core, GfxColor glow, const char *text)
+{
+    static const struct { float r, a; } ring[3] = { { 0.17f, 0.07f }, { 0.11f, 0.12f }, { 0.06f, 0.3f } };
+    const float wide = 1.42f;
+    float a = (float)(glow >> 24);
+    int i, k;
+    if (!font_ready())
+        return;
+    x -= own_width(text, size) * wide / 2;
+    for (k = 0; k < 3; k++)
+        for (i = 0; i < 12; i++) {
+            float t = (float)i * 0.5235988f;
+            own_lean(l, x + ring[k].r * size * cosf(t), y + ring[k].r * size * sinf(t), size, wide,
+                     (glow & 0xFFFFFF) | (GfxColor)(a * ring[k].a) << 24, text);
+        }
+    for (i = -1; i <= 1; i++)
+        own_lean(l, x + (float)i * size * 0.022f, y, size, wide, core, text);
 }
 
 /* every line centred on x */

@@ -99,6 +99,8 @@ int  os_touch_active(void);
 /* The race says each tick whether the player drives: then the fingers steer and hold pedals. Not said for a tick:
    they tap and swipe. manual: with gears to change. */
 void os_touch_driving(int manual);
+/* beside it: the three nitrous bottles, 0 to 100, for the boost's button */
+void os_touch_nitrous(const float level[3]);
 /* The race has something at the middle of the upper edge, down to y of its 272 (each tick): pause and view go below. */
 void os_touch_below(float y);
 /* A tap that no one has taken yet this tick, in the game's 480 x 272 (rr_view.h: also beyond its edges); 1 when there
