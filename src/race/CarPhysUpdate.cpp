@@ -449,13 +449,15 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    and the straight down vector in the car's axes are rebuilt.
    HOW: the wheel at the other end of a diagonal has the index 3 less this one's.
    WAITS: no
-   entry: car; exit: none */
+   entry: car; exit: none
+   Remaining difference: retail keeps the clamped depth in a register of its own (one move more), and
+   the addresses of the mounts in a2 where ours reuses v0. */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
-    float share = 0.8f;
     Phys *phys = &car->phys;
     CarWheels *wheels = &car->wheels;
     Body *g = g_bodyRecord;
+    float share = 0.8f;
     float depth[4];
     int index[4];
     Vec4 lift, turn, spin, spinSum, at, axis;
@@ -504,8 +506,7 @@ extern "C" void CarLiftSunkWheels(Car *car)
             depth[0] -= depth[1];
         } else {
             /* The point of the line through both wheels nearest to the car's middle. */
-            const Suspension *first = &wheels->wheel[index[0]].susp;
-            at = first->mount;
+            at = wheels->wheel[index[0]].susp.mount;
             at.Flip();
             const Suspension *second = &wheels->wheel[index[1]].susp;
             axis = second->mount;
@@ -514,27 +515,27 @@ extern "C" void CarLiftSunkWheels(Car *car)
             axis = Vec3DivInl(axis, Vec3LengthInl(&axis));
             at.Add(Vec3ScaleInl(axis, -at.x * axis.x - at.y * axis.y - at.z * axis.z));
             at.Flip();
+            float limit = -wheelBase * 0.25f;
             float most = depth[1];
-            most = Max(most, -wheelBase * 0.25f);
+            most = limit < most ? most : limit;
             lift.y += most * (1.0f - share);
             spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
             CarPushWheelOut(car, at, &turn, &spin, most * share);
+            spinSum.Add(spin);
             phys->spin.x += spin.x;
             phys->spin.z += spin.z;
-            spinSum.Add(spin);
             depth[0] -= depth[1];
         }
     }
     turns++;
-    const Suspension *deepest = &wheels->wheel[index[0]].susp;
-    at = deepest->mount;
+    at = wheels->wheel[index[0]].susp.mount;
     spin.Set(phys->spin.x, phys->spin.y, phys->spin.z, 1.0f);
     float most = Max(depth[0], -wheelBase * 0.25f);
     lift.y += most * (1.0f - share);
     CarPushWheelOut(car, at, &turn, &spin, most * share);
-    phys->rot.a[0].v.f += turn.x;
     phys->spin.x += spin.x;
     phys->spin.z += spin.z;
+    phys->rot.a[0].v.f += turn.x;
     spinSum.Add(spin);
     WrapAngleSplitTurn(&phys->rot.a[0].v.f);
     phys->rot.a[2].v.f += turn.z;
@@ -563,7 +564,7 @@ extern "C" void CarLiftSunkWheels(Car *car)
     phys->down = g->down;
 }
 
-/* @draft 0x0be470 us CarPushWheelOut
+/* @implements 0x0be470 us CarPushWheelOut
    WHAT IT DOES: works out the turn that lifts a point of the car by a depth: the lever is the
    point in the upright axes, the turn is about the level axis square to it, by the angle of
    the depth over the lever's length. The turning speed about that axis is stopped when it
@@ -584,7 +585,7 @@ extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float
     arm = Vec3TransformBankE100(phys->upright, at);
     old = Vec3TransformM100(phys->body, *spin);
     lever = arm;
-    lever.Flip();
+    lever.Set(lever.x, -lever.y, -lever.z, 1.0f);
     float heading = -Atan2Poly(lever.x, lever.z);
     RotatePair(Angle(heading), lever.z, lever.x);
     m.RotatePlane(Angle(heading), 2, 0);
@@ -600,8 +601,9 @@ extern "C" void CarPushWheelOut(Car *car, Vec4 at, Vec4 *turn, Vec4 *spin, float
         stop.Flip();
         stop = Vec3TransformBankE100(phys->body, stopped);
     }
+    float reach = lever.z;
     *spin = stop;
-    float angle = Atan2Poly(depth, lever.z);
+    float angle = Atan2Poly(depth, reach);
     Vec4 sum;
     sum = Vec3TransformM100(phys->body, *turn);
     sum.Flip();
