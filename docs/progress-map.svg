@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.8%, M2 99.8%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 100%, M2 100%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -2341,7 +2341,7 @@
 <rect x="536.5" y="215.7" width="34.6" height="36.2" fill="#1f6feb"><title>_ZN9CCarModel19DrawHeadLightFlaresEPj  0x01f2f0 src/race/CarModel.cpp  1,712 B  M2  [Cars]</title></rect>
 <rect x="536.5" y="252.4" width="34.6" height="35.3" fill="#1f6feb"><title>RidgeCarPublishState  0x0b9e1c src/race/RidgeCarBase.cpp  1,672 B  M2  [Cars]</title></rect>
 <rect x="536.5" y="288.2" width="34.6" height="34.0" fill="#1f6feb"><title>__static_initialization_and_destruction_0  0x01fb68 src/race/CarModel.cpp  1,612 B  M2  [Cars]</title></rect>
-<rect x="536.5" y="322.7" width="34.6" height="32.0" fill="#e3b341"><title>CarSlideDriveStep  0x0fd80c src/race/CarDriveStep.cpp  1,516 B  written  [Cars]</title></rect>
+<rect x="536.5" y="322.7" width="34.6" height="32.0" fill="#1f6feb"><title>CarSlideDriveStep  0x0fd80c src/race/CarDriveStep.cpp  1,516 B  M2  [Cars]</title></rect>
 <rect x="571.6" y="67.5" width="34.0" height="31.1" fill="#1f6feb"><title>FindProbeStart  0x0a9330 src/race/CarPhysics.cpp  1,448 B  M2  [Cars]</title></rect>
 <rect x="606.1" y="67.5" width="33.5" height="31.1" fill="#1f6feb"><title>_ZN3Car9CRidgeCarC2ERKS0_  0x03cf94 src/race/CarCopy.cpp  1,428 B  M2  [Cars]</title></rect>
 <rect x="640.1" y="67.5" width="33.4" height="31.1" fill="#1f6feb"><title>FitBodyToRoad  0x0ad82c src/race/CarPhysics.cpp  1,424 B  M2  [Cars]</title></rect>
