@@ -52,8 +52,8 @@ public:
 /* @draft 0x08cb30 us _ZN11CAudioQueueC2Eiii
    WHAT IT DOES: Constructs the queue: reserves the audio channel, creates the lock semaphore,
    allocates count buffers of size bytes and points the counters at the shared globals.
-   Remaining difference: only the order of the closing stores. Retail stores +28, the buffer
-   count global, +4, +12, +16, +20 and +24 last; no statement order tried gives that. */
+   DRAFT: 14 words: the order of the closing stores: retail stores +28, the buffer count global, +4,
+   +12, +16, +20 and +24. With +28 set first in the source the +24 store moves up: 16 words. */
 /* @draft 0x08cc44 us _ZN11CAudioQueueC1Eiii
    WHAT IT DOES: The same constructor (complete object version); the same difference. */
 CAudioQueue::CAudioQueue(int size, int n, int arg)

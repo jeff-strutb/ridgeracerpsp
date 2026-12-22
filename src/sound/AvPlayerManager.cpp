@@ -615,11 +615,8 @@ int CAvPlayerManager::ShuffleDisc()
     return 0;
 }
 
-/* @draft 0x098ff0 us _ZN16CAvPlayerManager13ShuffleDjListEv
-   WHAT IT DOES: Builds the DJ list: the six tracks of discs 1 to 5, shuffled.
-   Remaining difference: retail keeps the track counter in s0 and the list pointer in s1;
-   here they are swapped (the code is otherwise the same). Declaration orders, a do-while,
-   a pre-increment argument and a pointer local do not change the allocation. */
+/* @implements 0x098ff0 us _ZN16CAvPlayerManager13ShuffleDjListEv
+   WHAT IT DOES: Builds the DJ list: the six tracks of discs 1 to 5, shuffled. */
 void CAvPlayerManager::ShuffleDjList()
 {
     TrackInfo info;
@@ -627,9 +624,8 @@ void CAvPlayerManager::ShuffleDjList()
     int disc, track, n;
     n = 0;
     for (disc = 1; disc < 6; disc++)
-        for (track = 0; track < 6;) {
-            track++;
-            a[n] = MusicTrackNumber(&info, disc, track);
+        for (track = 0; track < 6; track++) {
+            a[n] = MusicTrackNumber(&info, disc, track + 1);
             n++;
         }
     for (n = 30; n > 0;) {

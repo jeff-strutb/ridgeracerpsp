@@ -297,17 +297,15 @@ int Sound3DSetDopplerScale2(float v)
 /* @draft 0x114184 us f_114184
    WHAT IT DOES: Updates the listener record (0x10d334) and passes its current entry to the
    3D sound object (0x1148f4).
-   DRAFT: retail keeps the record in s1 and b in s0 and computes the entry address into s1
-   (the record's own register) before copying it to a3; here the two are swapped. */
+   DRAFT: 17 words, 4 bytes short: retail holds n in v1 and copies it to a1; here it is loaded into a1. */
 int f_114184(Listener *l, int a, unsigned short *b)
 {
     int n;
-    ListenerEntry *e;
 
     NuSoundLoadBank(l, a, b);
     n = l->n;
-    e = &l->e[n];
-    g_sound3D->SetBankParams(n, *b, e);
+    l = (Listener *)&l->e[n];
+    g_sound3D->SetBankParams(n, *b, l);
     return 0;
 }
 

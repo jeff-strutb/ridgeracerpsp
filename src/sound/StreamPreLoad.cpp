@@ -151,29 +151,27 @@ int CStreamPreLoad::GetPackSize(int pack)
     return PreloadSize(packHeader);
 }
 
-/* @draft 0x095f08 us _ZN6Stream14CStreamPreLoad14SearchBuffAddrEii
+/* @implements 0x095f08 us _ZN6Stream14CStreamPreLoad14SearchBuffAddrEii
    WHAT IT DOES: Returns where a stream sits in the pack's pre-load buffer, or 0.
-   Returns int (the caller in StreamData.cpp takes it as int); as a pointer the null-return
-   heuristic changes the branch predictions, though not the 15 differing words.
-   Remaining difference: the `!buffer` arm written first gives retail's layout (success out of
-   line after the shared log call); left: retail sets a0 to the Buff message before the
-   `bnez v0` (lui before, addiu in the slot, as for the other two messages), here the slot
-   takes the success path's `move a0,v1` and the message follows the branch. */
+   Returns int: the caller in StreamData.cpp takes it as int. */
 int CStreamPreLoad::SearchBuffAddr(int pack, int stream)
 {
     if (pack < 0 || pack >= 1) {
         SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Invalid PackID[%d]\n", pack);
-    } else if (!packHeader) {
-        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n", pack);
-    } else if (!buffer) {
-        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
-    } else {
-        int off = PreloadStreamOffset(packHeader, stream);
-        if (off < 0)
-            return 0;
-        return (int)(buffer + off);
+        return 0;
     }
-    return 0;
+    if (!packHeader) {
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Pack[%d] has not been Registered yet.\n", pack);
+        return 0;
+    }
+    if (!buffer) {
+        SoundDebugPrint("StreamPreLoad: SearchBuffAddr Failed! Buff[%d] has not been Registered yet.\n", pack);
+        return 0;
+    }
+    int off = PreloadStreamOffset(packHeader, stream);
+    if (off < 0)
+        return 0;
+    return (int)(buffer + off);
 }
 
 }

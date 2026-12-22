@@ -194,8 +194,8 @@ int f_10bf14(void)
 
 /* @draft 0x10bf1c us f_10bf1c
    WHAT IT DOES: Sets the output mode (0 or 1).
-   DRAFT: branch shape and size match; retail copies the argument with move v0,a0 before
-   seh and schedules the epilogue differently. Switch, || and held-result forms tried. */
+   DRAFT: 13 words: retail copies the argument to v0 before seh and sets the result straight in v0;
+   here the result is held in a1. An int parameter with a short local gives the same. */
 int f_10bf1c(short mode)
 {
     if (mode == 0)

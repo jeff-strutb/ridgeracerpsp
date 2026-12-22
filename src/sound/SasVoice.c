@@ -264,11 +264,8 @@ void StepSoundFades(int dt)
 
 /* @draft 0x10ee74 us FadeSoundTo
    WHAT IT DOES: Fades sound r's volume from where it is to a target over n ticks.
-   DRAFT: control flow and stores match; retail tests and passes the incoming a1 (beqz a1,
-   lw 0(a1), move a0,a1) before r is in s0, keeps the result in a2, and has n in s2 and the
-   fade table base in s1 (here the other way round).
-   2026-11-16: same allocation cause as FadeOutSound (see there): retail's tests use a short-lived
-   copy of r in a1, so ret cannot take a1. Not resolved; no change made. */
+   DRAFT: 26 words: retail tests and passes r in a1, a value apart from the saved one, so the result
+   goes to a2; here the tests use s0 and the result takes a1. */
 int FadeSoundTo(int n, SoundReq *r, float target)
 {
     int ret = 0x8000001a;
@@ -353,14 +350,7 @@ int FadeInSoundHandleSet(unsigned short bank, unsigned short idx, short a, short
 /* @draft 0x10f1c4 us FadeOutSound
    WHAT IT DOES: Fades sound r out to silence over n ticks and stops it at the end; a sound
    that is already silent is stopped (0x10c5a4) at once.
-   DRAFT: 15 words in the head differ: as in 0x10ee74, retail uses the incoming a1 for the
-   first tests and the call and keeps the result in a2 (here a1).
-   2026-11-16 greg dump: ret (pseudo 184) is allocated second and takes a1 because a1 is dead
-   after `s0 = a1`; the tests and the call argument then use s0. In retail ret conflicts with
-   a1, so a1 must still be live over the tests: retail has a separate short-lived value for r
-   (tests + call argument, given a1) apart from the saved-register r used after the call; with
-   a1 taken, ret gets a2 and the table base (allocated later) a1. No source shape that keeps
-   such a second pseudo found in this cycle; no change made. */
+   DRAFT: 15 words: as in 0x10ee74, retail tests and passes r in a1 and keeps the result in a2 (here a1). */
 int FadeOutSound(int n, SoundReq *r)
 {
     int ret = 0x8000001a;
@@ -885,11 +875,8 @@ int CurveLevel(int t, int level)
 /* @draft 0x110664 us PanGains
    WHAT IT DOES: The left and right gains for a pan from the pan table, wrapping the pan into
    range first.
-   DRAFT: 3 words differ: retail forms the table address before li 127 and reuses v0 for
-   the constant; here 127 goes in v1 first. -da (2026-11-16): sched1 orders the block j=pan
-   copy, lui (t's high), li 127, lo_sum, subu: the li fills the lui->lo_sum latency slot, so
-   the 127 pseudo is live across t's high part and cannot share its register. Retail needs the
-   lo_sum to issue before the li; the source shape is not yet known. */
+   DRAFT: 3 words: retail completes the table's address before li 127 and uses v0 again for it; here
+   the li fills the gap between lui and addiu and takes v1. */
 void PanGains(int pan, int *l, int *r)
 {
     unsigned char *t;

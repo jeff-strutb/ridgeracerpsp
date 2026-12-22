@@ -160,20 +160,8 @@ int C3DSound::SetUp()
    angle to the listener, its attenuation from the distance, and its pitch from the Doppler
    shift of the relative velocity (clamped to the configured limit), stopping voices that
    become inaudible. flags >> 4 is the frame time.
-   DRAFT: 30 of 296 words differ, all FP register choices in the pan angle: retail keeps the
-   zero constant and the angle in f4 (the z == 0, x >= 0 case uses the constant itself as the
-   angle) and the relative z in f3; here zero is f0, the angle f3 and z f4.
-   Remaining difference (diagnosed 2026-11-16, root is sched1, not global): in the join block
-   (pan div + distance) sched1 ranks the pan div 289 at priority 35 below the muls (47) and the
-   rel.y load 298 (50), so the order is y load, x*x, z*z, y*y, div. local-alloc then gives qty
-   {y, y*y} (5 refs, life 7) priority over {x*x, sum, sum} (6 refs, life 10), so y takes f0 and
-   x*x f1; rel.x (409) follows x*x into f1, which pushes rel.z to f4 and the angle to f3 and
-   breaks the angle/zero tie. Retail's block order is div, y load, params load, nearDist load,
-   x*x, y*y, z*z (faddmul unit busy 28 cycles behind the div), i.e. retail's div outranked the
-   muls: its path to the block end must be >= 48, which the current dependences can't give
-   (div 30 + fix 4 + store 1). One shape that would: the sv->pan store ordered before the
-   v[i].params / nearDist loads (a memory dependence), giving div ~48. Not tried (no evidence
-   yet of what in retail makes that store alias those loads). */
+   DRAFT: 30 of 296 words, float registers of the pan angle: retail schedules the pan division ahead of
+   the squares of the distance; here the squares outrank it. */
 int C3DSound::Step(int flags)
 {
     Vec4 t;
@@ -266,7 +254,7 @@ void C3DSound::SetToneParams(int ch, unsigned short b, unsigned short idx)
 
 /* @draft 0x1147dc us _ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_
    WHAT IT DOES: Registers sound r's voice for this update at a position with a velocity.
-   DRAFT: the same stores, scheduled differently: retail loads each source vector z, x, y
+   DRAFT: 29 words: the same stores, scheduled differently: retail loads each source vector z, x, y
    before its stores (as 0x114890 does) and reads the voice index into v0. */
 void C3DSound::PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
 {
@@ -332,7 +320,7 @@ int C3DSound::FreeLastParams()
 /* @draft 0x114958 us _ZN8C3DSound11AttenuationEP4Vec4tt
    WHAT IT DOES: The distance attenuation of sound idx of bank b at a position: 1 inside its
    near distance, falling linearly towards its far distance, 0 beyond.
-   DRAFT: the comparisons and returns match; the difference vector's loads and FP registers
+   DRAFT: 32 words: the comparisons and returns match; the difference vector's loads and FP registers
    at the start are scheduled differently (retail loads the listener's z before the first
    subtraction). */
 float C3DSound::Attenuation(Vec4 *pos, unsigned short b, unsigned short idx)

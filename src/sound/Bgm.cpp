@@ -56,7 +56,10 @@ static inline Pair GetS(int i)
 /* Whether a race record has the given sequence number. */
 static inline bool IsSequence(const Pair &r, int n)
 {
-    memcpy(g_cellValue, g_raceDataBase.Get("SequenceNumber", r.a, 0, 0), g_raceCellSize);
+    char *f = g_raceDataBase.Get("SequenceNumber", r.a, 0, 0);
+    int size = g_raceCellSize;
+
+    memcpy(g_cellValue, f, size);
     return g_cellValue[0] == n;
 }
 
@@ -329,7 +332,7 @@ int CBgm::MenuNumberToPlaceInGroup(int n)
 /* @draft 0x0967c4 us _ZN6Stream4CBgm9IsPackmanEv
    WHAT IT DOES: Says whether the current race plays the Pac-Man music: race type 5 with the
    first computer car's "BgmPackman" flag set.
-   DRAFT: 10 words: retail keeps the field size in s1 and the race record's address in s2; here the
+   DRAFT: 8 words: retail keeps the field size in s1 and the race record's address in s2; here the
    allocator swaps them (the address has 3 uses over 58 insns, the size 3 over 74). */
 int CBgm::IsPackman()
 {

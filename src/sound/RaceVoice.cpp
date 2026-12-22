@@ -39,6 +39,9 @@ public:
     long last;
     int voice[2];
     int frame;
+
+    /* Whether the last event was played this frame. */
+    bool IsThisFrame() const { return g_mainLoopJob->frame == frame; }
 };
 
 /* @implements 0x092c74 us _ZN10CRaceVoiceC2Ev
@@ -92,17 +95,13 @@ void CRaceVoice::Shutdown()
 {
 }
 
-/* @draft 0x092d40 us _ZN10CRaceVoice9PlayEventEi
+/* @implements 0x092d40 us _ZN10CRaceVoice9PlayEventEi
    WHAT IT DOES: Plays the voice for a race event, unless the same event was already played
    this frame: stops what is playing, picks the voice and starts it on both voices.
-   Draft: 3 words: the repeat test's second compare. Retail branches on equal to the epilogue and
-   falls into `j body; nop`; here it branches on not-equal to the body and `j`s to the epilogue
-   (the layout of the second test block, bbro fixup; branch probabilities 7100/2900 in 14.bp).
-   `last` is a long: an int store would stop the system flags load being issued first (the int
-   store/int load dependence gave priority 9 to the store); int and long are separate alias sets. */
+   `last` is a long: an int store would hold back the load of the system flags. */
 void CRaceVoice::PlayEvent(int ev)
 {
-    if (last == ev && g_mainLoopJob->frame == frame)
+    if (last == ev && IsThisFrame())
         return;
     StopVoices();
     float vol = 1.0f;

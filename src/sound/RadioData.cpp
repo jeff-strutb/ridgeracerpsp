@@ -273,15 +273,13 @@ short CData::GetSubIndex(unsigned short table, short key)
     return -1;
 }
 
-/* @draft 0x10b0f8 us _ZN5Radio5CData12SelectScriptEtsPNS_3OptE
+/* @implements 0x10b0f8 us _ZN5Radio5CData12SelectScriptEtsPNS_3OptE
    WHAT IT DOES: Picks a script of the given table for the condition. Candidates are the
    entries with that condition whose replay gap has passed, under their play limit, whose
    speaker options fit and (if logged) not in the log; one is drawn by probability (or
    uniformly when every probability is negative). Returns its index in the table, or
    0x80000001 for an unknown table, 0x80000002 for no candidate, 0x80000003 when the draw
-   fails.
-   DRAFT: 9 words, one register swap: retail gives the probability total s6 and the IsAgainTimeOk
-   result s5, here the total is allocated first and takes s5. */
+   fails. */
 int CData::SelectScript(unsigned short table, short cond, Opt *opt)
 {
     short list[256];
@@ -296,22 +294,16 @@ int CData::SelectScript(unsigned short table, short cond, Opt *opt)
     int n = s->count;
     Ent *e = (Ent *)((char *)tables + s->off);
     for (i = 0; i < n; i++, e++) {
-        if (e->cond != cond)
-            continue;
-        if (IsAgainTimeOk(e->id, e->again) != 1)
-            continue;
-        if (e->max != 0 && playCount[e->id] >= e->max)
-            continue;
-        if (MatchesSpeakerOptions(opt, e) != 1)
-            continue;
-        if (e->flag != 0 && IsRecentlyPlayed(e) != 0)
-            continue;
-        list[num] = i;
-        prob[num] = e->prob;
-        num++;
-        if (num >= 256) {
-            SoundDebugPrint("RadioData: SelectList Over! Num[%d]\n", num);
-            break;
+        if (e->cond == cond && IsAgainTimeOk(e->id, e->again) == 1
+            && (e->max == 0 || playCount[e->id] < e->max) && MatchesSpeakerOptions(opt, e) == 1
+            && (e->flag == 0 || IsRecentlyPlayed(e) == 0)) {
+            list[num] = i;
+            prob[num] = e->prob;
+            num++;
+            if (num >= 256) {
+                SoundDebugPrint("RadioData: SelectList Over! Num[%d]\n", num);
+                break;
+            }
         }
     }
     if (num == 0)

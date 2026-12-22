@@ -175,19 +175,10 @@ void CReader::Clear()
     count = 0;
 }
 
-/* @draft 0x115068 us _ZN7CReader9ParseLineEPKc
+/* @implements 0x115068 us _ZN7CReader9ParseLineEPKc
    WHAT IT DOES: Parses one line into a new row: its name, '=' and the values that follow.
    Returns 0 (also for a blank line), 1 if the name is already a row, 2 without the '='.
-   A 129th row ends the program. 
-   DRAFT: 33 words differ: retail keeps the buffer pointer in s1 and the row in s2 (swapped
-   here) and places the value-count loop out of line after the return-2 jump.
-   2026-11-16 cycle: greg allocates r (185) before b (184): r's refs are loop-weighted by the
-   r->n loads/stores in the count loop, which retail also does every iteration, so the
-   priority flip is not from those. Retail branches beqzl (likely) into the loop with
-   r->n = 0 in the slot and jumps to the return-2 block, i.e. the b[1] == 0 edge is the
-   predicted one and the loop block sits after it; here bnez to return 2 falls into the loop.
-   f_125b5c is already noreturn. No source change: the RTL fact that flips the prediction
-   (and probably both differences) is not yet identified. */
+   A 129th row ends the program. */
 int CReader::ParseLine(const char *line)
 {
     char *b = buf;
@@ -201,29 +192,19 @@ int CReader::ParseLine(const char *line)
     strcpy(r->name, b);
     r->line = line;
     GetField(line, 1, b);
-    if (b[0] != '=')
+    if (b[0] != '=' || b[1] != 0)
         return 2;
-    if (b[1] == 0) {
-        r->n = 0;
-        while (GetField(line, r->n + 2, b))
-            r->n++;
-        if (++count == 128)
-            f_125b5c(-1);
-        return 0;
-    }
-    return 2;
+    r->n = 0;
+    while (GetField(line, r->n + 2, b))
+        r->n++;
+    if (++count == 128)
+        f_125b5c(-1);
+    return 0;
 }
 
-/* @draft 0x115180 us _ZN7CReader8GetFieldEPKciPc
+/* @implements 0x115180 us _ZN7CReader8GetFieldEPKciPc
    WHAT IT DOES: Copies the n-th field of a line (fields split by tabs, spaces and commas) to
-   out; returns 1 if the line has that field, 0 at the end of the line or a '/' comment. 
-   DRAFT: the loops and tests match; the two "return 0" blocks stay separate in retail (here
-   cross-jumped) and the end-of-line test's setup is scheduled differently.
-   2026-11-16 cycle: all 24 words follow from the merge: retail ends the loop with jr ra /
-   move v0,zero (delay filled), then return 1, the eol test, and a second jr ra / move v0,zero
-   at +0x114 that the eol and '/' branches target (their bnez slot stays nop); here both reach
-   one move v0,zero / jr ra / nop. Not yet found which RTL difference stops retail's
-   post-reload crossjump; no source change made (needs the jump/bbro dumps first). */
+   out; returns 1 if the line has that field, 0 at the end of the line or a '/' comment. */
 int CReader::GetField(const char *s, int n, char *out)
 {
     int i;
@@ -233,9 +214,7 @@ int CReader::GetField(const char *s, int n, char *out)
         for (;;) {
             if (!(IsBlank(*s) || *s == ',' || *s == '\n' || *s == '\r' || *s == '/'))
                 break;
-            if (IsEol(*s))
-                return 0;
-            if (*s == '/')
+            if (IsEol(*s) || *s == '/')
                 return 0;
             s++;
         }

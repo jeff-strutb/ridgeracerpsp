@@ -299,8 +299,8 @@ int CTable::PickDjBank()
    course's own, at random, with the time attack, net and single race banks for their modes;
    -1 for an unknown mode or course.
    HOW: the draws share one variable for the remainder.
-   DRAFT: 2 words: the first sequence lookup forms the column name's address, the table's, then loads
-   the row in retail; here the row comes first, then the table, then the name. */
+   DRAFT: 2 words: before the first lookup retail forms the column name's and the table's high halves,
+   then loads the row; here the row comes first (the scheduler's register weight). */
 int CTable::PickRaceBank()
 {
     Pair r = g_sequence.raceSequence;

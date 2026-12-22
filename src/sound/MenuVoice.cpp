@@ -76,7 +76,13 @@ void CMenuVoice::Shutdown()
 {
 }
 
-/* @draft 0x0929b4 us _ZN10CMenuVoice9PlayEventEi
+/* Plays a voice at full volume. */
+static inline int PlayFull(int player, int set, int sound)
+{
+    return SePlayerPlayByName(player, set, sound, 1.0f);
+}
+
+/* @implements 0x0929b4 us _ZN10CMenuVoice9PlayEventEi
    WHAT IT DOES: Plays the voice for a menu event at full volume from voice set 632 (the
    language announcement picks its own set); returns the voice handle, or -1 when the event
    has no voice (18). */
@@ -87,7 +93,7 @@ int CMenuVoice::PlayEvent(int ev)
     int r = -1;
     if (PickSound(ev) != 18) {
         int v = PickSound(ev);
-        r = SePlayerPlayByName(g_menuVoiceSePlayer, set, v, 1.0f);
+        r = PlayFull(g_menuVoiceSePlayer, set, v);
     }
     return r;
 }

@@ -270,13 +270,8 @@ int CStreamBase::StartFadeIn(int a, int fade)
 /* @draft 0x094948 us _ZN6Stream11CStreamBase14StartPreloadedEii
    WHAT IT DOES: Starts the stream from a pre-load buffer; without a buffer or a buffer size
    it starts it normally. Returns 0, or -1.
-   Remaining difference: the error string addresses. Retail computes the pre-load error's
-   address at its log block (lui in the bltz slot) and the start error's before its bgez, and
-   uses bltzl for the first failure; here it is the other way round.
-   RTL (ce2): the two ERROR CODE blocks are still separate; after reload crossjumping shares
-   their print call, and here the first one's lui/addiu end up above its bltz (post-reload
-   if-case speculation of the branch target), so no block keeps its own address in front of the
-   shared call. Retail keeps that first block whole (addiu at +0x94 falls into the jal). */
+   DRAFT: 24 words, 4 bytes short: retail sets the start error's text above its branch and the pre-load
+   error's in its own block; here it is the other way round, whichever way the tests are written. */
 int CStreamBase::StartPreloaded(int a, int buf)
 {
     int r;
@@ -311,8 +306,7 @@ int CStreamBase::StartPreloaded(int a, int buf)
 /* @draft 0x094a34 us _ZN6Stream11CStreamBase20StartFadeInPreloadedEiii
    WHAT IT DOES: Starts the stream with a fade in from a pre-load buffer; without a buffer or
    a buffer size it fades it in normally. Returns 0, or -1.
-   Remaining difference: as for StartPreloaded (error string address placement and bltzl; see its
-   RTL note on crossjumping and the speculated lui/addiu). */
+   DRAFT: 25 words, 4 bytes short: as StartPreloaded. */
 int CStreamBase::StartFadeInPreloaded(int a, int fade, int buf)
 {
     int r;

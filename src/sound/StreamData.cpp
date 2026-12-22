@@ -118,23 +118,22 @@ int CStreamData::GetFileNum(int pack)
     return PackFileCount(packHeader);
 }
 
-/* @draft 0x09590c us _ZN6Stream11CStreamData9GetOffsetEii
-   WHAT IT DOES: Returns where a file of a pack starts, or -1.
-   Remaining difference: retail loads the unregistered pack message's address before the
-   header test (lui/addiu, beqz into the shared log call); here the call path comes first and
-   the address is loaded in the log block. */
+/* @implements 0x09590c us _ZN6Stream11CStreamData9GetOffsetEii
+   WHAT IT DOES: Returns where a file of a pack starts, or -1. */
 int CStreamData::GetOffset(int pack, int file)
 {
     int r;
-    if (pack < 0 || pack >= 1) {
-        SoundDebugPrint("StreamData: GetOffset Failed! Invalid PackID[%d]\n", pack);
-        r = -1;
-    } else if (g_packIsFixed[pack]) {
-        r = 0;
-    } else if (packHeader) {
-        r = PackFileOffset(packHeader, file);
+    if (pack >= 0 && pack < 1) {
+        if (g_packIsFixed[pack]) {
+            r = 0;
+        } else if (!packHeader) {
+            SoundDebugPrint("StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n", pack);
+            r = -1;
+        } else {
+            r = PackFileOffset(packHeader, file);
+        }
     } else {
-        SoundDebugPrint("StreamData: GetOffset Failed! Pack[%d] has not been Registered yet.\n", pack);
+        SoundDebugPrint("StreamData: GetOffset Failed! Invalid PackID[%d]\n", pack);
         r = -1;
     }
     return r;

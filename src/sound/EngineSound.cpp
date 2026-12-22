@@ -143,6 +143,11 @@ int SoundRandom();
 void *memcpy(void *d, const void *s, unsigned int n);
 }
 
+/* One of the car's angles. */
+struct CarAngle {
+    float f;
+};
+
 /* The camera the listener follows. */
 struct CCamera {
     char m0[612];
@@ -207,7 +212,7 @@ struct EngCar {
     char m100[28];
     int hidden;
     char m132[12];
-    Vec4 pos;
+    Pos4 pos;
     char m160[32];
     float speed;
     char m196[1548];
@@ -227,7 +232,7 @@ struct EngCar {
     float coursePos;
     float m2148;
     char m2152[8];
-    float m2160;
+    CarAngle m2160;             /* where the car points */
     char m2164[468];
     int surface[2];
 };
@@ -345,9 +350,9 @@ public:
     }
 
     /* Places the sound at a point of the course, in the sound library's units. */
-    void PlaceAt(const Vec4 *p)
+    void PlaceAt(const Pos4 *p)
     {
-        Vec4 t = *p;
+        Vec4 t = *(const Vec4 *)p;
         Vec4 q(t.x / 1000.0f, t.y / 1000.0f, t.z / 1000.0f, 1.0f);
 
         *(Vec4 *)&pos = q;
@@ -366,7 +371,7 @@ static inline int eng01EchoLeft(const CRaceView *g, int k)
 }
 
 /* The distance from the car to the listener, in the sound library's units. */
-static inline float eng01ListenerDistance(const Vec4 *p, const CRaceView *g)
+static inline float eng01ListenerDistance(const Pos4 *p, const CRaceView *g)
 {
     Vec4 b;
 
@@ -446,20 +451,22 @@ int CEngineSound::StartFlatVoice(float vol, unsigned short name, unsigned char t
     return r;
 }
 
-/* @draft 0x0c8360 us _ZN12CEngineSound9StopVoiceEii
+/* @implements 0x0c8360 us _ZN12CEngineSound9StopVoiceEii
    WHAT IT DOES: Stops the voice in slot [i][j]; a 3D voice of the player's car that is held
    is first moved far away. Returns 1 when one was stopped.
    HOW: by the slot's state, 2 a 3D voice and 1 a 2D one.
    WAITS: no
-   entry: any slot; exit: the slot is free.
-   DRAFT: 7 words. After Sound3DKeyOff retail has the slot's address ready before the call and
-   stores the state ahead of the result; in the 2D arm the result goes first. Order of
-   the scheduler, cause not found. */
+   entry: any slot; exit: the slot is free. */
 int CEngineSound::StopVoice(int i, int j)
 {
     int stopped = 0;
 
     switch (slot[i][j].state) {
+    case 1:
+        nuSoundKeyOff(&slot[i][j].req);
+        slot[i][j].state = 0;
+        stopped = 1;
+        break;
     case 2:
         if (hold != 0 && (flags & 1)) {
             Vec3 p(-30000.0f);
@@ -469,11 +476,6 @@ int CEngineSound::StopVoice(int i, int j)
             Sound3DMove(&p, &v, &x, &slot[i][j].req);
         }
         Sound3DKeyOff(&slot[i][j].req);
-        slot[i][j].state = 0;
-        stopped = 1;
-        break;
-    case 1:
-        nuSoundKeyOff(&slot[i][j].req);
         slot[i][j].state = 0;
         stopped = 1;
         break;
@@ -487,7 +489,8 @@ int CEngineSound::StopVoice(int i, int j)
    the 3D voice's position, velocity (none on a cut), pitch and volume. Returns 1 when the
    slot plays.
    HOW: the camera is read again for the second test of the cut.
-   DRAFT: 2 words: retail sets the address of the velocity one instruction later. */
+   DRAFT: 2 words: retail moves the volume to f12 before it sets the velocity's address; order of the
+   scheduler. With the 2D case first, or one result variable, the size changes. */
 int CEngineSound::UpdateVoice(float vol, short pan, short pitch, int i, int j, int force)
 {
     CRaceView *g = &g_raceSound;
@@ -920,8 +923,8 @@ void CEngineSound::Setup(int c)
    HOW: the levels and the revs are means over the histories, so they follow the car smoothly.
    WAITS: no
    entry: once a frame per car; exit: both rows are stepped.
-   DRAFT: 38 words: at both distances to the listener retail loads the listener's words before
-   it scales the car's position, ours after; and v0/v1 swapped in the halving of wallIndex. */
+   DRAFT: 5 words: v0 and v1 swapped in the halving of wallIndex (the first one); retail gives the
+   sign bit its register before the value. */
 void CEngineSound::Step(int start)
 {
     CRaceView *g = &g_raceSound;
@@ -1111,28 +1114,18 @@ void CEngineSound::StepSurfaceTones()
     }
 }
 
-/* @draft 0x0c9d2c us _ZN12CEngineSound8StepWallEv
+/* @implements 0x0c9d2c us _ZN12CEngineSound8StepWallEv
    WHAT IT DOES: The wall scrape sound: the car's +2160 angle against the camera's gives the
    pan, and the length of its +1764 vector a volume that is silent above one limit, full
    below a lower one and a ramp between; while it sounds, the car's +2148 picks the side;
-   prints the three values as debug text.
-   DRAFT: only the register numbering differs (8 of 80 words): retail keeps the car in v1, the vector copy's source in a1 and the first copied word in a0.
-   Cycle 2026-11-16: ours ties pp to the car's pseudo (a1, car dies at pp); retail keeps car live
-   past pp (h loaded after it). Tried reading h after the struct copy: car and pp split but car
-   lands in a1, the h/cam loads sink below the copy, 16 words; reverted. Untried: keep h first but
-   use car again after the copy (e.g. read m2160 via a second car use).
-   w81 (22.sched, -fsched-verbose=7): at t=4 the ready list is 12 (pp = car+1764, prio 35),
-   20 (h load, prio 37) and 28 (copy word 0 via car+1764, prio 40). h's 37 comes from its
-   anti-dependence on the copy's first store (29, prio 37): a float load may alias the Pos3
-   stores. So 28, 20, 12 issue in that order, car dies at 12 and pp takes its register. Retail
-   needs 12 before 20, i.e. h's chain below 35 or pp's above 37. */
+   prints the three values as debug text. */
 void CEngineSound::StepWall()
 {
     Pos3 *pp = &car->m1764;
     Angle a;
-    float h = car->m2160;
+    CarAngle h = car->m2160;
     Pos3 v = *pp;
-    a.f = h - g_raceSound.cam->yaw;
+    a.f = h.f - g_raceSound.cam->yaw;
     float *r = WrapAngleSplitTurn(&a.f);
     float d2 = v.x * v.x + v.z * v.z;
 

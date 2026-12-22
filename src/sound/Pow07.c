@@ -12,8 +12,8 @@ union Bits {
    mantissa in [0.5, 1), takes the natural logarithm from the series 2(t + t^3/3) with
    t = (m - 1)/(m + 1), scales it by 0.7, and rebuilds the power as 2^n times the Pade
    approximation (12 + 6y + y^2)/(12 - 6y + y^2) of e^y for the remainder y.
-   Remaining difference: register choice from the first word (zero in f5 and the exponent in v0
-   in retail, f4 and v1 here), and the copy of t comes earlier here. */
+   DRAFT: 29 words: register numbers from the first word (zero in f5 and the exponent in v0 in retail,
+   f4 and v1 here), and the copy of t comes earlier here. */
 float f_0fa7f0(float x)
 {
     union Bits u, s;

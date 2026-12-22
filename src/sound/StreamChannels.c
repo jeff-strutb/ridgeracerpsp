@@ -239,43 +239,37 @@ int f_1112a8(void)
     return 0;
 }
 
-/* @draft 0x1112b0 us nuSoundStreamFadeOut
+/* @implements 0x1112b0 us nuSoundStreamFadeOut
    WHAT IT DOES: Fades stream ch out over ms: a stream still opening or starting (state 1 or
    2) is stopped at once (state 5); a playing one (state 3 or 4) gets a fade from its volume
-   to 0 in its slot. Ch -1 stops every stream not in state 2. 0x8000000c when nothing faded.
-   Remaining difference: register choice. The result gets a0 here (so ch is copied to a2)
-   where retail gives it v1 and keeps ch in a0. Block order and statements match. */
+   to 0 in its slot. Ch -1 stops every stream not in state 2. 0x8000000c when nothing faded. */
 int nuSoundStreamFadeOut(int ch, int ms)
 {
     struct Chan *c;
     int i;
-    int r;
 
     if (ch == -1) {
         for (i = 0; i < g_discStreamCount; i++) {
             if (g_discStream[i].state != 2)
                 nuSoundStreamStop(i);
         }
-        r = 0;
     } else {
+        float v;
+
         c = &g_discStream[ch];
         if ((unsigned short)(c->state - 1) < 2) {
             nuSoundStreamStop(ch);
             c->state = 5;
-            r = 0x8000000c;
-        } else {
-            r = 0x8000000c;
-            if ((unsigned short)(c->state - 3) < 2) {
-                float v = c->volume;
-
-                g_streamFade[ch].ticks = ms;
-                g_streamFade[ch].level = v;
-                g_streamFade[ch].step = (0.0f - v) / (float)ms;
-                r = 0;
-            }
+            return 0x8000000c;
         }
+        if ((unsigned short)(c->state - 3) >= 2)
+            return 0x8000000c;
+        v = c->volume;
+        g_streamFade[ch].ticks = ms;
+        g_streamFade[ch].level = v;
+        g_streamFade[ch].step = (0.0f - v) / (float)ms;
     }
-    return r;
+    return 0;
 }
 
 /* @draft 0x1113e4 us nuSoundGetParam
@@ -283,14 +277,15 @@ int nuSoundStreamFadeOut(int ch, int ms)
    (also kept in the channel), its format bytes, volume (0..127), state, pan, position and
    the played time from 0x111900; returns the channel's sub-state, 0x8000000a for a bad
    channel.
-   Remaining difference: which registers hold the channel's fields as they are copied: retail
-   reads the +56 word first and keeps the base of the +16 block in t4 with unsigned halfword
-   loads; here it is a2 with signed ones. */
+   DRAFT: 27 words: which registers hold the channel's fields as they are copied: retail reads the +56
+   word first and keeps the address of the +16 block in t4, here in a2. */
 int nuSoundGetParam(int ch, struct Info *info)
 {
     int len, rate, loop, vol;
     unsigned char kind, flag;
-    int state, bus, pan, m24, m28, m32, m36;
+    unsigned short state, bus;
+    short pan;
+    int m24, m28, m32, m36;
 
     if (badch(ch))
         return 0x8000000a;

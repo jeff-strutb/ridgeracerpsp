@@ -125,9 +125,8 @@ int CVoiceGroups::VoiceLimit(int grp)
 /* @draft 0x110a04 us _ZN12CVoiceGroups8FindSlotEiPii
    WHAT IT DOES: Finds a slot in group grp for a sound of priority prio: the first free one,
    or else the lowest priority voice's (the older on a tie), whose voice is stopped.
-   Remaining difference: 612 bytes against 624. Retail tests the free slot with beqz over an
-   out of line store and reloads the best voice in two places; here the block is a branch
-   likely target and one reload is shared. */
+   DRAFT: 35 words, 4 bytes short: in the tie block retail loads the best voice's age first and ends
+   with bnez and a second copy of i; here one bnezl. */
 int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
 {
     int i;
@@ -139,7 +138,9 @@ int CVoiceGroups::FindSlot(int prio, int *slot, int grp)
         for (i = 1; i < m[grp].max; i++) {
             if (m[grp].prio[i] < m[grp].prio[*slot]) {
                 *slot = i;
-            } else if (m[grp].prio[i] == m[grp].prio[*slot]) {
+                continue;
+            }
+            if (m[grp].prio[i] == m[grp].prio[*slot]) {
                 if (m[grp].prio[i] == -1
                     || GetSasVoice(0, m[grp].ch[i])->age > GetSasVoice(0, m[grp].ch[*slot])->age)
                     *slot = i;

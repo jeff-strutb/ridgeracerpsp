@@ -161,7 +161,7 @@ int sceAtracDecodeData(int id, int *out, int *samples, int *end, int *remain);
 int sceAtracGetStreamDataInfo(int id, unsigned char **wptr, unsigned int *avail, unsigned int *rpos);
 int sceAtracAddStreamData(int id, unsigned int n);
 int sceAtracReleaseAtracID(int id);
-int sceIoLseek(int fd, long long offset, int whence);
+long long sceIoLseek(int fd, long long offset, int whence);
 int sceIoClose(int fd);
 int AudioSetDataLength(int channel, int samples);
 int AudioOutputPannedBlocking(int channel, int left, int right, void *buf);
@@ -302,16 +302,8 @@ int OpenStreamFile(int unused, const char *name, int a2, int a3)
    WHAT IT DOES: Sets up the two stream voices ch and ch + 1 (left and right, panned -64 and
    +64 from the stream's pan) from the disc stream's header: rate, format bytes, volume and
    pan, then starts them on their SAS voices with full pitch.
-   DRAFT: 16 words differ in two places. (1) Register choice: retail holds the g_discStream.busA
-   byte (lreg pseudo 206, insn 63, copied to a0 for MixBusChain) in v1 and base + pan (pseudo
-   220, insn 91, stored to m70) in a2; here they are v0 and v1, and sched2 then orders the
-   m11/m12/m13/m15/m10 byte stores and the 1.0f load differently. Named cause (cycle
-   2026-11-16, lreg dump): local-alloc gives 206 the first free register, v0, because base
-   (pseudo 191, v0) dies at the m40 store (insn 57) before 206 is born; 206 cannot load earlier
-   since its QImode load depends on the m42/m40 stores (char aliases them). Retail must have
-   had v0 busy across 206's life; no source shape found that does that, so no change made.
-   (2) +0x18c: retail loads the l halfword (84(sp)) before the sb s5,0(s0) store, here after
-   it (sched2 order at the MarkSasVoiceKeyOn call). */
+   DRAFT: 16 words: retail holds the g_discStream.busA byte in v1 and base + pan in a2 (here v0 and v1),
+   which orders the byte stores after them; at +0x18c it loads l before the store of the state. */
 void StartStreamVoices(int ch)
 {
     float mix[20];
@@ -440,12 +432,8 @@ void StartStreamVoices(int ch);
    start offset, read and copy the 2048-byte header, read the first 0x40000 bytes (or seek to a
    resume position), set up and start the voices, and in phase 8 refill the voice ring as the
    position crosses 0x4000 and 0x8000. Returns 0, or 0x80000000 when the header read is short.
-   Remaining difference: 7 words, the order of the header field loads after the division
-   (retail: +48 third, then +20 +32 +36 +12 +24 +28 +40; here +20 third, then +48 +12 +24 +28
-   +32 +36 +40). sched2 ranks these equal-priority loads by dependent count, then by luid;
-   the +20 load gets a third dependent here (its register a2 is reused by the m132 load), so it
-   is taken before +48. No arrangement found gives +48 that rank; direct global accesses and a
-   header pointer local (the latter adds alias dependences in sched2) were both analysed. */
+   DRAFT: 7 words: the order of the header field loads after the division (retail +48 before +20): here
+   the +20 load has one dependent more, its register being used again. */
 int ReadDiscStream(int ch)
 {
     long long res = 0;
@@ -669,13 +657,11 @@ int ReadDiscStream(int ch)
     return 0;
 }
 
-/* @draft 0x1128c8 us RefillStreamRing
+/* @implements 0x1128c8 us RefillStreamRing
    WHAT IT DOES: Moves the next 16 KB of the read buffer k into the voice ring (0x112aa8).
    When the file's data runs out first, copies what is left and either marks the end of both
    voice buffers (no loop point) or restarts the ring at the loop point (the block holding
-   the loop sample, rounded to 2048-byte lines) and steps the loop count.
-   Remaining difference: two words: retail stores the resume position's cursor word (+88) in
-   the delay slot of the second copy call; here the store comes before the call. */
+   the loop sample, rounded to 2048-byte lines) and steps the loop count. */
 void RefillStreamRing(int k)
 {
     int pos = (g_discStream.loopPoint + 27) / 28 * 16;
@@ -693,8 +679,8 @@ void RefillStreamRing(int k)
 
             r = CopyToStreamRing(g_discStream.readPos, g_discStream.length - g_discStream.dataPos, dst);
             p = pos % 2048 + (g_discStream.readPos + r) / 2048 * 2048 + 2048;
-            g_discStream.cursor = pos;
             g_discStream.dataPos = pos;
+            g_discStream.cursor = pos;
             dst += r;
             CopyToStreamRing(p % 0x20000, 0x4000 - r, dst);
             g_discStream.readPos = (p - r + 0x4000) % 0x20000;
@@ -711,7 +697,9 @@ void RefillStreamRing(int k)
 
 /* @draft 0x112aa8 us CopyToStreamRing
    WHAT IT DOES: Writes n bytes into the disc stream buffer at its position, wrapping at 0x20000
-   and advancing the position. DRAFT. */
+   and advancing the position.
+   DRAFT: 36 words: register numbers: retail keeps the source in v1, the count in t1 and the comparison
+   in v0 (here v0, a1 and t1), and prepares the first of the two copies ahead of the branch. */
 int CopyToStreamRing(int a0, int a1, int a2)
 {
     struct StreamFile *f = &g_discStream;
@@ -758,18 +746,14 @@ int CopyInterleaved(int nch, int pos, int n, int dst, int blk)
     return done;
 }
 
-/* @draft 0x112c98 us AtracPlayThread
+/* @implements 0x112c98 us AtracPlayThread
    WHAT IT DOES: The ATRAC3 play thread for the channel passed in argp: registers the channel's
    data with the ATRAC decoder (printing the error code and returning -1 on failure), sets its
    loop count, opens audio channel ch + 1 and waits for the read thread when asked to. Then it
    decodes frame after frame into the work buffer, refilling the stream with an async read once
    fewer than lowFrames frames remain, outputs every whole 2048-sample block (silent on the first
    pass of a fade in), and keeps the stream fed, until the stream ends or is stopped. Pads the
-   last block with silence, releases the decoder, closes the file and exits.
-   Remaining difference: one instruction. Where the two start paths join, retail builds the
-   channel's address in a0, stores state 3 through it and copies it to the loop's pointer
-   (move s1,a0); here the address goes straight into s1, which shifts every later word by
-   one. The rest of the function lines up word for word. */
+   last block with silence, releases the decoder, closes the file and exits. */
 int AtracPlayThread(int args, void *argp)
 {
     int remain;
@@ -803,8 +787,8 @@ int AtracPlayThread(int args, void *argp)
             sceDisplayWaitVblankStart();
     }
     g_atracChannels[ch].state = 3;
-    c = &g_atracChannels[ch];
     do {
+        c = &g_atracChannels[ch];
         sceAtracDecodeData(c->atracId, c->workBuf + pos, &samples, &end, &remain);
         if (reading == 0 && remain != -1 && remain < c->lowFrames) {
             sceAtracGetStreamDataInfo(c->atracId, &wptr, &wsize, &rpos);
@@ -894,15 +878,11 @@ int AtracReadThread(int args, void *argp)
     return 0;
 }
 
-/* @draft 0x1131dc us InitAtracChannels
+/* @implements 0x1131dc us InitAtracChannels
    WHAT IT DOES: Sets up the two ATRAC3 channels: their buffer sizes n0 and n1, every field
    cleared (full volume, no file), each one's data buffer (n + 2 bytes, none when n is not
    positive) and 32764-byte work buffer, then creates the play thread (0x112c98) and the read
-   thread (0x113050).
-   Remaining difference: the thread handles' stores reuse the table's high half from the entry
-   block in a saved register (s3, 16 more bytes of frame); retail rebuilds it with lui after the
-   loops. GCSE's PRE finds the end block's high half redundant with the entry's (reg 225);
-   retail's must not reach it. Statement order matches retail. */
+   thread (0x113050). */
 int InitAtracChannels(int n0, int n1)
 {
     struct StreamChan *c;
@@ -936,21 +916,28 @@ int InitAtracChannels(int n0, int n1)
             c->buf = 0;
         c->workBuf = memalign(64, 32764);
     }
-    g_atracChannels[0].thread2 = sceKernelCreateThread("ATRAC3 play thread", AtracPlayThread, 17, 0x10000, 0, 0);
-    g_atracChannels[0].thread = sceKernelCreateThread("ATRAC3 read thread", AtracReadThread, 112, 0x10000, 0, 0);
+    for (i = 0; i < 1; i++) {
+        c = &g_atracChannels[i];
+        c->thread2 = sceKernelCreateThread("ATRAC3 play thread", AtracPlayThread, 17, 0x10000, 0, 0);
+        c->thread = sceKernelCreateThread("ATRAC3 read thread", AtracReadThread, 112, 0x10000, 0, 0);
+    }
     return 0;
 }
 
-/* @draft 0x113328 us EndAtracChannels
+/* @implements 0x113328 us EndAtracChannels
    WHAT IT DOES: Frees channel 0's buffer and ends and deletes its two reader threads. */
 int EndAtracChannels(void)
 {
-    if (g_atracChannels[0].count > 0)
-        free(g_atracChannels[0].buf);
-    sceKernelWaitThreadEnd(g_atracChannels[0].thread, 0);
-    sceKernelDeleteThread(g_atracChannels[0].thread);
-    sceKernelWaitThreadEnd(g_atracChannels[0].thread2, 0);
-    sceKernelDeleteThread(g_atracChannels[0].thread2);
+    int i;
+
+    for (i = 0; i < 1; i++) {
+        if (g_atracChannels[i].count > 0)
+            free(g_atracChannels[i].buf);
+        sceKernelWaitThreadEnd(g_atracChannels[i].thread, 0);
+        sceKernelDeleteThread(g_atracChannels[i].thread);
+        sceKernelWaitThreadEnd(g_atracChannels[i].thread2, 0);
+        sceKernelDeleteThread(g_atracChannels[i].thread2);
+    }
     return 0;
 }
 
