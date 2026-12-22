@@ -136,11 +136,11 @@ struct BView {
 
 /* The course collision areas of the map manager. */
 struct CourseAreas {
-    int m0;
+    int road;
 };
 struct MapMgr {
     CourseAreas *Areas() { return &areas; }
-    char m0[12240];
+    char p0[12240];
     CourseAreas areas;
 };
 

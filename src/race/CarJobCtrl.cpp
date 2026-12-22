@@ -322,8 +322,8 @@ struct CarState {
     bool boosting;
     bool rearBottomed;
     bool skidding;
+    bool gas;
     bool brake;
-    bool throttle;
     bool shifting;
     bool catchUpFast;
     Vec4 pos;

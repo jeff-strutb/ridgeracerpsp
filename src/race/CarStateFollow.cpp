@@ -79,8 +79,8 @@ struct CarState {
     bool boosting;
     bool rearBottomed;
     bool skidding;
+    bool gas;
     bool brake;
-    bool throttle;
     bool shifting;
     bool catchUpFast;
     Vec4 pos;
@@ -161,8 +161,8 @@ void CarState::StepTowardsState(CarState *s)
     boosting = s->boosting;
     rearBottomed = s->rearBottomed;
     skidding = s->skidding;
+    gas = s->gas;
     brake = s->brake;
-    throttle = s->throttle;
     shifting = s->shifting;
     pos = shown + d;
     rot = s->rot;
@@ -182,8 +182,8 @@ void CarState::UpdateFollowRate(CarState *s)
     boosting = s->boosting;
     rearBottomed = s->rearBottomed;
     skidding = s->skidding;
+    gas = s->gas;
     brake = s->brake;
-    throttle = s->throttle;
     shifting = s->shifting;
     if (k < 0.1f)
         k = 0.1f;

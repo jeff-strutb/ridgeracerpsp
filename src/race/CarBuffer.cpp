@@ -277,7 +277,7 @@ public:
     char p196[12];
     Quat rot;
     Vec4 angAccel;
-    Vec4 up;
+    Vec4 angVel;
     Vec4 wheelPos[4];
     Vec4 wheel[4];
     Euler wheelAng[4];
@@ -289,8 +289,8 @@ public:
     float brakeDiscGlowLow;
     float brakeGlow;
     float braking;
+    float gas;
     float brake;
-    float throttle;
     int gear;
     float rpm;
     float clearedAtSetup1760;
@@ -305,8 +305,8 @@ public:
     int jumpEvent;
     int jumpIndex;
     int startGrade;
-    float clearedAtSetup1808;
-    float clearedAtSetup1812;
+    float clearedOnReset1808;
+    float clearedOnReset1812;
     int meterGear;
     float meterRpm;
     float clearedAtReset1824;
@@ -482,7 +482,7 @@ void CCarBufferPSP::SetColourBytes(const char *c)
    WHAT IT DOES: Resets the car's state: no record, the identity orientation at the origin, the
    wheels at (+-1000, 300, +-1000) with zero angles, and the wheel matrices from the current
    view matrix and the identity.
-   HOW: clears the fields in order, then sets the up vector, the two sets of wheel positions and
+   HOW: clears the fields in order, then sets the angular velocity to (0, 1, 0), the two sets of wheel positions and
    the two sets of wheel angles, and fills the nine matrices of each set from one local. The
    empty name, the identity orientation and the two matrices are declared before the wheels are
    set: their stack slots (0, 16, 32, 96) come before those of the wheel angles (160 on).
@@ -523,9 +523,9 @@ void CCarBufferPSP::Reset()
     accel.Set(0, 0, 0);
     speed = 0;
     angAccel.Set(0, 0, 0);
-    up.Set(0, 0, 0);
+    angVel.Set(0, 0, 0);
+    gas = 0;
     brake = 0;
-    throttle = 0;
     gear = 1;
     rpm = 0;
     clearedAtSetup1760 = 0;
@@ -539,8 +539,8 @@ void CCarBufferPSP::Reset()
     jumpEvent = 0;
     jumpIndex = 0;
     startGrade = 0;
-    clearedAtSetup1808 = 0;
-    clearedAtSetup1812 = 0;
+    clearedOnReset1808 = 0;
+    clearedOnReset1812 = 0;
     meterRpm = 0;
     clearedAtReset1824 = 0;
     wrongWay = 0;
@@ -592,7 +592,7 @@ void CCarBufferPSP::Reset()
     dyn = 0;
     colour = 0;
     light = 0;
-    up.Set(0, 1.0f, 0);
+    angVel.Set(0, 1.0f, 0);
     wheelPos[0].Set(1000.0f, 300.0f, -1000.0f);
     wheelPos[1].Set(-1000.0f, 300.0f, -1000.0f);
     wheelPos[2].Set(1000.0f, 300.0f, 1000.0f);
@@ -644,9 +644,9 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     vel.Set(0, 0, 0);
     accel.Set(0, 0, 0);
     angAccel.Set(0, 0, 0);
-    up.Set(0, 0, 0);
+    angVel.Set(0, 0, 0);
+    gas = 0;
     brake = 0;
-    throttle = 0;
     gear = 1;
     rpm = 0;
     clearedAtSetup1760 = 0;
@@ -655,8 +655,8 @@ void CCarBufferPSP::Setup(int type, int a, CarName n, int b, Quat q, Vec4 p)
     slip1 = 0;
     slip2 = 0;
     slip3 = 0;
-    clearedAtSetup1808 = 0;
-    clearedAtSetup1812 = 0;
+    clearedOnReset1808 = 0;
+    clearedOnReset1812 = 0;
     meterGear = 1;
     meterRpm = 0;
     wallPush.Set(0, 0, 0);

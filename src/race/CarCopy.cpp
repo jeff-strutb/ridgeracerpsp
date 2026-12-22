@@ -65,7 +65,7 @@ struct CarCourse {
     float body[16];
     CarVec normal;
     float bank;
-    int m84[107];
+    int copied84[107];
     CarVec wheelNormal[4];
     CarVec probe;
     float saved[6];
@@ -75,13 +75,13 @@ struct CarCourse {
 
 /* The hit state (264 bytes). */
 struct CarHit {
-    int m0[66];
+    int copied0[66];
     CarHit();
 };
 
 /* The car model (2729 bytes). */
 struct CarModel {
-    int m0[682];
+    int copied0[682];
     bool inJump;
     CarModel();
 } __attribute__((aligned(16)));
@@ -90,15 +90,15 @@ struct CarModel {
 struct CarDyn {
     CarVec pos;
     CarEuler rot;
-    float m32[230];
-    CarVec m960;
-    int m976[226];
+    float copied32[230];
+    CarVec copied960;
+    int copied976[226];
     CarDyn();
 };
 
 /* The state at +7996 (56 bytes). */
 struct CarLimits {
-    float m0[14];
+    float copied0[14];
     CarLimits();
 };
 
@@ -108,14 +108,14 @@ struct CarLimits {
 struct CarWheel {
     CarVec pos;
     CarVec mount;
-    float m32[20];
+    float copied32[20];
     CarVec load;
     long contact;
     long surface;
     float radius;
-    long m140[5];
+    long copied140[5];
     CarEuler tilt;
-    float m176[48];
+    float copied176[48];
     CarWheel();
 };
 struct CarWheels {
@@ -150,17 +150,17 @@ struct CCarBufferPSP {
     int slide[4];
     int puff;
     int dist[4];
-    unsigned char m40;
+    unsigned char clearedWithSmoke40;
     float dustDist;
     unsigned char dustWheel;
     float exhaustDist;
     unsigned char flameOn, flameWait;
     short skid[2];
     short skidWait[4];
-    float m72;
+    float copied72;
     int active;             /* 76 */
     int carType;
-    int m84;
+    int ownCar;
     CarRandom randomValue;
     CarName name;           /* 92 */
     int linkId;
@@ -182,34 +182,34 @@ struct CCarBufferPSP {
     char world[576];
     CarMtx bodyMat[9];
     int brakeDiscGlow[2];
-    float brakeGlow, braking, brake, throttle;
+    float brakeGlow, braking, gas, brake;
     int gear;
-    float rpm, m1760;
+    float rpm, clearedAtSetup1760;
     CarTriple wallOffset;
     int slip[4];           /* read as the wheels' slip ratios (float) in RidgeCarBase.cpp, but its
                                copy does not hold back the float at +1792 */
     float boostShare;
     int jumpEvent, jumpIndex, startGrade;
-    float m1808, m1812;
+    float clearedAtSetup1808, clearedAtSetup1812;
     int meterGear;
-    float meterRpm, m1824;
+    float meterRpm, clearedAtReset1824;
     int wrongWay;
     float boostPressure;
     CarTriple boostGauge;   /* 1836 */
     CarVec wallPush;
     CarVec contactPush;
-    int hitKind, m1892;
+    int hitKind, clearedAtSetup1892;
     CarAngle wallHitAngle;
     float wallHitDamage;
     CarVec wallDirection;
     CarVec pushSum;
     CarVec push;
-    int carHit, m1956;
+    int carHit, clearedAtSetup1956;
     CarAngle hitTurn;       /* 1960 */
     float hitStrength;
-    int m1968, m1972, m1976;
-    CarAngle m1980;
-    float m1984;
+    int clearedAtReset1968, clearedAtReset1972, clearedAtReset1976;
+    CarAngle clearedAtReset1980;
+    float clearedAtReset1984;
     CarVec prevWheelPos[4];
     float wheelSlip[4];     /* 2064 */
     float wheelTravel[4];   /* 2080 */
@@ -237,7 +237,7 @@ struct CRidgeCar : CCarBufferPSP {
     char follower[180];
     CarLimits limits;       /* 7996 */
     CarWheels wheels;       /* 8064 */
-    int m9568;
+    int copied9568;
     float startDist, startSide;
     int startIndex, jumpPointCount, jumpPoint;
     int zoneCourse[4];      /* 9592: the zones that change the grip: course position, */
@@ -260,10 +260,10 @@ struct CRidgeCar : CCarBufferPSP {
     float wheelHeight[4];   /* 9752 */
     float wheelSpin, keptRpm;
     int keptGear;
-    char m9792[48] A16;
-    char m9840[48];
+    char setAtRaceSetup9792[48] A16;
+    char setAtRaceSetup9840[48];
     float invMass, steerRate, groundDrop, gripFactor;
-    int m9904, wrongWayFrames, replayState, lastReplayState;
+    int setByCall9904, wrongWayFrames, replayState, lastReplayState;
     float timeScaleBase, speedFactor, timeScale, timeScaleInv, stepTime, stepRate, stepTimeInv, rubberBandEase;
     CarVec frameVel;        /* 9952 */
     CarVec frameAccel;      /* 9968 */
@@ -275,10 +275,10 @@ struct CRidgeCar : CCarBufferPSP {
     float boostCharge;
     int boostSlot;
     float boostHold, boostHoldStep, boostFallStep, boostFallScale;
-    int m10072;
+    int clearedAtRaceSetup10072;
     float boostRiseStep, gripSpeedGain, boostFallGain;
     int nitroSupply;
-    float slipRatio, brakeHeat, m10100, jumpScore, airTime, peakHitSpeed;
+    float slipRatio, brakeHeat, clearedAtRaceSetup10100, jumpScore, airTime, peakHitSpeed;
 };
 
 }

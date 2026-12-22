@@ -62,10 +62,10 @@ struct CourseRing {
 };
 extern MapMgr g_mapManager;
 struct CTable {
-    int m0;
-    int m4;
+    int vtable;
+    int cols;
     int count;
-    int m12[3];
+    int p12[3];
     int *index;
 };
 extern CTable g_carDataBase;
@@ -742,8 +742,8 @@ struct CarDims {
     float frontShare;           /* percent of the wheelbase ahead of the origin */
     float frontValueA;
     float frontValueB;
-    float rearValueA;
-    float rearValueB;
+    float chaseEyeRaise;
+    float chaseEyeBack;
     float frontTravel;
     float rearTravel;
     float frontLift;
@@ -867,7 +867,7 @@ struct PhysRecord {
     float ratioY;
     float ratioZ;
     char gap15[4];
-    int computerDriven;
+    int sliding;
     char gap16[580];
 };
 
@@ -908,7 +908,7 @@ struct Follower {
     char gap2[88];
     float driveRadius;
     char gap3[4];
-    float rpmRate;
+    float boostPressure;
     char gap4[16];
     int shiftState;
 };
@@ -931,8 +931,8 @@ struct RaceCar {
     V4f wheelBasePos[4];
     Rot3 wheelBaseRot[4];
     char gap3[1168];
-    float brake;                /* three bits of the input word */
-    float throttle;
+    float gas;                  /* three bits of the input word */
+    float brake;
     int gear;
     float rpm;
     char gap4[16];
@@ -945,7 +945,7 @@ struct RaceCar {
     float meterRpm;
     char gap6[4];
     int wrongWay;
-    float meterRpmRate;
+    float boostPressure;
     float boostGauge[3];
     char gap7[216];
     float wheelSlip[4];
@@ -2175,7 +2175,7 @@ extern "C" void RidgeCarOpenDriveGate(void *c)
    game reads: the wheel spin, gear, engine speed and pedals (three bits each of the input word),
    the boost share, the slip ratio of each wheel, the wheel travel, the three nitro gauges (the
    charge in hundreds, spread over the gauges from the current one on), the rear suspension
-   bottoming out, the wrong way flag (after 300 frames, not for a computer driven car), then the
+   bottoming out, the wrong way flag (after 300 frames, not for a sliding car), then the
    position, the orientation quaternion, velocity, acceleration, angular acceleration and angular
    velocity in the drawn car's axes and millimetres, the speed, the four wheel heights and the
    height over the ground.
@@ -2196,9 +2196,9 @@ extern "C" void RidgeCarPublishState(void *cp)
     unsigned int input = c->input;
     c->gear = c->meterGear = c->keptGear = f->gear + 1;
     c->rpm = c->meterRpm = c->keptRpm = f->rpm;
-    c->meterRpmRate = f->rpmRate;
-    c->brake = (float)((input >> 8) & 7) / 7.0f;
-    c->throttle = (float)((input >> 11) & 7) / 7.0f;
+    c->boostPressure = f->boostPressure;
+    c->gas = (float)((input >> 8) & 7) / 7.0f;
+    c->brake = (float)((input >> 11) & 7) / 7.0f;
     c->boostShare = (c->boostLevel - 1.0f) * c->boostFallGain;
     c->boostShare = c->boostShare < 1.0f ? c->boostShare : 1.0f;
     c->shiftState = f->shiftState;
@@ -2237,7 +2237,7 @@ extern "C" void RidgeCarPublishState(void *cp)
         c->boostState = c->nitroState;
         if (ph->wrongWay == 1) {
             c->wrongWayFrames++;
-            if (c->ph.computerDriven == 0 && c->wrongWayFrames > 300)
+            if (c->ph.sliding == 0 && c->wrongWayFrames > 300)
                 c->wrongWay = 1;
         } else {
             c->wrongWay = 0;
@@ -2315,8 +2315,8 @@ extern "C" void RidgeCarPlaceAtStart(void *cp)
     c->dims.centreHeight = s->centreHeight;
     c->dims.frontValueA = s->frontValueA;
     c->dims.frontValueB = s->frontValueB;
-    c->dims.rearValueA = s->rearValueA;
-    c->dims.rearValueB = s->rearValueB;
+    c->dims.chaseEyeRaise = s->chaseEyeRaise;
+    c->dims.chaseEyeBack = s->chaseEyeBack;
     float frontTravel = s->frontTravel;
     float rearTravel = s->rearTravel;
     float frontLift = s->frontLift;

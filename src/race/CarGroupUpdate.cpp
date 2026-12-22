@@ -22,10 +22,10 @@ float AngleDiffWrap(const float *a, const float *b);
 
 /* A table of the game database (made elsewhere) and the buffer its records are copied to. */
 struct CTable {
-    int m0;
-    int m4;
+    int vtable;
+    int cols;
     int count;
-    int m12[3];
+    int p12[3];
     int *index;
 };
 extern CTable g_raceDataBase;
@@ -43,10 +43,10 @@ struct Rot4 {
 
 /* A sub object of the car at +2128. */
 struct CarSub {
-    char m0[16];
-    float m16;
-    float m20;
-    float m24;
+    char p0[16];
+    float courseT;
+    float lateral;
+    float courseStep;
 };
 
 /* A race car (made elsewhere): its virtual steps are named by their vtable offsets. */
@@ -104,65 +104,65 @@ struct CCar {
     virtual void v204();
     virtual void v208(float a, float b, float c);
     virtual void v212();
-    char m4[72];
+    char p4[72];
     int active;
     int carType;
-    char m84[16];
+    char p84[16];
     int linkId;
-    char m104[24];
+    char p104[24];
     int hidden;
-    char m132[1996];
+    char p132[1996];
     CarSub sub;
-    char m2156[7980];
+    char p2156[7980];
     int lastStateTime;
     int waitingFirstState;
 };
 
 /* Per car tuning of a global car group (the 3 floats of the global g_comcarPace at +228). */
 struct CarGroup {
-    char m0[228];
+    char p0[228];
     float x, y, z;
 };
 extern CarGroup g_comcarPace;
 
 /* A car's state as exchanged between consoles. */
 struct CarState {
-    float m0;
-    float m4;
-    float m8;
-    float m12;
-    float m16;
-    float m20;
-    char m24[8];
+    float speed;
+    float rate;
+    float maxSpeed;
+    float minSpeed;
+    float clearedAtRestart16;
+    float clearedAtRestart20;
+    char p24[8];
     int frames;
     bool boosting;
     bool rearBottomed;
-    bool m38;
+    bool skidding;
+    bool gas;
     bool brake;
-    bool throttle;
-    bool m41;
-    bool m42;
+    bool shifting;
+    bool catchUpFast;
     Vec4 pos;
     Vec4 vel;
     Rot4 rot;
 
     void Init()
     {
-        m0 = 0;
-        m4 = 0;
-        m8 = 2000.0f;
-        m12 = 0;
-        m42 = 1;
+        speed = 0;
+        rate = 0;
+        maxSpeed = 2000.0f;
+        minSpeed = 0;
+        catchUpFast = 1;
     }
     /* Starts the smoothing again. */
     void Restart()
     {
-        m0 = 0;
-        m4 = 0;
-        m8 = 2000.0f;
-        m12 = 0;
-        m16 = 0;
-        m20 = 0;
+        speed = 0;
+        rate = 0;
+        maxSpeed = 2000.0f;
+        minSpeed = 0;
+        clearedAtRestart16 = 0;
+        clearedAtRestart20 = 0;
     }
     void FromCar(CCar *car);
     void ApplyToCar(CCar *car);
@@ -296,16 +296,16 @@ void LevelGroupedCars(int n, CCar *player, CCar *c)
             c[i].hidden = 0;
             continue;
         }
-        float ref = ps->m16;
-        float d = AngleDiffWrap(&ref, &c[i].sub.m16);
+        float ref = ps->courseT;
+        float d = AngleDiffWrap(&ref, &c[i].sub.courseT);
         CarSub *s = &c[i].sub;
         float speed, on, off;
         if (d < 0.0f) {
-            speed = cgu01AtLeast(s->m24, 42.66670227f);
+            speed = cgu01AtLeast(s->courseStep, 42.66670227f);
             on = 5.0f;
             off = 4.5f;
         } else {
-            speed = cgu01AtLeast(s->m24, 42.66670227f);
+            speed = cgu01AtLeast(s->courseStep, 42.66670227f);
             on = 3.0f;
             off = 2.5f;
         }

@@ -165,7 +165,7 @@ struct Phys {
 /* The driving record (+7092). */
 struct Drive {
     int mode;
-    int computerDriven;
+    int sliding;
     char p8[8];
     float roomShareTarget;
     float roomShare;
@@ -437,7 +437,7 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
         d->targetHeading = across.v.a - 6.2831855f;
     else if (across.v.a < -3.1415927f)
         d->targetHeading = across.v.a + 6.2831855f;
-    d->computerDriven = 1;
+    d->sliding = 1;
     d->mode = 1;
     d->roomShareTarget = d->roomShare = p->roomShare;
     d->idleTime = RandomStepFloat(p->random) * 3.0f + 5.0f;
@@ -476,7 +476,7 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
     else if (across.v.a < -3.1415927f)
         d->targetHeading = across.v.a + 6.2831855f;
     d->roomShareTarget = d->roomShare = p->roomShare;
-    d->computerDriven = 1;
+    d->sliding = 1;
     d->mode = 1;
     d->idleTime = RandomStepFloat(p->random) * 3.0f + 5.0f;
     Lane *l = f->spec;

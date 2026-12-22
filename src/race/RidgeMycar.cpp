@@ -138,8 +138,8 @@ extern Body *g_bodyRecord;
 
 struct Bits {
     unsigned b0 : 8;
-    unsigned b8 : 3;
-    unsigned b11 : 3;
+    unsigned gas : 3;
+    unsigned brake : 3;
     unsigned b14 : 1;
     unsigned b15 : 1;
     unsigned b16 : 1;
@@ -386,8 +386,8 @@ void CRidgeMycar::RidgeMycarReadInput()
     if (brake)
         brake = 7;
     controls.b0 = steer;
-    controls.b8 = gas;
-    controls.b11 = brake;
+    controls.gas = gas;
+    controls.brake = brake;
     controls.b14 = up;
     controls.b15 = down;
     if (replayState != 2)

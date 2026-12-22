@@ -12,8 +12,8 @@
 /* The drive bits at +7692 (read as bit fields by the step). */
 struct DriveBits {
     signed steer : 8;       /* the stick, -127 to 127 */
-    unsigned b8 : 3;
-    unsigned b11 : 3;
+    unsigned gas : 3;
+    unsigned brake : 3;
     unsigned b14 : 1;
     unsigned b15 : 1;
     unsigned b16 : 1;
@@ -44,7 +44,7 @@ float Atan2Poly(float x, float z);
 extern char g_mapManager[];
 
 /* @implements 0x0fe1b8 us CarGasStep
-   WHAT IT DOES: Sets the sub-block's ratio (+32) from the 3 bit drive field (b8 / 7), then
+   WHAT IT DOES: Sets the sub-block's ratio (+32) from the 3 bit drive field (gas / 7), then
    runs its two timers: when the field is non-zero the timer at +36 is raised toward the
    ratio, otherwise it is cleared or follows a rate; the level at +28 takes the timer and is
    squared at the end. */
@@ -52,9 +52,9 @@ extern "C" void CarGasStep(void *car, void *bp)
 {
     DriveBits *bits = (DriveBits *)bp;
     char *s = (char *)car + 7816;
-    float f = (float)bits->b8 / 7.0f;
+    float f = (float)bits->gas / 7.0f;
     FR(s, 32) = f;
-    if (bits->b8 != 0) {
+    if (bits->gas != 0) {
         float t = FR(s, 36) + 0.0833333358f;
         FR(s, 36) = t;
         if (f < t)
@@ -497,7 +497,7 @@ extern "C" void CarDriveStep(void *car)
     CarEngineStepGear(s, bits->b14, bits->b15, WR(ph, 1020));
     CarGasStep(car, bits);
     CarBrakeStep(car, bits);
-    CarEngineStepTurboPressure(s, bits->b8);
+    CarEngineStepTurboPressure(s, bits->gas);
     if (WR(ph, 972) != 0)
         FR(car, 6648) = FR(car, 6648) + FR(s, 76);
     CarCalcSideShare(car);
@@ -692,10 +692,10 @@ extern "C" void CarBrakeStep(void *cp, void *bp)
     cds01_Drive *drive = &car->drive;
     cds01_Engine *engine = drive->engine;
 
-    float input = (float)bits->b11 / 7.0f;
+    float input = (float)bits->brake / 7.0f;
     drive->brakeInput = input;
     float pressed;
-    if (bits->b11 != 0) {
+    if (bits->brake != 0) {
         float next = drive->brake + 0.0833333358f;
         drive->brake = next;
         float brake = next < input ? next : input;

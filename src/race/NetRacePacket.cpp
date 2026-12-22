@@ -133,8 +133,8 @@ struct CCar {
     char p176[32];
     Rot4 rot;
     char p224[1520];
+    float gas;
     float brake;
-    float throttle;
     char p1752[84];
     float boostGauge;
     char p1840[256];
@@ -158,8 +158,8 @@ struct CarState {
     bool boosting;
     bool rearBottomed;
     bool skidding;
+    bool gas;
     bool brake;
-    bool throttle;
     bool shifting;
     bool catchUpFast;
     Vec4 pos;
@@ -327,7 +327,7 @@ void CNetRacePacket::PackCarState(CarState *st, char *id, char *out)
     p[7] = ((y >> 12) & 0x3f) | ((posFlags & 3) << 6);
 
     p = out + 12;
-    int driveFlags = (st->skidding << 3) | (st->brake << 2) | (st->throttle << 1) | st->shifting;
+    int driveFlags = (st->skidding << 3) | (st->gas << 2) | (st->brake << 1) | st->shifting;
     unsigned int vx = (unsigned int)(st->vel.x * 16.0f + 32768.0f);
     unsigned int vz = (unsigned int)(st->vel.z * 16.0f + 32768.0f);
     unsigned int vy = (unsigned int)(st->vel.y * 16.0f + 2048.0f);
@@ -415,10 +415,10 @@ int CNetRacePacket::UnpackCarState(char *in, CarState *car, char *b)
     unsigned int vy = (unsigned char)p[4] | ((p[5] & 0xf) << 8);
     unsigned int driveFlags = (p[5] & 0xf0) >> 4;
     car->skidding = driveFlags >> 3;
-    int brake = driveFlags & 4;
-    int throttle = driveFlags & 2;
+    int gas = driveFlags & 4;
+    int brake = driveFlags & 2;
+    car->gas = gas != 0;
     car->brake = brake != 0;
-    car->throttle = throttle != 0;
     car->shifting = driveFlags & 1;
     nrp01UnpackSpeed<32768>(car->vel.x, vx);
     nrp01UnpackSpeed<32768>(car->vel.z, vz);
@@ -472,14 +472,14 @@ void CarState::FromCar(CCar *car)
         skidding = 1;
     else
         skidding = 0;
+    if (car->gas < 0.01f)
+        gas = 0;
+    else
+        gas = 1;
     if (car->brake < 0.01f)
         brake = 0;
     else
         brake = 1;
-    if (car->throttle < 0.01f)
-        throttle = 0;
-    else
-        throttle = 1;
     if (car->shiftState)
         shifting = 1;
     else
@@ -504,14 +504,14 @@ void CarState::ApplyToCar(CCar *car)
         car->skidState = 1;
     else
         car->skidState = 0;
+    if (gas)
+        car->gas = 1.0f;
+    else
+        car->gas = 0;
     if (brake)
         car->brake = 1.0f;
     else
         car->brake = 0;
-    if (throttle)
-        car->throttle = 1.0f;
-    else
-        car->throttle = 0;
     if (shifting)
         car->shiftState = 1;
     else

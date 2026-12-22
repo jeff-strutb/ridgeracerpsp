@@ -193,9 +193,9 @@ public:
     OView *View() { return param.view; }
     OCar *Car() { return param.car; }
 
-    int m28;
+    int unread28;
     Vec4 startPos;   /* the car's position when the camera started */
-    int m48;
+    int unread48;
     OPoint *cur;
     CamSway sway;
     float peakSway;   /* the strongest sway reached since the start */

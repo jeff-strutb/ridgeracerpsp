@@ -152,8 +152,8 @@ struct Follow {
 
 struct Bits {
     unsigned steer : 8;
+    unsigned gas : 3;
     unsigned brake : 3;
-    unsigned throttle : 3;
     unsigned b14 : 1;
     unsigned b15 : 1;
     unsigned b16 : 1;
@@ -267,12 +267,12 @@ public:
     char p640[512];
     Mat43p bodyMat;          /* 1152: body matrix (4x3) */
     char p1216[512];
-    float flameLevel;           /* 1728 */
-    float flameLevelLow;
-    float shake;
-    float shakeOn;
-    float receivedBrake;           /* 1744: received brake */
-    float receivedThrottle;           /* 1748: received throttle */
+    float brakeDiscGlow;           /* 1728 */
+    float brakeDiscGlowLow;
+    float brakeGlow;
+    float braking;
+    float receivedGas;           /* 1744: received gas */
+    float receivedBrake;           /* 1748: received brake */
     int gear;
     float rpm;
     char p1760[16];
@@ -353,7 +353,7 @@ public:
     float boostFallGain;
     char p10088[4];
     float slipRatio;          /* 10092 */
-    float flameFade;
+    float brakeHeat;
 };
 
 }
@@ -460,9 +460,9 @@ void CRidgeNetcar::UpdateDirection()
 /* @implements 0x0c1b80 us _ZN3RRP12CRidgeNetcar12PublishStateEv
    WHAT IT DOES: The network car's published state: copies the received course position, sets the
    boost glow (from the boost factor, at most 1), the per frame forward speed and the speed
-   gauge, the brake lights (lit in mode 1), the gear shown (unless replayed), fades the
-   exhaust flame in while the throttle bits are set and the car is above 41.7 and out
-   otherwise, and drives the engine shake from the throttle level. */
+   gauge, the slip of the wheels (1 while it skids), the gear shown (unless replayed), fades the
+   glow of the brake discs in while the brake bits are set and the car is above 41.7 and out
+   otherwise, and fades the brake lights by the brake level. */
 void CRidgeNetcar::PublishState()
 {
     Phys *p = &phys;
@@ -485,23 +485,23 @@ void CRidgeNetcar::PublishState()
     if (replayState != 2)
         shownBoostState = boostState;
     float v = sqrtf(p->localVel.Len2());
-    if (input.throttle == 0 || v < 41.6667f) {
-        float t = flameFade - 0.1f;
-        flameFade = 0.0f < t ? t : 0.0f;
+    if (input.brake == 0 || v < 41.6667f) {
+        float t = brakeHeat - 0.1f;
+        brakeHeat = 0.0f < t ? t : 0.0f;
     } else {
-        float t = flameFade + 0.1f;
-        flameFade = t < 1.0f ? t : 1.0f;
+        float t = brakeHeat + 0.1f;
+        brakeHeat = t < 1.0f ? t : 1.0f;
     }
-    flameLevel = flameFade * 0.9f;
-    flameLevelLow = flameFade * 0.35f;
-    if ((float)input.throttle == 0.0f) {
-        shakeOn = 0.0f;
-        shake -= shake * 0.13f + 0.06f;
-        shake = 0.0f < shake ? shake : 0.0f;
+    brakeDiscGlow = brakeHeat * 0.9f;
+    brakeDiscGlowLow = brakeHeat * 0.35f;
+    if ((float)input.brake == 0.0f) {
+        braking = 0.0f;
+        brakeGlow -= brakeGlow * 0.13f + 0.06f;
+        brakeGlow = 0.0f < brakeGlow ? brakeGlow : 0.0f;
     } else {
-        shakeOn = 1.0f;
-        shake += 0.21f;
-        shake = shake < 1.0f ? shake : 1.0f;
+        braking = 1.0f;
+        brakeGlow += 0.21f;
+        brakeGlow = brakeGlow < 1.0f ? brakeGlow : 1.0f;
     }
 }
 
@@ -680,7 +680,7 @@ void CRidgeNetcar::TimeScaleStep()
 }
 
 /* @implements 0x0c24e8 us _ZN3RRP12CRidgeNetcar18ApplyReceivedStateEv
-   WHAT IT DOES: Applies the received state to the car: sets the brake and throttle input
+   WHAT IT DOES: Applies the received state to the car: sets the gas and brake input
    bits from the received levels, takes the received position (scaled by 1/1000, y and z
    flipped) and moves it into the body, derives the velocity from the previous position (per
    second), the orientation from the received matrix, the up vector, the speed and the
@@ -693,14 +693,14 @@ void CRidgeNetcar::ApplyReceivedState()
     Phys *p = &phys;
     Follow *f = &follow;
 
+    if (receivedGas == 0.0f)
+        input.gas = 0;
+    else
+        input.gas = 7;
     if (receivedBrake == 0.0f)
         input.brake = 0;
     else
         input.brake = 7;
-    if (receivedThrottle == 0.0f)
-        input.throttle = 0;
-    else
-        input.throttle = 7;
     p->pos = pos;
     Vec3ScaleSelf(&p->pos, 0.001f);
     p->pos.y = -p->pos.y;
@@ -830,4 +830,4 @@ void CRidgeNetcar::TrackCourse()
 
 typedef char check_phys[sizeof(Phys) == 1888 ? 1 : -1];
 #define OFS(m) ((unsigned)&((CRidgeNetcar *)0)->m)
-typedef char check_a[OFS(phys) == 5792 && OFS(receivedBoost) == 1836 && OFS(directionX) == 2128 && OFS(input) == 7692 && OFS(effectScale) == 7956 && OFS(timeScale) == 9928 && OFS(boostLevel) == 10036 && OFS(boostFallGain) == 10084 && OFS(rot) == 208 && OFS(receivedBoost) == 1836 && OFS(skidState) == 2104 && OFS(follow) == 7816 && OFS(spinAngle) == 9544 && OFS(replayState) == 9912 && OFS(rearRadius) == 10024 && OFS(flameFade) == 10096 && OFS(boostShare) == 1792 && OFS(up) == 2192 && OFS(wheels) == 8064 && OFS(receivedBrake) == 1744 && OFS(bodyMat) == 1152 && OFS(prevWheelPos) == 2000 && OFS(steer3) == 9216 && OFS(bodyOffset) == 9728 && OFS(wheel1Spin) == 532 ? 1 : -1];
+typedef char check_a[OFS(phys) == 5792 && OFS(receivedBoost) == 1836 && OFS(directionX) == 2128 && OFS(input) == 7692 && OFS(effectScale) == 7956 && OFS(timeScale) == 9928 && OFS(boostLevel) == 10036 && OFS(boostFallGain) == 10084 && OFS(rot) == 208 && OFS(receivedBoost) == 1836 && OFS(skidState) == 2104 && OFS(follow) == 7816 && OFS(spinAngle) == 9544 && OFS(replayState) == 9912 && OFS(rearRadius) == 10024 && OFS(brakeHeat) == 10096 && OFS(boostShare) == 1792 && OFS(up) == 2192 && OFS(wheels) == 8064 && OFS(receivedGas) == 1744 && OFS(bodyMat) == 1152 && OFS(prevWheelPos) == 2000 && OFS(steer3) == 9216 && OFS(bodyOffset) == 9728 && OFS(wheel1Spin) == 532 ? 1 : -1];

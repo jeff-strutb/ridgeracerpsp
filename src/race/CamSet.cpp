@@ -53,13 +53,13 @@ struct Arm {
 struct CamSway {
     int n;
     Arm arm[16];
-    float m196;
-    float m200;
+    float swayX;
+    float swayY;
 };
 
 /* The car's motion state (made and destroyed elsewhere). */
 struct CMotion {
-    char m0[624];
+    char p0[624];
     CMotion() { CarPhysConstruct(this); }
     ~CMotion() { CarPhysDestruct(this); }
 } __attribute__((aligned(16)));
@@ -89,9 +89,9 @@ public:
     virtual ~CCamEye1() {}
     virtual void Set(const CamParam *p);
 
-    int m28;
+    int unread28;
     float ofs[4];
-    int m48;
+    int aux;
     char p52[12];
 };
 
@@ -101,7 +101,7 @@ public:
     virtual ~CCamEye3() {}
     virtual void Set(const CamParam *p);
 
-    int m28;
+    int unread28;
     CMotion motion;
     char p656[104];
     Euler look;
@@ -129,14 +129,14 @@ public:
         rot[2] = g_degToRad * 48.0f;
         spin = 1;
         spinRate = 0.005f;
-        m52 = 1;
+        setAtStart52 = 1;
     }
 
     float dist;
     float rot[3];
     int spin;
     float spinRate;
-    int m52;
+    int setAtStart52;
 };
 
 /* The burial camera (256 bytes). */
@@ -158,12 +158,12 @@ public:
     virtual ~CCamOnBoard() {}
     virtual void Set(const CamParam *p);
 
-    int m28;
-    float m32[4];
-    int m48;
+    int unread28;
+    float startPos[4];
+    int unread48;
     void *cur;
     CamSway sway;
-    float m260;
+    float peakSway;
     char p264[8];
 };
 
@@ -174,7 +174,7 @@ public:
     virtual void Set(const CamParam *p);
     CCamTV();
 
-    int m28;
+    int unread28;
     void *shot;
     void *car;
     CamSway sway;
@@ -198,8 +198,8 @@ public:
     void *cur;
     CamSway sway;
     CamSway sway2;
-    int m444;
-    float m448;
+    int moveFrame;
+    float coursePos;
 };
 
 }

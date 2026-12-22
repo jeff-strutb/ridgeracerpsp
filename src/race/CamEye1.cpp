@@ -48,8 +48,8 @@ struct M34 {
 /* The parameter block of a first person camera. */
 struct Eye1Param {
     CamParam base;
-    int m24;
-    int m28;
+    int unread24;
+    int unread28;
     int aux;
 };
 
@@ -207,7 +207,7 @@ public:
     E1View *Prev() { return (E1View *)param.v[1]; }
     E1Car *Car() { return (E1Car *)param.v[2]; }
 
-    int m28;
+    int unread28;
     Vec4 ofs;      /* 32 */
     int aux;
 };

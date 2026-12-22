@@ -79,7 +79,7 @@ public:
 };
 
 struct MapManager {
-    char m0[12240];
+    char p0[12240];
     CourseAreas areas;
     CourseAreas *Areas() { return &areas; }
 };
@@ -90,50 +90,50 @@ struct CarPhys {
     float pitch;    /* 16 */
     float heading;  /* 20 */
     float roll;
-    float m28;
+    float p28;
     Vec4 lastPos;   /* 32 */
     float lastPitch;    /* 48 */
     float lastHeading;  /* 52 */
-    char m56[136];
+    char p56[136];
     Vec4 velocity;  /* 192 */
-    char m208[220];
-    int m428;
-    char m432[12];
-    float m444;
-    char m448[22];
+    char p208[220];
+    int section;
+    char p432[12];
+    float lateral;
+    char p448[22];
     short hitWall;  /* 470 */
 };
 
 /* The car's motion record (+2128). */
 struct CarMotion {
     float x, z;     /* 0 */
-    char m8[104];
+    char p8[104];
     int area;       /* 112 */
 };
 
 struct Car {
-    char m0[1856];
-    Vec4 m1856;     /* the contact's second correction */
-    Vec4 m1872;     /* the contact's correction */
+    char p0[1856];
+    Vec4 wallPush;     /* the contact's second correction */
+    Vec4 contactPush;     /* the contact's correction */
     int hitKind;    /* 1888: 0 none */
-    int m1892;
-    CarAngle m1896; /* angle and speed of the contact */
-    float m1900;
-    Vec4 m1904;     /* the wall's direction */
-    char m1920[208];
+    int clearedAtSetup1892;
+    CarAngle wallHitAngle; /* angle and speed of the contact */
+    float wallHitDamage;
+    Vec4 wallDirection;     /* the wall's direction */
+    char p1920[208];
     CarMotion motion;       /* 2128 */
-    char m2244[512];
+    char p2244[512];
     char walls[3036];       /* 2756: the plane list */
     CarPhys phys;           /* 5792 */
 };
 
 /* The collision part of the global body record (+1056). */
 struct BodyContact {
-    Vec4 m0;
-    char m16[24];
-    int m40;
-    float m44;
-    char m48[16];
+    Vec4 pos;
+    char p16[24];
+    int section;
+    float lateral;
+    char p48[16];
     Vec4 edge0;     /* 64 */
     Vec4 edge0Up;   /* 80 */
     Vec4 edge1;     /* 96 */
@@ -141,17 +141,17 @@ struct BodyContact {
     Vec4 side0;     /* 128 */
     Vec4 side1;     /* 144 */
     Placement place;        /* 160 */
-    char m224[32];
+    char p224[32];
     Vec4 turn;      /* 256: x pitch, y yaw */
     Mat34 rot;      /* 272 */
-    char m320[48];
+    char p320[48];
     Vec4 velocity;  /* 368 */
-    Vec4 Pos() const { return m0; }
+    Vec4 Pos() const { return pos; }
     Placement Place() const { return place; }
 };
 
 struct BodyRecord {
-    char m0[1056];
+    char p0[1056];
     BodyContact contact;    /* 1056 */
 };
 
@@ -232,8 +232,8 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
     CarMotion *mo = &car->motion;
     PlaneList *walls = (PlaneList *)car->walls;
 
-    c->m44 = ph->m444;
-    c->m40 = ph->m428;
+    c->lateral = ph->lateral;
+    c->section = ph->section;
     c->turn.Set(0.0f, 0.0f, 0.0f, 0.0f);
     ph->hitWall = 0;
     CollectPlanes(walls, mo->area, mo->x, mo->z);
@@ -254,20 +254,20 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
                                     fromAngle, &endA, &endB);
 
     out.Set(0.0f, 0.0f, 0.0f, 0.0f);
-    car->m1896.a = 0.0f;
-    car->m1872 = out;
-    car->m1856 = out;
-    car->m1900 = 0.0f;
+    car->wallHitAngle.a = 0.0f;
+    car->contactPush = out;
+    car->wallPush = out;
+    car->wallHitDamage = 0.0f;
     out.v[VZ] = 0.0f;
     out.v[VW] = 0.0f;
-    car->m1904 = out;
+    car->wallDirection = out;
     car->hitKind = 0;
     if (kind != 0) {
-        car->m1896 = angle;
-        car->m1872 = push;
-        car->m1856 = slide;
-        car->m1900 = speed;
-        car->m1904 = dir;
+        car->wallHitAngle = angle;
+        car->contactPush = push;
+        car->wallPush = slide;
+        car->wallHitDamage = speed;
+        car->wallDirection = dir;
         ph->hitWall = 1;
         car->hitKind = kind;
         endB.v[VY] = endA.v[VY] =
