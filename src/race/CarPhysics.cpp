@@ -826,16 +826,14 @@ struct Sub64 {
 /* @draft 0x0a737c us CarPhysSetPoint
    WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
    HOW: the y, z, w stores of the normal go through an inline method (Sub64::Set).
-   Remaining difference: 18 words: retail stores the lap first of all, so -1 and 1 share v0; here the
-   first scheduling pass puts it next to the flag, both constants are live together and the normal's
-   address goes to a0. One instruction between the two stores at register allocation is enough, and
-   the second pass then gives retail's order with the types as they are.
-   No type of the lap or the flag gives that: only float stores follow, and an int, an enum or a
-   long waits for none of them. As a member of a union the lap leaves 2 words but breaks CarPhysClear;
-   flags of a char type break their readers; the clear and the lap in one inline method change nothing;
-   the normal as a union gives the registers but the wrong store order; the normal's fields stored
-   directly lose its address in v1; one variable for both constants gives the order but swaps v0
-   and v1 (8 words). The function returns nothing: a result would change PlaceEyes in CamEye3.cpp. */
+   Remaining difference: 18 words. Retail stores the lap first, so -1 and 1 share v0. In the first
+   schedule the stores of x, y and z rank above the lap's (same priority and register weight, but
+   the normal's three stores wait for each of them and none waits for an int), so the lap lands
+   next to the flag, both constants are live together and the normal's address goes to a0.
+   Tried: member setters for every part, one for the lap and the flags, a reference to the normal,
+   the flag first, a result (4 bytes long), int, enum and long: the same words. The lap in a union
+   leaves 2 words but breaks CarPhysClear; the normal in a union gives the registers, not the order
+   of the stores; one variable for both constants leaves 8 words. */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     CarPhysClear(p);

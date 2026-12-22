@@ -486,16 +486,15 @@ void RallyXDemoEnter(void)
    HOW: as in RallyXStartRound the maze and the stage are read through their globals each time.
    The cells are ints and the speeds go through short locals (retail loads them with lh).
    REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
-   position in a0, here the other way round (the constant 1 is served before the pointer, 1260
-   against 1232: the loop counter's clear falls inside the pointer's life; a test around the loop
-   takes it out and gives retail's registers, but the clear then misses the branch's delay slot). The
-   tile is stored before the position, as in the enemies' loop: the stores are then in retail's order.
-   A while loop, the counter cleared at the top, rlx01Face for the player, the position set first, the
-   stage's numbers through inline accessors: the same words; the stage through a local pointer or an
-   inline reference: 4 bytes short; one inline placing both the player and the enemies: worse; the player
-   through a local pointer: the same words. The pointer's life is 23 steps and 22 would do. In the
-   first schedule the pointer and the stage index's first shift tie on priority, and the pointer
-   goes first by its dependents; one step more in the index's chain would turn that round.
+   position in a0, here the other way round. The constant 1 is served before the pointer (1260
+   against 1232): the pointer lives 23 steps and 22 would do. The step too many is the loop
+   counter's clear, which the first schedule puts in an idle cycle between the player's stores. A
+   test around the loop takes it out and gives retail's registers (11 words left), but the clear
+   then misses the branch's delay slot.
+   Tried, same words: inline setters for the speed, the place, the stop and the stage's numbers, a
+   one pass loop or do/while around the player, int speeds, a while loop, rlx01Face for the player.
+   Worse: the fields in any other order, the trail in a loop, one pointer for player and enemies,
+   the stage through a pointer or reference (4 bytes short), the stage's index in a local.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
