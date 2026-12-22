@@ -6488,17 +6488,15 @@ struct swg08List {
 static inline char *swg08Chars(const swg08Text &s) { s.p[*(unsigned *)(s.p - 12)] = D_1a4d14[0]; return s.p; }
 static inline char *swg08TopText(swg08List &stack) { return swg08Chars(stack.back()->toString()); }
 
-/* @draft 0x05977c us f_05977c
+/* @implements 0x05977c us f_05977c
    WHAT IT DOES: the text of the value on top of the machine's operand stack, the empty string when the stack is empty.
    HOW: the text is a temporary that is released before the return; the characters stay readable as long as the value holds them too.
    WAITS: no
-   entry: a0 = machine; exit: v0 = characters
-   STILL DIFFERS: (one word short) retail keeps the characters in v1 and copies them to v0 at the end, ours has v0 from the start; the rest is right. */
+   entry: a0 = machine; exit: v0 = characters */
 char *f_05977c(char *obj) {
     swg08List &stack = *(swg08List *)(obj + 328);
-    char *text = D_1a2e9c;
-    if (!stack.empty()) text = swg08TopText(stack);
-    return text;
+    if (stack.empty()) return D_1a2e9c;
+    return swg08TopText(stack);
 }
 }
 }
@@ -13041,7 +13039,7 @@ struct Ref {
 };
 
 void f_05e4a8(void *, void *) throw();
-void SwgHeapFreeNoThrow(void *s, void *tag);
+void SwgHeapFreeNoThrow(void *s, void *tag) throw();
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern char D_1a4d14[];
@@ -13260,8 +13258,8 @@ struct Obj9b : Base9 {
     }
 };
 
-/* @draft 0x058a44 us f_058a44
-   Remaining difference: one word, the inlined string destructor on the unwind path uses blez where retail has blezl (branch likely). dbr fills the slot from the target block (move a0,s2 for SwgHeapFreeNoThrow, label used once) non-annulled because a0 is set first at the fall-through (move a0,sp for SwgHandleReset, REG_BR_PROB 531); retail's annul means a0 counted as live there (opposite_needed), cause not found. Checked 2026-11-16 (f1fb5e, .s): the block layout, the three j stubs and the filled jal SwgHandleReset / move a0,sp slot all match retail, and the SwgHeapFreeNoThrow call sits in its own EH region (LEHB898); the fall-through label starts a block, so mark_target_live_regs takes a0 from live_at_start (dead). Row 59's throw() lever runs the other way (it removed a blezl), so it is not the fix here.
+/* @implements 0x058a44 us f_058a44
+   HOW: the free of the string cannot throw, which gives the likely branch on the unwinding path.
    WHAT IT DOES: pops the top argument as a handle; asks the object at the next entry of the list at +344 (virtual slot 9) for a value, then if the handle's type (slot 6) is 7 and the value is nonzero, fetches its name string (slot 21), terminates it and passes it to f_15e078, otherwise returns slot 23 of the handle minus one; returns -1 for the null value case. */
 int f_058a44(char *s) {
     char *t = s + 328;
@@ -15118,7 +15116,7 @@ extern "C" {
 void SwgHandleInit(void *, void *);
 void SwgHandleReset(void *);
 void f_05f1f4(void *, void *, void *);
-void SwgHeapFreeNoThrow(void *s, void *tag);
+void SwgHeapFreeNoThrow(void *s, void *tag) throw();
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 int f_15c07c(void *, int, void *);
@@ -15191,10 +15189,10 @@ void f_05099c(char *self, unsigned key) {
   HandleListInsert(&out, t, &e2, (char *)pos.p + 36);
 }
 
-/* @draft 0x0552c4 us f_0552c4
+/* @implements 0x0552c4 us f_0552c4
    WHAT IT DOES: takes the top node of the registry tree at +328, copies its counted handle (+8/+12), erases the node (HandleListErase), then asks the handle's object for an integer (virtual slot 7) and its name string (virtual slot 21), terminates the name and prints both with iprintf (D_1a2fec); releases the name and the handle.
    The iterator argument is a temporary It4(nxp) (no named copy: retail's 128-byte frame), h is declared before it (retail h at 0, it at 16), and the top-node link is read as int so the first it.p store survives flow's dead-store pass (41 -> 1 word).
-   Remaining difference (1/96): blez vs retail blezl on the unwind-path string destructor, the same unexplained dbr case as TaggedIteratorLess's note (line ~12524). */
+   The free of the string cannot throw. */
 void f_05f64cv(void *, void *, It4) __asm__("HandleListErase");
 void f_0552c4(char *self) {
     char *t = self + 328;
@@ -15502,7 +15500,7 @@ void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File
    HOW: both vectors are emptied and given the room first; every element is built as a local and appended by copy. The ranges inside the elements are views: copying copies the three pointers, destroying only walks them.
    WAITS: no
    entry: a0 = screen, a1 = owner, a2 = file; exit: none
-   STILL DIFFERS: (18 of 210 words) both full-vector tests branch likely in retail, with the end iterator's load in the slot, ours plainly; the range at +20 of a new button is copied in another order, its first pointer stored last in retail. */
+   STILL DIFFERS: (18 of 210 words) both full-vector tests branch likely in retail, with the end iterator's load in the slot, and the range at +20 of a new button is copied in another order. `screen->buttons.push_back(button)` and `screen->selectors.push_back(selector)` give both of these exactly, but then s2 and s3 (vector and screen) are exchanged throughout (29 words): a near tie in the register allocation. */
 void f_059cd4(char *self, int a1, char *src) {
     swg08Screen *screen = (swg08Screen *)self;
     swg08File *file = (swg08File *)src;
@@ -16602,10 +16600,6 @@ static inline swg06Key swg06MemberKey(ASContext *vm, swg06Object *object, const 
     }
     return swg06View(name)->toKey(vm);
 }
-/* the member function pointer constants of the three comparisons: virtual slots 38, 39 and 40 */
-extern const Compare swg06Equal __asm__("D_1a2fc4");
-extern const Compare swg06Compare39 __asm__("D_1a2fcc");
-extern const Compare swg06Compare40 __asm__("D_1a2fd4");
 
 /* @implements 0x05280c us f_05280c
    WHAT IT DOES: pushes a string value that is given by the movie's id for it: the object keeps the key (machine, id) and an empty text.
@@ -16927,47 +16921,55 @@ int f_05687c(ASContext *vm, int ret) {
     return CallFunction(vm, vm->self, fn, ret, false);
 }
 
+/* the counted handle, named by its out-of-line constructor (0x05daa4, SwgHandleInit): called directly, so that the
+   handle's address is taken after the new object is built */
+struct f_05daa4 {
+    Variable *object;
+    int *refs;
+    explicit f_05daa4(void *o);
+    ~f_05daa4() { HandleReset(this); }
+    const VarHandle &handle() const { return *(const VarHandle *)this; }
+};
+typedef f_05daa4 swg06HeldValue;
+static inline Variable *swg06Get(const VarHandle &h) { return h.object; }
 /* pops two values and pushes what the member function says of the second popped and the first */
 static inline void swg06PushCompared(ASContext *vm, Compare op) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
-    stack.push_back(VarHandleInit(new Swg06Boolean((b.operator->()->*op)(a.object))));
+    stack.push_back(swg06HeldValue(new Swg06Boolean((swg06Get(b)->*op)(swg06Get(a)))).handle());
 }
 
-/* @draft 0x054358 us f_054358
-   WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with the member function at D_1a2fc4 (slot 38, equality).
-   HOW: the member function pointer goes by value to a shared inline function; the pushed handle is built by the out-of-line SwgHandleInit.
+/* @implements 0x054358 us f_054358
+   WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with slot 38 (equality).
+   HOW: a member function pointer goes by value to a shared inline function; both values are reached through an inline accessor, and the pushed handle is built by a direct call of its constructor.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 28 of 135 words: retail reads the operand list's head before the constant, reads the argument (16(sp)) ahead of the test for a virtual member, and forms the pushed handle's address (sp+96) after the comparison. Copying the constant as two ints with an inline that names the argument made it longer. */
-void f_054358(ASContext *vm) { swg06PushCompared(vm, swg06Equal); }
+   entry: a0 = machine; exit: none */
+void f_054358(ASContext *vm) { swg06PushCompared(vm, &Variable::compare38); }
 
-/* @draft 0x0547d0 us f_0547d0
-   WHAT IT DOES: as f_054358 with the member function at D_1a2fcc (slot 39).
+/* @implements 0x0547d0 us f_0547d0
+   WHAT IT DOES: as f_054358 with slot 39.
    HOW: as f_054358.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: as in f_054358 (28 of 135 words). */
-void f_0547d0(ASContext *vm) { swg06PushCompared(vm, swg06Compare39); }
+   entry: a0 = machine; exit: none */
+void f_0547d0(ASContext *vm) { swg06PushCompared(vm, &Variable::compare39); }
 
-/* @draft 0x0549ec us f_0549ec
-   WHAT IT DOES: as f_054358 with the member function at D_1a2fd4 (slot 40).
+/* @implements 0x0549ec us f_0549ec
+   WHAT IT DOES: as f_054358 with slot 40.
    HOW: as f_054358.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: as in f_054358 (28 of 135 words). */
-void f_0549ec(ASContext *vm) { swg06PushCompared(vm, swg06Compare40); }
+   entry: a0 = machine; exit: none */
+void f_0549ec(ASContext *vm) { swg06PushCompared(vm, &Variable::compare40); }
 
 /* @draft 0x054574 us f_054574
    WHAT IT DOES: the untyped equality action: pops two values and pushes whether they are equal, where the 14 by 14 table at D_1d2dc8 says which pairs of kinds can be equal at all and slot 38 of the second popped decides the rest.
    entry: a0 = machine; exit: none
-   Remaining difference (9/151 words differ, first at +0xf0): s6 and s7 (the constructor-running flag and the zero) are exchanged, nothing else. */
+   Remaining difference: 7 of 151 words: s6 and s7 (the constructor-running flag and the result) are exchanged, nothing else: a near tie in the register allocation (priorities 2.52 and 2.55). */
 void f_054574(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
-    stack.push_back(VarHandle(new ASBoolean(D_1d2dc8[b->kind()][a->kind()] && b->compare38(a.object))));
+    stack.push_back(VarHandle(new Swg06Boolean(D_1d2dc8[b->kind()][a->kind()] && b->compare38(a.object))));
 }
 
 /* @implements 0x054c08 us f_054c08
@@ -17016,18 +17018,6 @@ void f_055444(ASContext *vm) {
     stack.push_back(VarHandle(new Swg06Integer(a->toInteger())));
 }
 
-/* @draft 0x0555d4 us f_0555d4
-   WHAT IT DOES: the "to string" action: pops a value and pushes its text (slot 21).
-   HOW: as f_054c08; the text is a temporary that the new value copies.
-   WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 4 of 150 words: s2 and s3 (block and old count) are exchanged in the temporary string's destructor on the landing pad; a destructor whose free cannot throw gives the same. Cause not found. */
-void f_0555d4(ASContext *vm) {
-    HandleList &stack = vm->stack;
-    VarHandle a = stack.back(); stack.pop_back();
-    stack.push_back(VarHandle(new swg06Text(a->toString())));
-}
-
 /* the string value "typeof" pushes. The size word in front of it and its key's id are not of the type of the other
    words, so their stores do not wait for each other. */
 struct swg07KindRecord {
@@ -17035,12 +17025,15 @@ struct swg07KindRecord {
     int refs;
     void dispose(const CharAllocator &a) { if (swg07AddAtomic(&refs, -1) <= 0) HeapFreeNt(this, (void *)&a); }
 };
-struct swg07KindText {
+/* named by its out-of-line constructor (0x05a3e8): called directly, so that the text's address is taken after its
+   characters are known */
+struct f_05a3e8 {
     char *p;
-    swg07KindText(const char *s, const CharAllocator &a = CharAllocator()) { StrFromChars((Str *)this, s, &a); }
-    swg07KindText(const swg07KindText &o) { StrCopy((Str *)this, (const Str *)&o); }
-    ~swg07KindText() { CharAllocator g; ((swg07KindRecord *)(p - 12))->dispose(g); }
+    f_05a3e8(const char *s, const CharAllocator &a = CharAllocator());
+    f_05a3e8(const f_05a3e8 &o) { StrCopy((Str *)this, (const Str *)&o); }
+    ~f_05a3e8() { CharAllocator g; ((swg07KindRecord *)(p - 12))->dispose(g); }
 };
+typedef f_05a3e8 swg07KindText;
 struct swg07KindKey { ASContext *owner; long id; NameRef name; swg07KindKey() : owner(0), id(-1) {} };
 struct swg07KindString : ValueBase {
     bool hasText;
@@ -17056,12 +17049,32 @@ struct swg07KindString : ValueBase {
     }
 };
 
-/* @draft 0x05582c us f_05582c
-   WHAT IT DOES: the "typeof" action: pops a value and pushes the name of its kind (slot 7) as a string.
-   HOW: the name is asked for while the new string object is being built, so a throw there frees the object's memory.
+/* a value seen as the giver of such a text (slot 21) */
+struct swg07KindSource {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
+    virtual void v12(); virtual void v13(); virtual void v14(); virtual void v15(); virtual void v16(); virtual void v17();
+    virtual void v18(); virtual void v19(); virtual void v20();
+    virtual swg07KindText toString();           /* 21 */
+};
+static inline swg07KindSource *swg07KindOf(const VarHandle &h) { return (swg07KindSource *)h.object; }
+
+/* @implements 0x0555d4 us f_0555d4
+   WHAT IT DOES: the "to string" action: pops a value and pushes its text (slot 21).
+   HOW: as f_054c08; the text is a temporary that the new value copies; its free is not declared throw().
    WAITS: no
-   entry: a0 = machine; exit: none
-   STILL DIFFERS: (2 of 155 words) order only: ours takes the text's address (`addiu s4,sp,96`) before the call of slot 7, retail after it, with `li s7,1` in the call's delay slot. */
+   entry: a0 = machine; exit: none */
+void f_0555d4(ASContext *vm) {
+    HandleList &stack = vm->stack;
+    VarHandle a = stack.back(); stack.pop_back();
+    stack.push_back(VarHandle(new swg06Text((const Str &)swg07KindOf(a)->toString())));
+}
+
+/* @implements 0x05582c us f_05582c
+   WHAT IT DOES: the "typeof" action: pops a value and pushes the name of its kind (slot 7) as a string.
+   HOW: the name is asked for while the new string object is being built, by a direct call of the text's constructor, so a throw there frees the object's memory.
+   WAITS: no
+   entry: a0 = machine; exit: none */
 void f_05582c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
@@ -17083,10 +17096,9 @@ void f_05814c(ASContext *vm) {
     stack.push_back(VarHandle(new swg07String(swg07TextOf(text)->toString().substr(pos, count->toInteger()))));
 }
 
-/* @draft 0x055d80 us f_055d80
+/* @implements 0x055d80 us f_055d80
    WHAT IT DOES: the "delete" action: pops a member name and an object, removes that member and pushes whether it had been defined (its kind was other than 3, undefined).
-   entry: a0 = machine; exit: none
-   Remaining difference (2/137 words differ, first at +0x158): one pair of stores: retail stores the new object's vtable before its size word; ours the other way round (scheduler tie, cause not found). */
+   entry: a0 = machine; exit: none */
 void f_055d80(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -17094,32 +17106,30 @@ void f_055d80(ASContext *vm) {
     PropertyKey key = name->toKey(vm);
     bool defined = object->getMember(key)->kind() != 3;
     object->deleteMember(key);
-    stack.push_back(VarHandle(new ASBoolean(defined)));
+    stack.push_back(VarHandle(new swg04Boolean(defined)));
 }
 
-/* @draft 0x055fa4 us f_055fa4
+/* @implements 0x055fa4 us f_055fa4
    WHAT IT DOES: as f_055d80 for a variable: pops a name, removes that member of the machine's current "this" object and pushes whether it had been defined.
-   entry: a0 = machine; exit: none
-   Remaining difference (2/113 words differ, first at +0x10c): one pair of stores: retail stores the new object's vtable before its size word; ours the other way round (scheduler tie, cause not found). */
+   entry: a0 = machine; exit: none */
 void f_055fa4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
     PropertyKey key = name->toKey(vm);
     bool defined = vm->self->getMember(key)->kind() != 3;
     vm->self->deleteMember(key);
-    stack.push_back(VarHandle(new ASBoolean(defined)));
+    stack.push_back(VarHandle(new swg04Boolean(defined)));
 }
 
-/* @draft 0x056168 us f_056168
+/* @implements 0x056168 us f_056168
    WHAT IT DOES: the "instance of" action: pops a constructor and an object and pushes whether the object's __proto__.constructor is that constructor.
-   entry: a0 = machine; exit: none
-   Remaining difference (2/138 words differ, first at +0x138): one pair of stores: retail stores the new object's vtable before its size word; ours the other way round (scheduler tie, cause not found). */
+   entry: a0 = machine; exit: none */
 void f_056168(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle ctor = stack.back(); stack.pop_back();
     VarHandle object = stack.back(); stack.pop_back();
     VarHandle made = object->getMember(vm->keyProto)->getMember(vm->keyConstructor);
-    stack.push_back(VarHandle(new ASBoolean(ctor.object == made.object)));
+    stack.push_back(VarHandle(new swg04Boolean(ctor.object == made.object)));
 }
 
 /* @draft 0x053e2c us f_053e2c
@@ -17421,7 +17431,7 @@ int f_05b964(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSe
    HOW: finds the clip's object in the clip map (added when missing), reads the member, and when that is a function pushes the argument and the argument count 1 and enters it (f_05b964) with return position -1.
    WAITS: no
    entry: a0 = machine, a1 = clip, a2 = function name, a3 = argument; exit: v0 = the function's first position, -1 when there is no such function
-   STILL DIFFERS: (9 of 367 words) retail has the function in s8 and the operand stack in s4, ours the other way round; and one load of s0 comes after its neighbour in retail. */
+   STILL DIFFERS: (9 of 367 words) retail has the function in s8 and the operand stack in s4, ours the other way round (allocation priorities 1.58 and 1.44; testing the cast's result apart from its load turns them round but adds a word); and one load of s0 comes after its neighbour in retail. */
 int f_0591c0(ASContext *vm, Clip *clip, const char *name, const char *arg) {
     VarHandle object = swg08Clips(vm)[clip].object;
     VarHandle member = object->getMember(swg08NamedKey(vm, name).key());
@@ -17716,6 +17726,15 @@ struct swg09Text {
     operator const Str &() const { return *(const Str *)this; }
 };
 
+/* a sound object: the vtable is set after the base has been built, its name starts empty */
+struct swg08EmptyString : swg07Value {
+    bool hasText;
+    PropertyKey key;
+    Str text;
+    swg08EmptyString() : swg07Value(ASStringVtable), hasText(true) {}
+};
+struct swg08SoundBase : swg07Object { swg08SoundBase() { vt = ASSoundObjectVtable; } };
+struct swg08Sound : swg08SoundBase { swg08EmptyString name; swg08Sound() {} };
 /* "new Boolean(x)" and its like: replaces the constructor's arguments on the stack with one value object made from the first */
 template <class Value, class T> static inline void constructValue(HandleList &stack, T (Variable::*convert)()) {
     VarHandle count = stack.back(); stack.pop_back();
@@ -17790,7 +17809,7 @@ void f_0517f8(ASContext *vm) {
    HOW: the parameter names are little-endian words in the action's data, added one by one to the function's list; the member handles are passed by value.
    WAITS: no
    entry: a0 = machine, a1 = code position, a2 = name id or -1, a3 = parameter count, t0 = parameter name ids; exit: none
-   STILL DIFFERS: (12 bytes short) retail has i in s0 and the parameter names in s1, ours the other way round; it keeps the address of vm->keyPrototype in s0 and lays the handle assignment before the copied function's end out of line. */
+   STILL DIFFERS: (12 bytes short) retail has i in s0 and the parameter names in s1, ours the other way round; it steps the names on before the push (which adds a word here, 268 differing against 216), keeps the address of vm->keyPrototype in s0 and lays the copying of the parameter list out of line. */
 void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p) {
     swg07Function *fn = new swg07Function(vm, entry, n);
     if (n > 0) {
@@ -17811,9 +17830,10 @@ void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p)
 /* @draft 0x05aaf8 us f_05aaf8
    WHAT IT DOES: the "new object" action: with the argument count and arguments on the operand stack, makes the object for a constructor given by name: the built-in Array, Boolean, Number, Object, String and Sound directly, any other name through its script function, which is entered with a new object whose __proto__ is the function's prototype; an unknown constructor is reported and drops its arguments.
    entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at
-   Remaining difference: retail's size, 407 of 802 words, mostly registers (vm in s0, ours s1) and what follows from the next two. Retail lays the arm that
-   calls the script function at the end, after the warning; a plain-word test of the cast, in the condition or before it, does not do that. Retail keeps the
-   String arm's cleanup flag on the stack (176(sp), frame 240), ours in s8; its value handle there is destroyed through f_05daec. */
+   Remaining difference: mostly registers (vm in s0, ours s1). Retail lays the arm that calls the script function at the end, after the warning, and keeps
+   the String arm's cleanup flag on the stack (176(sp), frame 240), ours in s8; its value handle there is destroyed through f_05daec. The three
+   conversions given as `&Variable::toBool` and so on put the loads in retail's order, but their constants then follow those of the comparisons in
+   the data and no longer match what retail has there. */
 int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
     PropertyKey key = ctor->toKey(vm);
     if (key.equal(vm->keyArray)) {
@@ -17831,13 +17851,13 @@ int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
         int n = stack.back()->toInteger();
         stack.pop_back();
         for (int i = 0; i < n; i++) stack.pop_back();
-        SoundObject *sound = new SoundObject;
+        swg08Sound *sound = new swg08Sound;
         ((Variable *)sound)->setMember(vm->keyProto, vm->soundClass);
         stack.push_back(VarHandle(sound));
     } else {
         VarHandle member = LookupVariable(vm, key);
-        unsigned fn = member.object ? swg09CastWord(member.object, VariableTypeInfo, FunctionTypeInfo, 0) : 0;
-        if (fn) {
+        unsigned fn;
+        if (member.object != 0 && (fn = swg05DynamicCast(member.object, VariableTypeInfo, FunctionTypeInfo, 0)) != 0) {
             VarHandle object(new SObject);
             object->setMember(vm->keyProto, ((Variable *)fn)->getMember(vm->keyPrototype));
             ret = CallFunction(vm, object, (ASFunction *)fn, ret, true);
@@ -17958,7 +17978,7 @@ extern "C" {
    HOW: walks an iterator over the four saved entries; the return position is handed out only after the value has been pushed.
    WAITS: no
    entry: a0 = machine, a1 = a value is on the stack; exit: v0 = return position, -1 when no function is running
-   STILL DIFFERS: (8 bytes short) retail copies the address of the pushed value's handle to s0 (`move s0,s5`) and sets it again after the calls; ours uses s5 throughout. */
+   STILL DIFFERS: (8 bytes short) retail forms the address of the pushed value's handle in each arm of the first test and, in the arm without a value, copies it (`move s0,s5`); ours forms it once before the test. The end of the erased range is also read before its start in ours. */
 int f_0575c0(ASContext *vm, bool hasValue) {
     int ret = -1;
     if (vm->frame != vm->stack.begin()) {
@@ -17984,20 +18004,40 @@ int f_0575c0(ASContext *vm, bool hasValue) {
     return ret;
 }
 
-/* @draft 0x0578dc us f_0578dc
+/* an array and its prototype object: the vtable is set after the base has been built */
+static inline void swg08DestroyElements(VarHandle *first, VarHandle *last) { DestroyHandles(first, last, 0); }
+struct swg08Elements : ElementVectorBase {
+    swg08Elements(const VectorAllocator &a = VectorAllocator()) {}
+    ~swg08Elements() { swg08DestroyElements(first, last); }
+    void reserve(int n) __asm__("f_05be04");
+};
+/* the script object under it, named by its out-of-line destructor (0x04e8d8), which does the base's work too */
+struct f_04e8d8 : swg07Value {
+    swg07Members members;
+    f_04e8d8() : swg07Value(ASSObjectVtable) {}
+    ~f_04e8d8() throw();
+    static void *operator new(unsigned n) { return swg06NewValue(n); }
+};
+struct swg08ArrayBase : f_04e8d8 { swg08ArrayBase() { vt = ASArrayVtable; } };
+struct swg08Array : swg08ArrayBase {
+    swg08Elements items;    /* +24 */
+    swg08Array(int n) { items.reserve(n); }
+    void add(VarHandle v) { swg07PushElement((ElementVector &)items, v); }
+};
+
+/* @implements 0x0578dc us f_0578dc
    WHAT IT DOES: the "init array" action: pops a count and that many values and pushes a new array of them, first popped first.
-   HOW: the array takes room for the count when it is made; each value is handed to it by value.
+   HOW: the vtable is set after the object under the array has been built; the array takes room for the count when it is made; each value is handed to it by value.
    WAITS: no
-   entry: a0 = machine; exit: none
-   STILL DIFFERS: (one word short) retail stores the array's size word right after the allocation, before the vtable's address is loaded, and has the operand stack in s1 and i in s0, ours the other way round; in the unwinding path it loads both ends of the elements before it keeps the exception. */
+   entry: a0 = machine; exit: none */
 void f_0578dc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle count = stack.back(); stack.pop_back();
     int n = count->toInteger();
-    ASArray *array = new ASArray(n);
+    swg08Array *array = new swg08Array(n);
     for (int i = 0; i < n; i++) {
         VarHandle v = stack.back(); stack.pop_back();
-        swg07ArrayAdd(array, v);
+        array->add(v);
     }
     stack.push_back(VarHandle(array));
 }
@@ -18018,14 +18058,13 @@ void f_057c08(ASContext *vm) {
     stack.push_back(VarHandle(object));
 }
 
-/* @draft 0x057f2c us f_057f2c
+/* @implements 0x057f2c us f_057f2c
    WHAT IT DOES: the "string length" action: pops a value and pushes the length of its text.
-   entry: a0 = machine; exit: none
-   Remaining difference (16/136 words differ, first at +0x80): s4/s5 and s1/s2 are exchanged, nothing else. */
+   entry: a0 = machine; exit: none */
 void f_057f2c(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
-    stack.push_back(VarHandle(new ASInteger(a->toString().length())));
+    stack.push_back(swg08NewHandle(new swg08Integer(swg07TextOf(a)->toString().length())).handle());
 }
 
 /* @implements 0x05858c us f_05858c
@@ -18039,17 +18078,16 @@ void f_05858c(ASContext *vm) {
     stack.push_back(swg08NewHandle(new swg08Integer(swg07TextOf(a)->toString()[0])).handle());
 }
 
-/* @draft 0x0587d8 us f_0587d8
+/* @implements 0x0587d8 us f_0587d8
    WHAT IT DOES: the "code to character" action: pops an integer and pushes a string of that one character.
-   entry: a0 = machine; exit: none
-   Remaining difference (6/155 words differ, first at +0xe8): the order of the key id and tag stores, and s2/s3 exchanged in the string's release. */
+   entry: a0 = machine; exit: none */
 void f_0587d8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     char text[2];
     text[0] = a->toInteger();
     text[1] = 0;
-    stack.push_back(VarHandle(new ASString(Str(text))));
+    stack.push_back(VarHandle(new swg07String(swg07Text(text))));
 }
 
 /* @implements 0x058c10 us f_058c10
