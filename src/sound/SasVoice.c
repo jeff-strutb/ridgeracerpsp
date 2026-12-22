@@ -860,27 +860,24 @@ int CurveLevel(int t, int level)
     return g_levelCurves[t][255 - level];
 }
 
-/* @draft 0x110664 us PanGains
+/* @implements 0x110664 us PanGains
    WHAT IT DOES: The left and right gains for a pan from the pan table, wrapping the pan into
-   range first.
-   DRAFT: 3 words: retail completes the table's address before li 127 and uses v0 again for it; here
-   the li fills the gap between lui and addiu and takes v1. 127 - pan in an else branch: 4 bytes short. */
+   range first. */
 void PanGains(int pan, int *l, int *r)
 {
-    unsigned char *t;
     int i, j;
 
     if (pan < -127 || pan > 127)
         pan = WrapPan(pan);
-    t = g_panTable;
-    i = 127 - pan;
-    j = pan;
-    if (pan < 0) {
-        i = pan + 127;
+    if (pan >= 0) {
+        j = pan;
+        i = 127 - pan;
+    } else {
         j = -pan;
+        i = pan + 127;
     }
-    *l = t[i];
-    *r = t[j];
+    *l = g_panTable[i];
+    *r = g_panTable[j];
 }
 
 /* @implements 0x1106ec us LoadLevelCurve

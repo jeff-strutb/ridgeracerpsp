@@ -49,15 +49,14 @@ void CCodec::ClearWriteByte(Chan c)
     data[c.wr.pos + (c.wr.blk << 8)] = 0;
 }
 
-/* @draft 0x044294 us _ZN6CCodec7PutBitsEiii
+/* @implements 0x044294 us _ZN6CCodec7PutBitsEiii
    WHAT IT DOES: Ors bits into the byte at channel ch's write position; once the byte holds n of
    8 bits it moves to the next byte, taking a new block at a block's end (flagging overflow when
-   none is free), clears it and counts it.
-   Remaining difference: 10 words, registers: the byte offset takes v1 ahead of the data pointer
-   (retail has the pointer in v1 and the offset in a1). */
+   none is free), clears it and counts it. */
 void CCodec::PutBits(int ch, int bits, int n)
 {
-    unsigned char *p = &data[chan[ch].wr.pos + (chan[ch].wr.blk << 8)];
+    int b = chan[ch].wr.pos + (chan[ch].wr.blk << 8);
+    unsigned char *p = &data[b];
     bits |= *p;
     *p = bits;
     if (n < 8) {
@@ -67,7 +66,7 @@ void CCodec::PutBits(int ch, int bits, int n)
     chan[ch].wr.bit = 0;
     if (chan[ch].wr.pos == 255) {
         chan[ch].wr.pos = 0;
-        int b = TakeBlock();
+        b = TakeBlock();
         if (b < 0) {
             overflow = 1;
         } else {
@@ -86,17 +85,18 @@ void CCodec::PutBits(int ch, int bits, int n)
 
 /* @draft 0x0443e0 us _ZN6CCodec7PutCodeEi4Code
    WHAT IT DOES: Writes a left-aligned code of c.len bits to channel ch, a byte at a time.
-   Remaining difference: 20 words, registers: retail keeps the 8 of both places in v1 and the
-   minimum in a0. */
+   Remaining difference: 3 words: the 8 of the loop shares the minimum's register (a0), retail
+   has it in v1; with a name of its own the loop pass moves it out of the loop. */
 void CCodec::PutCode(int ch, Code c)
 {
     Word w;
-    w.h[1] = 0;
-    w.h[0] = c.bits;
-    int n = chan[ch].wr.bit + c.len;
-    w.w <<= 8 - chan[ch].wr.bit;
+    w.Set(c.bits);
+    int m = chan[ch].wr.bit;
+    int n = m + c.len;
+    m = 8 - m;
+    w.w <<= m;
     for (int k = 2; n != 0; k--) {
-        int m = 8;
+        m = 8;
         m = n < m ? n : m;
         n -= m;
         PutBits(ch, w.b[k], m);

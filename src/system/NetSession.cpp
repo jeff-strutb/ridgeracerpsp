@@ -193,6 +193,12 @@ public:
     int WatchMembers();
     int StopTakingMembers(bool v);
     int ResumeTakingMembers();
+    int IsMatching()
+    {
+        if (state < 2)
+            return 0;
+        return state < 9;
+    }
     int JoinedClientFrame();
     int Leave();
     int WaitForAdhoc();
@@ -1462,18 +1468,14 @@ int CNetSession::WatchHost(bool quick)
     return 1;
 }
 
-/* @draft 0x0878b4 us _ZN11CNetSession18HandleJoinRequestsEv
+/* @implements 0x0878b4 us _ZN11CNetSession18HandleJoinRequestsEv
    WHAT IT DOES: The host's join requests: accepts the first one queued while listening with
    room, else refuses it; closes the session when the table is full and reopens it when
    there is room again.
    HOW: one request a frame. A session not running, one that does not take members and a full
    table each make their own refusal.
    WAITS: no
-   entry: none; exit: 1
-   Remaining difference: 7 words, 296 bytes against 292: the address set at the head of the shared
-   refusal stays, though every branch to it sets that address in its slot. In retail the full table's
-   refusal had its own address (from s1), the other two one from s0. An address taken before the
-   test of the free member, with or without early returns, loses the second pointer (71 words). */
+   entry: none; exit: 1 */
 int CNetSession::HandleJoinRequests()
 {
     int i;
@@ -1482,13 +1484,13 @@ int CNetSession::HandleJoinRequests()
             if (running) {
                 if (accepting) {
                     Entry *place = FindFreeMember();
-                    if (place) {
+                    if (!place) {
+                        RefuseJoinRequest(&req[i]);
+                    } else {
                         AcceptJoinRequest(&req[i]);
                         NumberMembers();
                         UpdateHelloData();
                         broadcastTimer = 0;
-                    } else {
-                        RefuseJoinRequest(&req[i]);
                     }
                 } else {
                     RefuseJoinRequest(&req[i]);
@@ -1555,22 +1557,17 @@ int CNetSession::StopTakingMembers(bool v)
     return BroadcastSessionRecord();
 }
 
-/* @draft 0x087b68 us _ZN11CNetSession19ResumeTakingMembersEv
+/* @implements 0x087b68 us _ZN11CNetSession19ResumeTakingMembersEv
    WHAT IT DOES: The host takes members again (status 0): the session record as hello data.
    HOW: the flags are set in any state; the rest only while matching runs (states 2 to 8) and
    ad hoc networking is connected.
    WAITS: no
-   entry: none; exit: 0 not running, or the broadcast's result
-   Remaining difference: 8 words, registers only: the result is in a1 and the state < 9 flag in
-   v0, retail a2 and a1. Here the flag is computed after the accepting store, when v0 is free
-   again; in retail v0 still holds the constant 1. */
+   entry: none; exit: 0 not running, or the broadcast's result */
 int CNetSession::ResumeTakingMembers()
 {
     accepting = 1;
     closedByHost = 0;
-    if (state < 2)
-        return 0;
-    if (state >= 9)
+    if (!IsMatching())
         return 0;
     if (g_adhocControl.GetState() != 5)
         return 0;

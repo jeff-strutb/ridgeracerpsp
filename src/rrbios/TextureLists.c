@@ -52,16 +52,16 @@ struct CInfo {
     unsigned int head[8];
     unsigned int tex[38];
     int clutList;
-    int clutCall;
-    int texList;
+    unsigned int *clutCall;
+    unsigned int *texList;
 };
 
 struct Slot *g_areaTextures;
 unsigned int g_areaTextureCount;
 unsigned int g_areaTextureMax;
 struct Group g_textureAreas[3];
-int g_lastPaletteList;
-int g_lastTextureList;
+unsigned int *g_lastPaletteList;
+unsigned int *g_lastTextureList;
 
 /* @implements 0x024474 us AllocTextureIds
    WHAT IT DOES: Allocates the id array for n textures and empties every area. Returns 0 if the
@@ -208,24 +208,24 @@ void ClearAllAreas(void)
     }
 }
 
-/* @draft 0x02486c us GetAreaTexture
+/* @implements 0x02486c us GetAreaTexture
    WHAT IT DOES: Returns the id of texture i of an area, or -1.
-   Remaining: 16 words, registers: retail sets -1 in v1 twice (once for the first two tests,
-   once for the last two) and keeps the array in a2; tests joined with || come out 8 bytes longer. */
+   HOW: the -1 is a variable: a written `return -1` makes gcc guess the branches to it as not
+   taken, and it then moves the address of the area ahead of the test of the area. */
 int GetAreaTexture(unsigned int area, unsigned int i)
 {
-    struct Slot *p = g_areaTextures;
+    int none = -1;
     struct Group *g;
-    if (!p)
-        return -1;
+    if (!g_areaTextures)
+        return none;
     if (area >= 3)
-        return -1;
-    g = &g_textureAreas[area];
+        return none;
     if (g_areaTextureCount == 0)
-        return -1;
+        return none;
+    g = &g_textureAreas[area];
     if (i < g->num)
-        return p[g->start + i].id;
-    return -1;
+        return g_areaTextures[g->start + i].id;
+    return none;
 }
 
 /* @implements 0x0248d0 us AreaTextureCount
@@ -288,27 +288,21 @@ void RelocateTextureHeader(struct H024 *h)
     h->flags = fl | 1;
 }
 
-/* @draft 0x0249a0 us WriteTextureSelect
+/* @implements 0x0249a0 us WriteTextureSelect
    WHAT IT DOES: Writes into a display list the GE calls of a texture's palette load list and
    select list (base, then call, for each one it has). Returns the new end of the list.
-   Remaining: 32 words and the size: retail loads 0x10000000 and 0x0a000000 anew for each list and
-   shares only the 0xffffff mask, which an inline helper called twice also gives; but a helper that
-   returns p copies it, and one that takes &p comes out 12 bytes short. */
+   HOW: the lists are pointers, which gcc takes as probably not null. */
 unsigned int *WriteTextureSelect(struct CInfo *info, unsigned int *p)
 {
-    int a = info->clutCall;
-    unsigned int base = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    unsigned int call = (a & 0xffffff) | 0x0a000000;
-    if (a) {
-        *p++ = base;
-        *p++ = call;
+    unsigned int *list = info->clutCall;
+    if (list) {
+        *p++ = (((int)list >> 24) & 0xf) << 16 | 0x10000000;
+        *p++ = ((int)list & 0xffffff) | 0x0a000000;
     }
-    a = info->texList;
-    base = ((a >> 24) & 0xf) << 16 | 0x10000000;
-    call = (a & 0xffffff) | 0x0a000000;
-    if (a) {
-        *p++ = base;
-        *p++ = call;
+    list = info->texList;
+    if (list) {
+        *p++ = (((int)list >> 24) & 0xf) << 16 | 0x10000000;
+        *p++ = ((int)list & 0xffffff) | 0x0a000000;
     }
     return p;
 }
@@ -321,26 +315,32 @@ void ForgetLastTexture(void)
     g_lastTextureList = 0;
 }
 
-/* Writes the GE base and call commands for a list unless it is the last one written. */
-static inline void PutNewListCall(unsigned int **p, int a, int *last)
-{
-    if (a) {
-        if (*last != a) {
-            *last = a;
-            *(*p)++ = ((a >> 24) & 0xf) << 16 | 0x10000000;
-            *(*p)++ = (a & 0xffffff) | 0x0a000000;
-        }
-    }
-}
-
-/* @draft 0x024a3c us WriteTextureSelectCached
+/* @implements 0x024a3c us WriteTextureSelectCached
    WHAT IT DOES: Like WriteTextureSelect, but skips the palette or select list call when it is the one
    selected last. Returns the new end of the list.
-   Remaining: 34 words, size equal, registers: retail has the list in a2 and p in a3, here they
-   are swapped, and p is copied before the first test instead of in its slot. */
+   HOW: list, base and call are one variable each for both lists. */
 unsigned int *WriteTextureSelectCached(struct CInfo *info, unsigned int *p)
 {
-    PutNewListCall(&p, info->clutCall, &g_lastPaletteList);
-    PutNewListCall(&p, info->texList, &g_lastTextureList);
+    unsigned int *list = info->clutCall;
+    unsigned int base, call;
+    if (list) {
+        if (g_lastPaletteList != list) {
+            g_lastPaletteList = list;
+            base = (((int)list >> 24) & 0xf) << 16 | 0x10000000;
+            *p++ = base;
+            call = ((int)list & 0xffffff) | 0x0a000000;
+            *p++ = call;
+        }
+    }
+    list = info->texList;
+    if (list) {
+        if (g_lastTextureList != list) {
+            g_lastTextureList = list;
+            base = (((int)list >> 24) & 0xf) << 16 | 0x10000000;
+            *p++ = base;
+            call = ((int)list & 0xffffff) | 0x0a000000;
+            *p++ = call;
+        }
+    }
     return p;
 }

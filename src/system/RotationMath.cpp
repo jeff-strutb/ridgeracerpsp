@@ -98,6 +98,17 @@ void RotationVectorToMat33(Mat33 *d, const Vec3 *a)
     *d = t;
 }
 
+/* @implements 0x09d678 us RotationVectorToMat33Dup
+   WHAT IT DOES: The same as RotationVectorToMat33 (twin at another address). */
+void RotationVectorToMat33Dup(Mat33 *d, const Vec3 *a)
+{
+    Mat33 t;
+    Quat q;
+    RotationVectorToQuatDup(&q, a);
+    QuatToMat33(&t, &q);
+    *d = t;
+}
+
 void Mat34ToEulerDup(Vec4 *o, const Mat34 *m, int order);
 
 /* Zeroes three floats with the front end's down-counting array loop. */
