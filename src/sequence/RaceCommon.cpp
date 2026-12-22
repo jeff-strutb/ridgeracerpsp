@@ -524,29 +524,19 @@ int GetRaceTexture(void)
 static inline int rcm01ManagerKind(const RaceCar *car)
 {
     int type = car->carType;
-    int kind = 0;
     if (type != 1) {
-        bool ordinary = true;
-        if (type == 0x8001)
-            ordinary = false;
         if (type != 0x1001)
-            kind = !ordinary ? 2 : 1;
+            return type == 0x8001 ? 2 : 1;
     }
-    return kind;
+    return 0;
 }
 
-/* @draft 0x0eaca0 us _Z17BeginRaceSequenceP7CarListiPv
+/* @implements 0x0eaca0 us _Z17BeginRaceSequenceP7CarListiPv
    WHAT IT DOES: Starts a race sequence: records the car list's number and the sequence
    object, starts the fade, sets up the race texture, reads the race's sequence number from the
    race table (type 3 is flagged), copies every car into the race's car records, registers the
    cars with the car manager (each with its kind: 0 for the player kinds 1 and 0x1001, 2 for
-   0x8001, else 1), and clears the blink flags.
-   The copy in the try block leaves no code but keeps the instructions in their blocks.
-   REMAINING DIFFERENCE: 2 of 119 words: the constants 0x1001 and 0x8001 are lifted out of the car
-   loop in the order they are met; retail meets 0x1001 first and still works the test against
-   0x8001 out above that branch. A flag for each kind, 0x1001's first, gives retail's order but
-   swaps the two registers: retail's go with a 0x8001 test that stood below the branch until the
-   registers were weighed. */
+   0x8001, else 1), and clears the blink flags. */
 void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     g_raceMirroredCopy = number;
@@ -558,11 +548,7 @@ void BeginRaceSequence(CarList *list, int number, void *seq)
     SetUpRaceTexture();
     char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
     int size = s_cellSize[1];
-    try {
-        memcpy(g_cellCopy, f, size);
-    } catch (...) {
-        throw;
-    }
+    memcpy(g_cellCopy, f, size);
     g_showRivalNames = g_cellCopy[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         g_raceCarRecords->slot[j].car = list->cars[j];
