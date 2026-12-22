@@ -135,28 +135,24 @@ void BuySmoke(Car *c, int *score)
     }
 }
 
-/* @draft 0x0e8a24 us CanEnterCell
+/* @implements 0x0e8a24 us CanEnterCell
    WHAT IT DOES: Whether the car may drive into a cell: never a wall or the maze edge, and
    for an enemy not a cell another enemy is in, nor a crash cell.
    HOW: the result is cleared in both halves of the bit 7 test and set in the innermost test, so
    the tests stay branches and the last pair is worked out ahead of the wall test's branch; the
-   kind is masked into an int, the byte itself tests bit 7.
-   The last pair of tests is a flag of the innermost block, which keeps their or.
-   REMAINING DIFFERENCE: 2 words: the sign extension of the kind is issued ahead of the other arm's
-   bound test, in retail after it, in the branch's delay slot. The enemy arm ends in a jump, which
-   gives the extension one more dependent. With the plain arm first in the source the order is
-   retail's, but that arm is then laid out first too. */
+   byte itself tests bit 7 and the kind is masked into an int of the arm that uses it.
+   The last pair of tests is a flag of the innermost block, which keeps their or. */
 int CanEnterCell(Car *c, int x, int y)
 {
     unsigned char k = GetMazeCellRaw(x, y);
     int r;
 
     if (c->enemy) {
-        int kind = k & 0x7f;
-
         if (k & 0x80) {
             r = 0;
         } else {
+            int kind = k & 0x7f;
+
             r = 0;
             if (!(kind >= 1 && kind <= 16)) {
                 bool closed = kind == 19 || kind == 17;

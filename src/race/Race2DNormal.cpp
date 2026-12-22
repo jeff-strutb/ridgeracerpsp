@@ -300,7 +300,8 @@ void CRace2DNormal::Draw()
    Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here and the
    g_sceneName address in retail. With the "_MPH" body written out in each of the three type tests buf
    has 9 uses and gets s8, but only two of the bodies are merged again, so it is 28 bytes too long:
-   retail keeps the upper half of "_MPH" inside the loop, here it is moved out. */
+   retail keeps the upper half of "_MPH" inside the loop, here it is moved out by the second loop
+   pass, and the third body then orders its arguments differently. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];

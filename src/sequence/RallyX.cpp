@@ -1303,7 +1303,7 @@ static inline unsigned int WallTileColour()
     return color;
 }
 
-/* @draft 0x031094 us RallyXDrawMaze
+/* @implements 0x031094 us RallyXDrawMaze
    WHAT IT DOES: Draws the maze (play and demo states): clears the 224 x 224 area in the
    mode's colour, scrolls the view to the player's car (the 12 x 12 cells around it, 24 units
    a cell, each wall tile in the maze's colour, the rest white), draws the flags in view
@@ -1316,12 +1316,7 @@ static inline unsigned int WallTileColour()
    of the view's origin).
    The column's x goes back to the left edge at the end of each row, and a flag's state is
    read again before it is cleared.
-   REMAINING DIFFERENCE: 7 of 299 words: the column's step of a drawn cell is moved up in front of
-   the test for a wall; retail steps once, where drawn and empty cells join. Written there, the
-   loop's test in the same block gives the step priority 3, so the first scheduling pass moves it up
-   ahead of the range test (priority 2); at the end of both arms it goes ahead of the wall test (17
-   words). Retail's step stays
-   put, as if the loop's test stood in a block of its own.
+   Each arm of the wall test sets its own colour, and the column steps in the loop's head.
    WAITS: no
    entry: a sprite list is open and the maze loaded; exit: the maze's sprites are appended */
 void RallyXDrawMaze(void)
@@ -1352,18 +1347,15 @@ void RallyXDrawMaze(void)
     SetSpriteSize(24, 24);
     short x = x0;
     for (int r = firstRow; r < lastRow; r++, y += 24) {
-        for (int c = firstCol; c < lastCol; x += 24) {
+        for (int c = firstCol; c < lastCol; c++, x += 24) {
             int kind = GetMazeCellKind(c, r);
             if (kind >= 1 && kind <= 19) {
-                c++;
-                unsigned int color = 0xffffffffu;
                 if (kind >= 1 && kind <= 16)
-                    color = WallTileColour();
-                AppendSpriteColour(color);
+                    AppendSpriteColour(WallTileColour());
+                else
+                    AppendSpriteColour(0xffffffffu);
                 GetHudSlotPosition(kind, &u, &v);
                 DrawSprite(x, y, u, v);
-            } else {
-                c++;
             }
         }
         x = x0;
