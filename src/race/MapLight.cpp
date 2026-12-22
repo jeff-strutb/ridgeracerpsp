@@ -206,17 +206,15 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    vector unit registers are saved around it.
    HOW: the vector unit code does each step for the whole batch; the two pointers are stepped in
    place after each vertex copy, so the arms end alike and the compiler joins them.
-   DIFFERS: 1292 bytes against 1344. In retail the first copy of each arm uses f0, f1, f0 and the
-   later ones f1, f0, f1, so the shorter arms join late; here every copy uses f1, f0, f1 and
-   they join at once. Known besides: the source address is (base & 0xff0000) << 8, the count is
-   one variable with the draw command (n = *src; n &= 0xff), and the next strip's command is
-   read into its own local, then copied to base. With these three it is 1300 bytes, 91 words.
-   entry: the vertex buffer, the new list, the source list; exit: the two ends */
+   DIFFERS: 1300 bytes against 1344, 91 of 336 words. The last copy of each arm loads f0, f1, f0
+   in retail and f1, f0, f1 here, so the arms of two and one vertices share more of the first arm's
+   tail. The strip's base, vertex address and count are in a3, a2, a1 in retail (t0, a2, a3 here),
+   and the address is read before the first command is made here, after it in retail. */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
 {
     char save[192];
-    unsigned int base;
+    unsigned int base, next;
 
     SaveVfpuMatrices(save);
     __asm__ volatile(VFPU_BEGIN "lv.q C730, %0\n\tlv.q C720, %1" VFPU_END
@@ -228,7 +226,7 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
     *dl++ = 0x1200019f;
     base = *src;
     do {
-        unsigned int vaddr, prim;
+        unsigned int vaddr, vbase;
         int n;
         SrcVert *v;
 
@@ -237,13 +235,14 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
             base = *src;
         }
         src++;
+        vbase = (((int)out >> 24) & 0xf) << 16 | 0x10000000;
         vaddr = *src++;
-        prim = *src;
-        *dl++ = (((int)out >> 24) & 0xf) << 16 | 0x10000000;
+        n = *src;
+        *dl++ = vbase;
         *dl++ = ((int)out & 0xffffff) | 0x01000000;
-        n = prim & 0xff;
+        n &= 0xff;
         *dl++ = n | 0x04040000;
-        v = (SrcVert *)(((base & 0xffffff) << 8) | (vaddr & 0xffffff));
+        v = (SrcVert *)(((base & 0xff0000) << 8) | (vaddr & 0xffffff));
         src++;
         do {
             if (n >= 4) {
@@ -281,7 +280,9 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
                 out++;
             }
         } while (n);
-    } while (((base = *src) >> 24) != 0x0b);
+        next = *src;
+        base = next;
+    } while ((next >> 24) != 0x0b);
     *dl++ = 0x0b000000;
     *outEnd = out;
     *dlEnd = dl;
@@ -486,20 +487,22 @@ extern "C" unsigned int PackColour4(Vec4 *c)
    text.
    HOW: the two copies into the light go through a pointer to the member (retail: 48(t9) for x,
    then 4, 8 and 12 off the member's address).
-   DIFFERS: 1540 bytes against 1544. Retail forms g_mapManager's address (s0) and takes the light
-   setup and the copied colours from it; here the setup's address is the base and mgr falls away.
-   Reading the colours through mgr folds their offsets (1516 bytes). The order of the first
-   copies follows from it. */
+   DIFFERS: 97 of 386 words, same size. Retail finishes the position's copy and works on p.y before
+   it copies the colours, and reads the shadow colour after the first three; here all the loads come
+   first. The light setup's address is in t9 in retail (t2 here). */
 extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
 {
     MapMgr *mgr = &g_mapManager;
-    LightSetup *ls = &g_mapManager.light;
-    const Vec4 *from;
+    LightSetup *ls = &mgr->light;
     Vec4 p = *pos;
-    Vec4 amb = g_mapManager.light.ambient;
-    Vec4 dif = g_mapManager.light.diffuse;
-    Vec4 spc = g_mapManager.light.specular;
-    Vec4 shd = g_mapManager.light.shadow;
+    const Vec4 &ambient = mgr->light.ambient;
+    Vec4 amb = ambient;
+    const Vec4 &diffuse = mgr->light.diffuse;
+    Vec4 dif = diffuse;
+    const Vec4 &specular = mgr->light.specular;
+    Vec4 spc = specular;
+    const Vec4 &shade = mgr->light.shadow;
+    Vec4 shd = shade;
     Vec4 r, q, d, t0, t1, t2, t3, t4, t5;
     float k, lit, spec, shadow, rate, rest;
 
@@ -507,7 +510,8 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     q.y = p.y - 3000.0f;
     q.z = p.z;
     LightAtPoint(l, &r, &q, max);
-    d = g_mapManager.light.dir;
+    const Vec4 &lightDir = mgr->light.dir;
+    d = lightDir;
     k = ls->floor;
     lit = r.x * d.x + r.y * d.y + r.z * d.z;
     amb.x = amb.x * r.x;
@@ -518,8 +522,8 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     dif.z = dif.z * (r.z * (1.0f - k) + k);
     spec = Smooth(lit, ls->specLo, ls->specHi);
     shadow = Smooth(lit, ls->shadowLo, ls->shadowHi);
-    from = &ls->m48;
-    l->m80 = *from;
+    const Vec4 &first = ls->m48;
+    l->m80 = first;
     spc.x = spc.x * spec;
     spc.y = spc.y * spec;
     spc.z = spc.z * spec;
@@ -527,8 +531,8 @@ extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
     l->m100 = 1.0f;
     l->m96 = 0;
     l->m104 = 0;
-    from = &ls->m64;
-    l->m112 = *from;
+    const Vec4 &second = ls->m64;
+    l->m112 = second;
     l->m76 = PackColour4(&shd);
     rate = MapEnvFogAt(ls, dir, (float)ManagerOf(ls)->m12248);
     rest = 1.0f - rate;

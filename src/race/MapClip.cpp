@@ -177,7 +177,7 @@ static inline void PutCommand(short *word, int command)
     *word = command;
 }
 
-/* @draft 0x0d55ec us _ZN8CMapClip5Build
+/* @implements 0x0d55ec us _ZN8CMapClip5Build
    WHAT IT DOES: Builds the draw list for a grid cell. The list is 16-bit words: commands
    (0x8000 and up) and indices. First every object the cell's group draws whole (each with all
    its boxes when loaded), then every object drawn box by box (the boxes the camera can see),
@@ -189,8 +189,7 @@ static inline void PutCommand(short *word, int command)
    HOW: a command is written by an inline function that takes the stepped pointer and the whole
    word as an int: that gives the copy of the pointer and the int constant (ori 0x8006). Plain
    values step the pointer after the store. The object's type is read where it is used.
-   DIFFERS: 4 of 436 words: in the inner objects' loop the pointer copy and the loaded flag have
-   v0 and a0 the other way round. Stepping q before or after the object's word is the same.
+   The inner objects' loop steps q last, after the loaded test.
    entry: the grid cell, the camera; exit: list and mark filled in */
 void CMapClip::Build(int c, ClipView *view)
 {
@@ -264,9 +263,9 @@ void CMapClip::Build(int c, ClipView *view)
                     ClipObject *o2 = &ev->objs[r2->obj];
                     PutCommand(p++, CLIP_OBJECT);
                     *p++ = r2->obj;
-                    q++;
                     if (o2->loaded)
                         *p++ = 0;
+                    q++;
                 } while (*q >= 0);
                 PutCommand(p++, CLIP_RESET);
                 *p++ = 0;
