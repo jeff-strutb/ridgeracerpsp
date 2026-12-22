@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.6%, M2 98.6%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.8%, M2 98.8%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -2350,7 +2350,7 @@
 <rect x="739.7" y="67.5" width="30.9" height="31.1" fill="#1f6feb"><title>DrawLightTrails  0x026ffc src/race/CarLights.cpp  1,320 B  M2  [Cars]</title></rect>
 <rect x="771.1" y="67.5" width="29.2" height="31.1" fill="#1f6feb"><title>CarRotationTurn  0x0bf604 src/race/CarRotationSetup.cpp  1,248 B  M2  [Cars]</title></rect>
 <rect x="800.9" y="67.5" width="28.8" height="31.1" fill="#1f6feb"><title>FindWheelPolygon  0x0ad360 src/race/CarPhysics.cpp  1,228 B  M2  [Cars]</title></rect>
-<rect x="830.1" y="67.5" width="28.0" height="31.1" fill="#e3b341"><title>_ZN9Component13CCheckRanking17UpdateRaceRankingEv  0x0ee7a4 src/race/CheckRanking.cpp  1,196 B  written  [Cars]</title></rect>
+<rect x="830.1" y="67.5" width="28.0" height="31.1" fill="#1f6feb"><title>_ZN9Component13CCheckRanking17UpdateRaceRankingEv  0x0ee7a4 src/race/CheckRanking.cpp  1,196 B  M2  [Cars]</title></rect>
 <rect x="571.6" y="99.1" width="27.9" height="30.4" fill="#1f6feb"><title>FitBodyToPolygons  0x0addbc src/race/CarPhysics.cpp  1,168 B  M2  [Cars]</title></rect>
 <rect x="571.6" y="129.9" width="27.9" height="30.3" fill="#1f6feb"><title>_ZN11CCarManager8DrawCarsEiP4ViewPj  0x0cac88 src/race/CarManager.cpp  1,164 B  M2  [Cars]</title></rect>
 <rect x="571.6" y="160.7" width="27.9" height="30.2" fill="#1f6feb"><title>CarEngineStep  0x0bbcb0 src/race/CarSpeedCurve.cpp  1,160 B  M2  [Cars]</title></rect>
