@@ -463,7 +463,8 @@ static inline unsigned int Bits(float f)
    entry: the particle and the display list; exit: the display list's new end
    Remaining difference (6 of 125 words): the left texture column and the lower row have s7 and
    s8 swapped; neither the order in which the two are declared nor that in which the corners are
-   read changes it. */
+   read changes it. By priority the left column (live over 38 insns) goes ahead of the lower row
+   (39); retail has the left column live at least two insns longer. */
 unsigned int *CParticles::DrawParticle(Particle *e, unsigned int *p)
 {
     *p++ = 0x3a000009;

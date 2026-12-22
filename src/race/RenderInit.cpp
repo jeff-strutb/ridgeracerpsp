@@ -584,7 +584,9 @@ void DrawQueuedObject(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 *
    cursors are copied in and written back at the end.
    DRAFT: 22 of 220 words: loop.c hoists the map manager's address out of the bucket loop, it gets no
    register and reload forms it again (a2); retail never hoists it (v0). The extra reload also
-   turns the reload registers of the closing stores by one. */
+   turns the reload registers of the closing stores by one. The bucket loop has 177 insns when
+   loop.c looks at it; with about 221 or more the address stays in the loop. Writing the
+   commands through an inline function does not add any. */
 extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
 {
     u32 *dl = *pdl;
@@ -753,7 +755,7 @@ static inline int Round(float f)
     return i;
 }
 
-/* @draft 0x0d7568 us DrawQueuedObject
+/* @implements 0x0d7568 us DrawQueuedObject
    WHAT IT DOES: Writes the display list of one queued sub object. It starts with the colour
    scale command from the object's own fade value (or the map manager's when that is set), finds
    the object's command list after its spheres, and for a reflective object (flag set) first
@@ -769,9 +771,7 @@ static inline int Round(float f)
    written a second time with the culling toggled. The three cursors are copied in and written
    back at the end.
    HOW: the end of a sound strip's copy with 0x19f vertices adds the count it has already run
-   down to nothing, as the retail code does.
-   DRAFT: 6 of 607 words: cross jumping merges the end of the first list call into the second's,
-   in retail the second's into the first's, which puts the new end's addition elsewhere. */
+   down to nothing, as the retail code does. */
 extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode, u32 **pdl, u32 **pcyl,
                          char **pscis)
 {
@@ -796,21 +796,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
         *dl++ = g_clipModelAmbient | 0x5c000000;
     if (g_clipModelSparkState)
         dl = WriteSparkRenderState(g_effectMgr, dl);
-    if (mode == 0) {
-        if (g_clipListDrawMask & 2) {
-            u32 *p = dl;
-            p[0] = ((((int)list >> 24) & 0xf) << 16) | 0x10000000;
-            p[1] = ((u32)list & 0xffffff) | 0x0a000000;
-            dl = p + 2;
-            if (obj->flags & 1) {
-                u32 *end = p + 5;
-                p[2] = 0xe7000001;
-                p[3] = 0xdbfffe05;
-                p[4] = ((u32)(list + 3) & 0xffffff) | 0x0a000000;
-                dl = end;
-            }
-        }
-    } else {
+    if (mode != 0) {
         int mask = f_0cca30(view, &obj->c, obj->c.w);
         if (mask) {
             const V4 *planes = view->planeB;
@@ -978,6 +964,19 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
                 dl += 2;
                 for (i = 0; i < words; i++)
                     *dl++ = *start++;
+            }
+        }
+    } else {
+        if (g_clipListDrawMask & 2) {
+            u32 *p = dl;
+            p[0] = ((((int)list >> 24) & 0xf) << 16) | 0x10000000;
+            p[1] = ((u32)list & 0xffffff) | 0x0a000000;
+            dl = p + 2;
+            if (obj->flags & 1) {
+                p[2] = 0xe7000001;
+                p[3] = 0xdbfffe05;
+                p[4] = ((u32)(list + 3) & 0xffffff) | 0x0a000000;
+                dl = p + 5;
             }
         }
     }

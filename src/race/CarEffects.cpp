@@ -159,16 +159,14 @@ struct QuadVtx {
 
 extern "C" void MoveSparks(CarFxMgr *m, Spark *s);
 extern "C" unsigned int *DrawSparks(CarFxMgr *m, CarFx *e, Spark *s, unsigned int *dl);
-extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
-extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl);
+extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *const e, View *view, unsigned int *dl);
+extern "C" unsigned int *DrawNitroFlames(CarFxMgr *const m, CarFx *const e, View *view, unsigned int *dl);
 
-/* @draft 0x032e14 us CarEffectsStart
+/* @implements 0x032e14 us CarEffectsStart
    WHAT IT DOES: Sets up the effects for the given number of cars with room for the given
    number of sparks: one 64 byte aligned spark buffer, the car records (each with a ring of ten
-   spark bursts, no backfire, no flames), and the three textures. Returns the bytes used.
-   Remaining difference: 9 of 98 words: s5, s6 and s7 change places between the bytes and the
-   loops' two constants 9 and 10; retail gives the bytes their register first. */
-extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
+   spark bursts, no backfire, no flames), and the three textures. Returns the bytes used. */
+extern "C" int CarEffectsStart(CarFxMgr *const m, int ncars, int nsparks)
 {
     int i, j;
     int sparkBytes = nsparks * 80;
@@ -178,9 +176,10 @@ extern "C" int CarEffectsStart(CarFxMgr *m, int ncars, int nsparks)
     m->nsparks = nsparks;
     m->clearedAtStart4 = 0;
     m->clearedAtStart8 = 0;
+    bytes = sparkBytes;
     carBytes = ncars * (int)sizeof(CarFx);
     m->cars = (CarFx *)memalign(16, carBytes);
-    bytes = sparkBytes + carBytes;
+    bytes += carBytes;
     for (i = 0; i < ncars; i++) {
         SparkRing *r;
         m->cars[i].backfire = 9;
@@ -255,8 +254,9 @@ static inline float cfx01Fraction(float x, float from, float range)
    entry: m = the effects, view = the camera, dl = display list; exit: the list's new end.
    Remaining difference: 14 of 513 words (2052 of 2048 bytes). Retail hoists the high half of the
    address of 1.0f out of the first loop and the f > 1.0f test loads through it; ours forms it
-   twice in the loop, so it is not hoisted. */
-extern "C" unsigned int *CarEffectsDraw(CarFxMgr *m, View *view, unsigned int *dl)
+   twice in the loop, so it is not hoisted: gcse puts a second copy of the high half in the f < 0
+   arm, and a register set twice is never moved. Retail's gcse adds no such copy. */
+extern "C" unsigned int *CarEffectsDraw(CarFxMgr *const m, View *view, unsigned int *dl)
 {
     Matrix rot;
     Vec4 dir;
@@ -541,17 +541,15 @@ static inline void SetCorner(Vec4 *c, float x, float y)
     c->y = y;
 }
 
-/* @draft 0x033e40 us DrawBackfire
+/* @implements 0x033e40 us DrawBackfire
    WHAT IT DOES: Draws a car's backfire flash at each exhaust pipe: a camera facing quad
    showing the animation frame (nine frames on a three by three sheet), faded with distance.
    HOW: the quad's half width and half height are the fourth words of the two pipes. Each pipe
    writes its place relative to the camera as the world translation, then four vertices.
    WAITS: no
    entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
-   exit: the list's new end.
-   Remaining difference: 4 of 336 words, the last vertex: retail stores the low byte of z before
-   the bytes of v, here it is the last of them (scheduling order). */
-extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
+   exit: the list's new end. */
+extern "C" unsigned int *DrawBackfire(CarFxMgr *m, CarFx *const e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     CarModelInfo *info = e->car->info;
@@ -652,7 +650,7 @@ extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
     m->cars[i].nitroOn = 0;
 }
 
-/* @draft 0x034448 us DrawNitroFlames
+/* @implements 0x034448 us DrawNitroFlames
    WHAT IT DOES: Draws a car's nitro flames. When the race has stepped, a new flame particle
    leaves each pipe along the pipe's direction at a random speed scaled by the nitro size, and
    every live particle slows and moves on and ages one frame (eighteen frames, two per picture
@@ -662,9 +660,8 @@ extern "C" void CarEffectsNitroOff(CarFxMgr *m, int i)
    counters, so only the first pipe's pass ages them.
    WAITS: no
    entry: m = the effects, e = the car's effects, view = the camera, dl = display list;
-   exit: the list's new end.
-   Remaining difference: 4 of 479 words, the same store as in DrawBackfire. */
-extern "C" unsigned int *DrawNitroFlames(CarFxMgr *m, CarFx *e, View *view, unsigned int *dl)
+   exit: the list's new end. */
+extern "C" unsigned int *DrawNitroFlames(CarFxMgr *const m, CarFx *const e, View *view, unsigned int *dl)
 {
     Vec4 c[4];
     Vec4 tmp;

@@ -217,7 +217,9 @@ void CLeaves::Step()
    and draws the leaf quad in the leaf's colour.
    Open (4 of 214 words): the high halves of the 190 and the 532 swap s7 and s8. Both have
    priority 14 (live over 244 and 242 insns), so the lower pseudo (190) takes s7; with the loop two
-   insns shorter in the allocator the 532 would reach 15 and go first, as in retail. */
+   insns shorter in the allocator the 532 would reach 15 and go first, as in retail. The final
+   loops are equally long, so retail has a constant hoisted that reload puts back in the loop.
+   Next without the step of its own parameter does not change the lengths. */
 unsigned int *CLeaves::Draw(unsigned int *p)
 {
     p = WriteTextureSelect(g_leafTexture, p);

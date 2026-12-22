@@ -114,7 +114,10 @@ static __inline__ void Copy(Vec4 *d, const Vec4 *s)
    and its record, puts the sun a million units along the course's sun direction, and copies
    the course's sun colour, alpha and size into the sprite settings, with the sampling target
    near the top of video memory.
-   DIFFERS: 4 words, order only: retail loads and shifts the green byte before the blue one. */
+   DIFFERS: 4 words, order only: retail loads and shifts the blue byte before the green one, with
+   the same registers. Reading blue first in the source (as the first parameter, or in a colour
+   packed at the call) gives the order but puts the blue chain in a0 (15 words), so the first
+   scheduling pass has green first, as here, and only the second one turns the two round. */
 void SunFlareStart(void)
 {
     MapMgr *mm;

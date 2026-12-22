@@ -296,7 +296,7 @@ void MakeCurveTables(Fireworks *m)
    the quad, all sixteen shells ready to burst, the curve tables and the quad again.
    DIFFERS: 2 of 88 words, one store: bigChance is stored before lowest here, after it in retail.
    The 33rd pending memory insn is a barrier in sched1; with lowest first the barrier moves and the
-   1 is loaded late. */
+   1 is loaded late (39 words): retail has one more memory insn ahead of it, dropped later. */
 void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;
@@ -412,7 +412,8 @@ unsigned int *WriteShellColour(Fireworks *m, Body *b, unsigned int *p)
    left as the manager's colour. Returns the end of the list.
    HOW: one pointer (scale) gives the scale commands, first of the settings, then of the shell.
    DIFFERS: 6 of 411 words, only registers: x, y and z have f23, f24, f25 in retail and f24, f25,
-   f23 here; z's live length (310) sits on a step of the priority formula. */
+   f23 here; z's live length (310) sits on a step of the priority formula. One more insn in or before the
+   loop makes it 311, ties the three and gives retail's registers. */
 unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, float y, float z)
 {
     Setup *c = &m->cfg;

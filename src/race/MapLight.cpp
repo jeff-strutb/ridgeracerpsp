@@ -214,7 +214,8 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    DIFFERS: 1300 bytes against 1344, 75 of 336 words. The first copy of each arm loads f0, f1, f0 in retail and
    f1, f0, f1 here (the count is taken down between the load and the store of x, which makes x's
    life the longer one), so the arms of two and one vertices share more of the first arm's tail.
-   The strip's count and vertex address are in a1 and a2 in retail, the other way round here. */
+   The strip's count and vertex address are in a1 and a2 in retail, the other way round here.
+   Taking the count down after the first copy or at the end of the arm gives the same code. */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
 {

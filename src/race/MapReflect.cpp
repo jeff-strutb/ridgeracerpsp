@@ -285,7 +285,9 @@ struct Vec4 {
    address kept as a number: it is read again after the select command is stored.
    The texture matrix is written as plain floats: as a union it moves the first five commands.
    DIFFERS: 24 words, the right size, order only: retail loads each textureScale one store later
-   than here, and stores the list's end one place later in two blocks. */
+   than here, and stores the list's end one place later in two blocks. Written as two *p++ stores,
+   the two commands of a mesh with no scroll are stored off the same register as in retail, but
+   their constants still come after the store of the list's end (25 words). */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
 {
     Vec4 pos;
