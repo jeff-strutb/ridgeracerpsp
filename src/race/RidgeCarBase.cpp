@@ -1011,7 +1011,8 @@ struct RaceCar {
     char gap23[4];
     int wrongWayFrames;
     int replayState;
-    char gap24[12];
+    int lastReplayState;
+    char gap24[8];
     float timeScale;
     float timeScaleInv;
     float stepTime;
@@ -2110,34 +2111,29 @@ extern "C" void RidgeCarTrackPeakSpeed(void *cp)
         FLT(c, 10112) = f1;
 }
 
-/* @draft 0x0b9d28 us RidgeCarSetReplayState
-   WHAT IT DOES: When the second argument is zero, reads the word at +9912, runs RidgeCarOpenDriveGate
-   when that word is 2 and the first argument is 0, then stores the first argument at +7948
-   and +9912 and the old word at +9916. Otherwise stores the old word at +9916 and switches on
-   the first argument: case 0 sets +9912 and +9916 to 2, case 2 runs RidgeCarOpenDriveGate and clears
-   +9912 when the word is 2, case 4 sets +9912 to 1; then stores the word at +7948.
-   Retail's jump table (kReplayStateJumpTable) has 7 entries, so cases 1, 3, 5 and 6 are listed empty; the old word lives in a2 itself; sched2 reverses independent stores, so the first arm's stores are written 9912, 9916, 7948.
-   Remaining difference: one word (the jump table's data now matches since the functions follow address order): the table index shift reads s1 in retail and a1 here. Postreload leaves both uses as s1; the a1 comes from copyprop_hardreg_forward (cprop_registers), which carries s1 == a1 from block 0 into the bounds-check block and on into the dispatch block (each has one predecessor laid out before it). Retail's dispatch block did not inherit that value, so in retail it must have had a second predecessor or an earlier-laid-out source. The .rodata word after the table: retail has RidgeCarLoadDriftValues's "DriftType" strings at 0x1ac900, before the table at 0x1ac944, then the floats; here RidgeCarLoadDriftValues is defined after this function, so its strings land after the table. That is source order in this file, not this function. */
-extern "C" void RidgeCarSetReplayState(void *cp, int a1, int a2)
+/* @implements 0x0b9d28 us RidgeCarSetReplayState
+   WHAT IT DOES: Changes the car's replay state (+9912), keeping the last one (+9916). Without the
+   third argument the new state is simply taken over; leaving state 2 for 0 opens the drive gate
+   first. With it the new state is a request: 0 sets both states to 2, 2 ends state 2 (opens the
+   drive gate and clears the state), 4 sets state 1, the others change nothing. The state then
+   goes to +7948.
+   HOW: the state is read and written in its field each time; the compiler keeps it in a register
+   by itself. A local for it leaves one more copy of the request in the table's block. */
+extern "C" void RidgeCarSetReplayState(void *cp, int state, int request)
 {
-    char *c = (char *)cp;
-    if (a2 == 0) {
-        a2 = INT(c, 9912);
-        if (a2 == 2 && a1 == 0) {
+    RaceCar *c = (RaceCar *)cp;
+    if (!request) {
+        if (c->replayState == 2 && state == 0)
             RidgeCarOpenDriveGate(c);
-            a2 = INT(c, 9912);
-        }
-        INT(c, 9912) = a1;
-        INT(c, 9916) = a2;
-        INT(c, 7948) = a1;
+        c->lastReplayState = c->replayState;
+        c->replayState = state;
+        INT(c, 7948) = state;
         return;
     }
-    a2 = INT(c, 9912);
-    INT(c, 9916) = a2;
-    switch (a1) {
+    c->lastReplayState = c->replayState;
+    switch (state) {
     case 0:
-        INT(c, 9912) = INT(c, 9916) = 2;
-        a2 = 2;
+        c->replayState = c->lastReplayState = 2;
         break;
     case 1:
     case 3:
@@ -2145,20 +2141,16 @@ extern "C" void RidgeCarSetReplayState(void *cp, int a1, int a2)
     case 6:
         break;
     case 2:
-        if (a2 == 2) {
+        if (c->replayState == 2) {
             RidgeCarOpenDriveGate(c);
-            a2 = 0;
-            INT(c, 9912) = 0;
+            c->replayState = 0;
         }
         break;
     case 4:
-        INT(c, 9912) = 1;
-        a2 = 1;
-        break;
-    default:
+        c->replayState = 1;
         break;
     }
-    INT(c, 7948) = a2;
+    INT(c, 7948) = c->replayState;
 }
 
 /* @implements 0x0b9e04 us RidgeCarSetWord9904

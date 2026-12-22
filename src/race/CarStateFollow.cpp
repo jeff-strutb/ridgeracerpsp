@@ -122,20 +122,20 @@ struct CarState {
     void UpdateFollowRate(CarState *s);
 };
 
-/* @draft 0x084cf4 us _ZN8CarState16StepTowardsStateEPS_
+/* @implements 0x084cf4 us _ZN8CarState16StepTowardsStateEPS_
    WHAT IT DOES: Moves the shown state one step towards the state received: the speed grows by
    its rate (kept between its two limits), the step is the smaller of the speed and half the
    distance to the received position (none when the received velocity points away), taken along
    the offset to it; the velocity, six flags and orientation are copied from the received state.
    Slot layout as retail (d at sp+0, the two Dot copies named a and b at 16 and 32, the operator
    results at 48): a, b declared with d, and assigned from d and the velocity.
-   HOW: the step's quotient is k / l, replaced by lim / l when that is smaller; an if and else
-   there ends the compiler's common path and 1.0 is loaded again at the end.
+   HOW: the share of the way is k / l, replaced by lim / l when that is smaller, and is a value of
+   its own: the factor taken from it is what a turned away velocity sets to 0. An if and else for
+   the share ends the compiler's common path and 1.0 is loaded again at the end.
    The sum goes through Set, which puts the step's x product first; the offset is scaled before the
    velocity is copied.
    The vector is an array of four: with named fields the position's y and z are loaded only after
-   the flags are stored.
-   DRAFT: same size, 5 of 194 words: l is in f2, retail has f3; nothing here holds f2 while l lives. */
+   the flags are stored. */
 void CarState::StepTowardsState(CarState *s)
 {
     speed += rate;
@@ -159,9 +159,10 @@ void CarState::StepTowardsState(CarState *s)
     if (l < 0.1f)
         l = 0.1f;
     float lim = l * 0.5f;
-    float f = k / l;
+    float share = k / l;
     if (lim < k)
-        f = lim / l;
+        share = lim / l;
+    float f = share;
     if (dot <= 0.0f)
         f = 0.0f;
     d = f * d;

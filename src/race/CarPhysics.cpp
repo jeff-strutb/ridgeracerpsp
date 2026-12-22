@@ -1942,13 +1942,17 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
     p->posY += (b->y - p->posY) * s;
 }
 
-/* @draft 0x0aa3f8 us ProjectProbeOnRoad
+/* Sets a to the heading of course point e, in radians, wrapped into half a turn. */
+static inline void SetPointHeading(Angle *a, const RoadPoint *e)
+{
+    a->a = e->angle * 9.58738019107841e-05f;
+    WrapAngleSplitTurn(a);
+}
+
+/* @implements 0x0aa3f8 us ProjectProbeOnRoad
    WHAT IT DOES: Projects the probe point (probeX, probeZ) onto the course segment between the points probePoint0 and probePoint1: takes the segment's direction, measures the probe's sideways distance from it (scaled by 1/1024 into probeLateral), corrects the along-segment distance for the two end points' headings, and stores the clamped fraction 0..1 in probeFrac and the wrapped course position (point probePoint0 plus the fraction) in probeCourse.
-   Remaining difference: 2 words: the two sums after the first heading (den, num) are issued the
-   other way round; here one of den's products has a dependent fewer (both its factors live
-   across calls), so den's sum is ready last. That product before the second heading call: 15.
-   u written over c gives retail's order (the later write is the missing dependent), but c then
-   lives to the last block and takes f25 for f23. */
+   HOW: the two end points' headings are set by one helper that takes the address of the local;
+   that fixes the order of the sums behind the first of them. */
 extern "C" void ProjectProbeOnRoad(CarPhys *p)
 {
     Angle a;
@@ -1973,10 +1977,8 @@ extern "C" void ProjectProbeOnRoad(CarPhys *p)
     float den = dx * c + dy * sn;
     float num = (ex - px) * c + (ey - pz) * sn;
     float u = (px - ex) * sn - (pz - ey) * c;
-    ra.a = e->angle * 9.58738019107841e-05f;
-    WrapAngleSplitTurn(&ra);
-    rb.a = f->angle * 9.58738019107841e-05f;
-    WrapAngleSplitTurn(&rb);
+    SetPointHeading(&ra, e);
+    SetPointHeading(&rb, f);
     da.a = a.a - ra.a;
     WrapAngleSplitTurn(&da);
     float t = u * TanPoly(da.a);
