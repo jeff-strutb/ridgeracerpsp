@@ -242,7 +242,7 @@ struct CCarJobCtrlPSP {
 struct CPlayerInputProxy {
     void Open(int m, int mirrored);
     char m0[2104];
-    int frameCount;
+    int putCount;   /* the bytes in its first channel, one a frame */
 };
 
 /* What the race information is made from (the sequence's race setup). */
@@ -492,7 +492,7 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
         g->finishKind = 2;
         g->inputProxy = ghostInput;
         view = (InfoView *)g;
-        ghostEndFrame = ghostInput->frameCount;
+        ghostEndFrame = ghostInput->putCount;
         view->hidden = 1;
     }
     InfoCar *player = car;
