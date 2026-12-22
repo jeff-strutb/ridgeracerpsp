@@ -417,8 +417,8 @@ void CSequenceBase::CreateViews()
    DIFFERS: 41 of 66 words, one cause: retail forms the state's address (block + 3120) in s1
    before the eyes' constructor call, here it is formed after it, so every saved register is one
    lower. The clearing stores are in retail's order. Retail's form is what the array loop gives when
-   that address is stepped with the element before the single turn is unrolled; why it is not
-   stepped here is not known. */
+   that address is stepped with the element before the single turn is unrolled; here the loop pass
+   reckons the step not worth while. */
 void CSequenceBase::CreateCamera()
 {
     camera = new Camera[1];

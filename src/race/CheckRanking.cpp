@@ -316,13 +316,10 @@ void CCheckRanking::RefreshAll()
    WHAT IT DOES: Insertion-sorts the records after index from into the first order, from the
    back: each record moves down past the records it is ahead of (records of cars not taking
    part stop the move), then copies the sorted cars into the standing table.
-   Remaining difference: retail keeps this in s5 and the moving record pointer in s6 (swapped
-   here), and loads the distance before the guard of the inner loop.
-   Cycle 2026-11-16 (lreg/greg dumps): the swap is global-alloc order between pseudo 181 (this,
-   6 refs / 78 insns) and 243 (loop-hoisted copy of &e[i] for e[i].car, 2 refs / 34 insns), both
-   crossing the call; 3.3 ranks by frequency-weighted refs, not printed, so no source lever is
-   derivable from the dumps. The other 4 words are sched1: ours issues the time2/index stack
-   stores before the lap load; retail loads car, lap, then stores, then dist. No change made. */
+   Remaining difference (8 of 125 words): this and the kept address of the record in front of the
+   inner loop have s6 and s5, in retail s5 and s6. The address is served first by a hair (339
+   against 333: 2 uses over 34 instructions, 6 over 78); an early `continue` or the whole body
+   under the test of the records does not turn it. */
 void CCheckRanking::SortFirstOrder(int from)
 {
     Entry *e = m_pSortBuffers;
@@ -331,14 +328,15 @@ void CCheckRanking::SortFirstOrder(int from)
     if (!e)
         return;
     for (i = count - 1; from < i; i--) {
+        j = i;
         int time = e[i - 1].time;
         int time2 = e[i - 1].time2;
-        int done = e[i - 1].done;
-        int index = e[i - 1].index;
         CCar *car = e[i - 1].car;
         int lap = e[i - 1].lap;
+        int done = e[i - 1].done;
         float dist = e[i - 1].dist;
-        for (j = i; j < count; j++) {
+        int index = e[i - 1].index;
+        for (; j < count; j++) {
             if (!e[i].car->inRanking)
                 break;
             if (car->inRanking && !e[j].IsBehind(lap, time, done, dist))
@@ -359,14 +357,10 @@ void CCheckRanking::SortFirstOrder(int from)
         m_pStandingCarBuffer[i] = e[i].car;
 }
 
-/* @draft 0x0ee3cc us _ZN9Component13CCheckRanking15SortSecondOrderEv
+/* @implements 0x0ee3cc us _ZN9Component13CCheckRanking15SortSecondOrderEv
    WHAT IT DOES: The same insertion sort of all the records in the second order, without the
    standing table copy.
-   Remaining difference: the order of the loads of the moved record and of two closing stores.
-   Cycle 2026-11-16: retail loads and stores dist after done/index; declaring dist last (as in
-   SortFirstOrder) fixed the s8 load slot, 10 -> 9 words. Still: sched1 places move s1,s3 and the dist
-   lwc1 earlier than retail, and stores dist before done. Untried: closing stores with done
-   before dist (retail order car, lap, index, time, done, dist, time2). */
+   HOW: the lap is put back last of the record's fields. */
 void CCheckRanking::SortSecondOrder()
 {
     Entry *e = m_pSortBuffers;
@@ -375,6 +369,7 @@ void CCheckRanking::SortSecondOrder()
     if (!e)
         return;
     for (i = count - 1; i > 0; i--) {
+        j = i;
         CCar *car = e[i - 1].car;
         int lap = e[i - 1].lap;
         int time = e[i - 1].time;
@@ -382,7 +377,7 @@ void CCheckRanking::SortSecondOrder()
         int done = e[i - 1].done;
         int index = e[i - 1].index;
         float dist = e[i - 1].dist;
-        for (j = i; j < count; j++) {
+        for (; j < count; j++) {
             if (!e[i].car->inRanking)
                 break;
             if (car->inRanking && !e[j].IsBehindSecondOrder(lap, time2, done, dist))
@@ -391,12 +386,12 @@ void CCheckRanking::SortSecondOrder()
         }
         if (j != i) {
             e[j - 1].car = car;
-            e[j - 1].lap = lap;
-            e[j - 1].dist = dist;
+            e[j - 1].index = index;
             e[j - 1].time = time;
             e[j - 1].time2 = time2;
             e[j - 1].done = done;
-            e[j - 1].index = index;
+            e[j - 1].dist = dist;
+            e[j - 1].lap = lap;
         }
     }
 }
@@ -502,8 +497,8 @@ void CCheckRanking::UpdateTimeAttack()
    given the clock's remainder by 3 as the step within its interval.
    Remaining difference (1200 of 1196 bytes): in the first arm the finishing time and the record's
    address are swapped between a0 and a1; in the last lap's loop the record offset's step is moved
-   up over the test for a car past the line, where retail keeps it at the loop's end. Cause of both
-   not known; an early `continue` for that test is worse.
+   up over the test for a car past the line, where retail keeps it at the loop's end. In the first arm
+   the address (7 uses) is given its register before the time (3 uses).
    WAITS: no
    entry: this; exit: nothing */
 void CCheckRanking::UpdateRaceRanking()
@@ -604,13 +599,11 @@ void CCheckRanking::UpdateRaceRanking()
     }
 }
 
-/* @draft 0x0eec50 us _ZN9Component13CCheckRanking23UpdateTimeAttackRankingEv
+/* @implements 0x0eec50 us _ZN9Component13CCheckRanking23UpdateTimeAttackRankingEv
    WHAT IT DOES: The time attack ranking step: refreshes the records, sorts the cars after the
    leading cars whose finish is already recorded, and gives every unfinished running car on
    the last lap its finishing time (the race clock plus the time the position tracker says it
-   needs to reach the line), recording the finish on the car.
-   Remaining difference (8 of 100 words, same size): the finishing time and the record's address
-   are swapped between a0 and a1, as in the race step above. */
+   needs to reach the line), recording the finish on the car. */
 void CCheckRanking::UpdateTimeAttackRanking()
 {
     Race *race = g_raceInfoOwner;
@@ -619,12 +612,8 @@ void CCheckRanking::UpdateTimeAttackRanking()
     int i;
 
     RefreshAll();
-    int n = count;
-    if (n > 0 && m_pSortBuffers[0].car->finishRecorded == 1) {
-        do
-            k++;
-        while (k < n && m_pSortBuffers[k].car->finishRecorded == 1);
-    }
+    while (k < count && m_pSortBuffers[k].car->finishRecorded == 1)
+        k++;
     SortFirstOrder(k);
     for (i = k; i < count; i++) {
         if (m_pSortBuffers[i].done)

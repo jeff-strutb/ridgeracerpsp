@@ -115,14 +115,12 @@ struct RaceCars {
 };
 
 /* The rivals of the race and the computer cars' pace, made at start up. */
-RaceCars g_rivalCars;
+RaceCars g_rivalCars[1];
 DB::CDataBase g_comcarPace;
 
-/* @draft 0x040f54 us __static_initialization_and_destruction_0
+/* @implements 0x040f54 us __static_initialization_and_destruction_0
    WHAT IT DOES: At start up, clears the rivals' record and makes the empty pace database; at
-   exit, takes the database down.
-   Remaining difference (144 of 156 bytes): retail's start up half is three instructions longer;
-   the entries that call it (0x040ff0, 0x041010) match. */
+   exit, takes the database down. */
 /* @implements 0x040ff0 us _GLOBAL__I_
    WHAT IT DOES: Runs the start up half of the above. */
 /* @implements 0x041010 us _GLOBAL__D_
@@ -261,9 +259,10 @@ inline int rpc01Colour555(unsigned int c)
    and the paint colours (other than the player's own pair) are drawn by the same random pick.
    HOW: the cell size is read once after the first lookup and kept for the reads that follow it
    directly; later reads take it afresh. A class of 0 means the table names the rivals itself.
-   Remaining difference (2624 of 2616 bytes): one register move too many at the start, where the
-   sequence is copied, and one add in a branch's slot; nearly all the rest is the turn of the
-   scratch registers (a0, a1, a2, v0, v1) for the high halves of addresses, which starts there.
+   Remaining difference (272 of 655 words, 2620 of 2616 bytes): the registers that spilled values
+   are read back into take turns, with a1 among them in retail and not here, which turns the scratch
+   registers through the whole body; retail also counts the picks in place where
+   one more load is made here.
    WAITS: no
    entry: this, the random seed, the sequence's record, the player's body and light colours;
    exit: nothing */
@@ -271,8 +270,8 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
 {
     int vals[13];
     Rec pairs[13];
-    bool got[13];
-    bool same[13];
+    unsigned char got[13];
+    unsigned char same[13];
     Rec tmp;
     Rec z;
     int counts[24];
@@ -288,8 +287,12 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
     carClass = g_cellValue[0];
     rivalCount = ByteCell(&g_raceDataBase, "CCar_Num", seq.rec, size);
     hostNameIndex = 13;
-    if (IsSeq(seq, 1, size) || IsSeq(seq, 4, size) || IsSeq(seq, 5, size))
-        LoadComcarPace(ByteCell(&g_raceDataBase, "CCar_Each", this->seq.rec));
+    if (IsSeq(seq, 1, size) || IsSeq(seq, 4, size) || IsSeq(seq, 5, size)) {
+        DB::CDataBase *races = (DB::CDataBase *)&g_raceDataBase;
+        char *each = races->Get("CCar_Each", this->seq.rec, 0, 0);
+        memcpy(g_cellValue, each, s_cellSize[1]);
+        LoadComcarPace(g_cellValue[0]);
+    }
     n = 0;
     int makes = 0;
     int picks = 0;
@@ -416,8 +419,9 @@ inline int Colour555(unsigned int c)
    HOW: a pointer walks the entries beside the counter; an entry not in use is passed over. The
    clearing loop writes -1 over the link id of the slot after the last player only (retail
    indexes it with the player counter, not its own).
-   Remaining difference (16 of 246 words): three saved registers turned: the entry pointer, the
-   column name and the cell size are in s4, s5, s6 in retail and in s6, s4, s5 here.
+   Remaining difference (15 of 246 words): three saved registers turned: the entry pointer, the
+   column name and the cell size are in s4, s5, s6 in retail and in s6, s4, s5 here. The pointer is
+   used too little to be served first: retail expects the loop's body to run less often.
    WAITS: no
    entry: this, the name indices by link id; exit: nothing */
 void RaceCars::MakeFromLink(NetName n)
@@ -463,12 +467,10 @@ inline bool IsSequence(const Rec &r, int n)
     return g_cellValue[0] == n;
 }
 
-/* @draft 0x040c90 us LoadPacePackage
+/* @implements 0x040c90 us LoadPacePackage
    WHAT IT DOES: for the sequences numbered 1, 4 and 5, loads the pace package named after the
    current sequence ("Pace_<name>").
    HOW: the cell size is read once, after the first lookup, and kept for the other two.
-   Remaining difference (6 of 91 words): retail forms the table's address before the column
-   name's; a pointer local for the table or an inline helper round the lookup changes nothing.
    WAITS: no
    entry: nothing; exit: nothing */
 void LoadPacePackage()
@@ -476,7 +478,8 @@ void LoadPacePackage()
     char name[64];
     Rec r = g_sequence.current;
     if (r.rec) {
-        char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("SequenceNumber", r.rec, 0, 0);
+        const char *key = "SequenceNumber";
+        char *f = ((DB::CDataBase *)&g_raceDataBase)->Get(key, r.rec, 0, 0);
         int size = s_cellSize[1];
         memcpy(g_cellValue, f, size);
         if (rpc01CellIs(1) || IsSeq(r, 4, size) || IsSeq(r, 5, size)) {

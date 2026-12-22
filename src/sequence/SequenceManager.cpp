@@ -369,8 +369,9 @@ void ShowTestModeScene()
    entry: nothing; exit: nothing
    DIFFERS: 21 of 74 words, order only: retail has the four kept addresses in front of the first
    call in the order their registers are saved, the call last; here the database's goes first and
-   the block name's comes after the call. Naming the buffer in a local before the call, or nesting
-   the look-ups in the copies, is further off. */
+   the block name's comes after the call. Retail's first call ends its
+   block, as in a function with a cleanup region. Naming the buffer in a local before the call, or
+   nesting the look-ups in the copies, is further off. */
 void RequestCarAndSoundScenes()
 {
     char *block = ((DB::CDataBase *)g_carDataBase)->Field("CarGetBlock", (const char *)g_sequence.GetRival(0).a, -1);

@@ -228,7 +228,7 @@ struct CCarJobCtrlPSP {
     char pad20[8];
     InfoCar **m28; /* all the cars */
     InfoCar **m32; /* the cars in order */
-    InfoCar *GetPlayerCar(int i);
+    InfoCar *GetMyCar(int i);
     InfoCar *GetOtherCar(int i);
 };
 
@@ -426,9 +426,11 @@ static inline bool irc01SequenceIs(int row, int number, int size)
        are set, the course row before the sector and lap are cleared.
    WAITS: no
    entry: this, the race setup; exit: none
-   Remaining difference: one register choice. Retail keeps the high part of g_cellValue's address
-       in s8 and builds g_raceInfoOwner's again at every read (5 instructions more); here
-       g_raceInfoOwner's has s8 and g_cellValue's is built again. The rest follows from that. */
+   Remaining difference (401 of 524 words): the names of two globals. Which of
+   g_cellValue's and g_raceInfoOwner's upper halves gets s8 turns on which name comes first in the
+   compiler's hash table: in retail it is g_cellValue's, here g_raceInfoOwner's. With a name that
+   hashes ahead (g_cellData, for one) every instruction and register is
+   retail's. */
 void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
 {
     ClearLapOffset();
@@ -505,8 +507,8 @@ void CInfoRaceNormalCircuit::f_03e51c(InfoSetup *s)
     playerInfo->m84 = 0;
     playerInfo->m88 = s->m100;
     playerInfo->m92 = s->m104;
-    playerInfo->playerCar = s->m24->GetPlayerCar(0);
-    InfoCar *c = s->m24->GetPlayerCar(0);
+    playerInfo->playerCar = s->m24->GetMyCar(0);
+    InfoCar *c = s->m24->GetMyCar(0);
     c->finishKind = 2;
     car = c;
     RaceInfo *carInfo = g_raceInfoOwner;

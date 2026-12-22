@@ -320,24 +320,22 @@ static inline void rlx01Face(Car *c, int dir)
     c->angle = dir * 48;
 }
 
-/* @draft 0x02e264 us RallyXBegin
+/* @implements 0x02e264 us RallyXBegin
    WHAT IT DOES: Starts the mini game (in demo mode or not): clears the flags and counters,
    keeps the two high scores at least 20000 and 2000, clears the sound queue, selects the
    normal stages and enters the title state (or, in demo mode, starts a game at once), and
    remembers the sound effect volume.
    HOW: the sound queue is cleared through one pointer, as in RallyXPlayUpdate.
-   REMAINING DIFFERENCE: 15 words: the order of the five clears at the top; retail forms the high
-   score pointer after the demo flag's store, in a0, here it comes before it and takes a3.
    WAITS: no
    entry: demo: 1 to start in demo mode; exit: state 0, or state 1 with a new game */
 void RallyXBegin(int demo)
 {
-    g_rallyXContinueStage = 0;
-    g_rallyXLastPad = 0;
-    g_rallyXGameEnded = 0;
     g_rallyXDemo = demo;
-    g_rallyXAttract = 0;
+    g_rallyXContinueStage = 0;
+    g_rallyXGameEnded = 0;
+    g_rallyXLastPad = 0;
     g_rallyXPhase = 0;
+    g_rallyXAttract = 0;
     g_rallyXHiddenMode = 0;
     if (g_rallyXHighScores[0] < 20000)
         g_rallyXHighScores[0] = 20000;
@@ -489,7 +487,8 @@ void RallyXDemoEnter(void)
    HOW: as in RallyXStartRound the maze and the stage are read through their globals each time.
    The cells are ints and the speeds go through short locals (retail loads them with lh).
    REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
-   position in a0, here the other way round.
+   position in a0, here the other way round (the constant 1 is served before the pointer, 1260
+   against 1232: the pointer lives one instruction too long).
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
@@ -555,8 +554,8 @@ void RallyXResetRound(void)
    points) a frame. When asked to start, first remembers the gauge and the final score so the
    count can be skipped. Returns whether there was fuel left to count; with none, restores the
    remembered gauge and the final score.
-   REMAINING DIFFERENCE: 3 words: the order of the two address halves around the first branch
-   (retail puts one before it and one in its slot). */
+   REMAINING DIFFERENCE: 3 words: the counting flag's clear comes after the two address halves
+   around the first branch; retail does it first. The halves have more instructions waiting on them. */
 int RallyXCountFuel(int start)
 {
     int counting = 0;
@@ -645,15 +644,13 @@ static inline bool Pressed(int pad)
     return g_rallyXTitleLastPad != pad && pad != 0;
 }
 
-/* @draft 0x02ec38 us RallyXTitleUpdate
+/* @implements 0x02ec38 us RallyXTitleUpdate
    WHAT IT DOES: The title state's update. Watches for the hidden code (pad bits 0x40, 0x200,
    0x80, 0x80, 0x10, 0x100 pressed in turn) that unlocks stage select; bits 0x40, 0x80 and 1
    held together toggle the hidden mode; in stage select, left and right choose the stage; bit
    0x20 begins the game, with 0x10 held from the stage last played.
    HOW: the stage count is read again for the step back past the first stage (retail keeps the byte
    and widens a copy of it for the division).
-   REMAINING DIFFERENCE: 7 words: where the hidden mode is toggled retail stores the mode before
-   the stage, here the stage goes first.
    WAITS: no
    entry: pad: the buttons held this frame; exit: g_rallyXTitleLastPad is pad; state 2 and a
    round started when the game begins */
@@ -677,8 +674,8 @@ void RallyXTitleUpdate(int pad)
             g_rallyXCodeStep = 0;
     }
     if (Pressed(pad) && (pad & 0xc0) == 0xc0 && (pad & 1)) {
-        g_rallyXStateFrames = 0;
         g_rallyXHiddenMode = !g_rallyXHiddenMode;
+        g_rallyXStateFrames = 0;
         g_rallyXContinueStage = 0;
         SelectStages(g_rallyXHiddenMode);
     }
@@ -740,8 +737,8 @@ static inline void ClearVoices()
 {
     SoundQueue *b = &g_rallyXSounds;
     for (int i = 0; i < 11; i++) {
-        b->voice[i] = -1;
-        b->queue[i] = -1;
+        g_rallyXSounds.voice[i] = -1;
+        g_rallyXSounds.queue[i] = -1;
     }
     b->count = 0;
 }
@@ -778,7 +775,7 @@ static inline void rlx01PlayRoundBgm()
     SetStreamChannelVolume(0, g_rallyXBgmVolume);
 }
 
-/* @draft 0x02ef14 us RallyXPlayUpdate
+/* @implements 0x02ef14 us RallyXPlayUpdate
    WHAT IT DOES: The play state's update, once a frame with the pad. Start toggles the pause
    (not in demo mode, not once the game is over). g_rallyXPhase holds the phase of the round: 1
    the count in before the start (after two seconds the stage music starts and the voices are
@@ -795,9 +792,6 @@ static inline void rlx01PlayRoundBgm()
    body out of line. The stage is read through its globals in every loop. The 1 that a challenging
    stage is tested against is one local, also stored as the game ended flag (retail keeps it in s3).
    The car's direction is a switch (retail branches on 0 and on 2).
-   REMAINING DIFFERENCE: 32 words, one cause: retail clears the voices through the same upper
-   address half of g_rallyXSounds as the rest of the function (s7); here ClearVoices forms its own,
-   which also swaps s6 and s7 everywhere else.
    WAITS: for the disc: the stage music's start is tried again each vblank until its channel takes
    it (not in a challenging stage)
    entry: pad: the buttons held this frame, g_rallyXLastPad the frame before's; exit: the frame's

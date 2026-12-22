@@ -204,14 +204,14 @@ struct View {
     float coursePos;
     char m708[40];
 
-    /* The picture size settings for a w by h picture centred at (ox, oy). */
-    void SetScreen(int w, int h, float half, int ox = 2048, int oy = 2048)
+    /* The picture size settings for a w by h picture centred at (2048, 2048). */
+    void SetScreen(int w, int h, float half)
     {
+        m512 = 2048;
+        m516 = 2048;
         m504 = m500 * w;
-        m508 = h;
-        m512 = ox;
-        m516 = oy;
         m520 = w * half;
+        m508 = h;
         m524 = h * half;
     }
 };
@@ -347,13 +347,13 @@ struct Matrix {
 } __attribute__((aligned(16)));
 void SetIdentityTransform(void);
 void *WrapAngle(float *p);
-void RotateY(float a);
-void RotateX(float a);
-void RotateZ(float a);
-void SetTranslation(float x, float y, float z);
-void InvertTransform(void);
+extern "C" void RotateY(float a);
+extern "C" void RotateX(float a);
+extern "C" void RotateZ(float a);
+extern "C" void SetTranslation(float x, float y, float z);
+extern "C" void InvertTransform(void);
 void f_0cc1f4(View *v, Matrix *m);
-void MapManager6Update(MapMgr *mm, int a, View *v);
+extern "C" void MapManager6Update(MapMgr *mm, int a, View *v);
 void f_0da098(LightSetup *ls, float a, float b);
 
 /* The pad state. */
@@ -435,7 +435,7 @@ extern "C" int SecondViewInUse(void);
 void DrawSubScreen(View *v2, View *v, int a);
 void DrawRaceTexture(View *v, RaceCar *car);
 
-/* @draft 0x0ea8b4 us _Z9StepViewsiP4ViewS0_i
+/* @implements 0x0ea8b4 us _Z9StepViewsiP4ViewS0_i
    WHAT IT DOES: Steps the race views for a frame. Unless the game is paused it steps the
    course lighting's frame counter and time. Records whether the second view is in use and
    whether the first one is the main view; when the race is the second one both views get
@@ -444,10 +444,7 @@ void DrawRaceTexture(View *v, RaceCar *car);
    the race effects with them; then steps the blink flags from the pad: on a press of the
    view button the blink mode cycles (two modes in a race of the sequence, three when the
    main view is shown, else two), and while the button is held with the blink on the hold
-   counter runs up to 21 frames before the second flag is set. Sets the first blink flag.
-   Remaining difference (24 of 244 words, first at +0xd8, same size): the pause test now has
-   retail's branches; what is left is how the map manager's address is formed for the first map
-   update and the order around it. */
+   counter runs up to 21 frames before the second flag is set. Sets the first blink flag. */
 void StepViews(int a, View *v, View *v2, int n)
 {
     if (!g_mainLoopJob->Paused()) {
@@ -541,9 +538,10 @@ static inline int rcm01ManagerKind(const RaceCar *car)
    race table (type 3 is flagged), copies every car into the race's car records, registers the
    cars with the car manager (each with its kind: 0 for the player kinds 1 and 0x1001, 2 for
    0x8001, else 1), and clears the blink flags.
-   Remaining difference (480 of 476 bytes): in the car loop the manager's address, the car's
-   number and its step are moved up into the first block, ahead of the two kind tests, so the
-   call's slot is empty; retail leaves them at the call. Cause not known. */
+   Remaining difference (42 of 120 words, 480 of 476 bytes): in the car loop the manager's address,
+   the car's number and its step are moved up into the first block, ahead of the two kind tests, so
+   the call's slot is empty; retail moves nothing between blocks there, as in a function with a
+   cleanup region. A local for the model's address is further off. */
 void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     D_27ecb4 = number;
@@ -628,9 +626,9 @@ static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int
    HOW: the light is reached through one pointer up to the colour word and a second one for
    the copy onto the model; the four colours are fetched as whole words, by index, from the
    light's colour block and summed byte by byte.
-   Remaining difference (119 of 317 words, same size): retail forms the high half of the light's
-   address once before the car loop, here it is formed for each lit car; that shifts one word
-   and swaps s6 and s7.
+   Remaining difference (119 of 317 words, same size): the high half of the light's address is
+   shared by its two uses inside the lit car's arm, so it stays there; retail forms it once before
+   the car loop. That shifts one word and swaps s6 and s7.
    WAITS: no
    entry: unused, the view, the car controller, unused; exit: nothing */
 void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
@@ -735,15 +733,13 @@ void ReleaseRaceTexture(void)
     ReleaseTexture(GetRaceTexture());
 }
 
-/* @draft 0x0eb6b8 us _Z15DrawRaceTextureP4ViewP7RaceCar
+/* @implements 0x0eb6b8 us _Z15DrawRaceTextureP4ViewP7RaceCar
    WHAT IT DOES: Draws the small race texture (the rear view): a copy of the view gets the
    sub screen's lens (angle in degrees, near and far scaled by 1000), a 64x64 picture
    (flipped when the race is mirrored) centred at (1840, 1944), the car's position (the
    view's own when it is the main view), its position as the target and the view's angles
    turned round; its camera is set and the map's pass 2 recorded into the small texture.
-   HOW: the sub screen is named directly, so only the high part of its address is kept.
-   Remaining difference (3 words from +0x128): the 1000.0 is loaded ahead of the near and far
-   fields, retail loads it after them; reading the two into locals first changes nothing.
+   HOW: once the picture is set the sub screen is read through a pointer.
    WAITS: no
    entry: the view, the player's car; exit: nothing */
 void DrawRaceTexture(View *v, RaceCar *car)
@@ -757,9 +753,10 @@ void DrawRaceTexture(View *v, RaceCar *car)
         rcm01SetScreen(&lv, -64, 64, 0.5f, 1840, 1944);
     else
         rcm01SetScreen(&lv, 64, 64, 0.5f, 1840, 1944);
-    lv.m488 = D_23fefc.m68 * 1000.0f;
-    lv.m492 = D_23fefc.m72 * 1000.0f;
-    SetClipPush(D_23fefc.m76);
+    SubScreen *sub = &D_23fefc;
+    lv.m488 = sub->m68 * 1000.0f;
+    lv.m492 = sub->m72 * 1000.0f;
+    SetClipPush(sub->m76);
     if (!g_defaultLens) {
         lv.m0 = car->m144;
         lv.m4 = car->m148;
