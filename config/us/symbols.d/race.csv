@@ -22,7 +22,7 @@ addr,name,evidence
 0x241808,g_noMemberAddress,six zero bytes in .bss passed to SetColourBytes in place of a member's mac when FindMemberByNumber finds none
 0x01e648,PlaceModelFromCar,"CCarModel: updates light levels, body, wheel, knuckle and shadow matrices from the car's state each frame; sibling of PlaceModelWithLights"
 0x01f264,BeginFlarePass,"loads the view's projection, sets the flare depth terms and half screen size; the pass 0x01f9a0 EndFlarePass ends"
-0x01f2f0,DrawHeadLightFlares,draws a small star and a large circle flare for each of the model's two head lights
+0x01f2f0,_ZN9CCarModel19DrawHeadLightFlaresEPj,draws a small star and a large circle flare for each of the model's two head lights
 0x1d1a4c,g_reflectFixedWorldMatrix,identity 4x3 matrix DrawReflectedCourse writes as world matrix (GE 0x3a/0x3b) for list code 0x8002; never moved
 0x23fbb0,g_reflectionRingList,the ring display list BuildReflectionRing fills: 13 commands and 66 vertices; DrawReflectedCourse calls it
 0x1d1a1c,g_reflectEyeWorldMatrix,"identity 4x3 matrix DrawReflectedCourse moves by the camera's x and z times the settings' scale, for list code 0x8000"

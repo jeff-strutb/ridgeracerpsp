@@ -1067,8 +1067,9 @@ extern "C" void UpdateLateralTarget(MapOwner *o)
    up to the first join of each case (retail's f3); past half of the move it becomes the part gone.
    step is one variable for both modes (f2). The other zeros are literals. In each direction test
    the target is read first.
-   Open: 8 bytes short, all else is retail's: retail has a second empty return, taken by the two "time
-   still left" exits, so a block with only a jump still stood there when the returns were made.
+   The switch, mode 0 first, gives the second empty return of retail.
+   Open (23 of 144 words): length and the move's time have f4 and f3, retail the other way round;
+   length's priority in the global pass is 1050 here, the time's 1209.
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void StepLateralMove(MapOwner *o)
@@ -1078,79 +1079,77 @@ extern "C" void StepLateralMove(MapOwner *o)
     float length = 0.0f;
     float step;
 
-    if (c->mode == 0)
-        goto lines;
-    if (c->mode != 1)
-        return;
+    switch (c->mode) {
+    case 0:
+        if (0.0f < c->moveTime) {
+            float mean, half, part;
 
-    c->lineShare = 0.0f;
-    c->lineShareTarget = 0.0f;
-    if (0.0f < c->moveTime) {
-        step = c->moveRate;
-        if (ph->driveState == 4) {
-            c->roomShare += step;
-            c->moveTime -= 1.0f / 60.0f;
-        }
-        if (0.0f < step) {
-            if (c->roomShareTarget <= c->roomShare) {
-                c->roomShare = c->roomShareTarget;
-                c->moveTime = 0.0f;
+            length = c->moveLength;
+            mean = c->moveRate / length * (1.0f / 60.0f);
+            half = length * 0.5f;
+            step = mean + mean;
+            if (half < c->moveTime) {
+                length -= c->moveTime;
+                part = length / half;
+            } else {
+                part = c->moveTime / half;
             }
-        } else if (step < 0.0f) {
-            if (c->roomShareTarget >= c->roomShare) {
-                c->roomShare = c->roomShareTarget;
-                c->moveTime = 0.0f;
+            step *= part;
+            if (ph->driveState == 4) {
+                c->lineShare += step;
+                c->moveTime -= 1.0f / 60.0f;
             }
-        }
-        if (c->moveTime <= 0.0f) {
-            c->moveTime = 0.0f;
-            c->roomShare = c->roomShareTarget;
-        }
-    } else {
-        c->idleTime -= 1.0f / 60.0f;
-        if (c->idleTime < 0.0f)
-            c->moveTime = 0.0f;
-    }
-    return;
-
-lines:
-    if (0.0f < c->moveTime) {
-        float mean, half, part;
-
-        length = c->moveLength;
-        mean = c->moveRate / length * (1.0f / 60.0f);
-        half = length * 0.5f;
-        step = mean + mean;
-        if (half < c->moveTime) {
-            length -= c->moveTime;
-            part = length / half;
+            if (0.0f < step) {
+                if (c->lineShareTarget <= c->lineShare) {
+                    c->lineShare = c->lineShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            } else if (step < 0.0f) {
+                if (c->lineShareTarget >= c->lineShare) {
+                    c->lineShare = c->lineShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            }
+            if (c->moveTime <= 0.0f) {
+                c->moveTime = 0.0f;
+                c->lineShare = c->lineShareTarget;
+            }
         } else {
-            part = c->moveTime / half;
+            c->idleTime -= 1.0f / 60.0f;
+            if (c->idleTime < 0.0f)
+                c->idleTime = 0.0f;
         }
-        step *= part;
-        if (ph->driveState == 4) {
-            c->lineShare += step;
-            c->moveTime -= 1.0f / 60.0f;
-        }
-        if (0.0f < step) {
-            if (c->lineShareTarget <= c->lineShare) {
-                c->lineShare = c->lineShareTarget;
-                c->moveTime = 0.0f;
+        break;
+    case 1:
+        c->lineShare = 0.0f;
+        c->lineShareTarget = 0.0f;
+        if (0.0f < c->moveTime) {
+            step = c->moveRate;
+            if (ph->driveState == 4) {
+                c->roomShare += step;
+                c->moveTime -= 1.0f / 60.0f;
             }
-        } else if (step < 0.0f) {
-            if (c->lineShareTarget >= c->lineShare) {
-                c->lineShare = c->lineShareTarget;
-                c->moveTime = 0.0f;
+            if (0.0f < step) {
+                if (c->roomShareTarget <= c->roomShare) {
+                    c->roomShare = c->roomShareTarget;
+                    c->moveTime = 0.0f;
+                }
+            } else if (step < 0.0f) {
+                if (c->roomShareTarget >= c->roomShare) {
+                    c->roomShare = c->roomShareTarget;
+                    c->moveTime = 0.0f;
+                }
             }
+            if (c->moveTime <= 0.0f) {
+                c->moveTime = 0.0f;
+                c->roomShare = c->roomShareTarget;
+            }
+        } else {
+            c->idleTime -= 1.0f / 60.0f;
+            if (c->idleTime < 0.0f)
+                c->moveTime = 0.0f;
         }
-        if (c->moveTime <= 0.0f) {
-            c->moveTime = 0.0f;
-            c->lineShare = c->lineShareTarget;
-        }
-    } else {
-        c->idleTime -= 1.0f / 60.0f;
-        if (c->idleTime < 0.0f)
-            c->idleTime = 0.0f;
+        break;
     }
 }
 
@@ -1289,15 +1288,14 @@ extern "C" void MeasureRoadBend(MapOwner *o)
     c->bendNeg = acc[0];
 }
 
-/* @draft 0x0fcc08 us StartWobble
+/* @implements 0x0fcc08 us StartWobble
    WHAT IT DOES: Car road sampling: when the road line block's counter (+128) is clear and the
    physics state (+1020) is 4, it samples the road line three times along the car's distance
    (steps of the speed), sums half the angle differences into +144, keeps the last index at
    +132, scales the sum by a random factor of 0.8 to 1.2, sets +140 to a random 2.5 to 3.5,
    sets the counter and clears +136.
-   Open (11 of 96 words): retail has the areas pointer in s3, the loop counter in s4 and the index
-   in s2. The index has 3 references over 16 insns here (priority 325 against 422 for the areas) and
-   needs a fourth that leaves no code.
+   HOW: the distance is cut to a whole number in the index's own variable before it is wrapped,
+   which ranks the index ahead of the areas pointer (s2, s3).
    WAITS: no
    entry: o, the car; exit: none */
 extern "C" void StartWobble(MapOwner *o)
@@ -1319,7 +1317,8 @@ extern "C" void StartWobble(MapOwner *o)
     for (n = 0; n < 3; n++) {
         prev = cur;
         d = d + p->speed;
-        idx = _ZN11CourseAreas9WrapIndexEi(areas, (int)d);
+        idx = (int)d;
+        idx = _ZN11CourseAreas9WrapIndexEi(areas, idx);
         cur = _ZN11CourseAreas15GetPointHeadingEi(areas, idx);
         sum = sum + AngleDifference(cur, prev) * 0.5f;
     }

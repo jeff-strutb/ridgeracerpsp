@@ -55,7 +55,7 @@ struct CarModel {
     void DrawFirstPass() __asm__("_ZN9CCarModel13DrawFirstPassEv");
     void DrawFaded(int arg) __asm__("_ZN9CCarModel9DrawFadedEi");
     void StepLights() __asm__("_ZN9CCarModel10StepLightsEv");
-    unsigned int *DrawHeadLightFlares(unsigned int *list);
+    unsigned int *DrawHeadLightFlares(unsigned int *list) __asm__("_ZN9CCarModel19DrawHeadLightFlaresEPj");
 };
 
 extern "C" {
@@ -225,6 +225,37 @@ void CCarManager::SortCars()
     SortEntriesByDepth(0, n - 1);
 }
 
+/* Works out the depth range command of a model's place with the vector unit. */
+static inline void SetDepthRange(Model *m)
+{
+    const Mat *w = &m->world;
+    unsigned int depth;
+    __asm__ volatile(VFPU_BEGIN
+                     "lv.q C310.q, 48(%1)\n\t"
+                     "vmov.q C330.q, C310.q\n\t"
+                     "vadd.s S332.s, S332.s, S102.s\n\t"
+                     "vtfm4.q C300.q, E700.q, C310.q\n\t"
+                     "vtfm4.q C320.q, E700.q, C330.q\n\t"
+                     "vrcp.s S303.s, S303.s\n\t"
+                     "vrcp.s S323.s, S323.s\n\t"
+                     "vscl.t C300.t, C300.t, S303.s\n\t"
+                     "vscl.t C320.t, C320.t, S323.s\n\t"
+                     "vsub.s S302.s, S322.s, S302.s\n\t"
+                     "vmul.s S302.s, S302.s, S100.s\n\t"
+                     "vadd.s S302.s, S302.s, S101.s\n\t"
+                     "sv.s S302.s, %0" VFPU_END
+                     : "=m"(depth) : "r"(w));
+    m->boneCmd = (depth >> 8) | 0x47000000;
+}
+
+/* Adds a car's light trails to the list; a hidden car's only end. */
+static inline unsigned int *DrawCarTrails(CarModel *car, unsigned int *dl)
+{
+    if (car->hiddenBits)
+        return DrawLightTrails(car->table, 0, 0, dl);
+    return DrawLightTrails(car->table, &car->model.world, car->lightsOn, dl);
+}
+
 /* @draft 0x0cac88 us _ZN11CCarManager8DrawCarsEiP4ViewPj
    WHAT IT DOES: Draws every car for the frame; the flag bits are 1: leave the player kind
    out, 2: leave the player kind's light trails out, 4: draw the third kind's second pass only
@@ -235,11 +266,9 @@ void CCarManager::SortCars()
    HOW: five passes over the entries, the last four in the sorted order: depth range, first
    pass (white up to 15000 units away, black from 30000, even steps between), second pass, light
    trails, flares. The third kind's second pass has an opacity, 128 or none.
-   Remaining difference: 105 of 292 words, nearly all from one word too many (1168 of 1164
-   bytes): the opacity pass sets a0 again before the test of the flag. The first loop forms the two
-   matrix addresses in the other order (w declared before m gives retail's order but was not
-   graded with this form), and the trail loop has w in v1 (t0 in retail). One depth function for
-   both passes with a plain || test is worse (141 words).
+   Remaining difference: 2 words: in the opacity pass the copy of the opacity into a1 stands
+   ahead of the test of the flag, where retail has it at the call. Retail moves nothing between
+   that loop's blocks, as if it had more than ten of them at the first schedule; it has ten here.
    WAITS: no
    entry: the flags, the view, the end of the GE list; exit: the new end of the list */
 unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
@@ -253,27 +282,9 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
     __asm__ volatile("lv.q C100.q, %0" : : "m"(k));
     for (i = 0; i < n; i++) {
         car = entries[i].car;
-        Model *m = &car->model;
-        const Mat *w = &m->world;
         if (car->hiddenBits)
             continue;
-        unsigned int depth;
-        __asm__ volatile(VFPU_BEGIN
-                         "lv.q C310.q, 48(%1)\n\t"
-                         "vmov.q C330.q, C310.q\n\t"
-                         "vadd.s S332.s, S332.s, S102.s\n\t"
-                         "vtfm4.q C300.q, E700.q, C310.q\n\t"
-                         "vtfm4.q C320.q, E700.q, C330.q\n\t"
-                         "vrcp.s S303.s, S303.s\n\t"
-                         "vrcp.s S323.s, S323.s\n\t"
-                         "vscl.t C300.t, C300.t, S303.s\n\t"
-                         "vscl.t C320.t, C320.t, S323.s\n\t"
-                         "vsub.s S302.s, S322.s, S302.s\n\t"
-                         "vmul.s S302.s, S302.s, S100.s\n\t"
-                         "vadd.s S302.s, S302.s, S101.s\n\t"
-                         "sv.s S302.s, %0" VFPU_END
-                         : "=m"(depth) : "r"(w));
-        m->boneCmd = (depth >> 8) | 0x47000000;
+        SetDepthRange(&car->model);
     }
     dl = WriteStencilBegin(dl);
     for (i = 0; i < n; i++) {
@@ -332,9 +343,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
         m->dl = dl;
         ApplyPalettes(car->res);
         amount = 128;
-        if (order[i]->kind != 2) {
-            car->Draw();
-        } else {
+        if (order[i]->kind == 2) {
             if (flags & 4) {
                 float scale = view->scale;
                 if ((int)(car->model.world.m[14] / scale) >= -1899)
@@ -342,6 +351,8 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
             }
             if (amount)
                 car->DrawFaded(amount);
+        } else {
+            car->Draw();
         }
         dl = m->dl;
     }
@@ -353,11 +364,7 @@ unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
             continue;
         if (e->kind == 2)
             continue;
-        const Mat *w = &car->model.world;
-        if (car->hiddenBits)
-            dl = DrawLightTrails(car->table, 0, 0, dl);
-        else
-            dl = DrawLightTrails(car->table, w, car->lightsOn, dl);
+        dl = DrawCarTrails(car, dl);
     }
     dl = BeginFlarePass(view, EndLightTrails(dl, &view->view));
     for (i = 0; i < n; i++) {

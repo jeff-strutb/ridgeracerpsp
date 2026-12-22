@@ -86,6 +86,18 @@ struct DbRec {
     int q;
 };
 
+/* The cell of a field in the course database: record rec, column i. */
+static inline char *CourseCell(const char *field, char *rec, int i)
+{
+    return DataBaseGet(&g_courseDataBase, field, rec, i, 0);
+}
+
+/* The same in the car database. */
+static inline char *CarCell(const char *field, char *rec, int i)
+{
+    return DataBaseGet(&g_carDataBase, field, rec, i, 0);
+}
+
 /* A field of the car at a byte offset. */
 #define FLT(p, o) (*(float *)((char *)(p) + (o)))
 #define INT(p, o) (*(int *)((char *)(p) + (o)))
@@ -571,17 +583,14 @@ extern "C" void RidgeCarCompleteDestructor(void *p)
     ((Car::CRidgeCar *)p)->~CRidgeCar();
 }
 
-/* @draft 0x0b708c us RidgeCarLocateOnCourse
+/* @implements 0x0b708c us RidgeCarLocateOnCourse
    WHAT IT DOES: Finds the car's road segment and its distance from the start line: turns the
    record's position to the course's axes in millimetres, asks the course areas for the segment
    at it, walks the course from segment 0 to that segment at 102 a step (less a whole lap when
    the car stands behind the line), clears the odometer and builds the body matrix.
    HOW: the position is a copy of the record's vector, turned in place.
-   Remaining difference (2 of 77 words): the place along the road is truncated in f0, the register
-   it was loaded in; here in f1. Two values of one block never share a register that way, so
-   retail's whole number is set more than once or used in more than one block. Holding the
-   segment number in the same variable before the first call gives f0, but its load then moves
-   the vector's code.
+   The place along the road is cut to a whole number in the variable that then takes the
+   wrapped segment.
    WAITS: no
    entry: c = the car; exit: nothing */
 extern "C" void RidgeCarLocateOnCourse(void *cp)
@@ -599,7 +608,9 @@ extern "C" void RidgeCarLocateOnCourse(void *cp)
     v.FlipYZ();
     Vec3ScaleSelf(&v, 1000.0f);
     CourseAreas8f_0e2f9c(course, v.x, v.z, ph->segment, &side, &along);
-    ph->prevSegment = ph->segment = CourseAreas8f_0e2690(course, (int)along);
+    int at = (int)along;
+    at = CourseAreas8f_0e2690(course, at);
+    ph->prevSegment = ph->segment = at;
     for (;;) {
         distance += 102;
         if (ph->segment == segment)
@@ -1830,17 +1841,15 @@ extern "C" void Matrix44CopyRotation(float *dst, float *src)
     FLT(dst, 12) = 0.0f;
 }
 
-/* @draft 0x0b90ec us RidgeCarLoadPointLists
+/* @implements 0x0b90ec us RidgeCarLoadPointLists
    WHAT IT DOES: Reads the car's three point lists from the game database: when the car has a
    record key it finds that record, then reads the jump points ("JumpPointNum" and per point
    the start and end angles and the ratio), the steer points ("SteerPointNum", same fields) and
    the headlight points ("HeadLightPointNum", start and end angles). The jump list is at
    +9584, the steer list at +9640 and the headlight list at +9672. A headlight count of 255
    sets the flag at +2112 instead.
-   HOW: DataBaseGet finds each cell, memcpy copies its value through g_cellCopy
-   Remaining difference (2 of 241 words): at the start of the second block retail issues lui v0
-   before lw a2, here the lw comes first. The two tie in sched2 (same priority, two dependents each)
-   and the order sched1 left decides; what puts the address first there is not found. */
+   HOW: an inline finds each cell of the course database, memcpy copies its value through
+   g_cellCopy. */
 extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
 {
     char *c = (char *)cp;
@@ -1849,34 +1858,34 @@ extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
         r.p = DataBaseLookup(&g_courseDataBase, key, 0, g_courseDataBase.index, g_courseDataBase.count);
     else
         r.p = 0;
-    memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "JumpPointNum", r.p, 0, 0), s_cellSize[1]);
+    memcpy(g_cellCopy, CourseCell("JumpPointNum", r.p, 0), s_cellSize[1]);
     INT(c, 9584) = g_cellCopy[0];
     for (int i = 0; i < INT(c, 9584); i++) {
         char *e = c + 4 * i;
-        char *p = DataBaseGet(&g_courseDataBase, "JumpStartRzp0", r.p, i * 3, 0);
+        char *p = CourseCell("JumpStartRzp0", r.p, i * 3);
         int n = s_cellSize[2];
         memcpy(g_cellCopy, p, n);
         INT(e, 9592) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "JumpEndRzp0", r.p, i * 3, 0), n);
+        memcpy(g_cellCopy, CourseCell("JumpEndRzp0", r.p, i * 3), n);
         INT(e, 9608) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "JumpRatio0", r.p, i * 3, 0), s_cellSize[4]);
+        memcpy(g_cellCopy, CourseCell("JumpRatio0", r.p, i * 3), s_cellSize[4]);
         FLT(e, 9624) = *(float *)g_cellCopy;
     }
-    memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "SteerPointNum", r.p, 0, 0), s_cellSize[1]);
+    memcpy(g_cellCopy, CourseCell("SteerPointNum", r.p, 0), s_cellSize[1]);
     INT(c, 9640) = g_cellCopy[0];
     for (int i = 0; i < INT(c, 9640); i++) {
         char *e = c + 4 * i;
-        char *p = DataBaseGet(&g_courseDataBase, "SteerStartRzp0", r.p, i * 3, 0);
+        char *p = CourseCell("SteerStartRzp0", r.p, i * 3);
         int n = s_cellSize[2];
         memcpy(g_cellCopy, p, n);
         INT(e, 9644) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "SteerEndRzp0", r.p, i * 3, 0), n);
+        memcpy(g_cellCopy, CourseCell("SteerEndRzp0", r.p, i * 3), n);
         INT(e, 9652) = *(short *)g_cellCopy;
-        memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "SteerRatio0", r.p, i * 3, 0), s_cellSize[4]);
+        memcpy(g_cellCopy, CourseCell("SteerRatio0", r.p, i * 3), s_cellSize[4]);
         FLT(e, 9660) = *(float *)g_cellCopy;
     }
     INT(c, 9692) = 0;
-    memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "HeadLightPointNum", r.p, 0, 0), s_cellSize[1]);
+    memcpy(g_cellCopy, CourseCell("HeadLightPointNum", r.p, 0), s_cellSize[1]);
     int heads = g_cellCopy[0];
     INT(c, 9672) = heads;
     if (heads == 255) {
@@ -1884,11 +1893,11 @@ extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
     } else {
         for (int i = 0; i < INT(c, 9672); i++) {
             char *e = c + 4 * i;
-        char *p = DataBaseGet(&g_courseDataBase, "HeadLightStartRzp0", r.p, i * 2, 0);
+            char *p = CourseCell("HeadLightStartRzp0", r.p, i * 2);
             int n = s_cellSize[2];
             memcpy(g_cellCopy, p, n);
             INT(e, 9676) = *(short *)g_cellCopy;
-            memcpy(g_cellCopy, DataBaseGet(&g_courseDataBase, "HeadLightEndRzp0", r.p, i * 2, 0), n);
+            memcpy(g_cellCopy, CourseCell("HeadLightEndRzp0", r.p, i * 2), n);
             *(long *)(e + 9684) = *(short *)g_cellCopy;
         }
     }
@@ -1908,19 +1917,15 @@ static inline void BodyOffset(V4f &r, char *c, const V4f &p)
     r.v[VW] = 1.0f;
 }
 
-/* @draft 0x0b94b0 us RidgeCarLoadDriftValues
+/* @implements 0x0b94b0 us RidgeCarLoadDriftValues
    WHAT IT DOES: Reads the car's drift and nitro tuning values from the game database: when the
    car has a record key (+92) it finds that record, then copies the "DriftType", "Grade",
    "NitroFreq", "NitroTrigger" and "CorneringLossRatio" fields into +9696, +9700, +9704, +9708
    and +9724 of the car.
    HOW: the record handle is a two word struct (DbRec), so it lives in memory and is read again
-   for each field; the byte size is read after the first field is found.
-   Remaining difference (412 bytes against 404): this build addresses the database's fields from
-   its high part (one extra pointer) and tests the key in v1 before copying it to a1; retail
-   forms the database's address once and loads the key straight into a1. Cause: sched1 moves the
-   call's arguments up into the entry block here, in retail nothing moves between blocks. That
-   motion stops at 100 instructions and this function has 96, so retail had about five more
-   then, perhaps one for each field read. */
+   for each field; the byte size is read after the first field is found. The cells are found through an
+   inline, whose record parameter is one instruction more for each field: the function then has
+   over 100 before the first schedule, and nothing moves between its blocks. */
 extern "C" void RidgeCarLoadDriftValues(void *cp)
 {
     char *c = (char *)cp;
@@ -1930,17 +1935,17 @@ extern "C" void RidgeCarLoadDriftValues(void *cp)
         r.p = DataBaseLookup(&g_carDataBase, key, 0, g_carDataBase.index, g_carDataBase.count);
     else
         r.p = 0;
-    char *type = DataBaseGet(&g_carDataBase, "DriftType", r.p, 0, 0);
+    char *type = CarCell("DriftType", r.p, 0);
     int n = s_cellSize[1];
     memcpy(g_cellCopy, type, n);
     INT(c, 9696) = g_cellCopy[0];
-    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "Grade", r.p, 0, 0), n);
+    memcpy(g_cellCopy, CarCell("Grade", r.p, 0), n);
     INT(c, 9700) = g_cellCopy[0];
-    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "NitroFreq", r.p, 0, 0), n);
+    memcpy(g_cellCopy, CarCell("NitroFreq", r.p, 0), n);
     INT(c, 9704) = g_cellCopy[0];
-    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "NitroTrigger", r.p, 0, 0), n);
+    memcpy(g_cellCopy, CarCell("NitroTrigger", r.p, 0), n);
     INT(c, 9708) = g_cellCopy[0];
-    memcpy(g_cellCopy, DataBaseGet(&g_carDataBase, "CorneringLossRatio", r.p, 0, 0), s_cellSize[4]);
+    memcpy(g_cellCopy, CarCell("CorneringLossRatio", r.p, 0), s_cellSize[4]);
     FLT(c, 9724) = *(float *)g_cellCopy;
 }
 

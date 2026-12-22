@@ -504,9 +504,8 @@ struct BufState : CarState {
    down a 60 frame timer (g_carMovedFrames) restarted whenever the car's position changed.
    HOW: the two positions are compared by an inline test that takes them by reference; the two
    speeds are worked out and not used.
-   DIFFERS: 10 words: s7 and s8 swapped between the address of the previous states and the high half
-   of g_gamePacketProc, whose load comes one instruction late, and one beq that is beql here. Retail sets the high
-   half of g_remoteStatesReceived last; the arm without a newer packet written first is not the cause (102 words).
+   DIFFERS: 4 words, order: retail sets the high half of g_remoteStatesReceived after the loop's
+   counters, as if only the second loop pass had moved it out of the loop; here the first does.
    WAITS: no
    entry: n, cars, flag (send); exit: none */
 void SyncRemoteCars(int n, CCar *cars, int flag)
@@ -521,10 +520,11 @@ void SyncRemoteCars(int n, CCar *cars, int flag)
     if (!flag) {
         for (int i = 0; i < n; i++) {
             CCar *car = &cars[i];
+            int link = car->linkId;
             if (car->carType == 0x2002) {
                 BufState got;
                 int time;
-                int r = g_netRacePacket.ReceiveCarState(car->linkId, &got, (char *)&time);
+                int r = g_netRacePacket.ReceiveCarState(link, &got, (char *)&time);
                 if (r != -1 && car->lastStateTime < time) {
                     g_remoteStatesReceived++;
                     newest[i] = got;

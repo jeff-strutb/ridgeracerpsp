@@ -340,10 +340,10 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    The boost charge rises with the speed, up to 300.
    WAITS: no
    entry: the car and its drive bits; exit: nothing
-   Remaining difference (57 of 379 words, registers and the order of one block): in the
-   turn's share retail has the limit in f0, the push in f1 and the zero in f2; here the push
-   comes first, so f2 is free for the turn, which retail has in f7. The boost's share and low
-   share have f2 and f3 swapped. */
+   Remaining difference (40 of 379 words, registers only): in the turn's share retail has the limit in f0, the
+   push in f1 and the zero in f2; here the push comes first, so f2 is free for the turn, which
+   retail has in f7. The limit is a constant, so its live length counts twice in the global
+   pass and it ranks behind the push. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -374,8 +374,12 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
         if (body->pushAngle < 0.0f)
             push = -body->pushAngle;
         if (push < 0.785398185f) {
-            if (body->yawCorrection < 0.0f ? 0.0f < body->pushAngle : body->pushAngle < 0.0f)
+            if (body->yawCorrection < 0.0f) {
+                if (0.0f < body->pushAngle)
+                    body->yawCorrection = body->yawCorrection + turn;
+            } else if (body->pushAngle < 0.0f) {
                 body->yawCorrection = body->yawCorrection + turn;
+            }
         }
     }
     body->yawCorrection = body->yawCorrection < 0.0523598827f ? body->yawCorrection : 0.0523598827f;
@@ -467,10 +471,9 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
             share = 1.0f;
         } else {
             share = speed - car->boostLowSpeed;
-            float low = 0.0f;
-            if (!(low < share))
-                share = low;
-            low = car->boostLowShare;
+            if (!(0.0f < share))
+                share = 0.0f;
+            float low = car->boostLowShare;
             float room = 1.0f - low;
             share = share * car->boostSpeedScale;
             share = low + room * share;

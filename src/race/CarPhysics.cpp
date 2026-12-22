@@ -1507,16 +1507,42 @@ static inline CoursePos cph01CourseAt(RoadPoint *list, float s)
    HOW: interpolates the course line at both positions, the second one wrapped into the lap.
    WAITS: no
    entry: out (four floats), c (car), d (the distance ahead in course points); exit: returns out
-   Remaining difference: 69 words, two instructions fewer: retail gives the first point a1 and the
-   second v0, ours the reverse; retail also keeps the wrapped position in f3 and reloads its index
-   from v1. */
+   Remaining difference: 4 words: f2 and f3 swapped between the wrapped position and its index as
+   a float. */
 extern "C" float *GetCarCourseDirection(float *out, CarPhys *c, const float *d)
 {
     RoadPoint *list = g_mapManager.areas.points;
+    CoursePos here;
+    CoursePos there;
+    RoadPoint *a;
+    float near;
     float s = c->courseT;
-    CoursePos here = cph01CourseAt(list, s);
+    int n = (int)s;
+    a = &list[n];
+    RoadPoint *b = a + 1;
+    if (n + 1 >= g_intPeriod)
+        b = list;
+    float f = s - n;
+    near = a->x;
+    here.a = (b->x - near) * f + near;
+    near = a->y;
+    here.b = (b->y - near) * f + near;
+    near = a->z;
+    here.c = (b->z - near) * f + near;
     float ahead = s + *d;
-    CoursePos there = cph01CourseAt(list, AngleWrapTurn(&ahead));
+    s = AngleWrapTurn(&ahead);
+    int n2 = (int)s;
+    a = &list[n2];
+    RoadPoint *b2 = a + 1;
+    if (n2 + 1 >= g_intPeriod)
+        b2 = list;
+    float f2 = s - n2;
+    near = a->x;
+    there.a = (b2->x - near) * f2 + near;
+    near = a->y;
+    there.b = (b2->y - near) * f2 + near;
+    near = a->z;
+    there.c = (b2->z - near) * f2 + near;
     out[1] = there.b - here.b;
     out[0] = there.a - here.a;
     out[3] = 1.0f;
@@ -1921,10 +1947,8 @@ extern "C" void PlaceOnCourseLine(CarPhys *p)
 
 /* @draft 0x0aa3f8 us ProjectProbeOnRoad
    WHAT IT DOES: Projects the probe point (probeX, probeZ) onto the course segment between the points probePoint0 and probePoint1: takes the segment's direction, measures the probe's sideways distance from it (scaled by 1/1024 into probeLateral), corrects the along-segment distance for the two end points' headings, and stores the clamped fraction 0..1 in probeFrac and the wrapped course position (point probePoint0 plus the fraction) in probeCourse.
-   Remaining difference: 39 words, size as retail: ex and ez have each other's registers (f20 and
-   f22), so the differences and products after the first heading come in pairs the other way round.
-   numZ before numX makes c and u live together and takes one more saved register (f26); num as one
-   variable with += moves all the registers; probeZ read first changes no count. */
+   Remaining difference: 2 words: the two sums after the first heading (den, num) are issued the
+   other way round. */
 extern "C" void ProjectProbeOnRoad(CarPhys *p)
 {
     Angle a;
@@ -1943,36 +1967,33 @@ extern "C" void ProjectProbeOnRoad(CarPhys *p)
     a.a = Atan2PolyUnchecked(dx, dy);
     WrapAngleSplitTurn(&a);
     float c = SinPolyHalfTurn(a.a);
-    float denX = dx * c;
     float sn = CosPolyHalfTurn(a.a);
     float px = p->probeX;
     float pz = p->probeZ;
+    float den = dx * c + dy * sn;
+    float num = (ex - px) * c + (ey - pz) * sn;
     float u = (px - ex) * sn - (pz - ey) * c;
-    float denZ = dy * sn;
-    float numX = (ex - px) * c;
-    float numZ = (ey - pz) * sn;
     ra.a = e->angle * 9.58738019107841e-05f;
     WrapAngleSplitTurn(&ra);
-    float den = denX + denZ;
-    float num = numX + numZ;
     rb.a = f->angle * 9.58738019107841e-05f;
     WrapAngleSplitTurn(&rb);
     da.a = a.a - ra.a;
     WrapAngleSplitTurn(&da);
     float t = u * TanPoly(da.a);
-    num += t;
     den += t;
+    num += t;
     db.a = a.a - rb.a;
     WrapAngleSplitTurn(&db);
     den -= u * TanPoly(db.a);
-    num /= den;
-    if (num > 1.0f)
-        num = 1.0f;
-    else if (num < 0.0f)
-        num = 0.0f;
-    w = p->probePoint0 + num;
-    p->probeCourse = AngleWrapTurn(&w);
-    p->probeFrac = num;
+    float frac = num / den;
+    if (frac > 1.0f)
+        frac = 1.0f;
+    else if (frac < 0.0f)
+        frac = 0.0f;
+    w = p->probePoint0 + frac;
+    float course = AngleWrapTurn(&w);
+    p->probeFrac = frac;
+    p->probeCourse = course;
     p->probeLateral = u * 0.0009765625f;
 }
 
@@ -2243,26 +2264,32 @@ extern "C" unsigned short FindWheelPolygon(CarPhys *p, int i)
     return PolySetFindTriangle(set, &p->probe);
 }
 
-/* @draft 0x0ac630 us FitWheelsToRoad
+/* Moves one coordinate of a sample point 200 units up or down. */
+static inline void ShiftSample(float &c, int up)
+{
+    c += up ? 200.0f : -200.0f;
+}
+
+/* The height of the k-th sample point. */
+static inline float &SampleHeight(Vec4 *pts, int k)
+{
+    return pts[k].y;
+}
+
+/* @implements 0x0ac630 us FitWheelsToRoad
    WHAT IT DOES: Puts the four wheels on the road surface: works out the road's edges at each wheel and the kind of the edge strip on its side, adds the strip's height, looks up the road polygon under the wheel (or the run-off polygon when there is none) for its surface and normal, and, when the car asks for smooth normals, replaces the normal and the height by those of four points 200 units around the wheel.
    HOW: a loop over the wheels; the edges are the two course points' values interpolated by the wheel's fraction; a smooth sample outside the road is blended over 1 unit from the road's height to the run-off polygon's; the normal is the cross product of the two diagonals.
    WAITS: no
    entry: p (car, wheels located and projected); exit: the wheel rows from prevHeight to wheelNormal written
    Settled from the listing: the edge kind is stored in both arms of its test (as in
    FitOneWheelToPolygons), the old values go back in the order surface, normal, state, polygon,
-   and the cross product and its unit vector are results by value, one nested in the other.
-   Remaining difference: 4 bytes short, 385 words: retail keeps the address of the sample point and
-   of the returned normal in s8 and spills the pointer to the edge kind (sp+188); here that pointer
-   has the register, which shifts the saved registers.
-   Tried one by one, each right in its part but with more words left: road and runOff as locals of
-   the function give retail's loads of their two addresses; moving the coordinate by 200 through a
-   reference (c += up ? 200 : -200) gives the sample point's address the higher priority it needs.
-   Both make the loop shorter, and the address sp+144 is then moved out of it, which shifts s0 to s2;
-   the two together, with the locals outside the loop, are not tried. */
+   and the cross product and its unit vector are results by value, one nested in the other. */
 extern "C" void FitWheelsToRoad(CarPhys *p)
 {
     RoadPoint *list = g_mapManager.Areas()->points;
+    PolySet *road = &g_mapManager.areas.road;
     for (int i = 0; i < 4; i++) {
+        PolySet *runOff = &g_mapManager.areas.runOff;
         Vec4 oldNormal = p->wheelNormal[i];
         unsigned short oldPoly = p->poly[i];
         int oldState = p->state[i];
@@ -2295,24 +2322,24 @@ extern "C" void FitWheelsToRoad(CarPhys *p)
         p->height[i] += EdgeProfileHeight(p, &x, &f, &p->wheelEdgeKind[i]);
         p->probe.Set(p->px[i], p->posY, p->pz[i], 1.0f);
         if (p->checkHeight)
-            p->probePoly = PolySetFindNearestTriangle(&g_mapManager.areas.road, &p->probe);
+            p->probePoly = PolySetFindNearestTriangle(road, &p->probe);
         else
-            p->probePoly = PolySetFindTriangle(&g_mapManager.areas.road, &p->probe);
+            p->probePoly = PolySetFindTriangle(road, &p->probe);
         if ((unsigned short)p->probePoly != 0xffff) {
             p->poly[i] = p->probePoly;
             p->state[i] = 0;
-            p->wheelSurface[i] = LookupStepTable(&g_mapManager.areas.road, &p->probePoly);
-            p->wheelNormal[i] = PolySetGetNormal(&g_mapManager.areas.road, &p->probe, &p->probePoly);
+            p->wheelSurface[i] = LookupStepTable(road, &p->probePoly);
+            p->wheelNormal[i] = PolySetGetNormal(road, &p->probe, &p->probePoly);
         } else {
             p->state[i] = 2;
             if (p->checkHeight)
-                p->probePoly = PolySetFindNearestTriangle(&g_mapManager.areas.runOff, &p->probe);
+                p->probePoly = PolySetFindNearestTriangle(runOff, &p->probe);
             else
-                p->probePoly = PolySetFindTriangle(&g_mapManager.areas.runOff, &p->probe);
+                p->probePoly = PolySetFindTriangle(runOff, &p->probe);
             p->poly[i] = p->probePoly;
-            p->wheelSurface[i] = LookupStepTable(&g_mapManager.areas.runOff, &p->probePoly);
+            p->wheelSurface[i] = LookupStepTable(runOff, &p->probePoly);
             if (p->wheelSurface[i] != -1) {
-                p->wheelNormal[i] = PolySetGetNormal(&g_mapManager.areas.runOff, &p->probe, &p->probePoly);
+                p->wheelNormal[i] = PolySetGetNormal(runOff, &p->probe, &p->probePoly);
             } else {
                 p->wheelSurface[i] = oldSurface;
                 p->wheelNormal[i] = oldNormal;
@@ -2322,41 +2349,34 @@ extern "C" void FitWheelsToRoad(CarPhys *p)
         }
         if (p->smoothNormal) {
             Vec4 pts[4];
-            Vec4 *corner = pts;
             Vec4 v;
             float sum = 0.0f;
             for (int k = 0; k < 4; k++) {
                 unsigned short id;
                 v = p->probe;
-                if (k & 1)
-                    v.x += 200.0f;
-                else
-                    v.x += -200.0f;
-                if (k & 2)
-                    v.z += 200.0f;
-                else
-                    v.z += -200.0f;
+                ShiftSample(v.x, k & 1);
+                ShiftSample(v.z, k & 2);
                 pts[k] = v;
                 if (p->checkHeight)
-                    id = PolySetFindNearestTriangle(&g_mapManager.areas.road, &v);
+                    id = PolySetFindNearestTriangle(road, &v);
                 else
-                    id = PolySetFindTriangle(&g_mapManager.areas.road, &v);
+                    id = PolySetFindTriangle(road, &v);
                 if (id != 0xffff) {
                     p->probeX = v.x;
-                    p->probeZ = v.z;
                     p->probeStart = (int)p->courseT;
+                    p->probeZ = v.z;
                     FindRoadPoints(p);
                     ProjectProbeOnRoad(p);
                     float lat = p->probeLateral;
                     ProbeRoadHeight(p);
-                    corner[k].y = p->probeY;
+                    SampleHeight(pts, k) = p->probeY;
                     if (lat < p->limLo[i] + -3.0f || p->limHi[i] + 3.0f < lat) {
                         float h;
                         float t;
                         if (p->checkHeight)
-                            PolySetFindHeight(&g_mapManager.areas.runOff, &v, &h);
+                            PolySetFindHeight(runOff, &v, &h);
                         else
-                            PolySetFindTriangleWithHeight(&g_mapManager.areas.runOff, &v, &h);
+                            PolySetFindTriangleWithHeight(runOff, &v, &h);
                         if (lat < (p->limLo[i] + p->limHi[i]) * 0.5f)
                             t = p->limLo[i] + -3.0f - lat;
                         else
@@ -2365,15 +2385,15 @@ extern "C" void FitWheelsToRoad(CarPhys *p)
                             t = 0.0f;
                         else if (1.0f < t)
                             t = 1.0f;
-                        corner[k].y = (h - corner[k].y) * t + corner[k].y;
+                        SampleHeight(pts, k) = (h - SampleHeight(pts, k)) * t + SampleHeight(pts, k);
                     }
                 } else {
                     if (p->checkHeight)
-                        PolySetFindHeight(&g_mapManager.areas.runOff, &v, &corner[k].y);
+                        PolySetFindHeight(runOff, &v, &SampleHeight(pts, k));
                     else
-                        PolySetFindTriangleWithHeight(&g_mapManager.areas.runOff, &v, &corner[k].y);
+                        PolySetFindTriangleWithHeight(runOff, &v, &SampleHeight(pts, k));
                 }
-                sum += corner[k].y;
+                sum += SampleHeight(pts, k);
             }
             Vec4 d1;
             Vec4 d2;
@@ -3234,23 +3254,23 @@ extern "C" void SaveCourseAndHeight(CarPhys *p)
     p->prevY = p->posY;
 }
 
-/* @draft 0x0aa204 us FindRoadPointBetween
+/* @implements 0x0aa204 us FindRoadPointBetween
    WHAT IT DOES: Finds the course segment under the point pos between the course points lo and hi, and returns its lower point.
    HOW: by bisection: tests on which side of the middle point's heading line pos lies and searches the half that holds it until the two points are neighbours.
    WAITS: no
-   entry: pos (x, z), lo and hi (course points); exit: returns the course point
-   Remaining difference: 24 words, one instruction: retail sets a1 to the copy of lo (sp+24) in the
-   slot of the side test's branch, taken from the second arm, and at once again to sp+40 in the first. */
+   entry: pos (x, z), lo and hi (course points); exit: returns the course point */
 extern "C" int FindRoadPointBetween(const float *pos, int lo, int hi)
 {
     int m = CourseWrap((CourseDiff(lo, hi) >> 1) + hi);
     Vec2 v(pos[0], pos[1]);
     if (CourseSide(v, g_mapManager.areas.points, m) < 0.0f) {
-        if (CourseDiff(hi, m) < 2)
+        RingIndex end(hi);
+        if (IntAngleDiffWrap(&end.i, &m) < 2)
             return m;
         return FindRoadPointBetween(pos, m, hi);
     } else {
-        if (CourseDiff(m, lo) < 2)
+        RingIndex end(m);
+        if (IntAngleDiffWrap(&end.i, &lo) < 2)
             return lo;
         return FindRoadPointBetween(pos, lo, m);
     }
@@ -3272,9 +3292,8 @@ static inline float SegmentSide(const Vec2 &v, const RoadSegment *s)
    Each search loop has two counters of the same value, one read by the sum idx + step alone and one
    that lives across the calls.
    Remaining difference: 4 bytes short, one instruction: the guard of the forward loop compares
-   with a 1 of its own in v0 in retail, here with the counter's (s0); all else is retail's code but
-   v1 for a0 in that loop. The plain loop on k has one counter only, and a test of
-   g_intPeriod2 > 1 before a do loop becomes slti: both are further off. */
+   with a 1 of its own in v0 in retail and the counters are set after it; here the guard uses the
+   counter's (s0). No loop form found gives both. */
 extern "C" void FollowProbeSegment(CarPhys *p)
 {
     RoadSegment *segs = g_mapManager.areas.segments;

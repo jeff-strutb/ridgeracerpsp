@@ -686,16 +686,18 @@ void CCarBufferPSP::SetupHitState()
     hitState.SelectOutline(hit, carType);
 }
 
-/* @draft 0x0ed58c us _ZN3Car13CCarBufferPSP13LoadResourcesEv
+/* The row number of a record in the car database. */
+static inline int CarNumber(char *rec)
+{
+    return ((DB::CDataBase *)&g_carDataBase)->Find(rec, g_carDataBase.index, g_carDataBase.count);
+}
+
+/* @implements 0x0ed58c us _ZN3Car13CCarBufferPSP13LoadResourcesEv
    WHAT IT DOES: Loads the car's model, colour table, hit model and dynamics data: for the
    player's and the other cars by the record's car name ("<name>_M"), for a panel car by its
    panel type's numbered entries, and for type 0x4001 the "<record>_S" set with no dynamics.
-   DRAFT: 3 words: the panel case's second Find call ("Dyn%d") loads its arguments a3, a2,
-   a1; retail loads a1, a3, a2 (the first call, "Clut%d", already matches with the same
-   source). In sched2 the three loads have equal priority and the ready-list ranking puts them
-   in a different order at the two sites, so the deciding difference is in the surrounding
-   dependence graph, not the call's own spelling. (The column name held in a const char *
-   local, handbook row 214, fixed the s3/s4 swap.) */
+   HOW: the car's row number is found through an inline that takes the record's name; the
+   column name is held in a local. */
 void CCarBufferPSP::LoadResources()
 {
     char *rec = name.rec;
@@ -721,12 +723,12 @@ void CCarBufferPSP::LoadResources()
         memcpy(g_cellCopy, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", rec, 0, 0), s_cellSizeByte);
         sprintf(g_resourceName, "Mdl%d", g_cellCopy[0]);
         mdl = FindNamedData((CSequence *)g_sequence, g_resourceName);
-        sprintf(g_resourceName, "Clut%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
+        sprintf(g_resourceName, "Clut%d", CarNumber(name.rec));
         clut = FindNamedData((CSequence *)g_sequence, g_resourceName);
         memcpy(g_cellCopy, ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", name.rec, 0, 0), s_cellSizeByte);
         sprintf(g_resourceName, "Hit%d", g_cellCopy[0]);
         hit = FindNamedData((CSequence *)g_sequence, g_resourceName);
-        sprintf(g_resourceName, "Dyn%d", ((DB::CDataBase *)&g_carDataBase)->Find(name.rec, g_carDataBase.index, g_carDataBase.count));
+        sprintf(g_resourceName, "Dyn%d", CarNumber(name.rec));
         dyn = FindNamedData((CSequence *)g_sequence, g_resourceName);
         break;
     case 0x4001:

@@ -1390,7 +1390,7 @@ struct FlareLevels {
         *LIST++ = 0x0405000e;                                                              \
     } while (0)
 
-/* @implements 0x01f2f0 us DrawHeadLightFlares
+/* @implements 0x01f2f0 us _ZN9CCarModel19DrawHeadLightFlaresEPj
    WHAT IT DOES: Draws the head light flares into the display list. The flare strength is the
    pop-up or the main light level; nothing is drawn when the car faces away or the lights are
    off. On the vector unit it projects both lights to the screen, works out each light's

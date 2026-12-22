@@ -32,6 +32,13 @@ struct Vec4 {
         y = 0;
         z = 0;
     }
+    void Set(float ax, float ay, float az)
+    {
+        x = ax;
+        y = ay;
+        z = az;
+        w = 1.0f;
+    }
     float Length() { return sqrtf(x * x + y * y + z * z); }
     /* Moves the point by bx, by, bz: each sum is stored before the next is read. */
     void Add(const float &bx, const float &by, const float &bz)
@@ -393,7 +400,7 @@ static inline const Vec4 &ce301_Scaled(Vec4 *out, const Vec4 *a, float s)
     return *out;
 }
 
-/* @draft 0x0c4df4 us _ZN7CamCtrl8CCamEye34StepEv
+/* @implements 0x0c4df4 us _ZN7CamCtrl8CCamEye34StepEv
    WHAT IT DOES: The per frame update. Takes the car's heading, eases the camera's sway terms
    toward the car's speed scaled values and its slip angle, raises the followed point to half way to
    the car's wheel height (eased by a sine), swings the pitch toward the car's slope (holding a
@@ -403,11 +410,9 @@ static inline const Vec4 &ce301_Scaled(Vec4 *out, const Vec4 *a, float s)
    HOW: the slip angle's step is held within one limit either side (retail negates it at run time and
    has no negative constant for it); the turn added to the heading starts as the cleared
    offset's x, read before the first clamp. The wheel loop keeps the last wheel only, as retail
-   does.
-   REMAINING DIFFERENCE: 444 words, same size, one cause: the add of turnSwayFast to the turn comes ahead of
-   the load of the slip angle, retail after it (it fills the delay slot of its test). The angle
-   then takes f2 (retail f4) and everything after is a word off. At sched1 the add is ready three
-   cycles before the load here; retail had something that parts the two, not found.
+   does. The car's scaled speed is read into the variable the wanted angles use later: that
+   keeps the slip angle out of the eased terms' registers (f4). The up vector is set by a member, so
+   its address is formed first.
    WAITS: no
    entry: this; exit: look, eyePos, lastEye, push and the eased terms updated */
 void CCamEye3::Step()
@@ -443,7 +448,8 @@ void CCamEye3::Step()
         k = 0;
 
     /* The sway terms ease toward shares of the speed scaled value. */
-    float sway = Car()->steerUsed * k;
+    want = Car()->steerUsed;
+    float sway = want * k;
     step = sway * -37.5f;
     step -= sideSway;
     step *= 0.12f;
@@ -485,10 +491,7 @@ void CCamEye3::Step()
     float lift = c2->bodyHeight * c2->centreHeight;
     low *= 0.25f;
     Vec4 up;
-    up.x = 0;
-    up.y = 1.0f;
-    up.z = 0;
-    up.w = 1.0f;
+    up.Set(0, 1.0f, 0);
     Vec4 t;
     Vec3TransformBankE100(&t, b->bodyMat, &up);
     up = t;

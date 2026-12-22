@@ -801,14 +801,22 @@ struct ctv01_Owner {
 /* RotatePair, declared here with a value (not proven: the registers after it are the same). */
 int ctv01_TurnPair(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
 
-/* Makes v the point (0, 0, -1). The int store for x is only what gives retail's store order; the
-   real source form is not known. */
+/* A vector as an array of four, as in the vector library. */
+struct ctv01_Array {
+    float v[4];
+    void Set(float x, float y, float z)
+    {
+        v[0] = x;
+        v[1] = y;
+        v[2] = z;
+        v[3] = 1.0f;
+    }
+};
+
+/* Makes v the point (0, 0, -1). */
 static inline void ctv01_SetBack(Vec4 &v)
 {
-    *(int *)&v.x = 0;
-    v.y = 0.0f;
-    v.z = -1.0f;
-    v.w = 1.0f;
+    ((ctv01_Array *)&v)->Set(0.0f, 0.0f, -1.0f);
 }
 
 /* @draft 0x0804bc us _ZN7CamCtrl6CCamTV3AimEv
@@ -818,10 +826,8 @@ static inline void ctv01_SetBack(Vec4 &v)
    shot's two angles, carried into the object's frame for mode 2.
    HOW: the look direction is set as a point (straight back, w = 1), turned in place, and the
    carried one is assigned to the member itself.
-   REMAINING DIFFERENCE: 9 words, same size: the look mode is loaded 2 instructions late and into
-   v0 (retail v1), and v0 and v1 are swapped in the last test of the shot's kind. Retail's order
-   needs the stores of z and w not to conflict with the load of the look's angle; the angles read
-   as a Vec4 cost the look's address (424 bytes), as a Vec3 the store of w still conflicts.
+   REMAINING DIFFERENCE: 4 words: v0 and v1 are swapped in the last test of the shot's kind (retail
+   has the shot in v1 and the 2 in v0). A switch, an early return and a local shot give the same.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
