@@ -88,7 +88,7 @@ struct Link {
     signed char m93;
     char m94[74];
     LinkEntry entry[8];
-    int CountMembers();
+    int CountMembers() __asm__("_ZN11CNetSession12CountMembersEv");
 };
 extern Link g_netSession;
 
@@ -221,11 +221,11 @@ inline void rpc01FindSelect(Rec &out, int num)
     rpc01SetCar(out, rpc01CarName(row));
 }
 
-/* Whether two car records have the same car name. */
-inline bool rpc01SameName(const Rec &a, const Rec &b)
+/* The name of the car a record stands for. */
+inline char *rpc01Name(const Rec &r)
 {
-    char *name = ((DB::CDataBase *)&g_carDataBase)->Get("CarName", a.rec, 0, 0);
-    return name == ((DB::CDataBase *)&g_carDataBase)->Get("CarName", b.rec, 0, 0);
+    const char *key = "CarName";
+    return ((DB::CDataBase *)&g_carDataBase)->Get(key, r.rec, 0, 0);
 }
 
 /* A colour packed as 5, 6 and 5 bits (red, green, blue) in the top half of the word, made
@@ -261,6 +261,9 @@ inline int rpc01Colour555(unsigned int c)
    and the paint colours (other than the player's own pair) are drawn by the same random pick.
    HOW: the cell size is read once after the first lookup and kept for the reads that follow it
    directly; later reads take it afresh. A class of 0 means the table names the rivals itself.
+   Remaining difference (2624 of 2616 bytes): one register move too many at the start, where the
+   sequence is copied, and one add in a branch's slot; nearly all the rest is the turn of the
+   scratch registers (a0, a1, a2, v0, v1) for the high halves of addresses, which starts there.
    WAITS: no
    entry: this, the random seed, the sequence's record, the player's body and light colours;
    exit: nothing */
@@ -268,16 +271,17 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
 {
     int vals[13];
     Rec pairs[13];
-    unsigned char got[13];
-    unsigned char same[13];
+    bool got[13];
+    bool same[13];
     Rec tmp;
     Rec z;
     int counts[24];
     int n;
     int n2;
 
+    unsigned int start = mode;
     this->seq = seq;
-    seed = mode;
+    seed = start;
     char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", seq.rec, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellValue, f, size);
@@ -332,7 +336,7 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
         }
         if (!same[s]) {
             for (int j = 0; j < n; j++) {
-                if (rpc01SameName(cars[k], pairs[j])) {
+                if (rpc01Name(cars[k]) == rpc01Name(pairs[j])) {
                     same[j] = 1;
                     vals[j] += 3;
                 }
@@ -346,7 +350,7 @@ void RaceCars::MakeFromTable(const int &mode, const Rec &seq, int bodyColour, in
             }
         } else {
             for (int j = 0; j < n; j++)
-                if (rpc01SameName(cars[k], pairs[j]))
+                if (rpc01Name(cars[k]) == rpc01Name(pairs[j]))
                     vals[j] += 3;
         }
     }
@@ -409,9 +413,11 @@ inline int Colour555(unsigned int c)
    count less one), the host's id and name, then for every player in use (entries 1 to 7) the
    car whose select number matches, both of its colours as 24 bit colours, its id, the name
    index of that id and the player's name; the unused slots are cleared.
-   HOW: the entries are indexed by the counter, and an entry not in use is passed over. The
+   HOW: a pointer walks the entries beside the counter; an entry not in use is passed over. The
    clearing loop writes -1 over the link id of the slot after the last player only (retail
    indexes it with the player counter, not its own).
+   Remaining difference (16 of 246 words): three saved registers turned: the entry pointer, the
+   column name and the cell size are in s4, s5, s6 in retail and in s6, s4, s5 here.
    WAITS: no
    entry: this, the name indices by link id; exit: nothing */
 void RaceCars::MakeFromLink(NetName n)
@@ -425,8 +431,9 @@ void RaceCars::MakeFromLink(NetName n)
     hostNameIndex = n.m17[hostId] + 13;
     strcpy(names[0], host->m0);
     int j = 0;
-    for (int i = 1; i < 8; i++) {
-        LinkEntry *e = &g_netSession.entry[i];
+    int i;
+    LinkEntry *e;
+    for (i = 1, e = &g_netSession.entry[1]; i < 8; i++, e++) {
         if (!e->used)
             continue;
         rpc01FindSelect(cars[j], e->selectNum);
@@ -460,6 +467,8 @@ inline bool IsSequence(const Rec &r, int n)
    WHAT IT DOES: for the sequences numbered 1, 4 and 5, loads the pace package named after the
    current sequence ("Pace_<name>").
    HOW: the cell size is read once, after the first lookup, and kept for the other two.
+   Remaining difference (6 of 91 words): retail forms the table's address before the column
+   name's; a pointer local for the table or an inline helper round the lookup changes nothing.
    WAITS: no
    entry: nothing; exit: nothing */
 void LoadPacePackage()

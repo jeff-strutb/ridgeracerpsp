@@ -61,21 +61,34 @@ static inline void Mul(Matrix &dst, const Matrix &p, const Matrix &q)
     dst.d = p.b * q.c + p.d * q.d;
     dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
 }
+/* The product again, with the two ones written first. */
+static inline void smc01Product(Matrix &dst, const Matrix &p, const Matrix &q)
+{
+    memset(&dst, 0, sizeof(dst));
+    dst.m15 = 1.0f;
+    dst.m10 = 1.0f;
+    dst.a = p.a * q.a + p.c * q.b;
+    dst.c = p.a * q.c + p.c * q.d;
+    dst.tx = p.a * q.tx + p.c * q.ty + p.tx;
+    dst.b = p.b * q.a + p.d * q.b;
+    dst.d = p.b * q.c + p.d * q.d;
+    dst.ty = p.b * q.tx + p.d * q.ty + p.ty;
+}
 static inline void Invert(Matrix &dst, const Matrix &p)
 {
     float det = p.a * p.d - p.c * p.b;
-    if (det == 0.0f) {
-        dst = p;
-    } else {
+    if (det != 0.0f) {
         memset(&dst, 0, sizeof(dst));
         dst.a = p.d / det;
-        dst.b = -p.b / det;
         dst.c = -p.c / det;
-        dst.d = p.a / det;
-        dst.m10 = 1.0f;
         dst.tx = (p.c * p.ty - p.tx * p.d) / det;
+        dst.b = -p.b / det;
+        dst.d = p.a / det;
         dst.ty = (p.tx * p.b - p.a * p.ty) / det;
         dst.m15 = 1.0f;
+        dst.m10 = 1.0f;
+    } else {
+        dst = p;
     }
 }
 struct Cxform {
@@ -933,7 +946,7 @@ void MovieController::ToWorld(float *x, float *y) const
     world.Apply(x, y);
 }
 
-/* @draft 0x15f238 us _ZNK3swg15MovieController7ToLocalEPfS1_
+/* @implements 0x15f238 us _ZNK3swg15MovieController7ToLocalEPfS1_
    WHAT IT DOES: converts a screen point to the clip's own space: the inverse of ToWorld.
    HOW: builds the inverse of the world matrix's 2 by 2 part and offset in a local (the matrix
    itself when its determinant is 0) and applies it to the point.
@@ -946,7 +959,7 @@ void MovieController::ToLocal(float *x, float *y) const
     inv.Apply(x, y);
 }
 
-/* @draft 0x15f3bc us _ZN3swg15MovieController8ToPlacedEPfS1_PKNS_6MatrixEPKNS_6RecordES7_
+/* @implements 0x15f3bc us _ZN3swg15MovieController8ToPlacedEPfS1_PKNS_6MatrixEPKNS_6RecordES7_
    WHAT IT DOES: converts a screen point into the space of a shape placed in this clip.
    HOW: the clip's world matrix is multiplied by the matrix the placing record stands for (the
    cursor record when there is one, else the command; with neither the product is left unset)
@@ -967,7 +980,7 @@ void MovieController::ToPlaced(float *x, float *y, const Matrix *shape, const Re
         const Matrix *m = GetMatrix(r);
         Mul(placed, world, *m);
     }
-    Mul(product, placed, *shape);
+    smc01Product(product, placed, *shape);
     Invert(inv, product);
     inv.Apply(x, y);
 }
@@ -1159,7 +1172,7 @@ const Cxform *MovieController::CxformAtWord6(const Record *r)
     return data.file->cxforms + r->w[6];
 }
 
-/* @draft 0x15fa60 us _ZN3swg15MovieController5CloneEPS0_
+/* @implements 0x15fa60 us _ZN3swg15MovieController5CloneEPS0_
    WHAT IT DOES: makes a copy of the clip under another parent: the host builds a new
    controller from the same movie data, which is told what placed this one and gets this
    clip's five script slots.
@@ -1170,10 +1183,11 @@ MovieController *MovieController::Clone(MovieController *parent)
 {
     int i = 0;
     MovieController *c = host->CreateChild(parent, data.file, (char *)data.header, -1, 1);
-    c->placedBy = placedBy;
+    const int *slot = slots;
     c->placedAt = placedAt;
-    for (; i < 5; i++)
-        c->SetSlot(i, slots[i]);
+    c->placedBy = placedBy;
+    for (; i < 5; i++, slot++)
+        c->SetSlot(i, *slot);
     return c;
 }
 
@@ -1181,10 +1195,12 @@ MovieController *MovieController::Clone(MovieController *parent)
    command, the command where its data is. */
 static inline char *smc01Definition(const MovieFile *file, int i)
 {
-    return file->base + file->commands[file->refs[i]].offset;
+    const int *ref = file->refs + i;
+    const CommandEntry *command = file->commands + *ref;
+    return file->base + command->offset;
 }
 
-/* @draft 0x15faf0 us _ZN3swg15MovieController12CreateNestedEi
+/* @implements 0x15faf0 us _ZN3swg15MovieController12CreateNestedEi
    WHAT IT DOES: builds a clip from one of the movie data's nested movie definitions: the
    data's table of definitions gives the command, whose data is the new clip's header.
    HOW: the host makes the clip, with this one as its parent and no id.

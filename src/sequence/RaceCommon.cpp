@@ -49,7 +49,7 @@ extern "C" CFadeSequence g_fadeSequence;
 /* The race's car manager (its own object file, 0x0ca814..). */
 class CCarManager {
 public:
-    void Allocate(int n) __asm__("CarListAllocate");
+    int Allocate(int n) __asm__("CarListAllocate");
     void Free() __asm__("CarListFree");
     void Set(int i, void *a, int kind, void *b) __asm__("CarListSet");
     void f_0caab4(View *view);
@@ -84,7 +84,7 @@ extern MainLoopJobView *g_mainLoopJob;
 struct CTable;
 extern CTable D_2407d0;
 extern unsigned char g_cellValue[];
-extern const int D_1a2120;
+extern const int s_cellSize[];
 struct RaceInfo {
     char *sequence;
     char m4[16];
@@ -274,7 +274,7 @@ public:
 struct RaceCar {
     char m0[80];
     int m80;
-    bool IsSecondKind() { int kind = m80; return !(kind & 1); }
+    bool IsFirstKind() { int kind = m80; return kind & 1; }
     char m84[26];
     char m110[18];
     int m128;
@@ -390,7 +390,7 @@ static inline void Camera(View *v, Matrix *m)
 struct Pos16 {
     unsigned short x, y, z;
 };
-void SetClearDepth(unsigned short depth);
+void SetClearDepth(int depth) __asm__("_Z13SetClearDeptht");
 unsigned int *WriteClearCommands(int flags, unsigned int *p);
 void DrawRect2D(const Pos16 *v, unsigned int color);
 unsigned int *PutCameraViewport(View *v, unsigned int *p) __asm__("_ZN5CView11PutViewport");
@@ -425,6 +425,9 @@ struct MapScissor {
     unsigned int m16;
     unsigned int m20;
     unsigned int m24;
+    unsigned int TopLeft() const { return m16; }
+    unsigned int BottomRight() const { return m20; }
+    unsigned int Region() const { return m24; }
 };
 unsigned int *PutView(View *view, unsigned int *p) __asm__("_ZN5CView3Put");
 extern "C" unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
@@ -519,17 +522,28 @@ int GetRaceTexture(void)
     return g_raceTextureId;
 }
 
+/* The kind the car manager registers a car under: 0 for the player kinds 1 and 0x1001, 2 for
+   0x8001 and 1 for every other. */
+static inline int rcm01ManagerKind(const RaceCar *car)
+{
+    int type = car->m80;
+    int kind = 0;
+    if (type != 1) {
+        if (type != 0x1001)
+            kind = type == 0x8001 ? 2 : 1;
+    }
+    return kind;
+}
+
 /* @draft 0x0eaca0 us _Z17BeginRaceSequenceP7CarListiPv
    WHAT IT DOES: Starts a race sequence: records the car list's number and the sequence
    object, starts the fade, sets up the race texture, reads the race's sequence number from the
    race table (type 3 is flagged), copies every car into the race's car records, registers the
    cars with the car manager (each with its kind: 0 for the player kinds 1 and 0x1001, 2 for
    0x8001, else 1), and clears the blink flags.
-   DRAFT (480 of 476 bytes, 48 words): the kind tests are separate ifs (row 108), which
-   gives retail's saved constants 1, 0x1001, 0x8001 and branches. Remaining: the memcpy size
-   load is scheduled after the lookup result's move, and in the car loop retail fills the
-   f_0caa5c slot with the manager's address and steps the counter late; here the slot is a
-   nop (+4 bytes). */
+   Remaining difference (480 of 476 bytes): in the car loop the manager's address, the car's
+   number and its step are moved up into the first block, ahead of the two kind tests, so the
+   call's slot is empty; retail leaves them at the call. Cause not known. */
 void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     D_27ecb4 = number;
@@ -540,23 +554,16 @@ void BeginRaceSequence(CarList *list, int number, void *seq)
     g_fadeSequence.Begin();
     SetUpRaceTexture();
     char *f = ((DB::CDataBase *)&D_2407d0)->Get("SequenceNumber", g_raceInfo->sequence, 0, 0);
-    memcpy(g_cellValue, f, D_1a2120);
+    int size = s_cellSize[1];
+    memcpy(g_cellValue, f, size);
     g_showRivalNames = g_cellValue[0] == 3;
     for (int j = 0; j < list->nplayers + list->nrivals; j++)
         D_24031c->slot[j].car = list->cars[j];
     g_carManager.Allocate(list->nplayers + list->nrivals);
     for (int i = 0; i < list->nplayers + list->nrivals; i++) {
-        char *car = list->cars[i];
-        *(int *)(car + 4952) = 0xff000000;
-        int t = *(int *)(car + 80);
-        int kind;
-        if (t == 1)
-            kind = 0;
-        else if (t == 0x1001)
-            kind = 0;
-        else
-            kind = t == 0x8001 ? 2 : 1;
-        g_carManager.Set(i, car + 3040, kind, car + 110);
+        RaceCar *car = (RaceCar *)list->cars[i];
+        car->model.light.col = 0xff000000;
+        g_carManager.Set(i, &car->model, rcm01ManagerKind(car), car->m110);
     }
     g_viewsStepped = 0;
     g_overlayHideMode = 0;
@@ -572,22 +579,6 @@ void EndRaceSequence(void)
     g_fadeSequence.End();
     g_carManager.Free();
     ReleaseRaceTexture();
-}
-
-extern const int s_cellSize[];
-
-/* The kind the car manager registers a car under: 0 for the player kinds 1 and 0x1001, 2 for
-   0x8001 and 1 for every other. */
-static inline int rcm01ManagerKind(const RaceCar *car)
-{
-    int type = car->m80;
-    int kind = 0;
-    if (type != 1 && type != 0x1001) {
-        kind = 2;
-        if (type != 0x8001)
-            kind = 1;
-    }
-    return kind;
 }
 
 /* A colour word that is copied as one word, with its bytes. */
@@ -610,9 +601,9 @@ struct rcm01LightColours {
     rcm01Colour c0[2];
     rcm01Colour c1[2];
     rcm01Colour c2[2];
-    rcm01Colour C0(int i) const { return c0[i]; }
-    rcm01Colour C1(int i) const { return c1[i]; }
-};
+    unsigned int C0(int i) const { return c0[i].w; }
+    unsigned int C1(int i) const { return c1[i].w; }
+} __attribute__((aligned(16)));
 
 /* The picture size settings of a view for a w by h picture centred at (ox, oy). */
 static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int oy)
@@ -635,8 +626,11 @@ static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int
    after the six fixed state commands, with the flags 7 or 2 (0 for a replay view from
    outside) and a second pass when the race shows the rivals' names.
    HOW: the light is reached through one pointer up to the colour word and a second one for
-   the copy onto the model; the four colours are fetched as whole words from the light's
-   colour block and summed byte by byte.
+   the copy onto the model; the four colours are fetched as whole words, by index, from the
+   light's colour block and summed byte by byte.
+   Remaining difference (119 of 317 words, same size): retail forms the high half of the light's
+   address once before the car loop, here it is formed for each lit car; that shifts one word
+   and swaps s6 and s7.
    WAITS: no
    entry: unused, the view, the car controller, unused; exit: nothing */
 void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
@@ -656,8 +650,8 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
             model->f_01e648(car, v->m288, &p, &d, &light->m112);
             rcm01Colour col;
             if (car->m1796) {
-                col.w = light->m76;
                 float t = 1.0f - car->m2100 / 1000.0f;
+                col.w = light->m76;
                 if (t < 0.0f)
                     t = 0.0f;
                 col.SetAlpha((unsigned int)(col.b[3] * t));
@@ -672,19 +666,18 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                 ml->c1[k] = l->c1[k].w;
                 ml->c0[k] = l->c0[k].w;
                 ml->c2[k] = l->c2[k].w;
-                Vec4 *from = &l->m80[k];
-                Vec4 *to = &ml->dir[k];
-                to->x = from->x;
-                to->y = from->y;
-                to->z = from->z;
+                (ml->dir + k)->x = (l->m80 + k)->x;
+                (ml->dir + k)->y = (l->m80 + k)->y;
+                (ml->dir + k)->z = (l->m80 + k)->z;
             }
             ml->SetShadow(l->m128);
             if (g_viewsStepped) {
                 const rcm01LightColours *lc = (const rcm01LightColours *)&D_23ffc0.hasShadow;
-                rcm01Colour second = lc->C0(1);
-                rcm01Colour first = lc->C0(0);
-                rcm01Colour third = lc->C1(0);
-                rcm01Colour fourth = lc->C1(1);
+                rcm01Colour first, second, third, fourth;
+                second.w = lc->C0(1);
+                first.w = lc->C0(0);
+                third.w = lc->C1(0);
+                fourth.w = lc->C1(1);
                 int red = first.Red() + second.Red() + third.Red() + fourth.Red();
                 int green = first.Green() + second.Green() + third.Green() + fourth.Green();
                 int blue = first.Blue() + second.Blue() + third.Blue() + fourth.Blue();
@@ -696,7 +689,7 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
                     blue = 255;
                 int all = 1;
                 if (g_defaultLens)
-                    all = car->IsSecondKind();
+                    all = !car->IsFirstKind();
                 f_100f78(car, i, blue << 16 | green << 8 | red, all);
             }
         }
@@ -749,6 +742,8 @@ void ReleaseRaceTexture(void)
    view's own when it is the main view), its position as the target and the view's angles
    turned round; its camera is set and the map's pass 2 recorded into the small texture.
    HOW: the sub screen is named directly, so only the high part of its address is kept.
+   Remaining difference (3 words from +0x128): the 1000.0 is loaded ahead of the near and far
+   fields, retail loads it after them; reading the two into locals first changes nothing.
    WAITS: no
    entry: the view, the player's car; exit: nothing */
 void DrawRaceTexture(View *v, RaceCar *car)
@@ -775,8 +770,8 @@ void DrawRaceTexture(View *v, RaceCar *car)
         lv.m8 = v->m8;
     }
     lv.m688 = lv.m0;
-    lv.m696 = lv.m8;
     lv.m692 = lv.m4;
+    lv.m696 = lv.m8;
     lv.m608 = -v->m608;
     lv.m612 = v->m612 + 3.14159f;
     lv.m616 = v->m616;
@@ -810,47 +805,45 @@ static inline int Pack(const float *c)
    map's scissor words, the depth, the second view, the map's pass 1 and the cars' sub
    screen pass between the two second-race commands, the full screen scissor again and the
    first view's closing pass.
-   Remaining difference (628 of 632 bytes): calls and arguments in retail's order; register
-   allocation differs throughout (retail: frame in s4, map in s6, 0x9b000000 in s8, 240 in
-   s3, the three frame fields in s1/s5/s2 across the two state calls). In the scissor words
-   retail loads the frame's width, y and height before the first store; here the store comes
-   first (reusing the first part's locals there kept them live in saved registers, worse;
-   separate locals for the second part are the next thing to try). */
+   Remaining difference (628 of 632 bytes, 62 words): the scissor command 0xd4000000 is kept in
+   s8 for both its uses, where retail forms it twice and keeps 0x9b000000 there; the stores of
+   the rectangle's two zeros and the load of the border's width are placed elsewhere. */
 void DrawSubScreen(View *v2, View *v, int unused)
 {
     SubScreen *f = &D_23fefc;
     unsigned int cmd = 0x9b000000;
     MapMgr *mm = &g_mapManager;
-    int cx = 240;
+    int centre = 240;
     BeginCallList();
     int w = f->w;
     int y = f->y;
     int h = f->h;
+    int left = centre - w / 2;
+    int right = left + w;
+    int bottom = y + h;
     GuDisable(1);
     GuDisable(4);
     unsigned int col = D_27ec9c << 16 | D_27ec98 << 8 | D_27ec94 | 0xff000000;
-    int b = D_1d5a94;
-    int x0 = cx - w / 2;
-    int x1 = x0 + w;
-    int y1 = y + h;
+    int border = D_1d5a94;
     Pos16 r[2];
-    r[0].x = x0 - b;
-    r[0].y = y - b;
-    r[1].x = x1 + b + 1;
-    r[1].y = y1 + b + 1;
-    r[0].z = 0;
-    r[1].z = 0;
+    r[0].x = left - border;
+    r[0].y = y - border;
+    r[1].x = border + right + 1;
+    r[1].y = border + bottom + 1;
+    r[0].z = r[1].z = 0;
     DrawRect2D(r, col);
     EndCallList();
     unsigned int *p = NextCallListStart();
-    w = f->w;
-    cx -= w / 2;
-    *p++ = cx | f->y << 10 | 0xd4000000;
-    *p++ = (cx + w) | (f->y + f->h) << 10 | 0xd5000000;
-    MapScissor *ms = (MapScissor *)&mm->light.p244[0];
-    *p++ = ms->m24;
-    *p++ = ms->m16;
-    *p++ = ms->m20;
+    int width = f->w;
+    int top = f->y;
+    int height = f->h;
+    int x = centre - width / 2;
+    *p++ = x | top << 10 | 0xd4000000;
+    *p++ = (x + width) | (top + height) << 10 | 0xd5000000;
+    const MapScissor *ms = (const MapScissor *)&mm->light.p244[0];
+    *p++ = ms->Region();
+    *p++ = ms->TopLeft();
+    *p++ = ms->BottomRight();
     SetClearDepth(f->depth);
     p = WriteClearCommands(5, p);
     SetClearDepth(0);
@@ -858,7 +851,8 @@ void DrawSubScreen(View *v2, View *v, int unused)
     p = MapManager4Draw(mm, 1, v2, p);
     *p++ = (g_raceMirrored != 0) | cmd;
     p = g_carManager.f_0cb114(v2, p);
-    *p++ = (g_raceMirrored == 0) | cmd;
+    int plain = g_raceMirrored == 0;
+    *p++ = plain | cmd;
     *p++ = 0xd4000000;
     *p++ = 0xd50441e0;
     p = PutCameraViewport(v, p);

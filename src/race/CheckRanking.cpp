@@ -29,7 +29,7 @@ struct CCar {
     float lapDistance;     /* distance along the lap */
     char p2148[64];
     int lapsDone;       /* laps done */
-    bool IsRunning() { return !(stateFlags & 1); }
+    bool IsRunning() { int state = stateFlags; return !(state & 1); }
 };
 
 /* The car job controller (src/race/CarJobCtrl.cpp). */
@@ -92,6 +92,14 @@ struct Entry {
     int IsBehind(int lap, int time, int done, float dist);
     int IsBehindSecondOrder(int lap, int time, int done, float dist);
     void Refresh();
+    void Finish(int t)
+    {
+        done = 1;
+        time = t;
+        time2 = t;
+        dist = 0;
+        car->finishRecorded = 1;
+    }
 };
 
 class CCheckRanking {
@@ -232,7 +240,7 @@ CCheckRanking::~CCheckRanking()
         delete[] m_pStandingCarBuffer;
 }
 
-/* @draft 0x0edf18 us InitCheckRanking
+/* @implements 0x0edf18 us InitCheckRanking
    WHAT IT DOES: Builds one record per car of the controller (warning and freeing first when
    the buffers already exist) and the standing table, sets the ranking to be by laps and clears
    the race's lap counters. The first record is the player's car; in a single player race the
@@ -272,28 +280,24 @@ void CCheckRanking::InitCheckRanking(CCarJobCtrlPSP *ctrl, Pair laps, int single
     m_pSortBuffers[0].time2 = 10800000;
     m_pSortBuffers[0].Refresh();
     m_pSortBuffers[0].index = -1;
-    if (!single) {
+    if (single) {
+        m_pSortBuffers[1].car = ctrl->GetMyCar(1);
+        m_pSortBuffers[1].done = 0;
+        m_pSortBuffers[1].time = 10800000;
+        m_pSortBuffers[1].time2 = 10800000;
+        m_pSortBuffers[1].index = 0;
+        m_pSortBuffers[1].Refresh();
+    } else {
         for (int i = 1; i < count; i++) {
             Entry *records = m_pSortBuffers;
             CCar *other = ctrl->GetOtherCar(i - 1);
             records[i].car = other;
-            Entry *e = &m_pSortBuffers[i];
-            e->index = i - 1;
-            e->done = 0;
-            e->time = 10800000;
-            e->time2 = 10800000;
-            e->Refresh();
+            m_pSortBuffers[i].index = i - 1;
+            m_pSortBuffers[i].done = 0;
+            m_pSortBuffers[i].time = 10800000;
+            m_pSortBuffers[i].time2 = 10800000;
+            m_pSortBuffers[i].Refresh();
         }
-    } else {
-        Entry *records = m_pSortBuffers;
-        CCar *second = ctrl->GetMyCar(1);
-        records[1].car = second;
-        Entry *e = &m_pSortBuffers[1];
-        e->time2 = 10800000;
-        e->done = 0;
-        e->time = 10800000;
-        e->index = 0;
-        e->Refresh();
     }
     SortFirstOrder(0);
     carCtrl = ctrl;
@@ -496,6 +500,10 @@ void CCheckRanking::UpdateTimeAttack()
    the race's best and marking the ranking finished.
    HOW: four arms of one test chain, each with its own loop over the records; the tracker is
    given the clock's remainder by 3 as the step within its interval.
+   Remaining difference (1200 of 1196 bytes): in the first arm the finishing time and the record's
+   address are swapped between a0 and a1; in the last lap's loop the record offset's step is moved
+   up over the test for a car past the line, where retail keeps it at the loop's end. Cause of both
+   not known; an early `continue` for that test is worse.
    WAITS: no
    entry: this; exit: nothing */
 void CCheckRanking::UpdateRaceRanking()
@@ -503,10 +511,11 @@ void CCheckRanking::UpdateRaceRanking()
     Race *race = g_raceInfoOwner;
     int best = 51;
     int clock = race->clock;
-    int sectors = race->lapTimes->sectorCount;
     int lap = race->lapTimes->lap;
     int sector = race->lapTimes->sector;
+    int sectors = race->lapTimes->sectorCount;
     int k = 0;
+    int r;
 
     RefreshAll();
     while (m_pSortBuffers[k].car->finishRecorded == 1)
@@ -523,11 +532,7 @@ void CCheckRanking::UpdateRaceRanking()
             int step = clock % 3;
             int t = clock + CrossingStep(c->posTracker, &at, 50, 3, step);
             if (m_pSortBuffers[i].lap == race->laps) {
-                m_pSortBuffers[i].time2 = t;
-                m_pSortBuffers[i].done = 1;
-                m_pSortBuffers[i].time = t;
-                m_pSortBuffers[i].dist = 0;
-                m_pSortBuffers[i].car->finishRecorded = 1;
+                m_pSortBuffers[i].Finish(t);
             }
         }
     } else if (sector == sectors - 1) {
@@ -536,7 +541,7 @@ void CCheckRanking::UpdateRaceRanking()
                 CCar *c = m_pSortBuffers[i].car;
                 float at = 0;
                 int step = clock % 3;
-                int r = CrossingStep(c->posTracker, &at, 50, 3, step);
+                r = CrossingStep(c->posTracker, &at, 50, 3, step);
                 m_pSortBuffers[i].time = r;
                 if (r >= -2 && m_pSortBuffers[i].lap == race->laps && m_pSortBuffers[i].car->IsRunning()) {
                     int t = clock + r;
@@ -547,9 +552,9 @@ void CCheckRanking::UpdateRaceRanking()
                         times->sector = 0;
                         times->lap = race->laps;
                     }
-                    m_pSortBuffers[i].time2 = t;
                     m_pSortBuffers[i].done = 1;
                     m_pSortBuffers[i].time = t;
+                    m_pSortBuffers[i].time2 = t;
                     m_pSortBuffers[i].dist = 0;
                     m_pSortBuffers[i].car->finishRecorded = 1;
                     carFinished = 1;
@@ -562,7 +567,7 @@ void CCheckRanking::UpdateRaceRanking()
                     continue;
                 float at = 0;
                 int step = clock % 3;
-                int r = CrossingStep(c->posTracker, &at, 50, 3, step);
+                r = CrossingStep(c->posTracker, &at, 50, 3, step);
                 m_pSortBuffers[i].time = r;
                 if (r < -2)
                     break;
@@ -584,7 +589,7 @@ void CCheckRanking::UpdateRaceRanking()
                 continue;
             float at = end;
             int step = clock % 3;
-            int r = CrossingStep(c->posTracker, &at, 50, 3, step);
+            r = CrossingStep(c->posTracker, &at, 50, 3, step);
             m_pSortBuffers[i].time = r;
             if (r < -2)
                 break;
@@ -604,8 +609,8 @@ void CCheckRanking::UpdateRaceRanking()
    leading cars whose finish is already recorded, and gives every unfinished running car on
    the last lap its finishing time (the race clock plus the time the position tracker says it
    needs to reach the line), recording the finish on the car.
-   Remaining difference (11 of 100 words, first at +0x40, same size): the remainder of clock / 3
-   as a named local gives retail's hoisting; what is left is the register choice. */
+   Remaining difference (8 of 100 words, same size): the finishing time and the record's address
+   are swapped between a0 and a1, as in the race step above. */
 void CCheckRanking::UpdateTimeAttackRanking()
 {
     Race *race = g_raceInfoOwner;
@@ -631,11 +636,7 @@ void CCheckRanking::UpdateTimeAttackRanking()
         int step = clock % 3;
         int t = clock + CrossingStep(c->posTracker, &at, 50, 3, step);
         if (m_pSortBuffers[i].lap == race->laps) {
-            m_pSortBuffers[i].time2 = t;
-            m_pSortBuffers[i].done = 1;
-            m_pSortBuffers[i].time = t;
-            m_pSortBuffers[i].dist = 0;
-            m_pSortBuffers[i].car->finishRecorded = 1;
+            m_pSortBuffers[i].Finish(t);
         }
     }
 }
