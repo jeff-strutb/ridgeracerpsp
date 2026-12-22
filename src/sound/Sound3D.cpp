@@ -31,16 +31,14 @@ struct Sound3DParams {
     float mid;
 };
 
-/* A tracked voice (80 bytes). */
+/* A tracked voice (80 bytes); its vectors stand on 16 byte boundaries. */
 struct Voice3D {
     int active;
-    int p4[3];
-    Vec4 pos;
-    Vec4 vel;
-    Vec3 x;
+    Vec3 pos __attribute__((aligned(16)));
+    Vec3 vel __attribute__((aligned(16)));
+    Vec3 x __attribute__((aligned(16)));
     Sound3DParams *params;
     SoundReq *req;
-    int p68[3];
 };
 
 /* The part of a SAS voice's state used here (0x10d160). */
@@ -170,7 +168,7 @@ int C3DSound::Step(int flags)
             float ang, dist, f;
 
             v[i].active = 0;
-            Sound3DTransformPoint(&rel, &v[i].pos);
+            Sound3DTransformPoint(&rel, (Vec4 *)&v[i].pos);
             if (0.0f < rel.z) {
                 if (0.0f < rel.x)
                     ang = 3.14159274f - Sound3DAtan(rel.x / rel.z);
@@ -195,8 +193,8 @@ int C3DSound::Step(int flags)
                 sv->atten = 1.0f - (p->mid - p->nearDist) / (p->far - p->nearDist);
             else
                 sv->atten = 0.0f;
-            Sound3DVecSub(&a, &v[i].vel, &lvel);
-            Sound3DVecSub(&b, &v[i].pos, &lpos);
+            Sound3DVecSub(&a, (Vec4 *)&v[i].vel, &lvel);
+            Sound3DVecSub(&b, (Vec4 *)&v[i].pos, &lpos);
             if ((a.x == 0.0f && a.y == 0.0f && a.z == 0.0f) || (b.x == 0.0f && b.y == 0.0f && b.z == 0.0f)) {
                 f = 1.0f;
             } else {
@@ -237,18 +235,24 @@ void C3DSound::SetToneParams(int ch, unsigned short b, unsigned short idx)
     v[ch].params = &bank[b][idx];
 }
 
-/* @draft 0x1147dc us _ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_
+/* @implements 0x1147dc us _ZN8C3DSound10PlaceVoiceEP8SoundReqP4Vec4S3_S3_
    WHAT IT DOES: Registers sound r's voice for this update at a position with a velocity.
-   DRAFT: 11 words, the order of two stores: retail stores the position's and the velocity's x before
-   their y, here y goes first (more later stores depend on it); the registers follow. */
+   HOW: the three vectors of a voice have one type and are set field by field through v[ch]: named
+   that way the compiler knows that pos.y and vel.y are different words. */
 void C3DSound::PlaceVoice(SoundReq *r, Vec4 *pos, Vec4 *vel, Vec4 *x)
 {
     int ch = *(int *)r;
 
     v[ch].active = 1;
-    v[ch].pos.Set(pos->x, pos->y, pos->z);
-    v[ch].vel.Set(vel->x, vel->y, vel->z);
-    v[ch].x.Set(x->x, x->y, x->z);
+    v[ch].pos.x = pos->x;
+    v[ch].pos.y = pos->y;
+    v[ch].pos.z = pos->z;
+    v[ch].vel.x = vel->x;
+    v[ch].vel.y = vel->y;
+    v[ch].vel.z = vel->z;
+    v[ch].x.x = x->x;
+    v[ch].x.y = x->y;
+    v[ch].x.z = x->z;
     v[ch].req = r;
 }
 
