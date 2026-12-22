@@ -371,7 +371,12 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    the turn's share read ahead of the test or not; with only the grip in both arms 52. So a boundary
    alone is not enough. The tail written out for each arm of the limit is 72 bytes longer, for each sign
    of the turn 4 bytes longer. The turn's share in the variable of the later push, speed or yaw
-   correction gets its f2, but 40 other words differ; in the low boost share's 49. No record can be behind it: retail's frame holds saved registers only. */
+   correction gets its f2, but 40 other words differ; in the low boost share's 49. No record can be behind it: retail's frame holds saved registers only.
+   The allocation model gives retail's registers in that block exactly when the quarter turn, the turn's share
+   and the turn's rate are function-wide and 1 - share is worked out before 1 / 60 is loaded in the first
+   schedule. The arm written out for each sign, tried with that in mind: twelve statement orders (38 to 40
+   words; the order alone changes nothing) and every sensible set of named values (38 to 45). Best, 38: those
+   three and the turn's step for the frame named, the blend after them. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
