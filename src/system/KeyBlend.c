@@ -4,7 +4,8 @@
    array, apply a swap list to a key array, step a key cursor, and unpack angle triples. */
 
 struct Key {
-    float f[6];                 /* +0 */
+    float ax, ay, az;           /* +0 */
+    float tx, ty, tz;           /* +12 */
     unsigned short r[3];        /* +24 */
     unsigned short pad;         /* +30 */
 };
@@ -43,16 +44,8 @@ struct Cursor {
     float pos;                  /* +28 */
 };
 
-/* @draft 0x0e14d8 us BlendAllKeys
-   WHAT IT DOES: Blends every key of a multi-set pose into the output: for each key it derives a cumulative weight for each set after the first, and lerps the running result toward that set's key by it.
-   DRAFT: 17 words differ, all in the lerp block's instruction schedule: retail stores the third source angle and sets up the call argument before the six second-key float loads, and loads the second key's first angle ahead of the six subtracts.
-   Cycle 2026-11-16 (sched2 -fsched-verbose=4): the whole difference is one pick at t=15 of the
-   lerp block. Ready are the from[2] store (insn 212) and c->f[0] load (insn 214); 214 wins on
-   priority: load-sub-mul-add-store (3+4+4+4 = 15 to the call) against the v0 chain of angle
-   stores, whose anti dependences cost 1 (about 12). In retail 212 is issued first, and the
-   addiu a0 (insn 287, ready since the last a-> load) then fills the store's busy memory slot.
-   Retail therefore has the angle-copy chain at least as long as the float chain, or a shorter
-   float chain; no source shape found that changes either priority, so no change made. */
+/* @implements 0x0e14d8 us BlendAllKeys
+   WHAT IT DOES: Blends every key of a multi-set pose into the output: for each key it derives a cumulative weight for each set after the first, and lerps the running result toward that set's key by it. */
 void BlendAllKeys(struct Blend *b, struct Key *out)
 {
     int i, j;
@@ -86,23 +79,23 @@ void BlendAllKeys(struct Blend *b, struct Key *out)
                     a = o;
                     c = &b->sets[j + 1].keys[i];
                 }
-                x0 = a->f[0]; x1 = a->f[1]; x2 = a->f[2];
-                x3 = a->f[3]; x4 = a->f[4]; x5 = a->f[5];
+                x0 = a->ax; x1 = a->ay; x2 = a->az;
+                x3 = a->tx; x4 = a->ty; x5 = a->tz;
                 l.from[0] = a->r[0];
                 l.from[1] = a->r[1];
                 l.from[2] = a->r[2];
-                d0 = c->f[0] - x0; d1 = c->f[1] - x1; d2 = c->f[2] - x2;
-                d3 = c->f[3] - x3; d4 = c->f[4] - x4; d5 = c->f[5] - x5;
+                d0 = c->ax - x0; d1 = c->ay - x1; d2 = c->az - x2;
+                d3 = c->tx - x3; d4 = c->ty - x4; d5 = c->tz - x5;
                 l.to[0] = c->r[0];
                 l.to[1] = c->r[1];
                 l.to[2] = c->r[2];
                 d0 *= t[j]; d1 *= t[j]; d2 *= t[j]; d3 *= t[j]; d4 *= t[j]; d5 *= t[j];
-                o->f[0] = x0 + d0;
-                o->f[1] = x1 + d1;
-                o->f[2] = x2 + d2;
-                o->f[3] = x3 + d3;
-                o->f[4] = x4 + d4;
-                o->f[5] = x5 + d5;
+                o->ax = x0 + d0;
+                o->ay = x1 + d1;
+                o->az = x2 + d2;
+                o->tx = x3 + d3;
+                o->ty = x4 + d4;
+                o->tz = x5 + d5;
                 ChooseShorterAngleTriple(&l);
                 o->r[0] = (int)((float)l.from[0] + t[j] * (float)l.delta[0]);
                 o->r[1] = (int)((float)l.from[1] + t[j] * (float)l.delta[1]);
@@ -112,9 +105,8 @@ void BlendAllKeys(struct Blend *b, struct Key *out)
     }
 }
 
-/* @draft 0x0e17d8 us BlendKey
-   WHAT IT DOES: Blends one key of a multi-set pose into the output: derives a cumulative weight for each set after the first, and lerps the running result toward that set's key by it, as the all-keys routine does for each key.
-   DRAFT: same 17-word schedule difference as BlendAllKeys in the lerp block (third source angle store and call argument set up come before the second key's float loads in retail). Same cause as recorded there (sched2 priority of the c->f[0] load over the from[2] store at one pick, cycle 2026-11-16); no change made. */
+/* @implements 0x0e17d8 us BlendKey
+   WHAT IT DOES: Blends one key of a multi-set pose into the output: derives a cumulative weight for each set after the first, and lerps the running result toward that set's key by it, as the all-keys routine does for each key. */
 void BlendKey(struct Blend *b, struct Key *out, int i)
 {
     int j;
@@ -147,23 +139,23 @@ void BlendKey(struct Blend *b, struct Key *out, int i)
                 a = o;
                 c = &b->sets[j + 1].keys[i];
             }
-            x0 = a->f[0]; x1 = a->f[1]; x2 = a->f[2];
-            x3 = a->f[3]; x4 = a->f[4]; x5 = a->f[5];
+            x0 = a->ax; x1 = a->ay; x2 = a->az;
+            x3 = a->tx; x4 = a->ty; x5 = a->tz;
             l.from[0] = a->r[0];
             l.from[1] = a->r[1];
             l.from[2] = a->r[2];
-            d0 = c->f[0] - x0; d1 = c->f[1] - x1; d2 = c->f[2] - x2;
-            d3 = c->f[3] - x3; d4 = c->f[4] - x4; d5 = c->f[5] - x5;
+            d0 = c->ax - x0; d1 = c->ay - x1; d2 = c->az - x2;
+            d3 = c->tx - x3; d4 = c->ty - x4; d5 = c->tz - x5;
             l.to[0] = c->r[0];
             l.to[1] = c->r[1];
             l.to[2] = c->r[2];
             d0 *= t[j]; d1 *= t[j]; d2 *= t[j]; d3 *= t[j]; d4 *= t[j]; d5 *= t[j];
-            o->f[0] = x0 + d0;
-            o->f[1] = x1 + d1;
-            o->f[2] = x2 + d2;
-            o->f[3] = x3 + d3;
-            o->f[4] = x4 + d4;
-            o->f[5] = x5 + d5;
+            o->ax = x0 + d0;
+            o->ay = x1 + d1;
+            o->az = x2 + d2;
+            o->tx = x3 + d3;
+            o->ty = x4 + d4;
+            o->tz = x5 + d5;
             ChooseShorterAngleTriple(&l);
             o->r[0] = (int)((float)l.from[0] + t[j] * (float)l.delta[0]);
             o->r[1] = (int)((float)l.from[1] + t[j] * (float)l.delta[1]);
@@ -172,32 +164,29 @@ void BlendKey(struct Blend *b, struct Key *out, int i)
     }
 }
 
-/* @draft 0x0e1aa8 us BlendTwoSets
-   WHAT IT DOES: Blends the first two sets of a pose into the output: every key is the first set's key moved toward the second set's key by the first set's weight for that key, the angles by the shortest way round.
-   DRAFT: 51 words differ, all instruction scheduling inside the loop body (retail delays the angle loads and stores between the float stores; every statement order tried schedules the same); registers, loop and frame match. */
+/* @implements 0x0e1aa8 us BlendTwoSets
+   WHAT IT DOES: Blends the first two sets of a pose into the output: every key is the first set's key moved toward the second set's key by the first set's weight for that key, the angles by the shortest way round. */
 void BlendTwoSets(struct Blend *b, struct Key *out)
 {
     int i;
     struct AngLerp l;
 
     for (i = 0; i < b->n; i++) {
-        struct Key *a = &b->sets[0].keys[i];
-        struct Key *c = &b->sets[1].keys[i];
         struct Key *o = &out[i];
         struct KeySet *ks = b->sets;
 
-        o->f[0] = a->f[0] + (c->f[0] - a->f[0]) * ks->w[i];
-        o->f[1] = a->f[1] + (c->f[1] - a->f[1]) * ks->w[i];
-        o->f[2] = a->f[2] + (c->f[2] - a->f[2]) * ks->w[i];
-        o->f[3] = a->f[3] + (c->f[3] - a->f[3]) * ks->w[i];
-        o->f[4] = a->f[4] + (c->f[4] - a->f[4]) * ks->w[i];
-        o->f[5] = a->f[5] + (c->f[5] - a->f[5]) * ks->w[i];
-        l.from[0] = a->r[0];
-        l.from[1] = a->r[1];
-        l.from[2] = a->r[2];
-        l.to[0] = c->r[0];
-        l.to[1] = c->r[1];
-        l.to[2] = c->r[2];
+        o->ax = b->sets[0].keys[i].ax + (b->sets[1].keys[i].ax - b->sets[0].keys[i].ax) * ks->w[i];
+        o->ay = b->sets[0].keys[i].ay + (b->sets[1].keys[i].ay - b->sets[0].keys[i].ay) * ks->w[i];
+        o->az = b->sets[0].keys[i].az + (b->sets[1].keys[i].az - b->sets[0].keys[i].az) * ks->w[i];
+        o->tx = b->sets[0].keys[i].tx + (b->sets[1].keys[i].tx - b->sets[0].keys[i].tx) * ks->w[i];
+        o->ty = b->sets[0].keys[i].ty + (b->sets[1].keys[i].ty - b->sets[0].keys[i].ty) * ks->w[i];
+        o->tz = b->sets[0].keys[i].tz + (b->sets[1].keys[i].tz - b->sets[0].keys[i].tz) * ks->w[i];
+        l.from[0] = b->sets[0].keys[i].r[0];
+        l.from[1] = b->sets[0].keys[i].r[1];
+        l.from[2] = b->sets[0].keys[i].r[2];
+        l.to[0] = b->sets[1].keys[i].r[0];
+        l.to[1] = b->sets[1].keys[i].r[1];
+        l.to[2] = b->sets[1].keys[i].r[2];
         ChooseShorterAngleTriple(&l);
         o->r[0] = (int)((float)l.from[0] + ks->w[i] * (float)l.delta[0]);
         o->r[1] = (int)((float)l.from[1] + ks->w[i] * (float)l.delta[1]);
@@ -256,7 +245,8 @@ struct AngObj {
 
 /* @draft 0x0e1e34 us UnpackAngles
    WHAT IT DOES: Unpacks three 16-bit angles from a byte stream: formats below 6 hold three plain little-endian halfwords; the others pack them in four bytes of 14, 5 and 5 bit fields.
-   DRAFT: size 180 vs 184 and 43 words differ; retail keeps the source pointer and the three output pointers in copies (move t1..t3) and reads the packed bytes in the order 1, 2, 0, 3 with the three stores last, which this form does not reproduce. */
+   Remaining difference: size right, 19 words, registers: retail keeps the source in t1 and the
+   outputs x and y in t2 and t3, here the source is in a0. */
 void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
 {
     if ((o->src->fmt >> 28) < 6) {
@@ -267,7 +257,14 @@ void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, 
         *z = p[0] | (p[1] << 8);
         return;
     }
-    *x = (p[3] << 8) | (p[2] & 0xe0);
-    *y = ((p[2] & 0x1f) << 11) | ((p[1] >> 2) << 5);
-    *z = ((p[1] & 3) << 14) | (p[0] << 6);
+    {
+        unsigned b1 = p[1];
+        unsigned b2 = p[2];
+        unsigned b0 = p[0];
+        unsigned b3 = p[3];
+
+        *x = (b3 << 8) | (b2 & 0xe0);
+        *y = ((b2 & 0x1f) << 11) | ((b1 >> 2) << 5);
+        *z = ((b1 & 3) << 14) | (b0 << 6);
+    }
 }

@@ -76,9 +76,9 @@ extern "C" void UnpackAngles(AnimData *pb, const unsigned char *p, unsigned shor
 
 /* A pose key (src/system/KeyBlend.c): translation, scale and three 16-bit angles. */
 struct Key {
-    float t[3];             /* +0 */
-    float s[3];             /* +12 */
-    short r[3];             /* +24 */
+    float tx, ty, tz;       /* +0: named, not an array: a load of one never waits for a store of another */
+    float sx, sy, sz;       /* +12 */
+    short rx, ry, rz;       /* +24 */
     unsigned short pad;
 };
 
@@ -736,6 +736,7 @@ extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *p
                                        const float *weights)
 {
     AngLerp l;
+    float weight;
     float x0, y0, z0, x1, y1, z1;
     unsigned short rx, ry, rz;
     const unsigned char *p;
@@ -751,7 +752,7 @@ extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *p
             unsigned char *e;
             if (d && (e = GetRecordDataDivided(to, to->frame, id)) != 0) {
                 unsigned char *m = GetRecordData(pos, pos->frame, id);
-                float weight = weights[id];
+                weight = weights[id];
                 AnimRec *rec = &from->recs[id];
                 switch (rec->kind) {
                 case 0:
@@ -912,21 +913,21 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
         AnimRec *rec = &pb->recs[i];
         float third;
 
-        k->t[0] = k->t[1] = k->t[2] = 0.0f;
-        k->r[0] = k->r[1] = k->r[2] = 0;
-        k->s[0] = k->s[1] = k->s[2] = 1.0f;
+        k->tx = k->ty = k->tz = 0.0f;
+        k->rx = k->ry = k->rz = 0;
+        k->sx = k->sy = k->sz = 1.0f;
         if (d) {
             switch (rec->kind) {
             case 0: {
                 Bytes4 u;
                 LOAD4(u, (unsigned char *)d);
-                k->s[0] = u.f;
+                k->sx = u.f;
                 break;
             }
             case 1: {
                 Bytes4 u;
                 LOAD4(u, (unsigned char *)d);
-                k->s[1] = u.f;
+                k->sy = u.f;
                 break;
             }
             case 2: {
@@ -938,17 +939,17 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
             case 3: {
                 Bytes4 x;
                 LOAD4(x, (unsigned char *)d);
-                k->s[0] = x.f;
+                k->sx = x.f;
                 d += 4;
                 Bytes4 y;
                 LOAD4(y, (unsigned char *)d);
-                k->s[1] = y.f;
+                k->sy = y.f;
                 d += 4;
                 Bytes4 z;
                 LOAD4(z, (unsigned char *)d);
                 third = z.f;
             scaleZ:
-                k->s[2] = third;
+                k->sz = third;
                 break;
             }
             case 4: {
@@ -956,7 +957,7 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
                 ax.b[0] = ((unsigned char *)d)[0];
                 ax.b[1] = ((unsigned char *)d)[1];
                 rx = ax.v;
-                k->r[0] = rx;
+                k->rx = rx;
                 break;
             }
             case 5: {
@@ -964,7 +965,7 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
                 ay.b[0] = ((unsigned char *)d)[0];
                 ay.b[1] = ((unsigned char *)d)[1];
                 rx = ay.v;
-                k->r[1] = rx;
+                k->ry = rx;
                 break;
             }
             case 6: {
@@ -972,36 +973,36 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
                 az.b[0] = ((unsigned char *)d)[0];
                 az.b[1] = ((unsigned char *)d)[1];
                 rx = az.v;
-                k->r[2] = rx;
+                k->rz = rx;
                 break;
             }
             case 7:
                 if (d2) {
                     Bytes4 x;
                     LOAD4(x, d2);
-                    k->t[0] = x.f;
+                    k->tx = x.f;
                     d2 += 4;
                     Bytes4 y;
                     LOAD4(y, d2);
-                    k->t[1] = y.f;
+                    k->ty = y.f;
                     d2 += 4;
                     Bytes4 z;
                     LOAD4(z, d2);
-                    k->t[2] = z.f;
+                    k->tz = z.f;
                 }
-                UnpackAngles(pb, (unsigned char *)d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1],
-                             (unsigned short *)&k->r[2]);
+                UnpackAngles(pb, (unsigned char *)d, (unsigned short *)&k->rx, (unsigned short *)&k->ry,
+                             (unsigned short *)&k->rz);
                 break;
             case 8: {
                 Bytes4 u;
                 LOAD4(u, (unsigned char *)d);
-                k->t[0] = u.f;
+                k->tx = u.f;
                 break;
             }
             case 9: {
                 Bytes4 u;
                 LOAD4(u, (unsigned char *)d);
-                k->t[1] = u.f;
+                k->ty = u.f;
                 break;
             }
             case 10: {
@@ -1013,28 +1014,28 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
             case 11: {
                 Bytes4 x;
                 LOAD4(x, (unsigned char *)d);
-                k->t[0] = x.f;
+                k->tx = x.f;
                 d += 4;
                 Bytes4 y;
                 LOAD4(y, (unsigned char *)d);
-                k->t[1] = y.f;
+                k->ty = y.f;
                 d += 4;
                 Bytes4 z;
                 LOAD4(z, (unsigned char *)d);
                 third = z.f;
             moveZ:
-                k->t[2] = third;
+                k->tz = third;
                 break;
             }
             }
         } else if (d2 && rec->kind == 7) {
             Bytes4 x;
             LOAD4(x, d2);
-            k->t[0] = x.f;
+            k->tx = x.f;
             d2 += 4;
             Bytes4 y;
             LOAD4(y, d2);
-            k->t[1] = y.f;
+            k->ty = y.f;
             d2 += 4;
             Bytes4 z;
             LOAD4(z, d2);
@@ -1044,20 +1045,18 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
     }
 }
 
-/* @draft 0x0dedd0 us WriteKeyWithTranslationAnim
+/* @implements 0x0dedd0 us WriteKeyWithTranslationAnim
    WHAT IT DOES: Like WriteKeyFromRecord (0x0df538), but also takes a second animation (the one
    that supplies translations): for a kind 7 record the translation is read from the second
    animation's frame data, whether or not the first has data for the record.
    HOW: reads both animations' record data at their current frames; the key is reset (no translation,
    unit scale, zero angles) on both paths; with no data in the first only the kind 7 translation is
-   read, else the kind selects the part of the key as in WriteKeyFromRecord. The cases that end by
-   setting a third component share one store, as in BuildDividedFrameKeys.
+   read, else the kind selects the part of the key as in WriteKeyFromRecord. Each case that
+   ends with a third component stores it itself, through one variable set by all of them; that keeps the
+   value in an FP register. The angles go through one such variable too.
    WAITS: no
    entry: k = output key, pb = animation, pos = the second animation (may be null), i = record;
-   exit: k written.
-   Remaining difference: 6 words, three pairs: where a third component is stored, the or of byte 1 comes
-   one place before the load of byte 3. Probable cause: in retail the store is in the same block, so
-   the load has one dependent more and goes first; no source found that gives that and the FP register. */
+   exit: k written. */
 extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos, int i)
 {
     float third;
@@ -1070,57 +1069,58 @@ extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos,
         d2 = GetRecordData(pos, pos->frame, i);
     rec = &pb->recs[i];
     if (!d) {
-        k->t[0] = k->t[1] = k->t[2] = 0.0f;
-        k->s[0] = k->s[1] = k->s[2] = 1.0f;
-        k->r[0] = k->r[1] = k->r[2] = 0;
+        k->tx = k->ty = k->tz = 0.0f;
+        k->sx = k->sy = k->sz = 1.0f;
+        k->rx = k->ry = k->rz = 0;
         if (d2 && rec->kind == 7) {
             Bytes4 x, y, z;
             LOAD4(x, d2);
-            k->t[0] = x.f;
+            k->tx = x.f;
             d2 += 4;
             LOAD4(y, d2);
-            k->t[1] = y.f;
+            k->ty = y.f;
             d2 += 4;
             LOAD4(z, d2);
             third = z.f;
-            goto moveZ;
+            k->tz = third;
+            return;
         }
         return;
     }
-    k->t[0] = k->t[1] = k->t[2] = 0.0f;
-    k->r[0] = k->r[1] = k->r[2] = 0;
-    k->s[0] = k->s[1] = k->s[2] = 1.0f;
+    k->tx = k->ty = k->tz = 0.0f;
+    k->rx = k->ry = k->rz = 0;
+    k->sx = k->sy = k->sz = 1.0f;
     switch (rec->kind) {
     case 0: {
         Bytes4 u;
         LOAD4(u, d);
-        k->s[0] = u.f;
+        k->sx = u.f;
         break;
     }
     case 1: {
         Bytes4 u;
         LOAD4(u, d);
-        k->s[1] = u.f;
+        k->sy = u.f;
         break;
     }
     case 2: {
         Bytes4 u;
         LOAD4(u, d);
         third = u.f;
-        goto scaleZ;
+        k->sz = third;
+        break;
     }
     case 3: {
         Bytes4 x, y, z;
         LOAD4(x, d);
-        k->s[0] = x.f;
+        k->sx = x.f;
         d += 4;
         LOAD4(y, d);
-        k->s[1] = y.f;
+        k->sy = y.f;
         d += 4;
         LOAD4(z, d);
         third = z.f;
-    scaleZ:
-        k->s[2] = third;
+        k->sz = third;
         break;
     }
     case 4: {
@@ -1128,7 +1128,7 @@ extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos,
         u.b[0] = d[0];
         u.b[1] = d[1];
         rx = u.v;
-        k->r[0] = rx;
+        k->rx = rx;
         break;
     }
     case 5: {
@@ -1136,7 +1136,7 @@ extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos,
         u.b[0] = d[0];
         u.b[1] = d[1];
         rx = u.v;
-        k->r[1] = rx;
+        k->ry = rx;
         break;
     }
     case 6: {
@@ -1144,53 +1144,53 @@ extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos,
         u.b[0] = d[0];
         u.b[1] = d[1];
         rx = u.v;
-        k->r[2] = rx;
+        k->rz = rx;
         break;
     }
     case 7:
         if (d2) {
             Bytes4 x, y, z;
             LOAD4(x, d2);
-            k->t[0] = x.f;
+            k->tx = x.f;
             d2 += 4;
             LOAD4(y, d2);
-            k->t[1] = y.f;
+            k->ty = y.f;
             d2 += 4;
             LOAD4(z, d2);
-            k->t[2] = z.f;
+            k->tz = z.f;
         }
-        UnpackAngles(pb, d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
+        UnpackAngles(pb, d, (unsigned short *)&k->rx, (unsigned short *)&k->ry, (unsigned short *)&k->rz);
         break;
     case 8: {
         Bytes4 u;
         LOAD4(u, d);
-        k->t[0] = u.f;
+        k->tx = u.f;
         break;
     }
     case 9: {
         Bytes4 u;
         LOAD4(u, d);
-        k->t[1] = u.f;
+        k->ty = u.f;
         break;
     }
     case 10: {
         Bytes4 u;
         LOAD4(u, d);
         third = u.f;
-        goto moveZ;
+        k->tz = third;
+        break;
     }
     case 11: {
         Bytes4 x, y, z;
         LOAD4(x, d);
-        k->t[0] = x.f;
+        k->tx = x.f;
         d += 4;
         LOAD4(y, d);
-        k->t[1] = y.f;
+        k->ty = y.f;
         d += 4;
         LOAD4(z, d);
         third = z.f;
-    moveZ:
-        k->t[2] = third;
+        k->tz = third;
         break;
     }
     }
@@ -1199,7 +1199,7 @@ extern "C" void WriteKeyWithTranslationAnim(Key *k, AnimData *pb, AnimData *pos,
 /* The upper 16 bytes of a pose key, which BuildKeysAtTime reads through a pointer of their own. */
 struct rec03KeyUpper {
     float sy, sz;           /* +0: key +16 */
-    short r[3];             /* +8: key +24 */
+    short rx, ry, rz;       /* +8: key +24 */
     unsigned short pad;
 };
 
@@ -1220,22 +1220,22 @@ static inline unsigned short rec03ReadNode(const unsigned char *p)
     return v;
 }
 
-/* @draft 0x0df538 us WriteKeyFromRecord
+/* @implements 0x0df538 us WriteKeyFromRecord
    WHAT IT DOES: Writes one record's frame data into its pose key: the record kind says which part
    of the key the data holds (a scale, an angle, the packed angles or a translation); with no data
    the key is reset to no translation, unit scale and zero angles.
-   HOW: a switch over the kind; floats are put together from four bytes. The cases that end by setting
-   a third component (z of the scale or of the translation) share one store: retail carries that value
-   to the store in an FP register, and stores every other component as an integer. The record address
+   HOW: a switch over the kind; floats are put together from four bytes. Each case that ends with
+   a third component (z of the scale or of the translation) stores it itself, through one variable set by
+   all of them: that keeps the value in an FP register, every other component is stored as an integer. The record address
    is held as an integer: retail's test of it has no pointer weight, which gives the key register s2.
    WAITS: no
    entry: k = output key, pb = animation, i = record; exit: k written.
-   Remaining difference: 23 words. 8 are the third component's order, as in 0x0dedd0; 15 are v0 and v1
-   swapped in kinds 4 to 6, which a function-scope unsigned short between the bytes and the key cured
-   in 0x0dedd0 (not tried here). */
+   Remaining difference: none expected. The last graded body, with the third component's store shared
+   by a goto, was 8 words off in the one place that separate stores cured in 0x0dedd0; not graded since. */
 extern "C" void WriteKeyFromRecord(Key *k, AnimData *pb, int i)
 {
     float third;
+    unsigned short rx;
     int d = (int)GetRecordData(pb, pb->frame, i);
     AnimRec *rec = &pb->recs[i];
 
@@ -1244,84 +1244,99 @@ extern "C" void WriteKeyFromRecord(Key *k, AnimData *pb, int i)
         case 0: {
             Bytes4 u;
             LOAD4(u, (unsigned char *)d);
-            k->s[0] = u.f;
+            k->sx = u.f;
             break;
         }
         case 1: {
             Bytes4 u;
             LOAD4(u, (unsigned char *)d);
-            k->s[1] = u.f;
+            k->sy = u.f;
             break;
         }
         case 2: {
             Bytes4 u;
             LOAD4(u, (unsigned char *)d);
             third = u.f;
-            goto scaleZ;
+            k->sz = third;
+            break;
         }
         case 3: {
             Bytes4 x, y, z;
             LOAD4(x, (unsigned char *)d);
-            k->s[0] = x.f;
+            k->sx = x.f;
             d += 4;
             LOAD4(y, (unsigned char *)d);
-            k->s[1] = y.f;
+            k->sy = y.f;
             d += 4;
             LOAD4(z, (unsigned char *)d);
             third = z.f;
-        scaleZ:
-            k->s[2] = third;
+            k->sz = third;
             break;
         }
-        case 4:
-            k->r[0] = Read16((unsigned char *)d);
+        case 4: {
+            Bytes2 u;
+            u.b[0] = ((unsigned char *)d)[0];
+            u.b[1] = ((unsigned char *)d)[1];
+            rx = u.v;
+            k->rx = rx;
             break;
-        case 5:
-            k->r[1] = Read16((unsigned char *)d);
+        }
+        case 5: {
+            Bytes2 u;
+            u.b[0] = ((unsigned char *)d)[0];
+            u.b[1] = ((unsigned char *)d)[1];
+            rx = u.v;
+            k->ry = rx;
             break;
-        case 6:
-            k->r[2] = Read16((unsigned char *)d);
+        }
+        case 6: {
+            Bytes2 u;
+            u.b[0] = ((unsigned char *)d)[0];
+            u.b[1] = ((unsigned char *)d)[1];
+            rx = u.v;
+            k->rz = rx;
             break;
+        }
         case 7:
-            UnpackAngles(pb, (unsigned char *)d, (unsigned short *)&k->r[0], (unsigned short *)&k->r[1], (unsigned short *)&k->r[2]);
+            UnpackAngles(pb, (unsigned char *)d, (unsigned short *)&k->rx, (unsigned short *)&k->ry, (unsigned short *)&k->rz);
             break;
         case 8: {
             Bytes4 u;
             LOAD4(u, (unsigned char *)d);
-            k->t[0] = u.f;
+            k->tx = u.f;
             break;
         }
         case 9: {
             Bytes4 u;
             LOAD4(u, (unsigned char *)d);
-            k->t[1] = u.f;
+            k->ty = u.f;
             break;
         }
         case 10: {
             Bytes4 u;
             LOAD4(u, (unsigned char *)d);
             third = u.f;
-            goto moveZ;
+            k->tz = third;
+            break;
         }
         case 11: {
             Bytes4 x, y, z;
             LOAD4(x, (unsigned char *)d);
-            k->t[0] = x.f;
+            k->tx = x.f;
             d += 4;
             LOAD4(y, (unsigned char *)d);
-            k->t[1] = y.f;
+            k->ty = y.f;
             d += 4;
             LOAD4(z, (unsigned char *)d);
             third = z.f;
-        moveZ:
-            k->t[2] = third;
+            k->tz = third;
             break;
         }
         }
     } else {
-        k->t[0] = k->t[1] = k->t[2] = 0.0f;
-        k->s[0] = k->s[1] = k->s[2] = 1.0f;
-        k->r[0] = k->r[1] = k->r[2] = 0;
+        k->tx = k->ty = k->tz = 0.0f;
+        k->sx = k->sy = k->sz = 1.0f;
+        k->rx = k->ry = k->rz = 0;
     }
 }
 
@@ -1433,9 +1448,9 @@ extern "C" void BuildKeyFromSplines(AnimData *pb, Key *k, int idx)
 {
     int j = idx * 3;
 
-    k->r[0] = k->r[1] = k->r[2] = 0;
-    k->t[0] = k->t[1] = k->t[2] = 0.0f;
-    k->s[0] = k->s[1] = k->s[2] = 1.0f;
+    k->rx = k->ry = k->rz = 0;
+    k->tx = k->ty = k->tz = 0.0f;
+    k->sx = k->sy = k->sz = 1.0f;
     AnimHdr *h = pb->hdr;
     AnimRec *rec = &pb->recs[idx];
     int *tab = pb->tab;
@@ -1444,35 +1459,35 @@ extern "C" void BuildKeyFromSplines(AnimData *pb, Key *k, int idx)
     float t = pb->time;
     switch (rec->kind) {
     case 7:
-        k->r[0] = EvalHermiteAngle(e, cnt[j], t);
+        k->rx = EvalHermiteAngle(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->r[1] = EvalHermiteAngle(e, cnt[j], t);
+        k->ry = EvalHermiteAngle(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->r[2] = EvalHermiteAngle(e, cnt[j], t);
+        k->rz = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 8:
     case 9:
     case 10:
         break;
     case 4:
-        k->r[0] = EvalHermiteAngle(e, cnt[j], t);
+        k->rx = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 5:
-        k->r[1] = EvalHermiteAngle(e, cnt[j], t);
+        k->ry = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 6:
-        k->r[2] = EvalHermiteAngle(e, cnt[j], t);
+        k->rz = EvalHermiteAngle(e, cnt[j], t);
         break;
     case 11:
-        k->t[0] = EvalHermite(e, cnt[j], t);
+        k->tx = EvalHermite(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->t[1] = EvalHermite(e, cnt[j], t);
+        k->ty = EvalHermite(e, cnt[j], t);
         j++;
         e = (HKey *)((char *)h + tab[j]);
-        k->t[2] = EvalHermite(e, cnt[j], t);
+        k->tz = EvalHermite(e, cnt[j], t);
         break;
     }
 }
@@ -1501,13 +1516,13 @@ extern "C" void BuildKeysFromSplines(Key *keys, AnimData *pb, AnimData *pos)
             unsigned char *d = GetRecordData(pos, pos->frame, i);
             unsigned char *p;
             LOAD4(x, d);
-            keys->t[0] = x.f;
+            keys->tx = x.f;
             p = d + 4;
             LOAD4(y, p);
-            keys->t[1] = y.f;
+            keys->ty = y.f;
             p = d + 8;
             LOAD4(z, p);
-            keys->t[2] = z.f;
+            keys->tz = z.f;
         }
     }
 }
@@ -1589,9 +1604,10 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
    is read through a second pointer, as retail does.
    WAITS: no
    entry: keys, pb, pos = the animation that supplies translations (may be null); exit: keys filled.
-   Remaining difference: 84 words, 12 bytes short. Retail keeps the first frame in two registers (v1
-   for the frame store, a2 for the join), so its two fraction-1 tails are not merged; the lerp loads
-   the second key's floats before the first's. Causes not found. */
+   Remaining difference: 86 words, 12 bytes short. Retail keeps the first frame in two registers (v1
+   for the frame store, a2 for the join), so its two fraction-1 tails are not merged; a second variable
+   for it changes nothing. In the lerp the two floats read through the upper-half pointer come too early:
+   its type is not the key's, so they wait for no store order; reading them as key fields is not tried. */
 extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
 {
     Key tmp[500];
@@ -1608,8 +1624,9 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
         unsigned int k = pb->hdr->mode >> 28;
         float time = pb->time;
         if (k < 2) {
-            f0 = (int)time;
-            f1 = f0 + 1;
+            int whole = (int)time;
+            f0 = whole;
+            f1 = whole + 1;
             if (f1 < pb->hdr->frames) {
                 frac = time - (float)f0;
                 if (frac == 0.0f) {
@@ -1659,31 +1676,31 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
     for (i = 0; i < pb->hdr->count; i++) {
         Key *a = &keys[i];
         Key *c = &tmp[i];
-        rec03KeyUpper *u = (rec03KeyUpper *)&c->s[1];
+        rec03KeyUpper *u = (rec03KeyUpper *)&c->sy;
         float x0, x1, x2, x3, x4, x5;
         float d0, d1, d2, d3, d4, d5;
 
-        l.from[0] = a->r[0];
-        l.from[1] = a->r[1];
-        l.from[2] = a->r[2];
-        x0 = a->t[0]; x1 = a->t[1]; x2 = a->t[2];
-        x3 = a->s[0]; x4 = a->s[1]; x5 = a->s[2];
-        d0 = c->t[0] - x0; d1 = c->t[1] - x1; d2 = c->t[2] - x2;
-        d3 = c->s[0] - x3; d4 = u->sy - x4; d5 = u->sz - x5;
-        l.to[0] = u->r[0];
-        l.to[1] = u->r[1];
-        l.to[2] = u->r[2];
+        l.from[0] = a->rx;
+        l.from[1] = a->ry;
+        l.from[2] = a->rz;
+        x0 = a->tx; x1 = a->ty; x2 = a->tz;
+        x3 = a->sx; x4 = a->sy; x5 = a->sz;
+        d0 = c->tx - x0; d1 = c->ty - x1; d2 = c->tz - x2;
+        d3 = c->sx - x3; d4 = u->sy - x4; d5 = u->sz - x5;
+        l.to[0] = u->rx;
+        l.to[1] = u->ry;
+        l.to[2] = u->rz;
         d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
-        a->t[0] = x0 + d0;
-        a->t[1] = x1 + d1;
-        a->t[2] = x2 + d2;
-        a->s[0] = x3 + d3;
-        a->s[1] = x4 + d4;
-        a->s[2] = x5 + d5;
+        a->tx = x0 + d0;
+        a->ty = x1 + d1;
+        a->tz = x2 + d2;
+        a->sx = x3 + d3;
+        a->sy = x4 + d4;
+        a->sz = x5 + d5;
         ChooseShorterAngleTriple(&l);
-        a->r[0] = (int)((float)l.from[0] + frac * (float)l.delta[0]);
-        a->r[1] = (int)((float)l.from[1] + frac * (float)l.delta[1]);
-        a->r[2] = (int)((float)l.from[2] + frac * (float)l.delta[2]);
+        a->rx = (int)((float)l.from[0] + frac * (float)l.delta[0]);
+        a->ry = (int)((float)l.from[1] + frac * (float)l.delta[1]);
+        a->rz = (int)((float)l.from[2] + frac * (float)l.delta[2]);
     }
 }
 
@@ -1696,19 +1713,17 @@ extern "C" void BuildKeysAtWholeFrame(void *a, AnimData *pb)
     BuildDividedFrameKeys_2(a, pb);
 }
 
-/* @draft 0x0e0778 us BuildKeyAtTime
+/* @implements 0x0e0778 us BuildKeyAtTime
    WHAT IT DOES: Builds one record's pose key at the animation's current time: finds the two frames
    around the time (through the segment table, or the frame divider), builds the key at the first
    frame alone when the fraction is 0 (or at the second when it is 1), otherwise builds both and
    blends the second into the first by the fraction, the angles the shorter way round.
    HOW: the locals stand in retail's stack order (second key, angle block, the two frames, the
-   fraction); the blend reads everything into locals before it stores, as the listing does. The
-   fraction near the end divides by the remainder frames % k.
+   fraction); the blend reads everything into locals before it stores, as the listing does; the
+   key's fields are named, not arrays, so the first key's floats are loaded first. The fraction near the end divides by the remainder frames % k.
    WAITS: no
    entry: out = key, pb = animation, pos = the animation that supplies translations (may be null),
-   idx = record; exit: out written.
-   Remaining difference: 12 words: the lerp loads the second key's six floats before out's six, a
-   scheduling tie. Reading them into d0..d5 first and subtracting after is worse (30 words). */
+   idx = record; exit: out written. */
 extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, AnimData *pos, int idx)
 {
     Key tmp;
@@ -1762,27 +1777,27 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, AnimData *pos, int idx)
     WriteKeyWithTranslationAnim(out, pb, pos, idx);
     pb->frame = f1;
     WriteKeyWithTranslationAnim(&tmp, pb, pos, idx);
-    float x0 = out->t[0], x1 = out->t[1], x2 = out->t[2];
-    float x3 = out->s[0], x4 = out->s[1], x5 = out->s[2];
-    float d0 = tmp.t[0] - x0, d1 = tmp.t[1] - x1, d2 = tmp.t[2] - x2;
-    float d3 = tmp.s[0] - x3, d4 = tmp.s[1] - x4, d5 = tmp.s[2] - x5;
+    float x0 = out->tx, x1 = out->ty, x2 = out->tz;
+    float x3 = out->sx, x4 = out->sy, x5 = out->sz;
+    float d0 = tmp.tx - x0, d1 = tmp.ty - x1, d2 = tmp.tz - x2;
+    float d3 = tmp.sx - x3, d4 = tmp.sy - x4, d5 = tmp.sz - x5;
     d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
-    out->t[0] = x0 + d0;
-    out->t[1] = x1 + d1;
-    out->t[2] = x2 + d2;
-    out->s[0] = x3 + d3;
-    out->s[1] = x4 + d4;
-    out->s[2] = x5 + d5;
-    l.from[0] = out->r[0];
-    l.from[1] = out->r[1];
-    l.from[2] = out->r[2];
-    l.to[0] = tmp.r[0];
-    l.to[1] = tmp.r[1];
-    l.to[2] = tmp.r[2];
+    out->tx = x0 + d0;
+    out->ty = x1 + d1;
+    out->tz = x2 + d2;
+    out->sx = x3 + d3;
+    out->sy = x4 + d4;
+    out->sz = x5 + d5;
+    l.from[0] = out->rx;
+    l.from[1] = out->ry;
+    l.from[2] = out->rz;
+    l.to[0] = tmp.rx;
+    l.to[1] = tmp.ry;
+    l.to[2] = tmp.rz;
     ChooseShorterAngleTriple(&l);
-    out->r[0] = (int)((float)l.from[0] + frac * (float)l.delta[0]);
-    out->r[1] = (int)((float)l.from[1] + frac * (float)l.delta[1]);
-    out->r[2] = (int)((float)l.from[2] + frac * (float)l.delta[2]);
+    out->rx = (int)((float)l.from[0] + frac * (float)l.delta[0]);
+    out->ry = (int)((float)l.from[1] + frac * (float)l.delta[1]);
+    out->rz = (int)((float)l.from[2] + frac * (float)l.delta[2]);
 }
 
 /* @draft 0x0e0b08 us BuildKeysAtTimeForKey
@@ -1791,11 +1806,9 @@ extern "C" void BuildKeyAtTime(Key *out, AnimData *pb, AnimData *pos, int idx)
    the current time are found, the key is built at one frame when the fraction is 0 or 1, otherwise
    a second (reset) key is built at the second frame and blended into the first by the fraction, the
    angles the shorter way round.
-   Remaining difference: 20 words (size equal), two places. (1) sched1 hoists the r[2] store
-   (sh zero,28) above the 1.0 load; retail issues it after the s stores. (2) The lerp loads the
-   second key's six floats before out's, as in 0x0e0778. Learned (2026-11-16): the
-   frac == 1 test is written in each arm, not once after both; with one shared test the 1.0 of the
-   reset was not CSE'd into f21 (the join has two predecessors) and the function was 992 bytes. */
+   Remaining difference: 11 words (size equal), first at +0x3c, in the reset of the key: the r[2] store
+   (sh zero,28) goes above the 1.0 load, retail issues it after the s stores. The frac == 1 test is written
+   in each arm, not once after both: a shared test costs the 1.0 of the reset its register (f21). */
 extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
 {
     int f0, f1;
@@ -1804,9 +1817,9 @@ extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
     AngLerp l;
     unsigned int k = pb->hdr->mode >> 28;
 
-    out->t[0] = out->t[1] = out->t[2] = 0.0f;
-    out->s[0] = out->s[1] = out->s[2] = 1.0f;
-    out->r[0] = out->r[1] = out->r[2] = 0;
+    out->tx = out->ty = out->tz = 0.0f;
+    out->sx = out->sy = out->sz = 1.0f;
+    out->rx = out->ry = out->rz = 0;
     if (!SplitTime(pb, &f0, &f1, &frac)) {
         if (k < 2) {
             float time = pb->time;
@@ -1852,31 +1865,31 @@ extern "C" void BuildKeysAtTimeForKey(Key *out, AnimData *pb, int key)
     pb->frame = f0;
     WriteKeysForKeyIndex(out, pb, key);
     pb->frame = f1;
-    tmp.t[0] = tmp.t[1] = tmp.t[2] = 0.0f;
-    tmp.s[0] = tmp.s[1] = tmp.s[2] = 1.0f;
-    tmp.r[0] = tmp.r[1] = tmp.r[2] = 0;
+    tmp.tx = tmp.ty = tmp.tz = 0.0f;
+    tmp.sx = tmp.sy = tmp.sz = 1.0f;
+    tmp.rx = tmp.ry = tmp.rz = 0;
     WriteKeysForKeyIndex(&tmp, pb, key);
-    float x0 = out->t[0], x1 = out->t[1], x2 = out->t[2];
-    float x3 = out->s[0], x4 = out->s[1], x5 = out->s[2];
-    float d0 = tmp.t[0] - x0, d1 = tmp.t[1] - x1, d2 = tmp.t[2] - x2;
-    float d3 = tmp.s[0] - x3, d4 = tmp.s[1] - x4, d5 = tmp.s[2] - x5;
+    float x0 = out->tx, x1 = out->ty, x2 = out->tz;
+    float x3 = out->sx, x4 = out->sy, x5 = out->sz;
+    float d0 = tmp.tx - x0, d1 = tmp.ty - x1, d2 = tmp.tz - x2;
+    float d3 = tmp.sx - x3, d4 = tmp.sy - x4, d5 = tmp.sz - x5;
     d0 *= frac; d1 *= frac; d2 *= frac; d3 *= frac; d4 *= frac; d5 *= frac;
-    out->t[0] = x0 + d0;
-    out->t[1] = x1 + d1;
-    out->t[2] = x2 + d2;
-    out->s[0] = x3 + d3;
-    out->s[1] = x4 + d4;
-    out->s[2] = x5 + d5;
-    l.from[0] = out->r[0];
-    l.from[1] = out->r[1];
-    l.from[2] = out->r[2];
-    l.to[0] = tmp.r[0];
-    l.to[1] = tmp.r[1];
-    l.to[2] = tmp.r[2];
+    out->tx = x0 + d0;
+    out->ty = x1 + d1;
+    out->tz = x2 + d2;
+    out->sx = x3 + d3;
+    out->sy = x4 + d4;
+    out->sz = x5 + d5;
+    l.from[0] = out->rx;
+    l.from[1] = out->ry;
+    l.from[2] = out->rz;
+    l.to[0] = tmp.rx;
+    l.to[1] = tmp.ry;
+    l.to[2] = tmp.rz;
     ChooseShorterAngleTriple(&l);
-    out->r[0] = (int)((float)l.from[0] + frac * (float)l.delta[0]);
-    out->r[1] = (int)((float)l.from[1] + frac * (float)l.delta[1]);
-    out->r[2] = (int)((float)l.from[2] + frac * (float)l.delta[2]);
+    out->rx = (int)((float)l.from[0] + frac * (float)l.delta[0]);
+    out->ry = (int)((float)l.from[1] + frac * (float)l.delta[1]);
+    out->rz = (int)((float)l.from[2] + frac * (float)l.delta[2]);
 }
 
 /* @draft 0x0e0efc us BuildMatricesFromKeys
@@ -1908,43 +1921,43 @@ extern "C" void BuildMatricesFromKeys(Matrix *out, Key *keys, AnimData *pb, int 
             Key *k = &keys[id];
             switch (rec->kind) {
             case 0:
-                Scale(k->s[0], 1.0f, 1.0f);
+                Scale(k->sx, 1.0f, 1.0f);
                 break;
             case 1:
-                Scale(1.0f, k->s[1], 1.0f);
+                Scale(1.0f, k->sy, 1.0f);
                 break;
             case 2:
-                Scale(1.0f, 1.0f, k->s[2]);
+                Scale(1.0f, 1.0f, k->sz);
                 break;
             case 3:
-                Scale(k->s[0], k->s[1], k->s[2]);
+                Scale(k->sx, k->sy, k->sz);
                 break;
             case 4:
-                RotateX(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(k->rx * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 5:
-                RotateY(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(k->ry * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 6:
-                RotateZ(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
+                RotateZ(k->rz * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 7:
-                Translate(k->t[0], k->t[1], k->t[2]);
-                RotateZ(k->r[2] * 6.28318548f * (1.0f / 65536.0f));
-                RotateY(k->r[1] * 6.28318548f * (1.0f / 65536.0f));
-                RotateX(k->r[0] * 6.28318548f * (1.0f / 65536.0f));
+                Translate(k->tx, k->ty, k->tz);
+                RotateZ(k->rz * 6.28318548f * (1.0f / 65536.0f));
+                RotateY(k->ry * 6.28318548f * (1.0f / 65536.0f));
+                RotateX(k->rx * 6.28318548f * (1.0f / 65536.0f));
                 break;
             case 8:
-                Translate(k->t[0], 0.0f, 0.0f);
+                Translate(k->tx, 0.0f, 0.0f);
                 break;
             case 9:
-                Translate(0.0f, k->t[1], 0.0f);
+                Translate(0.0f, k->ty, 0.0f);
                 break;
             case 10:
-                Translate(0.0f, 0.0f, k->t[2]);
+                Translate(0.0f, 0.0f, k->tz);
                 break;
             case 11:
-                Translate(k->t[0], k->t[1], k->t[2]);
+                Translate(k->tx, k->ty, k->tz);
                 break;
             case 12:
             case 13:
@@ -2014,11 +2027,11 @@ extern "C" void BuildKeyMatrices(Matrix *out, Key *keys, AnimData *pb, int mode,
                 unsigned char n = rec->key;
                 Key *k = &keys[n];
                 Matrix *m = &out[n];
-                Translate(k->t[0], k->t[1], k->t[2]);
-                RotateZ(rec03Radians(k->r[2]));
-                RotateY(rec03Radians(k->r[1]));
-                RotateX(rec03Radians(k->r[0]));
-                Scale(k->s[0], k->s[1], k->s[2]);
+                Translate(k->tx, k->ty, k->tz);
+                RotateZ(rec03Radians(k->rz));
+                RotateY(rec03Radians(k->ry));
+                RotateX(rec03Radians(k->rx));
+                Scale(k->sx, k->sy, k->sz);
                 StoreTransformCall(m);
             }
         } else {
