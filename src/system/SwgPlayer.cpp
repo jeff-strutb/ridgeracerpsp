@@ -12947,7 +12947,7 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
 /* @draft 0x04cb48 us SpriteGroupScaleRotate
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 18 of 185 words, all f5 against f6 (left and height): local allocation ranks the height just ahead (965 to 963). It turns if the height is loaded one instruction earlier or the block has three more instructions that vanish.
+   Remaining difference: 4 of 185 words, all registers equal: retail multiplies and negates left before top. With left first in the source the order is retail's, but left (210000/218) then ranks below the height (195000/202) and f5 and f6 change places; three instructions between their first and last use that vanish after register allocation would turn that.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -12956,8 +12956,8 @@ void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float
         quad += index;
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float left = -(cx * sx);
         float top = -(cy * sy);
+        float left = -(cx * sx);
         cx = cx + startX;
         cy = cy + startY;
         float width = quad->x[1] - startX;
@@ -14661,7 +14661,7 @@ struct swg08MovieEntry { void *movie; char *owner; };
    HOW: the object is built with a placement new on a block from the inline allocator; its placement delete takes the same argument, so the unwinding path holds a second allocation that runs into the first one's return.
    WAITS: no
    entry: a0 = owner, a1, a2 = the constructor's id and file, a3 = movie header (first word: slot count), t0 = slot or -1, t1 = do not tell the listener; exit: v0 = movie, null without memory
-   STILL DIFFERS: (556 bytes against 572, 135 of 143 words) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack; ours uses the first pointer. How the base part is constructed, and which allocator form the two blocks come from, does not change it. */
+   STILL DIFFERS: (556 bytes against 572, 135 of 143 words) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack. Ours loses that copy in the global copy propagation (without that pass it stays), so in retail the copy does not reach the unwinding path on every way there. Classes with virtual destructors, a base of the base, a base constructor and an inline maker of the object do not change it. */
 void *SwgMemoryNewMovieController(char *s, int a1, int a2, int *n, int k, unsigned char fl) {
     swg08MovieAllocator allocator;
     swg08Movie *movie = new (allocator.allocate(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), *(void **)(s + 4), a1, a2, n, k);
@@ -17747,7 +17747,7 @@ inline swg05Text swg05ClipNode::name() const {
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 4 of 388 words: s7 and s8 (the iterator's and the clip's stack place) are exchanged. Both rank equal, so the lower pseudo number wins, and those numbers follow the hash order of the common subexpression pass: 117 buckets here, 119 give retail's order. That is 472 to 479 instructions ahead of that pass, against 466. */
+   Remaining difference: 4 of 388 words: s7 and s8 (the iterator's and the clip's stack place) are exchanged. Both rank equal, so the lower pseudo number wins, and those numbers follow the hash order of the common subexpression pass: 117 buckets here, 119 give retail's order. That is 456 to 463 or 472 to 479 instructions ahead of that pass, against 466. */
 void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
