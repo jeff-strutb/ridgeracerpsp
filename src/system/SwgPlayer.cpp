@@ -17286,18 +17286,38 @@ struct MovieClipObjectOut {
     MovieClipObjectOut(Clip *c, int flag) { MovieClipObjectCtor(this, c, flag); }
 };
 
+/* the cast's answer as a plain word */
+unsigned swg09CastWord(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
+
+/* a value's text, where retail calls the string's destructor out of line */
+struct swg09Text {
+    char *p;
+    swg09Text() throw() {
+        char *rep = D_291400;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(rep + 8);
+        int o = *c; (void)o;
+        *c += 1;
+        CpuResumeIntr(intr);
+        p = rep + 12;
+    }
+    swg09Text(const swg09Text &o) { StrCopy((Str *)this, (const Str *)&o); }
+    ~swg09Text() { StrRelease(this); }
+    operator const Str &() const { return *(const Str *)this; }
+};
+
 /* "new Boolean(x)" and its like: replaces the constructor's arguments on the stack with one value object made from the first */
 template <class Value, class T> static inline void constructValue(HandleList &stack, T (Variable::*convert)()) {
     VarHandle count = stack.back(); stack.pop_back();
     int n = count->toInteger();
     Value *v = new Value(n > 0 ? (stack.back().object->*convert)() : T());
     for (int i = 0; i < n; i++) stack.pop_back();
-    stack.push_back(VarHandleInit(v));
+    stack.push_back(VarHandle(handleOutOfLine, v));
 }
 typedef bool (Variable::*ToBool)();
 typedef double (Variable::*ToNumber)();
 struct StrTemp : Str { StrTemp() {} };
-typedef Str (Variable::*ToText)();
+typedef swg09Text (Variable::*ToText)();
 extern "C" {
 extern char D_1a3014[], D_1a301c[], D_1a3024[];
 
@@ -17373,34 +17393,36 @@ void f_056390(ASContext *vm, int entry, int name, int n, const unsigned char *p)
 /* @draft 0x05aaf8 us f_05aaf8
    WHAT IT DOES: the "new object" action: with the argument count and arguments on the operand stack, makes the object for a constructor given by name: the built-in Array, Boolean, Number, Object, String and Sound directly, any other name through its script function, which is entered with a new object whose __proto__ is the function's prototype; an unknown constructor is reported and drops its arguments.
    entry: a0 = machine, a1 = return position, a2 = constructor name handle; exit: v0 = position to go on at
-   Remaining difference: compiled 3232 bytes, retail 3208. Retail lays the arm that calls the script function out of line at the end, after the warning, and has the new object's handle at sp+16; with inline key compares that return bool the `andi` after them go. */
+   Remaining difference: retail's size, 407 of 802 words, mostly registers (vm in s0, ours s1) and what follows from the next two. Retail lays the arm that
+   calls the script function at the end, after the warning; a plain-word test of the cast, in the condition or before it, does not do that. Retail keeps the
+   String arm's cleanup flag on the stack (176(sp), frame 240), ours in s8; its value handle there is destroyed through f_05daec. */
 int f_05aaf8(ASContext *vm, int ret, VarHandle ctor, VarHandle unused) {
     PropertyKey key = ctor->toKey(vm);
-    if (key == vm->keyArray) {
+    if (key.equal(vm->keyArray)) {
         vm->makeArray();
-    } else if (key == vm->keyBoolean) {
+    } else if (key.equal(vm->keyBoolean)) {
         constructValue<ASBoolean, bool>(vm->stack, *(const ToBool *)D_1a3014);
-    } else if (key == vm->keyNumber) {
+    } else if (key.equal(vm->keyNumber)) {
         constructValue<ASFloat, double>(vm->stack, *(const ToNumber *)D_1a301c);
-    } else if (key == vm->keyObject) {
+    } else if (key.equal(vm->keyObject)) {
         vm->makeObject();
-    } else if (key == vm->keyString) {
-        constructValue<ASString, Str>(vm->stack, *(const ToText *)D_1a3024);
-    } else if (key == vm->keySound) {
+    } else if (key.equal(vm->keyString)) {
+        constructValue<ASString, swg09Text>(vm->stack, *(const ToText *)D_1a3024);
+    } else if (key.equal(vm->keySound)) {
         HandleList &stack = vm->stack;
         int n = stack.back()->toInteger();
         stack.pop_back();
-        for (; n > 0; n--) stack.pop_back();
+        for (int i = 0; i < n; i++) stack.pop_back();
         SoundObject *sound = new SoundObject;
         ((Variable *)sound)->setMember(vm->keyProto, vm->soundClass);
         stack.push_back(VarHandle(sound));
     } else {
         VarHandle member = LookupVariable(vm, key);
-        ASFunction *fn = (ASFunction *)castFunction(member.object);
+        unsigned fn = member.object ? swg09CastWord(member.object, VariableTypeInfo, FunctionTypeInfo, 0) : 0;
         if (fn) {
             VarHandle object(new SObject);
             object->setMember(vm->keyProto, ((Variable *)fn)->getMember(vm->keyPrototype));
-            ret = CallFunction(vm, object, fn, ret, true);
+            ret = CallFunction(vm, object, (ASFunction *)fn, ret, true);
         } else {
             PrintTrace(D_1a302c, key.c_str(), member->kindName());
             VarHandle count = vm->stack.back(); vm->stack.pop_back();
