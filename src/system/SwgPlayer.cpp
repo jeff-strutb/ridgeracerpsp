@@ -37,18 +37,18 @@ void SetMessageArgSjis(void *);
 void SetMessageArgText(void *);
 int LayOutMessage(void *, int, int, int);
 void SwgBeginDrawState(void *);
-void f_15ba88(void *);
-void f_15bd20(void *, float);
-void f_15bee8(void *, int);
-void f_15bbac(void *, void *);
-void f_15c07c(void *, int, int);
-void f_15c870(void *, int, int);
-void f_15ca34(void *, int, int);
-void f_15d2e4(void *, int, int, int);
-void f_15d0ac(void *, int, int, int);
-void f_15d124(void *, int, int, int);
-void f_15cef8(void *, int, int);
-void f_15ced4(void *, int, int);
+void MovieRestart(void *) __asm__("_ZN3swg5Movie7RestartEv");
+void MovieUpdate(void *, float) __asm__("_ZN3swg5Movie6UpdateEf");
+void MovieDrawWithMode(void *, int) __asm__("_ZN3swg5Movie12DrawWithModeENS_4ModeE");
+void MovieOnEvent(void *, void *) __asm__("_ZN3swg5Movie7OnEventEPKNS_5EventE");
+void MovieFindName(void *, int, int) __asm__("_ZN3swg5Movie8FindNameEiPKc");
+void MovieQueueSetPosition(void *, int, int) __asm__("_ZN3swg5Movie16QueueSetPositionEiffb");
+void MovieQueueRotate(void *, int, int) __asm__("_ZN3swg5Movie11QueueRotateEifb");
+void MovieQueueSetVisible(void *, int, int, int) __asm__("_ZN3swg5Movie15QueueSetVisibleEibb");
+void MovieQueueGotoFrame(void *, int, int, int) __asm__("_ZN3swg5Movie14QueueGotoFrameEiib");
+void MovieQueueGotoLabel(void *, int, int, int) __asm__("_ZN3swg5Movie14QueueGotoLabelEiib");
+void MovieQueuePlay(void *, int, int) __asm__("_ZN3swg5Movie9QueuePlayEib");
+void MovieQueueStop(void *, int, int) __asm__("_ZN3swg5Movie9QueueStopEib");
 void SwgAttachMessageFile(char *);
 void SwgResetTextRing(char *);
 void SwgMovieBaseDestruct(void *);
@@ -290,11 +290,11 @@ void SwgMovieInit(void *obj) {
 }
 
 /* @implements 0x04ad30 us SwgMovieRestart
-   WHAT IT DOES: clears the word at offset 16 and calls f_15ba88 on the object held in the first word. */
+   WHAT IT DOES: clears the word at offset 16 and calls MovieRestart on the object held in the first word. */
 void SwgMovieRestart(char *s) {
     void *o = *(void **)s;
     *(int *)(s + 16) = 0;
-    f_15ba88(o);
+    MovieRestart(o);
 }
 
 /* @implements 0x04b234 us SwgMovieDoNothing
@@ -336,15 +336,15 @@ int SwgMovieGetTextDrawer(char *s) {
 }
 
 /* @implements 0x04b290 us SwgMovieStep
-   WHAT IT DOES: calls f_15bd20 on the object with the constant 1.0f. */
+   WHAT IT DOES: calls MovieUpdate on the object with the constant 1.0f. */
 void SwgMovieStep(char *s) {
-    f_15bd20(*(void **)s, 1.0f);
+    MovieUpdate(*(void **)s, 1.0f);
 }
 
 /* @implements 0x04b2b4 us SwgMovieDraw
-   WHAT IT DOES: calls f_15bee8 on the object with a zero second argument. */
+   WHAT IT DOES: calls MovieDrawWithMode on the object with a zero second argument. */
 void SwgMovieDraw(char *s) {
-    f_15bee8(*(void **)s, 0);
+    MovieDrawWithMode(*(void **)s, 0);
 }
 
 /* @implements 0x04b2d4 us SwgMovieSetPaused
@@ -366,7 +366,7 @@ struct L04b2f0 {
 };
 
 /* @implements 0x04b2f0 us SwgMovieSetPointer
-   WHAT IT DOES: builds a local record {1, x, y, false} from its two float arguments and passes it to f_15bbac with the object. */
+   WHAT IT DOES: builds a local record {1, x, y, false} from its two float arguments and passes it to MovieOnEvent with the object. */
 
 void SwgMovieSetPointer(char *s, float x, float y) {
     L04b2f0 l;
@@ -374,55 +374,55 @@ void SwgMovieSetPointer(char *s, float x, float y) {
     l.b = x;
     l.c = y;
     l.d = false;
-    f_15bbac(*(void **)s, &l);
+    MovieOnEvent(*(void **)s, &l);
 }
 
 /* @implements 0x04b324 us SwgMovieFindClip
-   WHAT IT DOES: calls f_15c07c on the object with the constant 3 and the argument. */
+   WHAT IT DOES: calls MovieFindName on the object with the constant 3 and the argument. */
 void SwgMovieFindClip(char *s, int a1) {
-    f_15c07c(*(void **)s, 3, a1);
+    MovieFindName(*(void **)s, 3, a1);
 }
 
 /* @implements 0x04b348 us SwgMovieSetPositionById
-   WHAT IT DOES: calls f_15c870 on the object with the argument and a zero third argument. */
+   WHAT IT DOES: calls MovieQueueSetPosition on the object with the argument and a zero third argument. */
 void SwgMovieSetPositionById(char *s, int a1) {
-    f_15c870(*(void **)s, a1, 0);
+    MovieQueueSetPosition(*(void **)s, a1, 0);
 }
 
 /* @implements 0x04b444 us SwgMovieRotateById
-   WHAT IT DOES: calls f_15ca34 on the object with the argument and a zero third argument. */
+   WHAT IT DOES: calls MovieQueueRotate on the object with the argument and a zero third argument. */
 void SwgMovieRotateById(char *s, int a1) {
-    f_15ca34(*(void **)s, a1, 0);
+    MovieQueueRotate(*(void **)s, a1, 0);
 }
 
 /* @implements 0x04b4b4 us SwgMovieSetVisibleById
-   WHAT IT DOES: calls f_15d2e4 on the object with the argument, the second argument truncated to a byte, and a zero fourth argument. */
+   WHAT IT DOES: calls MovieQueueSetVisible on the object with the argument, the second argument truncated to a byte, and a zero fourth argument. */
 void SwgMovieSetVisibleById(char *s, int a1, int a2) {
-    f_15d2e4(*(void **)s, a1, (unsigned char)a2, 0);
+    MovieQueueSetVisible(*(void **)s, a1, (unsigned char)a2, 0);
 }
 
 /* @implements 0x04b528 us SwgMovieGotoFrameById
-   WHAT IT DOES: calls f_15d0ac on the object with the three arguments, the last one as a boolean. */
+   WHAT IT DOES: calls MovieQueueGotoFrame on the object with the three arguments, the last one as a boolean. */
 void SwgMovieGotoFrameById(char *s, int a1, int a2, int a3) {
-    f_15d0ac(*(void **)s, a1, a2, a3 != 0);
+    MovieQueueGotoFrame(*(void **)s, a1, a2, a3 != 0);
 }
 
 /* @implements 0x04b5a8 us SwgMovieGotoLabelById
-   WHAT IT DOES: calls f_15d124 on the object with the three arguments, the last one as a boolean. */
+   WHAT IT DOES: calls MovieQueueGotoLabel on the object with the three arguments, the last one as a boolean. */
 void SwgMovieGotoLabelById(char *s, int a1, int a2, int a3) {
-    f_15d124(*(void **)s, a1, a2, a3 != 0);
+    MovieQueueGotoLabel(*(void **)s, a1, a2, a3 != 0);
 }
 
 /* @implements 0x04b644 us SwgMoviePlayById
-   WHAT IT DOES: calls f_15cef8 on the object with the argument and the second argument as a boolean. */
+   WHAT IT DOES: calls MovieQueuePlay on the object with the argument and the second argument as a boolean. */
 void SwgMoviePlayById(char *s, int a1, int a2) {
-    f_15cef8(*(void **)s, a1, a2 != 0);
+    MovieQueuePlay(*(void **)s, a1, a2 != 0);
 }
 
 /* @implements 0x04b6b4 us SwgMovieStopById
-   WHAT IT DOES: calls f_15ced4 on the object with the argument and the second argument as a boolean. */
+   WHAT IT DOES: calls MovieQueueStop on the object with the argument and the second argument as a boolean. */
 void SwgMovieStopById(char *s, int a1, int a2) {
-    f_15ced4(*(void **)s, a1, a2 != 0);
+    MovieQueueStop(*(void **)s, a1, a2 != 0);
 }
 
 /* @implements 0x04b8a0 us SwgMovieSetCallback
@@ -3253,12 +3253,12 @@ extern char ASFloatVtable[];
 extern char ASStackPosValueVtable[];
 
 void SwgStringFromChars(void *self, const char *s, void *tmp);
-int f_15e1f0(void *a, void *b);
-int f_161d88(void *a, void *b);
+int MovieControllerOnEvent(void *a, void *b) __asm__("_ZN3swg15MovieController7OnEventEPKi");
+int MovieControllerDrawSubClip(void *a, void *b) __asm__("_ZN3swg15MovieController11DrawSubClipEPS0_");
 int __eqdf2(double a, double b);
 int __gtdf2(double a, double b);
 int f_164c48(double a, double b);
-int f_15fb50(void *a, int b);
+int MovieControllerRelease(void *a, int b) __asm__("_ZN3swg15MovieController7ReleaseEb");
 int sprintf(char *buf, const char *fmt, ...);
 int iprintf(const char *fmt, ...);
 double __adddf3(double a, double b);
@@ -3323,7 +3323,7 @@ void swg12HandleReset(void *) __asm__("SwgHandleReset");
 void swg12TextRelease(void *) __asm__("SwgStringRelease");
 void swg12TextInit(void *, const char *, const void *) __asm__("SwgStringFromChars");
 void swg12TextCopy(void *, const void *) __asm__("SwgStringCopy");
-int swg12FindName(void *movie, int kind, const char *name) __asm__("f_15c07c");
+int swg12FindName(void *movie, int kind, const char *name) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 const char *swg12GetString(void *movie, int kind, int id) __asm__("_ZN3swg5Movie9GetStringEii");
 int memcmp(const void *, const void *, unsigned) throw();
 extern char swg12Terminal[] __asm__("kSwgStringTerminal");
@@ -3842,7 +3842,7 @@ void *MovieControllerNextFrame(void *);
 void *MovieControllerPlay(void *);
 void *MovieControllerPrevFrame(void *);
 void *MovieControllerStop(void *);
-void *f_15fb50(void *, unsigned);
+void *MovieControllerRelease(void *, unsigned) __asm__("_ZN3swg15MovieController7ReleaseEb");
 void HandleListInsert(void *, void *, void *, void *);
 void SwgHandleAssign(void *, void *);
 extern char ASIntegerVtable;
@@ -4058,12 +4058,12 @@ void swg13IntVectorDtor(void *) throw() __asm__("WordVectorDestruct");
 void swg13ClipObjectCtor(void *, struct swg13Clip *, int) __asm__("ASMovieClipConstruct");
 void swg13MakeKey(swg13Key *, swg13Vm *, const char *) __asm__("ASMemberKeyFromName");
 void swg13EntryCtor(void *, const swg13Key *, const swg13Handle *) __asm__("SwgClipEntryConstruct");
-int swg13FindName(swg13Movie *, int kind, const char *name) __asm__("f_15c07c");
-const char *swg13GetString(swg13Movie *, int kind, int id) __asm__("f_15c098");
+int swg13FindName(swg13Movie *, int kind, const char *name) __asm__("_ZN3swg5Movie8FindNameEiPKc");
+const char *swg13GetString(swg13Movie *, int kind, int id) __asm__("_ZN3swg5Movie9GetStringEii");
 int swg13NameToId(swg13Movie *, int name) __asm__("GetMovieNameId");
-void swg13ReleaseClip(swg13Clip *, int on) __asm__("f_15fb50");
-swg13Clip *swg13CreateNested(swg13Clip *, int id) __asm__("f_15faf0");
-swg13Clip *swg13CloneClip(swg13Clip *, swg13Clip *into) __asm__("f_15fa60");
+void swg13ReleaseClip(swg13Clip *, int on) __asm__("_ZN3swg15MovieController7ReleaseEb");
+swg13Clip *swg13CreateNested(swg13Clip *, int id) __asm__("_ZN3swg15MovieController12CreateNestedEi");
+swg13Clip *swg13CloneClip(swg13Clip *, swg13Clip *into) __asm__("_ZN3swg15MovieController5CloneEPS0_");
 void *swg13DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 extern char swg13VariableType[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE");
 extern char swg13ClipType[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipE");
@@ -4489,11 +4489,11 @@ extern "C" void *ASMovieClipStop(void *self, unsigned *obj) {
 }
 
 /* @implements 0x068938 us ASMovieClipRemoveMovieClip
-   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to f_15fb50 with a flag of 1, then clears this object's link through SwgHandleInit. Returns this. */
+   WHAT IT DOES: calls virtual slot 9 on the object held at +44 of the source, passes the result to MovieControllerRelease with a flag of 1, then clears this object's link through SwgHandleInit. Returns this. */
 extern "C" void *ASMovieClipRemoveMovieClip(void *self, unsigned *obj) {
     void *v = (void *)obj[11];
     void *r = ((void *(*)(void *))((void **)*(void **)v)[9])(v);
-    f_15fb50(r, 1);
+    MovieControllerRelease(r, 1);
     SwgHandleInit(self, 0);
     return self;
 }
@@ -5742,14 +5742,14 @@ void MovieControllerPlay(void *);
 extern char ASIntegerVtable[];
 extern char ASFloatVtable[];
 extern char ASBooleanVtable[];
-int f_15e0f4(void *);
-void f_15f190(void *, float *, float *);
-void f_15f1bc(void *, float *, float *);
+int MovieControllerGetShownFrame(void *) __asm__("_ZNK3swg15MovieController13GetShownFrameEv");
+void MovieControllerGetPosition(void *, float *, float *) __asm__("_ZNK3swg15MovieController11GetPositionEPfS1_");
+void MovieControllerSetPosition(void *, float *, float *) __asm__("_ZN3swg15MovieController11SetPositionEPKfS2_");
 double atan2(double, double);
 double pow(double, double);
 void ASContextSwapClipDepths(void *, void *, int);
 void ASContextSetClipDepth(void *, void *, int);
-int f_15c278(void *, int);
+int MovieTestBit(void *, int) __asm__("_ZN3swg5Movie7TestBitEa");
 }
 
 struct Ref { int a, b; Ref(void *p); ~Ref() {} };
@@ -5786,7 +5786,7 @@ inline double vc(char *obj) {
 }
 
 extern "C" {
-int f_15e128(void *);
+int MovieControllerGetFrameCount(void *) __asm__("_ZNK3swg15MovieController13GetFrameCountEv");
 }
 
 inline double vc2(char *obj) {
@@ -6035,32 +6035,32 @@ Ref ASMathTan(char *obj) {
 }
 
 /* @implements 0x067d60 us ASMovieClipGetFramesLoaded
-   WHAT IT DOES: calls virtual slot 9 on the object at +44, passes it to f_15e128 and returns the integer in a new 12-byte value object stored in the returned reference. */
+   WHAT IT DOES: calls virtual slot 9 on the object at +44, passes it to MovieControllerGetFrameCount and returns the integer in a new 12-byte value object stored in the returned reference. */
 Ref ASMovieClipGetFramesLoaded(char *obj) {
     void *x = vc9(obj);
-    Ref r(new NumI(f_15e128(x)));
+    Ref r(new NumI(MovieControllerGetFrameCount(x)));
     return r;
 }
 
 /* @implements 0x069248 us ASMovieClipGetTotalFrames
-   WHAT IT DOES: calls virtual slot 9 on the object at +44, passes it to f_15e128 and returns the integer in a new 12-byte value object stored in the returned reference. */
+   WHAT IT DOES: calls virtual slot 9 on the object at +44, passes it to MovieControllerGetFrameCount and returns the integer in a new 12-byte value object stored in the returned reference. */
 Ref ASMovieClipGetTotalFrames(char *obj) {
     void *x = vc9(obj);
-    Ref r(new NumI(f_15e128(x)));
+    Ref r(new NumI(MovieControllerGetFrameCount(x)));
     return r;
 }
 
 /* @implements 0x0676d0 us ASMovieClipGetCurrentFrame
-   WHAT IT DOES: calls virtual slot 9 on the object at +44, passes it to f_15e0f4, adds 1 and returns the integer in a new 12-byte value object stored in the returned reference. */
+   WHAT IT DOES: calls virtual slot 9 on the object at +44, passes it to MovieControllerGetShownFrame, adds 1 and returns the integer in a new 12-byte value object stored in the returned reference. */
 Ref ASMovieClipGetCurrentFrame(char *obj) {
     void *x = vc9(obj);
-    Ref r(new NumI(f_15e0f4(x) + 1));
+    Ref r(new NumI(MovieControllerGetShownFrame(x) + 1));
     return r;
 }
 /* @implements 0x069d48 us ASKeyIsDown
-   WHAT IT DOES: builds a 12-byte byte-value object (vtable ASBooleanVtable) from f_15c278 applied to the field at +56 and the byte result of virtual slot 22 of the object at +52. */
+   WHAT IT DOES: builds a 12-byte byte-value object (vtable ASBooleanVtable) from MovieTestBit applied to the field at +56 and the byte result of virtual slot 22 of the object at +52. */
 Ref ASKeyIsDown(char *obj) {
-    Ref r(new NumB(f_15c278(*(void **)(obj + 56), (char)((int (*)(void *))((void **)*(void **)**(void ***)(obj + 52))[23])(**(void ***)(obj + 52)))));
+    Ref r(new NumB(MovieTestBit(*(void **)(obj + 56), (char)((int (*)(void *))((void **)*(void **)**(void ***)(obj + 52))[23])(**(void ***)(obj + 52)))));
     return r;
 }
 
@@ -6112,10 +6112,10 @@ Ref ASMovieClipAccessVisible(char *obj, int how) {
 Ref ASMovieClipAccessX(char *obj, int how) {
     void *clip = vc9(obj);
     float x, y;
-    f_15f190(clip, &x, &y);
+    MovieControllerGetPosition(clip, &x, &y);
     if (how == 0) return Ref(new NumD(x));
     float value = (float)vc(obj);
-    f_15f1bc(clip, &value, &y);
+    MovieControllerSetPosition(clip, &value, &y);
     return Ref(0);
 }
 /* @implements 0x06963c us ASMovieClipAccessY
@@ -6126,10 +6126,10 @@ Ref ASMovieClipAccessX(char *obj, int how) {
 Ref ASMovieClipAccessY(char *obj, int how) {
     void *clip = vc9(obj);
     float x, y;
-    f_15f190(clip, &x, &y);
+    MovieControllerGetPosition(clip, &x, &y);
     if (how == 0) return Ref(new NumD(y));
     float value = (float)vc(obj);
-    f_15f1bc(clip, &x, &value);
+    MovieControllerSetPosition(clip, &x, &value);
     return Ref(0);
 }
 } }
@@ -6319,12 +6319,12 @@ void Swg10CopyString(Str *out, Str *a) {
 }
 
 extern char kSwgStringCheckText[];
-void f_131378(const char *);
+void __throw_out_of_range(const char *) __asm__("_ZSt20__throw_out_of_rangePKc");
 char *SwgStringNewRepFromSubstring(char *, char *, void *, int);
 
 static inline unsigned swg09bLength(char *const *s) { return *(unsigned *)(*s - 12); }
 static inline char *swg09bCheck(char *const *s, unsigned pos) {
-    if (pos > swg09bLength(s)) f_131378(kSwgStringCheckText);
+    if (pos > swg09bLength(s)) __throw_out_of_range(kSwgStringCheckText);
     return *s + pos;
 }
 static inline char *swg09bFold(char *const *s, unsigned pos, unsigned n) {
@@ -6364,17 +6364,17 @@ int *ASVariableCallMethod(int *out, char *obj, int k, char *r) {
 
 void *memcpy(void *, const void *, unsigned);
 extern char kSwgStringReplaceText[];
-void f_1312d4(const char *);
+void __throw_length_error(const char *) __asm__("_ZSt20__throw_length_errorPKc");
 void SwgStringMutate(char **, int, int, unsigned);
 /* @implements 0x05c950 us SwgStringReplaceSpan
-   WHAT IT DOES: replaces the character range [b,e) of a string with the source range [sb,se): throws via f_1312d4 when the new length is too large, resizes the gap with SwgStringMutate and copies the source in with memcpy.
+   WHAT IT DOES: replaces the character range [b,e) of a string with the source range [sb,se): throws via __throw_length_error when the new length is too large, resizes the gap with SwgStringMutate and copies the source in with memcpy.
    The limit is a local (libstdc++'s `__dmax = max_size(); if (__dmax <= __dnew)`): fold cannot
    canonicalise it to `0x3ffffffb < n`, and cse's constant gives sltu with 0x3ffffffc + beqz. */
 char **SwgStringReplaceSpan(char **s, char *b, char *e, char *sb, char *se) {
     unsigned n = se - sb;
     unsigned olen = e - b;
     unsigned dmax = 0x3ffffffc;
-    if (dmax <= n) f_1312d4(kSwgStringReplaceText);
+    if (dmax <= n) __throw_length_error(kSwgStringReplaceText);
     int off = b - *s;
     SwgStringMutate(s, off, olen, n);
     if (n) memcpy(*s + off, sb, n);
@@ -6846,24 +6846,24 @@ extern "C" {
 void SwgMovieBaseConstruct(void *);
 void SwgMovieBaseDestruct(void *);
 void MovieInit(void *);
-int f_15c07c(void *, int, int);
-void f_15d2e4(void *, int, int, int);
-void f_15cef8(void *, int, int);
-void f_15ced4(void *, int, int);
+int MovieFindName(void *, int, int) __asm__("_ZN3swg5Movie8FindNameEiPKc");
+void MovieQueueSetVisible(void *, int, int, int) __asm__("_ZN3swg5Movie15QueueSetVisibleEibb");
+void MovieQueuePlay(void *, int, int) __asm__("_ZN3swg5Movie9QueuePlayEib");
+void MovieQueueStop(void *, int, int) __asm__("_ZN3swg5Movie9QueueStopEib");
 void f_07d880a(void *) asm("SetMessageArgId");
-void f_15c870d(void *, int, int, float, float) asm("f_15c870");
-void f_15ca34f(void *, int, float, int) asm("f_15ca34");
-void f_15d0ac(void *, int, int, int);
-void f_15d124(void *, int, int, int);
+void f_15c870d(void *, int, int, float, float) asm("_ZN3swg5Movie16QueueSetPositionEiffb");
+void f_15ca34f(void *, int, float, int) asm("_ZN3swg5Movie11QueueRotateEifb");
+void MovieQueueGotoFrame(void *, int, int, int) __asm__("_ZN3swg5Movie14QueueGotoFrameEiib");
+void MovieQueueGotoLabel(void *, int, int, int) __asm__("_ZN3swg5Movie14QueueGotoLabelEiib");
 void GuBlendFunc(int, int, int, int, int);
 void GuEnable(int);
 void MovieFreeBlock(void *);
 void SwgMovieStep(void *);
 void SwgMovieDraw(void *);
 void *SwgHeapAlloc(int);
-void *f_15bfe4(void *, int);
-void f_15f190(void *, float *, float *);
-void f_07d764(void *);
+void *MovieFindController(void *, int) __asm__("_ZN3swg5Movie14FindControllerEi");
+void MovieControllerGetPosition(void *, float *, float *) __asm__("_ZNK3swg15MovieController11GetPositionEPfS1_");
+void MessageText_dtor(void *) __asm__("_ZN12CMessageTextD1Ev");
 void _ZdlPv(void *);
 void BeginCallList(void);
 void EndCallList(void);
@@ -6878,7 +6878,7 @@ void GuTexLevelMode(int, float);
 extern void *g_swgHeapReady;
 extern void *g_swgHeapArena;
 void _ZdaPv(void *);
-void f_07d754(void *);
+void MessageText_ctor(void *) __asm__("_ZN12CMessageTextC1Ev");
 void DrawColorStrip(void *, void *, void *, void *, void *, void *, void *, void *, int);
 void *memset(void *, int, unsigned);
 extern int g_swgHeapClassCount, g_swgHeapBase, g_swgHeapFreeLists, g_swgHeapSize, g_swgHeapLeastLeft, g_swgHeapBytesLeft, g_swgHeapTop, g_swgHeapLargeBlocks, g_swgHeapUsedBlocks;
@@ -6906,24 +6906,24 @@ void MovieConstruct(void *s) {
 }
 
 /* @implements 0x04b4d8 us SwgMovieSetVisible
-   WHAT IT DOES: resolves the movie-clip id for a1 via f_15c07c and passes it with the byte a2 to f_15d2e4 on the player's object. */
+   WHAT IT DOES: resolves the movie-clip id for a1 via MovieFindName and passes it with the byte a2 to MovieQueueSetVisible on the player's object. */
 void SwgMovieSetVisible(char *s, int a1, unsigned char a2) {
     void *o = *(void **)s;
-    f_15d2e4(o, f_15c07c(o, 3, a1), a2, 0);
+    MovieQueueSetVisible(o, MovieFindName(o, 3, a1), a2, 0);
 }
 
 /* @implements 0x04b664 us SwgMoviePlay
-   WHAT IT DOES: resolves the clip id for a1 and calls f_15cef8 with the boolean a2 != 0. */
+   WHAT IT DOES: resolves the clip id for a1 and calls MovieQueuePlay with the boolean a2 != 0. */
 void SwgMoviePlay(char *s, int a1, int a2) {
     void *o = *(void **)s;
-    f_15cef8(o, f_15c07c(o, 3, a1), a2 != 0);
+    MovieQueuePlay(o, MovieFindName(o, 3, a1), a2 != 0);
 }
 
 /* @implements 0x04b6d4 us SwgMovieStop
-   WHAT IT DOES: resolves the clip id for a1 and calls f_15ced4 with the boolean a2 != 0. */
+   WHAT IT DOES: resolves the clip id for a1 and calls MovieQueueStop with the boolean a2 != 0. */
 void SwgMovieStop(char *s, int a1, int a2) {
     void *o = *(void **)s;
-    f_15ced4(o, f_15c07c(o, 3, a1), a2 != 0);
+    MovieQueueStop(o, MovieFindName(o, 3, a1), a2 != 0);
 }
 
 
@@ -7035,46 +7035,46 @@ void SwgHeapTerm(void) {
 }
 
 /* @implements 0x04b464 us SwgMovieRotate
-   WHAT IT DOES: resolves the clip id for a1 and calls f_15ca34 with the float x and a zero flag.
+   WHAT IT DOES: resolves the clip id for a1 and calls MovieQueueRotate with the float x and a zero flag.
    HOW: the player's movie object is read once into a saved register; x stays in a saved float register across the id lookup.
    WAITS: no
    entry: a0 = player, a1 = clip name, f12 = x; exit: none */
 void SwgMovieRotate(char *s, int a1, float x) {
     void *o = *(void **)s;
-    f_15ca34f(o, f_15c07c(o, 3, a1), x, 0);
+    f_15ca34f(o, MovieFindName(o, 3, a1), x, 0);
 }
 
 /* @implements 0x04b368 us SwgMovieSetPosition
-   WHAT IT DOES: resolves the clip id for a1 and calls f_15c870 with 0 and the floats x, y. */
+   WHAT IT DOES: resolves the clip id for a1 and calls MovieQueueSetPosition with 0 and the floats x, y. */
 void SwgMovieSetPosition(char *s, int a1, float x, float y) {
     void *o = *(void **)s;
-    f_15c870d(o, f_15c07c(o, 3, a1), 0, x, y);
+    f_15c870d(o, MovieFindName(o, 3, a1), 0, x, y);
 }
 
 /* @implements 0x04b548 us SwgMovieGotoFrame
-   WHAT IT DOES: resolves the clip id for a1 and calls f_15d0ac with a2 and the boolean a3 != 0. */
+   WHAT IT DOES: resolves the clip id for a1 and calls MovieQueueGotoFrame with a2 and the boolean a3 != 0. */
 void SwgMovieGotoFrame(char *s, int a1, int a2, int a3) {
     void *o = *(void **)s;
-    f_15d0ac(o, f_15c07c(o, 3, a1), a2, a3 != 0);
+    MovieQueueGotoFrame(o, MovieFindName(o, 3, a1), a2, a3 != 0);
 }
 
 /* @implements 0x04b5c8 us SwgMovieGotoLabel
-   WHAT IT DOES: resolves clip ids for a1 and a2 and calls f_15d124 with both and the boolean a3 != 0. */
+   WHAT IT DOES: resolves clip ids for a1 and a2 and calls MovieQueueGotoLabel with both and the boolean a3 != 0. */
 void SwgMovieGotoLabel(char *s, int a1, int a2, int a3) {
     void *o = *(void **)s;
-    int x = f_15c07c(o, 3, a1);
-    int y = f_15c07c(o, 0, a2);
-    f_15d124(o, x, y, a3 != 0);
+    int x = MovieFindName(o, 3, a1);
+    int y = MovieFindName(o, 0, a2);
+    MovieQueueGotoLabel(o, x, y, a3 != 0);
 }
 
 /* @implements 0x04b3c8 us SwgMovieGetPosition
-   WHAT IT DOES: looks up the object for clip a1; if found, fetches its two floats with f_15f190 and stores them through a2 and a3. */
+   WHAT IT DOES: looks up the object for clip a1; if found, fetches its two floats with MovieControllerGetPosition and stores them through a2 and a3. */
 void SwgMovieGetPosition(char *s, int a1, float *a2, float *a3) {
     void *o = *(void **)s;
-    void *r = f_15bfe4(o, f_15c07c(o, 3, a1));
+    void *r = MovieFindController(o, MovieFindName(o, 3, a1));
     float x, y;
     if (r) {
-        f_15f190(r, &x, &y);
+        MovieControllerGetPosition(r, &x, &y);
         *a2 = x;
         *a3 = y;
     }
@@ -7143,12 +7143,12 @@ void SpriteGroupSetWindow(char *s, int a1, int a2, int a3, int a4, int a5) {
 
 
 /* @implements 0x0467ec us SwgTextDrawerRelease
-   WHAT IT DOES: destroys the player's objects: runs f_07d764 and deletes the first, deletes the second, delete[]s the third, clearing each pointer. */
+   WHAT IT DOES: destroys the player's objects: runs MessageText_dtor and deletes the first, deletes the second, delete[]s the third, clearing each pointer. */
 void SwgTextDrawerRelease(char *s) {
     void *a = *(void **)s;
     void *b = *(void **)(s + 4);
     if (a) {
-        f_07d764(a);
+        MessageText_dtor(a);
         _ZdlPv(a);
         *(void **)s = 0;
     }
@@ -7265,7 +7265,7 @@ int SpriteGroupAlloc(char *s, int a1, int *out) {
     void *o = *(void **)s;
     i = cnt = 0;
     char *e = *(char **)(s + 36);
-    int id = f_15c07c(o, 3, a1);
+    int id = MovieFindName(o, 3, a1);
     int n = *(int *)(s + 32);
     for (i = 0; i < n; i++, e += 172) {
         if (id == *(int *)(e + 128)) {
@@ -7336,12 +7336,12 @@ int SwgMeasureText(swg01Drawer *self, int key, int width) {
 
 }
 
-extern "C" void *f_1534a4(unsigned) __asm__("_Znwj");
-extern "C" void *f_153558(unsigned) __asm__("_Znaj");
+extern "C" void *OperatorNew(unsigned) __asm__("_Znwj");
+extern "C" void *OperatorNewArray(unsigned) __asm__("_Znaj");
 struct Obj924 {
     char pad[924];
-    Obj924() { f_07d754(this); }
-    static void *operator new(unsigned n) { return f_1534a4(n); }
+    Obj924() { MessageText_ctor(this); }
+    static void *operator new(unsigned n) { return OperatorNew(n); }
     static void operator delete(void *p) { _ZdlPv(p); }
 };
 
@@ -7353,9 +7353,9 @@ void SwgTextDrawerInit(int *s) {
     s[4] = -1;
     if (s[0] == 0 && s[1] == 0) {
         Obj924 *o = new Obj924;
-        s[1] = (int)f_1534a4(0xaf20);
+        s[1] = (int)OperatorNew(0xaf20);
         s[0] = (int)o;
-        s[6] = (int)f_153558(0xdae80);
+        s[6] = (int)OperatorNewArray(0xdae80);
         int i;
         for (i = 0; i < 20; i++) {
             s[7 + i] = -1;
@@ -7433,13 +7433,13 @@ extern char Swg03ObjectVtable[] __asm__("ASSObjectVtable");
 extern char Swg03PropertyVtable[] __asm__("ASPropertyHandlerVtable");
 extern char Swg03HandlerVtable[] __asm__("AnCASContextSWGHandlerVtable");
 extern char Swg03MessageText[] __asm__("g_swgTextDrawer");
-extern char Swg03ContextBaseType[] __asm__("D_1a3b18");
-extern char Swg03ContextType[] __asm__("D_1a3b64");
+extern char Swg03ContextBaseType[] __asm__("_ZTIN3swg13ASContextBaseE");
+extern char Swg03ContextType[] __asm__("_ZTIN2An10CASContextIN3stx11lwallocatorIcLi0EEEEE");
 void Swg03ListInit(void *list, const Swg03ListAllocator *a) __asm__("MovieCommandListConstruct");
 void Swg03DestroyGroups(void *first, void *last, int) __asm__("ItemSelectorRangeDestroy");
 void Swg03FreeGroups(void *vector, void *first, int n) __asm__("SwgHeapFreeIfSet");
 void Swg03MovieInit(void *movie, void *memory, void *file, void *renderer, void *sound, void *context, void *callBack,
-                    int frameLength, int flag) __asm__("f_15b170");
+                    int frameLength, int flag) __asm__("_ZN3swg5MovieC1EPNS_8RendererEPvPNS_4HookES5_iPNS_15SoundControllerEih");
 void Swg03ContextInit(void *) __asm__("ASContextConstruct");
 void Swg03ValueEnd(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 void Swg03ObjectEnd(void *) throw() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
@@ -7740,10 +7740,10 @@ void SwgStringFromChars(void *self, const char *s, void *tmp);
 void WordVectorDestruct(void *self);
 void ASSObject_base_dtor(void *self) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void SwgObjectDelete(void *self);
-int f_15fb50(void *a, int b);
-int f_161d88(void *a, void *b);
-int f_15e1f0(void *a, void *b);
-char *f_15c098(void *a, int b, int c);
+int MovieControllerRelease(void *a, int b) __asm__("_ZN3swg15MovieController7ReleaseEb");
+int MovieControllerDrawSubClip(void *a, void *b) __asm__("_ZN3swg15MovieController11DrawSubClipEPS0_");
+int MovieControllerOnEvent(void *a, void *b) __asm__("_ZN3swg15MovieController7OnEventEPKi");
+char *MovieGetString(void *a, int b, int c) __asm__("_ZN3swg5Movie9GetStringEii");
 int TaggedIteratorLess(void *a, void *b);
 void SwgStringRelease(void *o);
 void SwgVariableBase_base_dtor(void *o) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
@@ -7751,7 +7751,7 @@ void ASHookMapInsertNode(void *out, void *t, void *x, void *y, void *key);
 void ASMemberMapInsertNode(void *out, void *t, void *x, void *y, void *key);
 void SwgStringMutate(void *s, int pos, int n1, int n2);
 void *memcpy(void *d, const void *s, unsigned n);
-int f_15ea7c(void *a, void *b);
+int MovieControllerUpdateChild(void *a, void *b) __asm__("_ZN3swg15MovieController11UpdateChildEPS0_");
 int __eqdf2(double a, double b);
 int iprintf(const char *fmt, ...);
 int strtod(void *a, int b);
@@ -7760,7 +7760,7 @@ void ASHookMapEraseSubtree(void *a, int b);
 void SwgHeapFree(void *p);
 void RbTreeIteratorDecrement(char **it);
 void *SwgHeapAlloc(unsigned n);
-void f_1312d4(const char *s);
+void __throw_length_error(const char *s) __asm__("_ZSt20__throw_length_errorPKc");
 
 /* @implements 0x0631e8 us ASBooleanToString
    WHAT IT DOES: calls SwgStringFromChars(self, string, tmp) with kASTextTrue if byte 8 of the argument is set, else kASTextFalse, and returns self. */
@@ -7789,38 +7789,38 @@ void ASFunction_deleting_dtor(void *o)
 }
 
 /* @implements 0x063880 us ASMovieClipRelease
-   WHAT IT DOES: walks the pointer vector at +36..+40 and calls f_15fb50(item, 0) on every non-null element. */
+   WHAT IT DOES: walks the pointer vector at +36..+40 and calls MovieControllerRelease(item, 0) on every non-null element. */
 void ASMovieClipRelease(void *o)
 {
     It2 it; it.p = (void **)W(o, 36);
     It2 e; e.p = (void **)W(o, 40);
     for (; it != e; ++it) {
         if (*it)
-            f_15fb50(*it, 0);
+            MovieControllerRelease(*it, 0);
     }
 }
 
 /* @implements 0x0637a4 us ASMovieClipDraw
-   WHAT IT DOES: walks the pointer vector at +36..+40 and calls f_161d88(owner at +24, item) on every non-null element. */
+   WHAT IT DOES: walks the pointer vector at +36..+40 and calls MovieControllerDrawSubClip(owner at +24, item) on every non-null element. */
 void ASMovieClipDraw(void *o)
 {
     It2 it; it.p = (void **)W(o, 36);
     It2 e; e.p = (void **)W(o, 40);
     for (; it != e; ++it) {
         if (*it)
-            f_161d88((void *)W(o, 24), *it);
+            MovieControllerDrawSubClip((void *)W(o, 24), *it);
     }
 }
 
 /* @implements 0x063810 us ASMovieClipOnEvent
-   WHAT IT DOES: walks the pointer vector at +36..+40 and calls f_15e1f0(item, arg) on every non-null element. */
+   WHAT IT DOES: walks the pointer vector at +36..+40 and calls MovieControllerOnEvent(item, arg) on every non-null element. */
 void ASMovieClipOnEvent(void *o, void *a)
 {
     It2 it; it.p = (void **)W(o, 36);
     It2 e; e.p = (void **)W(o, 40);
     for (; it != e; ++it) {
         if (*it)
-            f_15e1f0(*it, a);
+            MovieControllerOnEvent(*it, a);
     }
 }
 
@@ -7838,7 +7838,7 @@ void ASIntegerShiftRightUnsigned(void *o, void *a)
 }
 
 /* @implements 0x0644d0 us ASStringToBoolean
-   WHAT IT DOES: returns whether a stream-like object is good: from the buffer at +28 if byte 8 is set, else reads the next character through f_15c098 (or the cached one) and returns whether it is non-zero. */
+   WHAT IT DOES: returns whether a stream-like object is good: from the buffer at +28 if byte 8 is set, else reads the next character through MovieGetString (or the cached one) and returns whether it is non-zero. */
 int ASStringToBoolean(void *o)
 {
     if (B(o, 8))
@@ -7850,7 +7850,7 @@ int ASStringToBoolean(void *o)
         *(*p + W(*p, -12)) = kSwgStringTerminal[0];
         r = *p;
     } else {
-        r = f_15c098((void *)W(W(o, 12), 4), 7, c);
+        r = MovieGetString((void *)W(W(o, 12), 4), 7, c);
     }
     return *r != 0;
 }
@@ -7893,7 +7893,7 @@ void ASSoundObject_dtor(void *o)
 }
 
 /* @implements 0x064548 us ASStringToNumber
-   WHAT IT DOES: returns strtod(stream, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via f_15c098 or the cached one and returns strtod on it. */
+   WHAT IT DOES: returns strtod(stream, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via MovieGetString or the cached one and returns strtod on it. */
 int ASStringToNumber(void *o)
 {
     if (B(o, 8)) {
@@ -7908,13 +7908,13 @@ int ASStringToNumber(void *o)
         *(*p + W(*p, -12)) = kSwgStringTerminal[0];
         r = *p;
     } else {
-        r = f_15c098((void *)W(W(o, 12), 4), 7, c);
+        r = MovieGetString((void *)W(W(o, 12), 4), 7, c);
     }
     return strtod(r, 0);
 }
 
 /* @implements 0x06264c us ASStringToInteger
-   WHAT IT DOES: returns strtol(stream, 0, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via f_15c098 or the cached one and returns strtol on it. */
+   WHAT IT DOES: returns strtol(stream, 0, 0) on the buffer at +28 if byte 8 is set, else fetches the next character via MovieGetString or the cached one and returns strtol on it. */
 int ASStringToInteger(void *o)
 {
     if (B(o, 8)) {
@@ -7929,19 +7929,19 @@ int ASStringToInteger(void *o)
         *(*p + W(*p, -12)) = kSwgStringTerminal[0];
         r = *p;
     } else {
-        r = f_15c098((void *)W(W(o, 12), 4), 7, c);
+        r = MovieGetString((void *)W(W(o, 12), 4), 7, c);
     }
     return strtol(r, 0, 0);
 }
 
 /* @implements 0x065060 us SwgStringNewRep
-   WHAT IT DOES: allocates a string buffer for a capacity (rounded to the allocator size classes, calling f_1312d4 on overflow) and returns it.
+   WHAT IT DOES: allocates a string buffer for a capacity (rounded to the allocator size classes, calling __throw_length_error on overflow) and returns it.
    The empty-destructor guard gives retail's 32-byte frame and _Unwind_Resume pad; the header is written capacity, refcount, length (sched2 swaps the last two). */
 void *SwgStringNewRep(unsigned cap)
 {
     swgB::GuardE g;
     if (cap > 0x3ffffffc)
-        f_1312d4(kSwgStringCreateText);
+        __throw_length_error(kSwgStringCreateText);
     unsigned adj = cap + 29;
     if (adj > 4096) {
         cap += (-(adj & 0xfff)) & 0xfff;
@@ -8040,7 +8040,7 @@ swgV::swg11Selector *SelectorRangeCopyNew(swgV::swg11Selector *first, swgV::swg1
 }
 
 /* @implements 0x0636fc us ASMovieClipUpdate
-   WHAT IT DOES: walks the pointer vector at +36..+40; for each non-null item either calls f_15fb50(item, 0) or f_15ea7c(owner at +24, item) depending on byte 340 of the item, then calls f_15fb50 again if that byte is set. */
+   WHAT IT DOES: walks the pointer vector at +36..+40; for each non-null item either calls MovieControllerRelease(item, 0) or MovieControllerUpdateChild(owner at +24, item) depending on byte 340 of the item, then calls MovieControllerRelease again if that byte is set. */
 void ASMovieClipUpdate(void *o)
 {
     It2 it; it.p = (void **)W(o, 36);
@@ -8048,11 +8048,11 @@ void ASMovieClipUpdate(void *o)
     for (; it != e; ++it) {
         if (*it) {
             if (B(*it, 340))
-                f_15fb50(*it, 0);
+                MovieControllerRelease(*it, 0);
             else
-                f_15ea7c((void *)W(o, 24), *it);
+                MovieControllerUpdateChild((void *)W(o, 24), *it);
             if (B(*it, 340))
-                f_15fb50(*it, 0);
+                MovieControllerRelease(*it, 0);
         }
     }
 }
@@ -8071,7 +8071,7 @@ void ASFloatDivide(void *o, void *a)
 }
 
 /* @implements 0x062050 us SwgStringReplaceSafeChars
-   WHAT IT DOES: string replace: checks the new length against the limit (f_1312d4 on overflow), calls SwgStringMutate to open a gap at the iterator position, memcpy's the new characters in and returns self.
+   WHAT IT DOES: string replace: checks the new length against the limit (__throw_length_error on overflow), calls SwgStringMutate to open a gap at the iterator position, memcpy's the new characters in and returns self.
    The limit is held in a local (`__dmax <= __dnew`), as in SwgStringReplaceSpan. */
 void *SwgStringReplaceSafeChars(char **self, char *i1, char *i2, char *k1, char *k2)
 {
@@ -8079,7 +8079,7 @@ void *SwgStringReplaceSafeChars(char **self, char *i1, char *i2, char *k1, char 
     unsigned n1 = i2 - i1;
     unsigned dmax = 0x3ffffffc;
     if (dmax <= n2)
-        f_1312d4(kSwgStringReplaceText);
+        __throw_length_error(kSwgStringReplaceText);
     int pos = i1 - *self;
     SwgStringMutate(self, pos, n1, n2);
     if (n2)
@@ -8464,14 +8464,14 @@ void MovieControllerPlay(void *);
 extern char ASIntegerVtable[];
 extern char ASFloatVtable[];
 extern char ASBooleanVtable[];
-int f_15e0f4(void *);
-void f_15f190(void *, float *, float *);
-void f_15f1bc(void *, float *, float *);
+int MovieControllerGetShownFrame(void *) __asm__("_ZNK3swg15MovieController13GetShownFrameEv");
+void MovieControllerGetPosition(void *, float *, float *) __asm__("_ZNK3swg15MovieController11GetPositionEPfS1_");
+void MovieControllerSetPosition(void *, float *, float *) __asm__("_ZN3swg15MovieController11SetPositionEPKfS2_");
 double atan2(double, double);
 double pow(double, double);
 void ASContextSwapClipDepths(void *, void *, int);
 void ASContextSetClipDepth(void *, void *, int);
-int f_15c278(void *, int);
+int MovieTestBit(void *, int) __asm__("_ZN3swg5Movie7TestBitEa");
 }
 
 struct Ref { int a, b; Ref(void *p); ~Ref() {} };
@@ -8508,7 +8508,7 @@ inline double vc(char *obj) {
 }
 
 extern "C" {
-int f_15e128(void *);
+int MovieControllerGetFrameCount(void *) __asm__("_ZNK3swg15MovieController13GetFrameCountEv");
 }
 
 inline double vc2(char *obj) {
@@ -8644,7 +8644,7 @@ Ref ASMovieClipDuplicateMovieClip(char *o) {
 }
 
 void SwgStringRelease(void *);
-void f_15fb94(int, int);
+void MovieControllerLoadMovie(int, int) __asm__("_ZN3swg15MovieController9LoadMovieEi");
 extern char kSwgStringTerminal[];
 struct Sd { int w[4]; ~Sd() { SwgStringRelease(this); } };
 struct Q {
@@ -8655,7 +8655,7 @@ struct Q {
  virtual void s20(); virtual Sd s21();
 };
 /* @implements 0x068248 us ASMovieClipLoadMovie
-   WHAT IT DOES: obtains the output stream object from virtual slot 21 of the object at +52, stores the character at kSwgStringTerminal into its virtual base, passes the slot-9 result of the +44 object and the stream to f_15fb94, destroys the stream (SwgStringRelease) and returns an empty reference. */
+   WHAT IT DOES: obtains the output stream object from virtual slot 21 of the object at +52, stores the character at kSwgStringTerminal into its virtual base, passes the slot-9 result of the +44 object and the stream to MovieControllerLoadMovie, destroys the stream (SwgStringRelease) and returns an empty reference. */
 Ref ASMovieClipLoadMovie(char *o) {
     void *v = *(void **)(o + 44);
     int s1 = ((int (*)(void *))((void **)*(void **)v)[9])(v);
@@ -8664,7 +8664,7 @@ Ref ASMovieClipLoadMovie(char *o) {
         Sd sp = a->s21();
         int *vt = (int *)sp.w[0];
         *((char *)vt + vt[-3]) = kSwgStringTerminal[0];
-        f_15fb94(s1, sp.w[0]);
+        MovieControllerLoadMovie(s1, sp.w[0]);
     }
     return Ref(0);
 }
@@ -8782,8 +8782,8 @@ Ref ASMathRound(char *o) {
 }
 
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
-void f_15f10c(void *, void *, int);
-int f_15f11c(void *, void *);
+void MovieControllerSetSlot(void *, void *, int) __asm__("_ZN3swg15MovieController7SetSlotEii");
+int MovieControllerGetSlot(void *, void *) __asm__("_ZN3swg15MovieController7GetSlotEi");
 void ASFunctionConstruct(void *, void *, int, int, int);
 extern char ASVariableTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE");
 extern char ASFunctionTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8FunctionE");
@@ -8804,12 +8804,12 @@ Ref ASMovieClipAccessEventHandler(char *o, int how, void *slot) {
         swgF::swg13Variable *value = ((swgF::swg13Hooked *)o)->args[0].object;
         unsigned function;
         if (value == 0 || (function = (unsigned)swgF::swg13DynamicCast(value, swgF::swg13VariableType, swgF::swg13FunctionType, 0)) == 0)
-            f_15f10c(clip, slot, -1);
+            MovieControllerSetSlot(clip, slot, -1);
         else
-            f_15f10c(clip, slot, ((swgF::swg13Function *)function)->entry);
+            MovieControllerSetSlot(clip, slot, ((swgF::swg13Function *)function)->entry);
         return Ref(0);
     }
-    return Ref(new Ob48(o, f_15f11c(clip, slot), 0, 0));
+    return Ref(new Ob48(o, MovieControllerGetSlot(clip, slot), 0, 0));
 }
 
 struct Rn { int color; Rn *parent; Rn *left; Rn *right; };
@@ -8917,16 +8917,16 @@ extern int g_swgHeapReady, g_swgHeapRequestedSize;
 extern void *g_swgHeapArena;
 extern unsigned g_swgHeapBase, g_swgHeapSize, g_swgHeapUsedBlocks, g_swgHeapClassCount, g_swgHeapClassShift, g_swgHeapTop, g_swgHeapBytesLeft, g_swgHeapLargeBlocks, g_swgHeapLeastLeft;
 extern unsigned *g_swgHeapFreeLists;
-void *f_153558(unsigned) __asm__("_Znaj");
+void *OperatorNewArray(unsigned) __asm__("_Znaj");
 int SwgHeapSizeClass(int);
 void *memset(void *, int, unsigned);
 int SwgMeasureText(void *, int);
 void f_046de0a(void *, int, int, int, int, int, float, float, float, float) __asm__("SwgDrawTextCentred");
 void f_0477b0a(void *, int, int, int, int, int, float, float, float, float) __asm__("SwgDrawText");
 void SwgHeapFree(void *);
-void f_15b670(void *);
+void Movie_dtor(void *) __asm__("_ZN3swg5MovieD1Ev");
 #define VC(o, k) ((*(void (***)(void *))(o))[k](o))
-void f_024aec(int);
+void CallTextureLists(int) __asm__("_Z16CallTextureListsPN6RRBios14TextureManager5CInfoE");
 void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
 void GuSetScissor(int, int, int, int);
 void GuDrawArray(int, int, int, int, void *);
@@ -8935,8 +8935,8 @@ void BeginCallList(void) throw();
 void EndCallList(void) throw();
 void SwgBeginQuadState(void *) throw();
 void SwgEndQuadState(void *) throw();
-int f_0216d8(void) throw();
-void f_0216e8(int) throw();
+int NextCallListStart(void) throw() __asm__("_Z17NextCallListStartv");
+void CloseCallList(int) throw() __asm__("_Z13CloseCallListPj");
 int EndDiscMask(int, void *) throw();
 int WriteDiscMask(int, void *) throw();
 int SwgWriteQuad(void *, void *, int, int) throw();
@@ -8969,7 +8969,7 @@ void SpriteGroupMove(swg3a::Swg03Player *self, int index, float x, float y) {
 }
 
 /* @implements 0x04d548 us MovieDrawEntries
-   WHAT IT DOES: runs the f_0216d8 bracketed pass over the entries of the 172-byte array, dispatching each by its flags to SwgWriteQuad, WriteDiscMask or EndDiscMask, then closes with f_0216e8. */
+   WHAT IT DOES: runs the NextCallListStart bracketed pass over the entries of the 172-byte array, dispatching each by its flags to SwgWriteQuad, WriteDiscMask or EndDiscMask, then closes with CloseCallList. */
 void MovieDrawEntries(char *s) {
     int loc[4];
     int v, i;
@@ -8978,7 +8978,7 @@ void MovieDrawEntries(char *s) {
     SwgBeginQuadState(loc);
     EndCallList();
     e = *(unsigned char **)(s + 36);
-    v = f_0216d8();
+    v = NextCallListStart();
     for (i = 0; i < *(int *)(s + 32); i++, e += 172) {
         if (e[136]) {
             v = SwgWriteQuad(loc, e, *(int *)(s + 52), v);
@@ -8988,7 +8988,7 @@ void MovieDrawEntries(char *s) {
             v = EndDiscMask(v, e);
         }
     }
-    f_0216e8(v);
+    CloseCallList(v);
     BeginCallList();
     SwgEndQuadState(loc);
     EndCallList();
@@ -9053,10 +9053,10 @@ void SpriteGroupSetCorners(swg3a::Swg03Player *self, int index, swg3a::Swg03Corn
 }
 
 /* @implements 0x045e58 us SwgDrawQuad
-   WHAT IT DOES: when the cached value at offset 0 differs from the one at 124 of the descriptor a1, calls f_024aec and updates it; copies the 80-byte descriptor into a block from f_021b38 and, for each index from a1[80] up to a1[84], calls GuSetScissor and GuDrawArray; returns 0. */
+   WHAT IT DOES: when the cached value at offset 0 differs from the one at 124 of the descriptor a1, calls CallTextureLists and updates it; copies the 80-byte descriptor into a block from AllocFrameData and, for each index from a1[80] up to a1[84], calls GuSetScissor and GuDrawArray; returns 0. */
 int SwgDrawQuad(int *s, char *a1) {
     if (*s != *(int *)(a1 + 124)) {
-        f_024aec(*(int *)(a1 + 124));
+        CallTextureLists(*(int *)(a1 + 124));
         *s = *(int *)(a1 + 124);
     }
     void *t = AllocFrameData(80);
@@ -9116,7 +9116,7 @@ void f_04b724(swg3a::Swg03Player *self) {
         if (sound && self->ownsSound) Swg03Destroy(sound);
         if (renderer && self->ownsRenderer) Swg03Destroy(renderer);
         if (movie) {
-            f_15b670((char *)movie);
+            Movie_dtor((char *)movie);
             SwgHeapFree((void *)movie);
         }
         Swg03Owned *context = (Swg03Owned *)((swg3a::Swg03Movie *)movie)->context;
@@ -9179,10 +9179,10 @@ void AnCSwgRendererDrawText(Swg02TextOwner *owner, Swg02TextItem *item, int unus
 }
 
 /* @implements 0x0451b4 us SwgHeapInit
-   WHAT IT DOES: one-time init of the SWG player's heap: returns 1 when g_swgHeapReady is already set; otherwise allocates the a0-byte arena (f_153558), sets up the 10-bucket free-list table (memset), computes the aligned remaining size and publishes the arena globals, sets g_swgHeapReady and returns 0. */
+   WHAT IT DOES: one-time init of the SWG player's heap: returns 1 when g_swgHeapReady is already set; otherwise allocates the a0-byte arena (OperatorNewArray), sets up the 10-bucket free-list table (memset), computes the aligned remaining size and publishes the arena globals, sets g_swgHeapReady and returns 0. */
 int SwgHeapInit(unsigned a0) {
     if (g_swgHeapReady) return 1;
-    void *p = f_153558(a0);
+    void *p = OperatorNewArray(a0);
     g_swgHeapArena = p;
     g_swgHeapBase = (unsigned)p;
     g_swgHeapClassCount = 10;
@@ -9571,7 +9571,7 @@ swgV::swg11Iter<Button060d18> ButtonVectorErase(swgV::swg11Vector<Button060d18> 
 namespace swg4c {
 extern "C" {
 
-void f_15f12c(void *, int);
+void MovieControllerRunSlot(void *, int) __asm__("_ZN3swg15MovieController7RunSlotEi");
 void SwgHeapFree(void *);
 struct Tmp16 { int w[4]; ~Tmp16() {} };
 
@@ -9591,11 +9591,11 @@ struct Obj {
     swg08ClipMemory *memory;    /* +16 */
     char pad20[312];
     void *object;               /* +332, the clip's script object */
-    void stop() { f_15f12c(this, 1); }
+    void stop() { MovieControllerRunSlot(this, 1); }
 };
 
 /* @draft 0x05a258 us SwgMemoryDeleteMovieController
-   WHAT IT DOES: destroys a clip and frees it: stops it (f_15f12c), runs its destructor (slot 0), tells the host's listener (slot 6) when the host asks for that and the clip has a script object, deletes the clip's own memory object (+16) and frees the clip's block.
+   WHAT IT DOES: destroys a clip and frees it: stops it (MovieControllerRunSlot), runs its destructor (slot 0), tells the host's listener (slot 6) when the host asks for that and the clip has a script object, deletes the clip's own memory object (+16) and frees the clip's block.
    HOW: the memory object is read before the destructor runs and deleted after the listener has been told.
    WAITS: no
    entry: a0 = owner, a1 = clip; exit: none
@@ -9615,7 +9615,7 @@ void SwgMemoryDeleteMovieController(Par *self, Obj *o) {
 
 void *SwgHeapAlloc(unsigned);
 void *memmove(void *, const void *, unsigned);
-void f_1312d4(const char *);
+void __throw_length_error(const char *) __asm__("_ZSt20__throw_length_errorPKc");
 extern char kSwgVectorReserveText[];
 
 struct swg09IntVector { int alloc; int *first, *last, *cap; };
@@ -9629,7 +9629,7 @@ static inline void swg09Deallocate(void *p) { if (p) SwgHeapFree(p); }
    WAITS: no
    entry: a0 = vector, a1 = n; exit: none */
 void WordVectorReserve(swg09IntVector *v, unsigned n) {
-    if (n > 0x3fffffff) f_1312d4(kSwgVectorReserveText);
+    if (n > 0x3fffffff) __throw_length_error(kSwgVectorReserveText);
     if ((unsigned)(v->cap - v->first) < n) {
         int *first = v->first;
         int *last = v->last;
@@ -9660,7 +9660,7 @@ struct G2 { int w[4]; ~G2() {} };
 void SwgStringReserve(char **self, unsigned n) {
     unsigned *rep = (unsigned *)(*self - 12);
     if (!(rep[1] < n) && (int)rep[2] <= 0) return;
-    if (n > 0x3ffffffc) f_1312d4(kSwgStringReserveText);
+    if (n > 0x3ffffffc) __throw_length_error(kSwgStringReserveText);
     unsigned *r0 = (unsigned *)(*self - 12);
     unsigned len = r0[0];
     if (n < len) n = len;
@@ -9938,12 +9938,12 @@ struct Msg { int t; char c; };
 extern "C" {
 extern Gp g_padReader;
 extern char g_pad;
-void f_04325c(void *);
-void f_04316c(void *);
-int f_04311c(void *);
+void CustomControllerRepeatVertical(void *);
+void CustomControllerPressedVertical(void *);
+int CustomControllerPressedHorizontal(void *) __asm__("_ZN10Controller17CCustomController17PressedHorizontalEv");
 void SwgMovieSendPadRepeating(int *);
-int f_04320c(void *);
-void f_15bbac(void *, void *);
+int CustomControllerRepeatHorizontal(void *) __asm__("_ZN10Controller17CCustomController16RepeatHorizontalEv");
+void MovieOnEvent(void *, void *) __asm__("_ZN3swg5Movie7OnEventEPKNS_5EventE");
 void *AllocFrameData(unsigned) __asm__("_Z14AllocFrameDataj");
 void GuDrawArray(int, int, int, int, void *);
 void SwgSetBlendMode(void *, int);
@@ -10063,15 +10063,15 @@ enum Swg03PadButton {
     Swg03PadSelect = 0x1, Swg03PadStart = 0x8, Swg03PadUp = 0x10, Swg03PadRight = 0x20, Swg03PadDown = 0x40, Swg03PadLeft = 0x80,
     Swg03PadL = 0x100, Swg03PadR = 0x200, Swg03PadTriangle = 0x1000, Swg03PadCircle = 0x2000, Swg03PadCross = 0x4000, Swg03PadSquare = 0x8000
 };
-int Swg03PressedVertical(void *pad) __asm__("f_04316c");
-int Swg03RepeatVertical(void *pad) __asm__("f_04325c");
+int Swg03PressedVertical(void *pad) __asm__("_ZN10Controller17CCustomController15PressedVerticalEv");
+int Swg03RepeatVertical(void *pad) __asm__("_ZN10Controller17CCustomController14RepeatVerticalEv");
 /* the movies are driven by letter keys: a key press is event 5 with the letter */
 struct Swg03KeyEvent { int type; char key; };
 static inline void Swg03PressKey(void *movie, char key) {
     Swg03KeyEvent event;
     event.type = 5;
     event.key = key;
-    f_15bbac(movie, &event);
+    MovieOnEvent(movie, &event);
 }
 
 /* @implements 0x04afc8 us SwgMovieSendPadRepeating
@@ -10085,7 +10085,7 @@ void SwgMovieSendPadRepeating(int *player) {
     unsigned pressed = g_padReader.c;
     void *movie = (void *)*player;
     int vertical = Swg03RepeatVertical(&g_pad);
-    int horizontal = f_04320c(&g_pad);
+    int horizontal = CustomControllerRepeatHorizontal(&g_pad);
     if (repeated & Swg03PadUp) Swg03PressKey(movie, 'w');
     else if (repeated & Swg03PadDown) Swg03PressKey(movie, 'x');
     else if (vertical > 0) Swg03PressKey(movie, 'w');
@@ -10118,7 +10118,7 @@ void SwgMovieSendPad(swg3a::Swg03Player *self) {
     unsigned held = g_padReader.a;
     void *movie = self->movie;
     int vertical = Swg03PressedVertical(&g_pad);
-    int horizontal = f_04311c(&g_pad);
+    int horizontal = CustomControllerPressedHorizontal(&g_pad);
     if (pressed & Swg03PadUp) Swg03PressKey(movie, 'w');
     else if (pressed & Swg03PadDown) Swg03PressKey(movie, 'x');
     else if (vertical > 0) Swg03PressKey(movie, 'w');
@@ -10353,7 +10353,7 @@ struct It2 {
 void *memcpy(void *, const void *, unsigned);
 char *SwgStringNewRep(unsigned, void *) throw();
 extern "C" void memcpy_v(void *, const void *, unsigned) throw() __asm__("memcpy");
-void f_1310e8(const char *);
+void __throw_logic_error(const char *) __asm__("_ZSt19__throw_logic_errorPKc");
 extern char kSwgStringNullError[];
 extern char g_swgEmptyStringRep[];
 int sceKernelCpuSuspendIntr(void);
@@ -10379,7 +10379,7 @@ char *SwgStringNewRepFromSubstring(char *b, char *e, void *a, int x) throw() {
         sceKernelCpuResumeIntr(st);
         return rp + 12;
     }
-    if (!b) f_1310e8(kSwgStringNullError);
+    if (!b) __throw_logic_error(kSwgStringNullError);
     unsigned n = e - b;
     char *r = SwgStringNewRep(n, a);
     char *d = r + 12;
@@ -10403,7 +10403,7 @@ char *SwgStringConstructChars(char *b, char *e, void *a, int x) throw() {
         sceKernelCpuResumeIntr(st);
         return rp + 12;
     }
-    if (!b) f_1310e8(kSwgStringNullError);
+    if (!b) __throw_logic_error(kSwgStringNullError);
     unsigned n = e - b;
     char *r = SwgStringNewRep(n, a);
     char *d = r + 12;
@@ -10447,8 +10447,8 @@ const swgE::swg12Hook *ASSoundObjectHandlerGetHooks(void) {
     };
     return hooks;
 }
-void f_1312d4(const char *);
-void f_131378(const char *);
+void __throw_length_error(const char *) __asm__("_ZSt20__throw_length_errorPKc");
+void __throw_out_of_range(const char *) __asm__("_ZSt20__throw_out_of_rangePKc");
 extern char kStringReplaceName[];
 char **SwgStringReplaceSafeChars(char **, char *, char *, char *, char *);
 char **SwgStringReplaceViaCopy(char **, char *, char *, char *, char *, int);
@@ -10457,10 +10457,10 @@ inline bool lt5(unsigned a, unsigned b) { return a < b; }
    WHAT IT DOES: basic_string::replace(pos, n1, s, n2): throws out_of_range when pos exceeds the length and length_error when the result would be too long, clamps n1 to the tail, then calls the safe replace (SwgStringReplaceSafeChars) when the string is shared or the source lies outside it, else the overlapping replace (SwgStringReplaceViaCopy). */
 char **SwgStringReplace(char **self, unsigned pos, unsigned n1, char *s, unsigned n2) {
     unsigned size = *(unsigned *)(*self - 12);
-    if (pos > size) f_131378(kStringReplaceName);
+    if (pos > size) __throw_out_of_range(kStringReplaceName);
     unsigned rem = size - pos;
     if (!(n1 < rem)) n1 = rem;
-    if (0x3ffffffc - n2 < size - n1) f_1312d4(kStringReplaceName);
+    if (0x3ffffffc - n2 < size - n1) __throw_length_error(kStringReplaceName);
     char *d = *self;
     if (*(int *)(d - 4) > 0 || lt5((unsigned)s, (unsigned)d) || lt5((unsigned)(d + size), (unsigned)s))
         goto safe;
@@ -10470,7 +10470,7 @@ safe:
 }
 int memcmp(const void *, const void *, unsigned) throw();
 void SwgStringRelease(void *);
-char *f_15c098(int, int, int);
+char *MovieGetString(int, int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 struct S { char *p; int pad[3]; S() {} S(const S &o) { p = o.p; } ~S() { SwgStringRelease(this); } };
 void SwgStringFromChars(S *, char *, void *);
 void SwgStringCopy(S *, int);
@@ -10569,12 +10569,12 @@ void *SwgObjectNew(unsigned n);
 void SwgHandleInit(void *self, void *a1);
 void SwgObjectDelete(void *);
 void SwgHandleReset(void *);
-void *f_15c098(void *, int, int);
-int f_15c07c(void *, int, int);
+void *MovieGetString(void *, int, int) __asm__("_ZN3swg5Movie9GetStringEii");
+int MovieFindName(void *, int, int) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
-void f_15fb50(void *, int);
-void *f_15faf0(void *, int);
-void *f_15fa60(void *, void *);
+void MovieControllerRelease(void *, int) __asm__("_ZN3swg15MovieController7ReleaseEb");
+void *MovieControllerCreateNested(void *, int);
+void *MovieControllerClone(void *, void *);
 void ASMovieClipConstruct(void *, void *, int);
 char *SwgClipMapGetOrAdd(void *, void *);
 void SwgClipEntryConstruct(void *, void *, void *);
@@ -10698,7 +10698,7 @@ void SwgStringRelease(void *);
 void SwgStringCopy(void *, void *);
 void ASContextFindVariable(void *, void *, void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
-int f_15c098(void *, int);
+int MovieGetString(void *, int) __asm__("_ZN3swg5Movie9GetStringEii");
 int iprintf(const char *, ...);
 void *ASContextEnterFunction(void *, void *, void *, void *, int);
 int sceKernelCpuSuspendIntr(void);
@@ -10785,7 +10785,7 @@ extern "C" {
 #define Q6(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void SwgHeapFreeNoThrow(void *, void *);
 void ASLevelMapConstruct(void *, void *, void *); void SwgHandleInit(void *, void *);
-int GetMovieNameId(int, int); int f_15c07c(int, int, void *);
+int GetMovieNameId(int, int); int MovieFindName(int, int, void *) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 void SwgClipMapLowerBound(void *, void *, void *); void SwgClipMapInsertHint(void *, void *, void *, void *);
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 int sprintf(char *, const char *, ...);
@@ -10852,7 +10852,7 @@ static inline char *slot6(char *tree, int *kp) {
 extern char kASUnnamedClipFormat[]; /* "_mc%p_" */
 
 void HandleListErase(void *, void *, void *); void HandleListInsert(void *, void *, void *, void *);
-void SwgStringCopy(void *, void *); int f_15c098(int, int);
+void SwgStringCopy(void *, void *); int MovieGetString(int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 void SwgStringConcatChars(void *, const char *, void *); void SwgStringConcat(void *, void *, void *); void SwgStringAssign(void *, void *);
 extern char g_swgEmptyStringRep[], ASStringVtable[], kASTextEmpty[], kASPathDot[];
 struct Ob36 {
@@ -10873,7 +10873,7 @@ struct Pr36 {
 };
 
 
-void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast"); void *f_15fa60(int, void *); void f_15fb50(void *, int);
+void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast"); void *MovieControllerClone(int, void *); void MovieControllerRelease(void *, int) __asm__("_ZN3swg15MovieController7ReleaseEb");
 void *SwgObjectNew(int); void ASMovieClipConstruct(void *, void *, int); void SwgHandleCopy(void *, void *); void SwgHandleDestruct(void *);
 char *SwgClipMapGetOrAdd(void *, void *); void SwgClipEntryConstruct(void *, void *, void *); void SwgHandleAssign(void *, void *); void SwgClipEntryDestruct(void *);
 void SwgClipVectorResize(void *, int, void *); void ASLevelMapLowerBound(void *, void *, void *); void ASLevelMapInsertHint(void *, void *, void *, void *);
@@ -11073,7 +11073,7 @@ struct R4 { int w0, w1, w2, w3; };
 struct Pr { char *p; bool f; Pr() {} Pr(const Pr &o) { p = o.p; f = o.f; } };
 struct P2 { int a, b; P2() {} P2(const P2 &o) { a = o.a; b = o.b; } };
 extern unsigned char kSwgStringTerminal;
-int f_15c07c(int, int, char *);
+int MovieFindName(int, int, char *) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 void SwgNameSetInsertUnique(Pr *, void *, void *);
 /* @implements 0x06435c us ASStringToKey
    WHAT IT DOES: gives a script string as a member name: its own key while it has no text, else a key made from the text (the movie's id for it, or an entry of the machine's name set when the movie does not know it).
@@ -11088,7 +11088,7 @@ swgE::swg12Key ASStringToKey(swgE::swg12StringValue *self, swgE::swg12Machine *v
 
 extern unsigned char kSwgStringTerminal;
 extern char ASStringVtable[];
-int f_15c098(int, int);
+int MovieGetString(int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 void SwgStringFromChars(void *, int, void *);
 void SwgStringCopy(void *, void *);
 int ASStringToInteger(void *);
@@ -11180,18 +11180,18 @@ void ButtonRangeCopyNew(void *, void *, void *, int);
 void SelectorRangeCopyNew(void *, void *, void *, int);
 void f_04e65c2(void *, void *, int) __asm__("ItemSelectorRangeDestroy");
 void HandleRangeCopyNew(void *, void *, void *, int);
-void f_1312d4(const char *);
+void __throw_length_error(const char *) __asm__("_ZSt20__throw_length_errorPKc");
 extern char kSwgVectorReserveText[]; /* "vector::reserve" */
 void ASLevelMapInsertNode(void *, void *, void *, void *, void *);
 void ASLevelMapInsertUnique(void *, void *, void *);
 void RbTreeInsertNode(void *, void *, void *, void *, void *);
 void RbTreeInsertUnique(void *, void *, void *);
 void SwgClipMapLowerBound(void *, void *, void *);
-bool f_160a30(void *, int);
+bool OwnedSameOwnerIdle(void *, int);
 void MovieCommandListErase(void *, void *, void *);
 void SwgStringFromChars(void *, void *, void *);
 void SwgNameSetInsertUnique(void *, void *, void *);
-int f_15c07c(void *, int);
+int MovieFindName(void *, int) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 struct It4 { int p; It4() {} It4(const It4 &o) { p = o.p; } };
 struct RefH { int p, rc; RefH() {} RefH(void *x) { SwgHandleInit(this, x); } RefH(const RefH &o) { p = o.p; rc = o.rc; if (rc) ++*(int *)rc; } ~RefH() { SwgHandleReset(this); } };
 struct Val24 { int a, b, c, d; RefH r; Val24() : r((void *)0) {} };
@@ -11315,7 +11315,7 @@ void ASMovieClipConstruct(char *s0, char *a1, bool flag) {
 /* a list of polymorphic entries and the filter that takes entries out of it */
 struct swg09Entry { virtual void removed(); };
 struct swg09EntryReceiver { virtual void v0(); virtual void v1(); virtual void v2(); virtual void take(swg09Entry *e); };
-bool swg09EntryMatches(swg09Entry *e, void *what) __asm__("f_160a30");
+bool swg09EntryMatches(swg09Entry *e, void *what) __asm__("_ZN5Owned13SameOwnerIdleEPK4Item");
 struct swg09EntryFilter {
     void *what;
     swg09EntryReceiver *receiver;
@@ -11485,7 +11485,7 @@ struct swg09HandleVector { int alloc; swg09HandleEntry *first, *last, *cap; };
    WAITS: no
    entry: a0 = vector, a1 = n; exit: none */
 void HandleVectorReserve(swg09HandleVector *v, unsigned n) {
-    if (n > 0x1fffffff) f_1312d4(kSwgVectorReserveText);
+    if (n > 0x1fffffff) __throw_length_error(kSwgVectorReserveText);
     if ((unsigned)(v->cap - v->first) < n) {
         swg09HandleEntry *first = v->first;
         swg09HandleEntry *last = v->last;
@@ -11522,7 +11522,7 @@ struct swg09ControllerVector { int alloc; E44 *first, *last, *cap; };
    WAITS: no
    entry: a0 = vector, a1 = n; exit: none */
 void ButtonVectorReserve(swg09ControllerVector *v, unsigned n) {
-    if (n > 0x5d1745d) f_1312d4(kSwgVectorReserveText);
+    if (n > 0x5d1745d) __throw_length_error(kSwgVectorReserveText);
     if ((unsigned)(v->cap - v->first) < n) {
         E44 *first = v->first;
         E44 *last = v->last;
@@ -11552,7 +11552,7 @@ struct swg09RecordVector { int alloc; E56 *first, *last, *cap; };
    WAITS: no
    entry: a0 = vector, a1 = n; exit: none */
 void SelectorVectorReserve(swg09RecordVector *v, unsigned n) {
-    if (n > 0x4924924) f_1312d4(kSwgVectorReserveText);
+    if (n > 0x4924924) __throw_length_error(kSwgVectorReserveText);
     if ((unsigned)(v->cap - v->first) < n) {
         E56 *first = v->first;
         E56 *last = v->last;
@@ -11859,7 +11859,7 @@ extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void SwgHeapFreeNoThrow(void *, void *);
 void SwgHandleInit(void *, void *);
-int GetMovieNameId(int, int); int f_15c07c(int, int, void *);
+int GetMovieNameId(int, int); int MovieFindName(int, int, void *) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *); int ASMemberKeyEqual(void *, void *);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
@@ -12233,7 +12233,7 @@ struct swg04Context : swg04ContextBase {
 void ASContextConstruct(void *self) { new (self) swg04Context; }
 
 /* --- ASSObjectEnumerateNames: emits the dotted names of a list of owners --- */
-void HandleListInsert(void *, void *, void *, void *); void SwgStringCopy(void *, void *); int f_15c098(int, int);
+void HandleListInsert(void *, void *, void *, void *); void SwgStringCopy(void *, void *); int MovieGetString(int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 void RbTreeIteratorIncrement(void *);
 extern char ASNullVtable[]; extern char ASStringVtable[];
 struct ObN {
@@ -12454,14 +12454,14 @@ void SwgObjectDelete(void *);
 void SwgHandleReset(void *);
 void SwgHandleAssign(void *, void *);
 void ASMemberKeyFromName(void *, int, void *);
-void f_15f1e8(void *, float *, float *);
-void f_15f238(void *, float *, float *);
+void MovieControllerToWorld(void *, float *, float *) __asm__("_ZNK3swg15MovieController7ToWorldEPfS1_");
+void MovieControllerToLocal(void *, float *, float *) __asm__("_ZNK3swg15MovieController7ToLocalEPfS1_");
 void SwgStringRelease(void *);
 void SwgStringCopy(void *, void *);
 void SwgStringAssign(void *, void *);
 void SwgStringFromChars(void *, const char *, void *);
 char *SwgClipMapGetOrAdd(void *, void *);
-char *f_15c098(void *, int, int);
+char *MovieGetString(void *, int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 void SwgVariableBase_base_dtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
@@ -12469,7 +12469,7 @@ extern char g_swgEmptyStringRep[], ASStringVtable[], kASTextEmpty[], kASPathDot[
 int GetMovieNameId(int, int);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
 void ASMovieClipDropLevel(void *, int);
-void f_15fb50(void *, int);
+void MovieControllerRelease(void *, int) __asm__("_ZN3swg15MovieController7ReleaseEb");
 void SwgClipVectorResize(void *, unsigned, void *);
 void ASLevelMapLowerBound(void *, void *, void *);
 void ASLevelMapInsertHint(void *, void *, void *, void *);
@@ -12523,7 +12523,7 @@ struct NameStr : StrT {
         if (*(int *)(node + 4) == -1) {
             SwgStringCopy(this, node + 12);
         } else {
-            SwgStringFromChars(this, f_15c098(((void **)*(void **)node)[1], 7, *(int *)(node + 4)), &tg);
+            SwgStringFromChars(this, MovieGetString(((void **)*(void **)node)[1], 7, *(int *)(node + 4)), &tg);
         }
     }
 };
@@ -12633,7 +12633,7 @@ Rf ASMovieClipLocalToGlobal(char *self)
     h = vb->v13(k2);
     if (!h.a) return Rf(0);
     float fb = (float)((VC *)h.a)->v24();
-    f_15f1e8(s0, &fa, &fb);
+    MovieControllerToWorld(s0, &fa, &fb);
     VB *p1 = **(VB ***)(self + 52);
     p1->v14(k1, Rf(new NumD(fa)));
     VB *p2 = **(VB ***)(self + 52);
@@ -12659,7 +12659,7 @@ Rf ASMovieClipGlobalToLocal(char *self)
     h = vb->v13(k2);
     if (!h.a) return Rf(0);
     float fb = (float)((VC *)h.a)->v24();
-    f_15f238(s0, &fa, &fb);
+    MovieControllerToLocal(s0, &fa, &fb);
     VB *p1 = **(VB ***)(self + 52);
     p1->v14(k1, Rf(new NumD(fa)));
     VB *p2 = **(VB ***)(self + 52);
@@ -12759,9 +12759,9 @@ void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
 int SwgDataIsValid(void *);
 void MovieCommandListConstruct(void *, void *);
-void f_15b170(void *, void *, void *, void *, void *, void *, void *, int, int);
-void f_15ba88(void *);
-void f_15ba34(void *, void *);
+void Movie_ctor(void *, void *, void *, void *, void *, void *, void *, int, int);
+void MovieRestart(void *) __asm__("_ZN3swg5Movie7RestartEv");
+void MovieSetScriptContext(void *, void *) __asm__("_ZN3swg5Movie16SetScriptContextEi");
 void ASContextConstruct(void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
 void ASHookMapConstruct(void *, void *, void *);
@@ -12769,7 +12769,7 @@ void *SwgHeapAllocSized(void *, int);
 unsigned strlen(const char *);
 extern int SwgMemoryVtable, AnCSwgRendererVtable, AnCSwgSoundControllerVtable, AnCSwgCallBackVtable, AnCASContextVtable, ASSObjectVtable, ASPropertyHandlerVtable, AnCASContextSWGHandlerVtable;
 extern int kSwgHandlerHookNames[5], kSwgHandlerHookArgTypes[5];
-extern char D_1a3b18[], D_1a3b64[];
+extern char ASContextBase_typeinfo[], ASContext_typeinfo[];
 extern int g_swgTextDrawer;
 void SwgSetBlendMode(void *, int);
 void SwgSendTexture(void *, int);
@@ -12855,7 +12855,7 @@ int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textur
         movieCallBack = callBack;
     }
     swg3a::Swg03Movie *movie = new (swg3a::Swg03Alloc(sizeof(swg3a::Swg03Movie))) swg3a::Swg03Movie(memory, file, movieRenderer, movieSound, movieCallBack);
-    if (movie->header->flags & 1) f_15ba34(movie, new swg3a::Swg03Context);
+    if (movie->header->flags & 1) MovieSetScriptContext(movie, new swg3a::Swg03Context);
     unsigned context;
     if (movie->context && (context = swg3a::Swg03CastContext(movie->context)) != 0) {
         void *hook = self->hook;
@@ -12871,7 +12871,7 @@ int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textur
         swg3a::Swg03HookName *end = &handler->names[5];
         *end = swg3a::Swg03HookName();
     }
-    f_15ba88(movie);
+    MovieRestart(movie);
     if (movie->sprites.size() > 0) movie->textures = textures;
     self->movie = movie;
     if (self->ownsCallBack) {
@@ -13062,7 +13062,7 @@ struct Str {
 };
 typedef Str (*VFs)(char *);
 static inline void *vf8(void *p, int i) { return (*(void ***)p)[i]; }
-int f_15e078(int, char *);
+int MovieControllerGetLabelFrame(int, char *) __asm__("_ZN3swg15MovieController13GetLabelFrameEi");
 
 void *memmove(void *, const void *, unsigned);
 void *SwgHeapAlloc(int);
@@ -13259,7 +13259,7 @@ struct Obj9b : Base9 {
 
 /* @implements 0x058a44 us ASContextGotoFrame2
    HOW: the free of the string cannot throw, which gives the likely branch on the unwinding path.
-   WHAT IT DOES: pops the top argument as a handle; asks the object at the next entry of the list at +344 (virtual slot 9) for a value, then if the handle's type (slot 6) is 7 and the value is nonzero, fetches its name string (slot 21), terminates it and passes it to f_15e078, otherwise returns slot 23 of the handle minus one; returns -1 for the null value case. */
+   WHAT IT DOES: pops the top argument as a handle; asks the object at the next entry of the list at +344 (virtual slot 9) for a value, then if the handle's type (slot 6) is 7 and the value is nonzero, fetches its name string (slot 21), terminates it and passes it to MovieControllerGetLabelFrame, otherwise returns slot 23 of the handle minus one; returns -1 for the null value case. */
 int ASContextGotoFrame2(char *s) {
     char *t = s + 328;
     Ref a;
@@ -13283,7 +13283,7 @@ int ASContextGotoFrame2(char *s) {
         if (obj) {
             Str str = (*(VFs *)(*(char **)a.p + 84))(a.p);
             str.p[*(int *)(str.p - 12)] = kSwgStringTerminal[0];
-            res = f_15e078(obj, str.p);
+            res = MovieControllerGetLabelFrame(obj, str.p);
         }
     } else {
         res = ((int (*)(void *))vf8(a.p, 23))(a.p) - 1;
@@ -13423,7 +13423,7 @@ struct swg08MemoryD : swg08MemoryBaseD {
    HOW: the movies are released by the function SwgMemoryClearCommands instead of its inlined body; the members and the base go as in SwgMemory_dtor.
    WAITS: no
    entry: a0 = object; exit: none
-   STILL DIFFERS: (one word short) as f_059890, s3 and s4 exchanged; and in the unwinding path retail sets a0 before the vtable store and leaves the branch's slot empty. */
+   STILL DIFFERS: (one word short) as swg::Memory::~Memory, s3 and s4 exchanged; and in the unwinding path retail sets a0 before the vtable store and leaves the branch's slot empty. */
 void SwgMemory_deleting_dtor(Obj9b *o) __asm__("_ZN3swg6MemoryIN3stx11lwallocatorIcLi0EEEED0Ev");
 void SwgMemory_deleting_dtor(Obj9b *o) {
     ((swg08MemoryD *)o)->~swg08MemoryD();
@@ -13444,7 +13444,7 @@ extern "C" {
 #define Q7(o, off) (*(int *)((char *)(o) + (off)))
 void *SwgHeapAlloc(unsigned); void SwgHandleReset(void *); void SwgHeapFree(void *); void SwgHeapFreeNoThrow(void *, void *);
 void SwgHandleInit(void *, void *);
-int GetMovieNameId(int, int); int f_15c07c(int, int, void *);
+int GetMovieNameId(int, int); int MovieFindName(int, int, void *) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 void SwgStringFromChars(void *, void *, void *); void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *); int ASMemberKeyEqual(void *, void *);
 unsigned sceKernelCpuSuspendIntr(void); void sceKernelCpuResumeIntr(unsigned);
@@ -13529,7 +13529,7 @@ static inline void grab7(Hd7 &h, char *q, void *out) {
   HandleListErase(out, q, &b);
 }
 
-void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast"); void *f_15fb50(void *, int);
+void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast"); void *MovieControllerRelease(void *, int) __asm__("_ZN3swg15MovieController7ReleaseEb");
 extern char ASVariableTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE8VariableE"); extern char ASMovieClipTypeInfo[] __asm__("_ZTIN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE9MovieClipE");
 
 void ASHookMapFind(void *, void *, void *);
@@ -13657,16 +13657,16 @@ extern float kSwgTextScaledFadingMax;
 extern float kSwgQuadListColumnScale, kSwgRenderer2ColumnRoundUp, kSwgQuadListVertexZ, kSwgQuadListColourScale;
 static inline unsigned cvq(float f) { return (unsigned)(f * kSwgQuadListColourScale); }
 extern char kSwgNotSwgFileText[]; /* "NotSWGFILE" */
-extern char D_1a3b18[], D_1a3b64[];
+extern char ASContextBase_typeinfo[], ASContext_typeinfo[];
 extern int SwgMemoryVtable, AnCSwgRenderer2Vtable, AnCSwgSoundControllerVtable, AnCSwgCallBackVtable, AnCASContextVtable, ASSObjectVtable, ASPropertyHandlerVtable, AnCASContextSWGHandlerVtable, g_swgTextDrawer;
 void f_126f1c(char *);
 void *SwgHeapAlloc(unsigned);
 void f_04b724(void *);
 int SwgDataIsValid(void *);
 void MovieCommandListConstruct(void *, void *);
-void f_15b170(void *, void *, void *, void *, void *, void *, void *, int, int);
-void f_15ba88(void *);
-void f_15ba34(void *, void *);
+void Movie_ctor(void *, void *, void *, void *, void *, void *, void *, int, int);
+void MovieRestart(void *) __asm__("_ZN3swg5Movie7RestartEv");
+void MovieSetScriptContext(void *, void *) __asm__("_ZN3swg5Movie16SetScriptContextEi");
 void ASContextConstruct(void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
 void ASHookMapConstruct(void *, void *, void *);
@@ -13702,7 +13702,7 @@ int MovieLoad(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a
     callBack->texts = 0;
     callBack->repeats = 0;
     swg3a::Swg03Movie *movie = new (swg3a::Swg03Alloc(sizeof(swg3a::Swg03Movie))) swg3a::Swg03Movie(memory, file, renderer, sound, callBack);
-    if (movie->header->flags & 1) f_15ba34(movie, new swg3a::Swg03Context);
+    if (movie->header->flags & 1) MovieSetScriptContext(movie, new swg3a::Swg03Context);
     unsigned context;
     if (movie->context && (context = swg3a::Swg03CastContext(movie->context)) != 0) {
         void *hook = self->hook;
@@ -13710,7 +13710,7 @@ int MovieLoad(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a
         ((swg3a::Swg03Context *)context)->handler = handler;
         AnCASContextSWGHandlerSetup(handler, (int)hook);
     }
-    f_15ba88(movie);
+    MovieRestart(movie);
     if (movie->sprites.size() > 0) {
         for (int i = 0; i < movie->sprites.size(); i++) textures[i] = (int)FindTextureInfo(textures[i]);
         movie->textures = textures;
@@ -13809,7 +13809,7 @@ struct ObC {
 };
 
 struct K16 { int a, b, c, d; };
-void f_15fb94(void *, void *);
+void MovieControllerLoadMovie(void *, void *) __asm__("_ZN3swg15MovieController9LoadMovieEi");
 extern char kSwgStringTerminal[];
 struct Vp {
     virtual void s0(); virtual void s1(); virtual void s2(); virtual void s3(); virtual void s4();
@@ -13874,7 +13874,7 @@ struct swg08List {
     void pop_back() { swg08Iter tmp = end(); erase(--tmp); }
 };
 swg08Handle swg08Lookup(void *vm, const swg08Key &key) __asm__("ASContextFindVariable");
-void swg08LoadMovie(void *clip, const char *address) __asm__("f_15fb94");
+void swg08LoadMovie(void *clip, const char *address) __asm__("_ZN3swg15MovieController9LoadMovieEi");
 
 /* @implements 0x058d94 us ASContextGetURL2
    WHAT IT DOES: the "get URL" action with a target: pops the target and the address and has the target's clip load the movie at that address; the target is a clip value or the name of a variable that holds one.
@@ -14184,7 +14184,7 @@ void SwgStringFromChars(void *, void *, void *);
 void SwgStringCopy(void *, void *);
 void SwgHandleInit(void *, void *);
 void *SwgObjectNew(unsigned);
-int f_15c098(int, int);
+int MovieGetString(int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 int ASStringToInteger(void *);
 int ASVariableSetMember(void *, void *, void *);
 void HandleVectorEraseRange(void *, void *, void *);
@@ -14205,7 +14205,7 @@ static inline int slotidx9(Ar9 *a) {
   int *obj;
   if (a->k == -1) { int *q = (int *)*a->st; *((char *)q + q[-3]) = kSwgStringTerminal; obj = q; }
   else obj = a->o;
-  int r = f_15c098(((int *)obj)[1], 7);
+  int r = MovieGetString(((int *)obj)[1], 7);
   St9 tmp; char tag[16];
   SwgStringFromChars(&tmp, (void *)r, tag);
   Ob9 o(&tmp);
@@ -14576,7 +14576,7 @@ extern "C" {
 void *SwgHeapAlloc(unsigned);
 void SwgHeapFree(void *);
 void *memset(void *, int, unsigned);
-void f_15db40(void *, void *, void *, int, int, int *, int);
+void MovieController_ctor(void *, void *, void *, int, int, int *, int) __asm__("_ZN3swg15MovieControllerC1EPNS_5OwnerEPNS_4HostEiPNS_9MovieFileEPNS_6HeaderEi");
 void MovieCommandListRunFor(void *, void *);
 extern char SwgMovieMemoryVtable[];
 extern char SwgMovieMemoryBaseVtable[];
@@ -14584,7 +14584,7 @@ struct VB4888 { void *vt; ~VB4888() { vt = SwgMovieMemoryBaseVtable; } };
 struct Bg {
     char pad[344];
     static void *operator new(unsigned n) throw() { return SwgHeapAlloc(n); }
-    Bg(void *b, void *a, int c, int d, int *e, int f) { f_15db40(this, a, b, c, d, e, f); }
+    Bg(void *b, void *a, int c, int d, int *e, int f) { MovieController_ctor(this, a, b, c, d, e, f); }
 };
 struct Vx { virtual void s0(); virtual void s1(); virtual void *s2(int); virtual void s3(); virtual void s4(); virtual void s5(void *); };
 struct O36 : VB4888 {
@@ -14637,7 +14637,7 @@ struct swg08Movie {
     char data[344];
     static void *operator new(unsigned, void *p) throw() { return p; }
     static void operator delete(void *, void *) throw() {}
-    swg08Movie(swg08MovieMemory *memory, void *host, int id, int file, int *header, int slot) { f_15db40(this, memory, host, id, file, header, slot); }
+    swg08Movie(swg08MovieMemory *memory, void *host, int id, int file, int *header, int slot) { MovieController_ctor(this, memory, host, id, file, header, slot); }
 };
 struct swg08Host { int w0, w4, w8; struct swg08HostConfig { char pad[40]; unsigned flags; } *config; char pad16[216]; Vx *listener; };
 struct swg08MovieEntry { void *movie; char *owner; };
@@ -14770,7 +14770,7 @@ void HandleListInsert(void *, void *, void *, void *);
 void HandleVectorReserve(void *, int);
 void HandleVectorInsertAux(void *);
 void *__dynamic_cast(void *, void *, void *, int) __asm__("__dynamic_cast");
-int f_15c35c(int, void *, void *, void *, int);
+int MoviePlayStream(int, void *, void *, void *, int);
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
 extern char ASStringVtable[];
@@ -15119,7 +15119,7 @@ void SwgClipMapLowerBound(void *, void *, void *);
 void SwgHeapFreeNoThrow(void *s, void *tag) throw();
 int sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(int);
-int f_15c07c(void *, int, void *);
+int MovieFindName(void *, int, void *) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 void SwgNameSetInsertUnique(void *, void *, void *);
 void HandleListErase(void *, void *, void *);
 extern char kSwgStringTerminal[];
@@ -15206,9 +15206,9 @@ extern char SwgButtonControllerVtable[];
 extern char SwgControllerVtable[];
 void ButtonVectorErase(void *, void *, void *);
 void ButtonVectorReserve(void *, unsigned);
-void f_160834(void *, void *);
+void ButtonController_ctor(void *, void *);
 void SelectorVectorInsertAux(void *, void *, void *);
-void f_15fd18(void *, void *, void *, void *, int, void *);
+void ItemSelector_ctor(void *, void *, void *, void *, int, void *);
 void SelectorVectorReserve(void *, unsigned);
 void ReplayAttach(void *, void *);
 void SelectorVectorErase(void *, void *, void *);
@@ -15469,8 +15469,8 @@ struct swg08Screen {
     char pad44[8];
     int player;                 /* +52 */
 };
-void swg08ButtonCtor(swg08Button *self, char *table) __asm__("f_160834");
-void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File *file, int index, swg08Record *record) __asm__("f_15fd18");
+void swg08ButtonCtor(swg08Button *self, char *table) __asm__("_ZN3swg16ButtonControllerC1EP8SwgTable");
+void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File *file, int index, swg08Record *record) __asm__("_ZN12ItemSelectorC1EP9ItemOwnerPvP7SwgFileiP10ItemRecord");
 
 /* @draft 0x059cd4 us SwgMemorySetUpMovie
    WHAT IT DOES: sets a screen up from its movie file: one button controller for each entry of the file's button list, one item selector for each 12-byte record, then the member at +52 is told its owner.
@@ -15696,7 +15696,7 @@ void ASFunction_dtor(char *s) {
     ((Der063068 *)s)->~Der063068();
 }
 
-extern const char *f_15c098(void *, int, int);
+extern const char *MovieGetString(void *, int, int) __asm__("_ZN3swg5Movie9GetStringEii");
 void SwgStringFromChars(void *, const char *, void *);
 void SwgStringCopy(void *, void *) throw();
 struct EmptyAlloc064454 { ~EmptyAlloc064454() {} };
@@ -15729,11 +15729,11 @@ Str064454 ASStringToString(Item064454 *o) {
         return Str064454(*o->shared);
     }
     EmptyAlloc064454 a;
-    return Str064454(f_15c098((void *)o->owner->m4, 7, idx), a);
+    return Str064454(MovieGetString((void *)o->owner->m4, 7, idx), a);
 }
 
 extern char kSwgStringTerminal[];
-int f_15e078(void *, char *);
+int MovieControllerGetLabelFrame(void *, char *) __asm__("_ZN3swg15MovieController13GetLabelFrameEi");
 void SwgStringRelease(void *);
 struct Str06b624 {
     char *p;
@@ -15766,7 +15766,7 @@ struct Val06b624 {
     virtual int count();
 };
 /* @implements 0x06b624 us ASContextFrameFromValue
-   WHAT IT DOES: for a value whose kind (slot 6) is 7 (string) and a non-null out, takes the value's text (slot 21, a string returned by value), writes the byte kSwgStringTerminal at the end of its data and hands the data to f_15e078 with out, returning that result; for any other kind returns the value's count (slot 23) minus one; -1 when out is null.
+   WHAT IT DOES: for a value whose kind (slot 6) is 7 (string) and a non-null out, takes the value's text (slot 21, a string returned by value), writes the byte kSwgStringTerminal at the end of its data and hands the data to MovieControllerGetLabelFrame with out, returning that result; for any other kind returns the value's count (slot 23) minus one; -1 when out is null.
    HOW: the string temporary has a destructor (SwgStringRelease), which gives the landing pad; every virtual call re-reads the value through the pointer.
    WAITS: no
    entry: a1 = out, a2 = pointer to the value; exit: v0 = result */
@@ -15776,7 +15776,7 @@ int ASContextFrameFromValue(void *self, void *out, Val06b624 **pp) {
         if (out) {
             Str06b624 s = (*pp)->text();
             s.p[*(int *)(s.p - 12)] = kSwgStringTerminal[0];
-            r = f_15e078(out, s.p);
+            r = MovieControllerGetLabelFrame(out, s.p);
         }
     } else {
         r = (*pp)->count() - 1;
@@ -15861,7 +15861,7 @@ void HandleDestroy(void *) __asm__("SwgHandleDestruct");
 unsigned CpuSuspendIntr() __asm__("sceKernelCpuSuspendIntr");
 void CpuResumeIntr(unsigned) __asm__("sceKernelCpuResumeIntr");
 void VariableBaseDtor(void *) throw() __asm__("_ZN3swg12VariableBaseD2Ev");
-void ThrowOutOfRange(const char *) __asm__("f_131378");
+void ThrowOutOfRange(const char *) __asm__("_ZSt20__throw_out_of_rangePKc");
 void SObjectDtor(void *) throw() __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 void IntVectorDtor(void *) throw() __asm__("WordVectorDestructUnwind");
 void IntVectorBaseDtor(void *) throw() __asm__("WordVectorDestruct");
@@ -16040,7 +16040,7 @@ struct NameRef {
     }
     NameRef &operator=(const NameRef &o) { set = o.set; key = o.key; return *this; }
 };
-int FindName(void *movie, int kind, const char *name) __asm__("f_15c07c");
+int FindName(void *movie, int kind, const char *name) __asm__("_ZN3swg5Movie8FindNameEiPKc");
 int NameToId(void *movie, int name) __asm__("GetMovieNameId");
 const char *MovieGetString(void *movie, int kind, int id) __asm__("_ZN3swg5Movie9GetStringEii");
 
@@ -16410,7 +16410,7 @@ static inline Clip *toClip(Variable *v) { return ((Variable *)castClip(v))->clip
 VarHandle LookupVariable(ASContext *vm, const PropertyKey &key) __asm__("ASContextFindVariable");
 int CallFunction(ASContext *vm, VarHandle self, ASFunction *fn, int ret, bool pushSelf) __asm__("ASContextEnterFunction");
 int CallObject(ASContext *vm, int arg, VarHandle fn, VarHandle self) __asm__("ASContextNewInternal");
-void PlayClip(Clip *clip, int on) __asm__("f_15fb50");
+void PlayClip(Clip *clip, int on) __asm__("_ZN3swg15MovieController7ReleaseEb");
 int PrintTrace(const char *, ...) __asm__("iprintf");
 typedef bool (Variable::*Compare)(Variable *);
 Str operator+(const char *a, const Str &b) __asm__("SwgStringConcatChars");
@@ -16668,7 +16668,7 @@ Clip *ASContextLeaveScope(ASContext *vm) {
 unsigned swg05DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 
 /* @implements 0x051df8 us ASContextRemoveSprite
-   WHAT IT DOES: pops a value and, when it is a movie clip, starts that clip playing (f_15fb50 with 1).
+   WHAT IT DOES: pops a value and, when it is a movie clip, starts that clip playing (MovieControllerRelease with 1).
    HOW: the null test and the cast's result are joined in one condition; the result is a plain word, so the call is laid out of line.
    WAITS: no
    entry: a0 = machine; exit: none */
@@ -17731,7 +17731,7 @@ struct ClipEntryRef {
     void set(const ClipEntryOut &o) { key.owner = o.key.owner; key.id = o.key.id; key.set = o.key.set; key.key = o.key.key; HandleAssign(object, o.object); }
 };
 ClipEntryRef &ClipMapEntry(ClipMap *map, Clip *const &clip) __asm__("SwgClipMapGetOrAdd");
-Clip *DuplicateClip(Clip *clip, Clip *into) __asm__("f_15fa60");
+Clip *DuplicateClip(Clip *clip, Clip *into) __asm__("_ZN3swg15MovieController5CloneEPS0_");
 void *ObjectNew(unsigned) __asm__("SwgObjectNew");
 void ObjectDelete(void *) __asm__("SwgObjectDelete");
 void MovieClipObjectCtor(void *, Clip *, int) __asm__("ASMovieClipConstruct");
@@ -17814,7 +17814,7 @@ struct __attribute__((may_alias)) SwgClipEntry {
 }
 
 /* @implements 0x0517f8 us ASContextCloneSprite
-   WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
+   WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (MovieControllerClone), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
    HOW: the first map access is in line, the second a call; from the new object on, the handles' copies, constructors and destructors are calls too. The key is held by reference, as the lookup returned it.
    WAITS: no
    entry: a0 = machine; exit: none */
@@ -17920,7 +17920,7 @@ int ASContextNewInternal(ASContext *vm, int ret, VarHandle ctor, VarHandle unuse
 }
 int RandomNumber() throw() __asm__("rand");
 static inline int randomBelow(int n) { int r = RandomNumber(); return n ? r % n : 0; }
-int CallHost(void *host, const char *name, const char *arg, char *answer, int size) __asm__("f_15c35c");
+int CallHost(void *host, const char *name, const char *arg, char *answer, int size) __asm__("_ZN3swg5Movie10PlayStreamEiiii");
 
 /* the map from a member key to the built-in method table's entry */
 struct HookNode : TreeNode { PropertyKey key; const HookName *hook; };
@@ -17976,7 +17976,7 @@ VarHandle SObjectGetMember(SObject *self, const PropertyKey &key) __asm__("ASVar
 /* a list of polymorphic entries and the filter that removes from it */
 struct Entry { virtual void removed(); };
 struct EntryReceiver { virtual void v0(); virtual void v1(); virtual void v2(); virtual void take(Entry *e); };
-bool EntryMatches(Entry *e, void *what) __asm__("f_160a30");
+bool EntryMatches(Entry *e, void *what) __asm__("_ZN5Owned13SameOwnerIdleEPK4Item");
 struct EntryFilter {
     void *what;
     EntryReceiver *receiver;
