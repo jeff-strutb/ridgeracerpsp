@@ -696,8 +696,11 @@ static inline float RoadSide(const float *v, RoadPoint *list, int k)
    lies on), then projects the position onto that segment: stores the distance along the road
    (the segment's first point plus the clamped fraction 0..1, corrected for both end points'
    headings) in *pos and the sideways offset (scaled by 1/1024) in *side.
-   Open (8 of 694 words): side and pos have s7 and s8 the other way round (6), and after the first
-   heading wrap retail adds den's two products before num's (2), as in ProjectProbeOnRoad. */
+   Open (8 of 694 words): side and pos have s7 and s8 the other way round (6): both have two uses,
+   side lives 703 insns and pos 701, and retail's order needs them equal or side the shorter (with
+   side stored first the registers are right and the two stores swap). And after the first heading
+   wrap retail adds den's two products before num's (2), as in ProjectProbeOnRoad: here dx * c is
+   scheduled last of the products. */
 void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z)
 {
     RoadPoint *list = road;

@@ -885,22 +885,16 @@ extern "C" void BlendNodesByNodeWeight(AnimData *from, AnimData *to, AnimData *p
     PopTransformCall();
 }
 
-/* @draft 0x0de508 us BuildDividedFrameKeys
+/* @implements 0x0de508 us BuildDividedFrameKeys
    WHAT IT DOES: Builds the pose key of every record of an animation at its current whole frame: the
    same as WriteKeyWithTranslationAnim for each record, with the record data fetched through the
    divided-frame reader (0x0db0d0) and the translation of a kind 7 record taken from the second
    animation (may be null).
-   HOW: a loop over the records, with every case holding its own byte-assembled union. The first
-   record address is held as an integer: retail's test of it has no pointer weight, which puts the
-   unions of the no-data path first in the register order. The cases that
-   end by setting a third component (z of the scale or of the translation) share one store: retail
-   carries that value to the store in an FP register, and stores every other component as an integer.
+   HOW: a loop over the records, with every case holding its own byte-assembled union. Every float
+   component goes through one variable, set in all the cases, before it is stored; the angles go
+   through one such variable too.
    WAITS: no
-   entry: keys, pb, pos (second animation or null); exit: keys filled.
-   Remaining difference: 73 words (size equal). The stack copies of the unions reload into other
-   registers in kinds 7, 10 and 11 (retail stores each component after it has loaded the next union);
-   three pairs are the third component's order, as in 0x0dedd0. Storing the components from an int
-   member of the union keeps them in registers and is much further off. */
+   entry: keys, pb, pos (second animation or null); exit: keys filled. */
 extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
 {
     Key *keys = (Key *)a;
@@ -908,13 +902,13 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
     unsigned short rx;
 
     for (i = 0; i < pb->hdr->count; i++) {
-        int d = (int)GetRecordDataDivided(pb, pb->frame, i);
+        unsigned char *d = GetRecordDataDivided(pb, pb->frame, i);
         unsigned char *d2 = 0;
         if (pos)
             d2 = GetRecordData(pos, pos->frame, i);
         Key *k = &keys[i];
         AnimRec *rec = &pb->recs[i];
-        float third;
+        float value;
 
         k->tx = k->ty = k->tz = 0.0f;
         k->rx = k->ry = k->rz = 0;
@@ -923,58 +917,62 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
             switch (rec->kind) {
             case 0: {
                 Bytes4 u;
-                LOAD4(u, (unsigned char *)d);
-                k->sx = u.f;
+                LOAD4(u, d);
+                value = u.f;
+                k->sx = value;
                 break;
             }
             case 1: {
                 Bytes4 u;
-                LOAD4(u, (unsigned char *)d);
-                k->sy = u.f;
+                LOAD4(u, d);
+                value = u.f;
+                k->sy = value;
                 break;
             }
             case 2: {
                 Bytes4 u;
-                LOAD4(u, (unsigned char *)d);
-                third = u.f;
-                goto scaleZ;
+                LOAD4(u, d);
+                value = u.f;
+                k->sz = value;
+                break;
             }
             case 3: {
                 Bytes4 x;
-                LOAD4(x, (unsigned char *)d);
-                k->sx = x.f;
+                LOAD4(x, d);
+                value = x.f;
+                k->sx = value;
                 d += 4;
                 Bytes4 y;
-                LOAD4(y, (unsigned char *)d);
-                k->sy = y.f;
+                LOAD4(y, d);
+                value = y.f;
+                k->sy = value;
                 d += 4;
                 Bytes4 z;
-                LOAD4(z, (unsigned char *)d);
-                third = z.f;
-            scaleZ:
-                k->sz = third;
+                LOAD4(z, d);
+                value = z.f;
+                k->sz = value;
                 break;
             }
             case 4: {
                 Bytes2 ax;
-                ax.b[0] = ((unsigned char *)d)[0];
-                ax.b[1] = ((unsigned char *)d)[1];
+                ax.b[0] = d[0];
+                ax.b[1] = d[1];
                 rx = ax.v;
                 k->rx = rx;
                 break;
             }
             case 5: {
                 Bytes2 ay;
-                ay.b[0] = ((unsigned char *)d)[0];
-                ay.b[1] = ((unsigned char *)d)[1];
+                ay.b[0] = d[0];
+                ay.b[1] = d[1];
                 rx = ay.v;
                 k->ry = rx;
                 break;
             }
             case 6: {
                 Bytes2 az;
-                az.b[0] = ((unsigned char *)d)[0];
-                az.b[1] = ((unsigned char *)d)[1];
+                az.b[0] = d[0];
+                az.b[1] = d[1];
                 rx = az.v;
                 k->rz = rx;
                 break;
@@ -983,67 +981,76 @@ extern "C" void BuildDividedFrameKeys(void *a, AnimData *pb, AnimData *pos)
                 if (d2) {
                     Bytes4 x;
                     LOAD4(x, d2);
-                    k->tx = x.f;
+                    value = x.f;
+                    k->tx = value;
                     d2 += 4;
                     Bytes4 y;
                     LOAD4(y, d2);
-                    k->ty = y.f;
+                    value = y.f;
+                    k->ty = value;
                     d2 += 4;
                     Bytes4 z;
                     LOAD4(z, d2);
-                    k->tz = z.f;
+                    value = z.f;
+                    k->tz = value;
                 }
-                UnpackAngles(pb, (unsigned char *)d, (unsigned short *)&k->rx, (unsigned short *)&k->ry,
+                UnpackAngles(pb, d, (unsigned short *)&k->rx, (unsigned short *)&k->ry,
                              (unsigned short *)&k->rz);
                 break;
             case 8: {
                 Bytes4 u;
-                LOAD4(u, (unsigned char *)d);
-                k->tx = u.f;
+                LOAD4(u, d);
+                value = u.f;
+                k->tx = value;
                 break;
             }
             case 9: {
                 Bytes4 u;
-                LOAD4(u, (unsigned char *)d);
-                k->ty = u.f;
+                LOAD4(u, d);
+                value = u.f;
+                k->ty = value;
                 break;
             }
             case 10: {
                 Bytes4 u;
-                LOAD4(u, (unsigned char *)d);
-                third = u.f;
-                goto moveZ;
+                LOAD4(u, d);
+                value = u.f;
+                k->tz = value;
+                break;
             }
             case 11: {
                 Bytes4 x;
-                LOAD4(x, (unsigned char *)d);
-                k->tx = x.f;
+                LOAD4(x, d);
+                value = x.f;
+                k->tx = value;
                 d += 4;
                 Bytes4 y;
-                LOAD4(y, (unsigned char *)d);
-                k->ty = y.f;
+                LOAD4(y, d);
+                value = y.f;
+                k->ty = value;
                 d += 4;
                 Bytes4 z;
-                LOAD4(z, (unsigned char *)d);
-                third = z.f;
-            moveZ:
-                k->tz = third;
+                LOAD4(z, d);
+                value = z.f;
+                k->tz = value;
                 break;
             }
             }
         } else if (d2 && rec->kind == 7) {
             Bytes4 x;
             LOAD4(x, d2);
-            k->tx = x.f;
+            value = x.f;
+            k->tx = value;
             d2 += 4;
             Bytes4 y;
             LOAD4(y, d2);
-            k->ty = y.f;
+            value = y.f;
+            k->ty = value;
             d2 += 4;
             Bytes4 z;
             LOAD4(z, d2);
-            third = z.f;
-            goto moveZ;
+            value = z.f;
+            k->tz = value;
         }
     }
 }
@@ -1587,18 +1594,16 @@ extern "C" int SplitTime(AnimData *pb, int *f0, int *f1, float *frac)
     return 1;
 }
 
-/* @draft 0x0e02dc us BuildKeysAtTime
+/* @implements 0x0e02dc us BuildKeysAtTime
    WHAT IT DOES: Builds the pose keys of every record at the animation's current time: with header
    flag 0x100 they come from the spline tracks (0x0dffd8); otherwise the two frames around the time
    are found (segment table, or the frame divider), all keys are built at one frame when the
    fraction is 0 or 1 (or through 0x0de508 when the next frame is past the last), else the keys at
    both frames are built and each is blended by the fraction, the angles the shorter way round.
-   HOW: the second frame's keys go to a local array of 500.
+   HOW: the second frame's keys go to a local array of 500. The case past the last frame stands at the
+   end of the function, after the blend.
    WAITS: no
-   entry: keys, pb, pos = the animation that supplies translations (may be null); exit: keys filled.
-   Remaining difference: 8 bytes short, 13 lines when aligned (238 words by position, as a copy is
-   missing near the top; the form before it had 86, but 48 lines and 12 bytes). Retail copies the first frame once more in each arm
-   (a2 for the frame store after the join, v1 and a3 for the arm itself); here one copy serves both. */
+   entry: keys, pb, pos = the animation that supplies translations (may be null); exit: keys filled. */
 extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
 {
     Key tmp[500];
@@ -1613,8 +1618,9 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
     }
     if (!SplitTime(pb, &f0, &f1, &frac)) {
         unsigned int k = pb->hdr->format;
-        float time = pb->time;
         if (k < 2) {
+            float time = pb->time;
+
             f0 = (int)time;
             f1 = f0 + 1;
             if (f1 < pb->hdr->frames) {
@@ -1630,15 +1636,13 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
                     return;
                 }
             } else {
-                pb->frame = (unsigned int)time;
-                BuildDividedFrameKeys(keys, pb, pos);
-                return;
+                goto pastEnd;
             }
         } else {
+            float time = pb->time;
             int last = pb->hdr->frames - 1;
-            int first = (int)(time / (float)(int)k);
-            f1 = first + 1;
-            f0 = first;
+            f0 = (int)(time / (float)(int)k);
+            f1 = f0 + 1;
             if (time == (float)last && last % (int)k != 0) {
                 pb->frame = f1;
                 BuildKeysWithTranslationAnim(keys, pb, pos);
@@ -1647,9 +1651,9 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
             if (pb->hdr->frames / (int)k < f1)
                 frac = (float)((int)time % (int)k) / (float)(pb->hdr->frames % (int)k);
             else
-                frac = time / (float)(int)k - (float)first;
+                frac = time / (float)(int)k - (float)f0;
             if (frac == 0.0f) {
-                pb->frame = first;
+                pb->frame = f0;
                 BuildKeysWithTranslationAnim(keys, pb, pos);
                 return;
             }
@@ -1691,6 +1695,10 @@ extern "C" void BuildKeysAtTime(Key *keys, AnimData *pb, AnimData *pos)
         a->ry = (int)((float)l.from[1] + frac * (float)l.delta[1]);
         a->rz = (int)((float)l.from[2] + frac * (float)l.delta[2]);
     }
+    return;
+pastEnd:
+    pb->frame = (unsigned int)pb->time;
+    BuildDividedFrameKeys(keys, pb, pos);
 }
 
 /* @implements 0x0e0724 us BuildKeysAtWholeFrame

@@ -47,16 +47,6 @@ struct MsgId {
     int off;
 };
 
-/* An argument slot: a glyph code string, or {-1, -1} followed by a message id. */
-union MsgArg {
-    short text[32];
-    struct {
-        short m0;
-        short m2;
-        int id;
-    } ref;
-};
-
 /* One positioned glyph of a laid out line (16 bytes). */
 struct MsgGlyph {
     short x;
@@ -76,7 +66,7 @@ struct CMessageText {
     MsgId *ids;
     short *strs;
     int wrapLimit;
-    MsgArg arg[8];
+    short arg[8][32]; /* argument slots: a glyph code string, or -1, -1 and a message id */
 };
 
 extern short g_emptyMessage[];
@@ -164,8 +154,8 @@ extern "C" void MessageTextDetach(CMessageText *m)
    WHAT IT DOES: Makes an argument slot refer to another message by id. */
 extern "C" void SetMessageArgId(CMessageText *m, int slot, int id)
 {
-    m->arg[slot].text[1] = m->arg[slot].text[0] = -1;
-    m->arg[slot].ref.id = id;
+    m->arg[slot][1] = m->arg[slot][0] = -1;
+    *(int *)&m->arg[slot][2] = id;
 }
 
 /* @implements 0x07d89c us SetMessageArgAscii
@@ -174,7 +164,7 @@ extern "C" void SetMessageArgId(CMessageText *m, int slot, int id)
    1; the string is ended with 0. */
 extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int unused)
 {
-    short *d = m->arg[slot].text;
+    short *d = m->arg[slot];
     int i;
 
     for (i = 0; s[i]; i++) {
@@ -216,7 +206,7 @@ extern "C" void SetMessageArgSjis(CMessageText *m, int slot, const unsigned char
 
     if (m->hdr == 0)
         return;
-    d = m->arg[slot].text;
+    d = m->arg[slot];
     f = &m->font[font];
     e = &m->fontEnt[font];
     while ((c = *s) != 0) {
@@ -253,7 +243,7 @@ extern "C" void SetMessageArgText(CMessageText *m, int slot, const unsigned shor
 
     if (m->hdr == 0)
         return;
-    d = m->arg[slot].text;
+    d = m->arg[slot];
     f = &m->font[font];
     e = &m->fontEnt[font];
     c = *s;
@@ -271,7 +261,7 @@ extern "C" void SetMessageArgText(CMessageText *m, int slot, const unsigned shor
     *d = 0;
 }
 
-/* @draft 0x07dacc us LayOutMessage
+/* @implements 0x07dacc us LayOutMessage
    WHAT IT DOES: Lays out a message into lines of positioned glyphs. The first code of the
    message is its font; each glyph code takes its rectangle from the font's glyph table and
    advances the pen by its width. Code -2 ends the line, as does a space (1) once the pen has
@@ -279,12 +269,10 @@ extern "C" void SetMessageArgText(CMessageText *m, int slot, const unsigned shor
    the given width), -4 does nothing, -100 to -199 insert an argument slot (its text or the
    message it refers to) and codes below -199 insert the message whose id follows in two
    codes. Inserted text is walked through a stack of return positions. Returns the font, or
-   -1 when the message id is unknown.
-   Remaining difference: 94 words, registers from the wrap flag on. The line reset has to count the line
-   last for the flag to go to the stack as in retail, where the count is stored first. */
+   -1 when the message id is unknown. */
 extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
 {
-    unsigned short *stk[16];
+    short *stk[16];
     int depth = 0;
     int line = 0;
     int n = 0;
@@ -292,18 +280,16 @@ extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
     int center = 0;
     int right = 0;
     int wrap = 0;
-    unsigned short *s;
+    short *s;
     int font;
     short *p = FindMessageText(m, id);
 
     if (p == 0)
         return -1;
     font = p[0];
-    s = (unsigned short *)(p + 1);
+    s = p + 1;
     for (;;) {
-        unsigned short u = *s;
-        int c = (short)u;
-        if (c == 0) {
+        if (*s == 0) {
             if (depth == 0)
                 break;
             s = stk[--depth];
@@ -311,25 +297,41 @@ extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
         }
         if (x >= m->wrapLimit)
             wrap = 1;
-        if (wrap) {
-            if (c == 1)
-                goto newline;
-        }
-        if (c == -2) {
-        newline:
+        if ((wrap && *s == 1) || *s == -2) {
             if (center)
                 CentreGlyphs(m, out->line[line].g, n, width - x);
             if (right)
                 MoveGlyphs(m, out->line[line].g, n, width - x);
             out->line[line].n = n;
+            line++;
             n = 0;
             x = 0;
             wrap = 0;
-            line++;
-        } else if (c >= 0) {
-            MsgGlyphImg *e = &((MsgGlyphImg *)m->font[font].glyphs)[c - 1];
+        } else if (*s < 0) {
+            if (*s == -3) {
+                center = 1;
+                right = 0;
+            } else if (*s == -5) {
+                center = 0;
+                right = 1;
+            } else if (*s == -4) {
+            } else if (*s < -199) {
+                stk[depth++] = s + 3;
+                s = FindMessageText(m, (unsigned short)s[1] | ((unsigned short)s[2] << 16));
+                s++;
+            } else if (*s < -99) {
+                stk[depth++] = s + 1;
+                if (m->arg[-100 - *s][0] < 0)
+                    s = FindMessageText(m, *(int *)&m->arg[-100 - *s][2]) + 1;
+                else
+                    s = m->arg[-100 - *s];
+                s--;
+            }
+        } else {
+            MsgGlyphImg *e = &((MsgGlyphImg *)m->font[font].glyphs)[*s - 1];
             MsgGlyph *g = &out->line[line].g[n];
-            g->m4[4] = u;
+
+            g->m4[4] = *s;
             g->m4[0] = e->x0;
             g->m4[1] = e->y0;
             g->m4[2] = e->x1;
@@ -338,23 +340,6 @@ extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
             n++;
             g->x = x;
             x += e->x1 - e->x0;
-        } else if (c == -3) {
-            center = 1;
-            right = 0;
-        } else if (c == -5) {
-            center = 0;
-            right = 1;
-        } else if (c == -4) {
-        } else if (c < -199) {
-            stk[depth++] = s + 3;
-            s = (unsigned short *)(FindMessageText(m, s[1] | (s[2] << 16)) + 1);
-        } else if (c < -99) {
-            stk[depth++] = s + 1;
-            if (m->arg[-100 - c].text[0] < 0)
-                s = (unsigned short *)(FindMessageText(m, m->arg[-100 - c].ref.id) + 1);
-            else
-                s = (unsigned short *)m->arg[-100 - c].text;
-            s--;
         }
         s++;
     }

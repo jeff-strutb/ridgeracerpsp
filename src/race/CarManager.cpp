@@ -266,9 +266,10 @@ static inline unsigned int *DrawCarTrails(CarModel *car, unsigned int *dl)
    HOW: five passes over the entries, the last four in the sorted order: depth range, first
    pass (white up to 15000 units away, black from 30000, even steps between), second pass, light
    trails, flares. The third kind's second pass has an opacity, 128 or none.
-   Remaining difference: 2 words: in the opacity pass the copy of the opacity into a1 stands
-   ahead of the test of the flag, where retail has it at the call. Retail moves nothing between
-   that loop's blocks, as if it had more than ten of them at the first schedule; it has ten here.
+   Remaining difference: 2 words: in the opacity pass the first schedule moves both arguments of
+   the faded draw, a0 and a1, above the test of the flag; retail moves a0 only. So the loop keeps
+   its ten blocks (with eleven a0 stays at the calls too, 53 lines worse), and in retail the block
+   that tests the distance still sets the opacity when that schedule runs.
    WAITS: no
    entry: the flags, the view, the end of the GE list; exit: the new end of the list */
 unsigned int *CCarManager::DrawCars(int flags, View *view, unsigned int *dl)
