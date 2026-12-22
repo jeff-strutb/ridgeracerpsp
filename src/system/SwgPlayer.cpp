@@ -1243,6 +1243,7 @@ struct swg04Handle {
     }
     ~swg04Handle() { swg04HandleReset(this); }
     swg04Variable *operator->() const { return object; }
+    swg04Variable *get() const { return object; }
     bool isNull() const { return object == 0; }
 };
 /* a member name: the movie's id for it, or (-1) an entry of the machine's own names */
@@ -1333,7 +1334,7 @@ struct swg04HookMap {
     swg04TreeNode *header;
     int count;
     int compare;
-    swg04HookIter find(const swg04Key &k) __asm__("ASHookMapFind");
+    swg04HookIter find(const swg04Key &k) throw() __asm__("ASHookMapFind");
     swg04HookIter end() { return swg04HookIter(header); }
 };
 struct swg04Object : swg04Variable {
@@ -9071,12 +9072,13 @@ int SwgDrawQuad(int *s, char *a1) {
     return 0;
 }
 
-/* @draft 0x04c7b8 us SpriteGroupSetCornerColors
-   WHAT IT DOES: for the 172-byte entry a1, packs four float channels (scaled by 255 and converted to unsigned bytes) from the four arrays a2,a3,t0,t1 into one word per corner at offset 4 + 20*i.
-   Remaining difference: 11 of 86 words, a rotation of three registers: retail has i in t3, i*4 in a1 and the colour in t2, ours a1, t2 and t3. The allocator serves i too early. */
-void SpriteGroupSetCornerColors(char *s, int a1, float *r, float *g, float *b, float *a) {
-    if (*(int *)(s + 32) >= a1) {
-        unsigned *w = (unsigned *)(*(char **)(s + 36) + a1 * 172 + 4);
+/* @implements 0x04c7b8 us SpriteGroupSetCornerColors
+   WHAT IT DOES: packs four float channels (scaled by 255 and converted to unsigned bytes) from the arrays r, g, b and a into the colour word of each corner of the player's quad `index`, at offset 4 + 20*i. */
+void SpriteGroupSetCornerColors(swg3a::Swg03Player *self, int index, float *r, float *g, float *b, float *a) {
+    if (self->quadCount >= index) {
+        swg3a::Swg03Quad *quad = self->quads;
+        quad += index;
+        unsigned *w = &quad->vertex[0].colour;
         for (int i = 0; i < 4; i++) {
             *w = (ChannelToByte(r[i]) & 0xff) | (ChannelToByte(g[i]) & 0xff) << 8 |
                  (ChannelToByte(b[i]) & 0xff) << 16 | ChannelToByte(a[i]) << 24;
@@ -12014,7 +12016,7 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer, ours after; the clears are ready first whichever is declared first. */
+   Remaining difference: 4 of 229 words. Two are order: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer, ours after; the clears are ready first whichever is declared first. The other two point at the switch's table of five places, where only the byte after the table differs. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -12126,7 +12128,7 @@ inline void *operator new(unsigned, void *p) throw() { return p; }
    HOW: the member constructors; when one runs out of memory the members built before it are taken down in reverse order.
    WAITS: no
    entry: a0 = storage for the machine; exit: none
-   Remaining difference: 16 of 197 words, registers only: retail keeps the address of the root handle in the stack slot and that of the locals handle in s8, ours the other way round; in retail the two weigh the same. */
+   Remaining difference: 16 of 197 words, registers only: retail keeps the address of the root handle in the stack slot and that of the locals handle in s8, ours the other way round. In retail the two weigh the same, which needs a life one or two instructions shorter for both: one landing pad fewer in the clean-up. */
 void swg04RegisterReset(void *) throw() __asm__("SwgHandleReset");
 struct swg04NodeGuard { ~swg04NodeGuard() {} };
 struct swg04CountGuard { ~swg04CountGuard() {} };
@@ -12971,7 +12973,7 @@ void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float
 /* @draft 0x04ce2c us SpriteGroupScaleRotateMove
    WHAT IT DOES: like 0x04cb48, but the sprite is also moved: the point (cx, cy) of it, about which it is scaled and turned, comes to lie at (x + cx, y + cy).
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 6 of 185 words: the same two negations as in SpriteGroupScaleRotate.
+   Remaining difference: 6 of 185 words: the order of the two negations as in SpriteGroupScaleRotate.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale, f17, f18 = place; exit: none */
 void SpriteGroupScaleRotateMove(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy, float x, float y) {
@@ -13562,10 +13564,10 @@ struct Rz {
    WHAT IT DOES: reads a member of an object with built-in methods: an own member first (slot 13); else, when the name is a built-in property, remembers who asks, with no arguments, and lets the object answer it (slot 43, how = 0). A name that is unknown or a method gives an empty handle.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0
-   Remaining difference: 18 of 69 words, saved registers: retail has the map in s0, the key in s1, the result in s2 and the object in s3. Returning the empty result last gives the first two but not the others. */
+   Remaining difference: 2 of 69 words: where the empty handle is returned retail clears the first word of the result before `move a0,sp` of the first handle's destructor, ours after it. */
 swgB::swg04Handle ASPropertyHandlerGetProperty(swgB::swg04Hooked *self, swgB::swg04Variable *caller, const swgB::swg04Key &key) {
     swgB::swg04Handle own = self->getMember(key);
-    if (!own.isNull()) return own;
+    if (own.get()) return own;
     swgB::swg04HookIter i = self->hooks.find(key);
     if (i == self->hooks.end() || i->hook->isCall()) return swgB::swg04Handle(0);
     self->caller = caller;
@@ -16086,7 +16088,7 @@ struct Variable {
     virtual Clip *clip();                                           /* 9 */
     virtual void v10(); virtual void v11(); virtual void v12();
     virtual VarHandle getMember(const PropertyKey &key);            /* 13 */
-    virtual void setMember(const PropertyKey &key, VarHandle value);/* 14 */
+    virtual int setMember(const PropertyKey &key, VarHandle value); /* 14, says whether the member was taken */
     virtual VarHandle call(const PropertyKey &key, const HandleVector &args); /* 15 */
     virtual void deleteMember(const PropertyKey &key);              /* 16 */
     virtual void v17();
@@ -16222,11 +16224,13 @@ struct HookMap { int w[4]; HookMap(const HookLess &c = HookLess(), const MapAllo
 struct PropertyObject : SObject { HookMap hooks; int w40[4]; PropertyObject() : SObject(ASPropertyHandlerVtable) {} };
 
 /* the machine's map from a clip of the movie to its script object */
+struct swg06Key;
 struct ClipEntry {
     PropertyKey key;
     VarHandle object;
     ClipEntry() : object(handleOutOfLine, 0) {}
     ClipEntry(PropertyKey k, VarHandle o) : key(k), object(o) {}
+    ClipEntry(swg06Key k, VarHandle o);
     ClipEntry &operator=(const ClipEntry &o) { key = o.key; object = o.object; return *this; }
 };
 struct ClipPair {
@@ -16533,19 +16537,38 @@ struct swg06Name {
         if (s1 <= 0) swg06FreeText(s2, &g);
     }
 };
+/* the reference to an entry of the machine's names, cleared where the key's constructor says so */
+enum swg06NameLater { swg06Later };
+struct swg06NameRef {
+    NameSet *set;
+    const Str *key;
+    swg06NameRef() : set(0), key(0) {}
+    swg06NameRef(swg06NameLater) {}
+    swg06NameRef(const swg06NameRef &o) : set(o.set), key(o.key) {}
+    swg06NameRef(NameSet *s, const Str &n) : set(s) {
+        NameInsert r = s->insert(n);
+        key = &((NameNode *)r.first.node)->value;
+    }
+    swg06NameRef &operator=(const swg06NameRef &o) { set = o.set; key = o.key; return *this; }
+};
 struct swg06Key {
     ASContext *owner;
     int id;
-    NameRef name;
+    swg06NameRef name;
     swg06Key() : owner(0), id(-1) {}
     swg06Key(ASContext *o, int i) : owner(o), id(i) {}
-    swg06Key(ASContext *o, const char *s) : owner(o) {
-        id = FindName(o->movie, 7, s);
-        if (id == -1) name = NameRef(&owner->names, (const Str &)swg06Name(s));
+    swg06Key(ASContext *o, const char *s) : name(swg06Later) {
+        owner = o;
+        void *movie = o->movie;
+        name.set = 0;
+        name.key = 0;
+        id = FindName(movie, 7, s);
+        if (id == -1) name = swg06NameRef(&owner->names, (const Str &)swg06Name(s));
     }
     int equal(const PropertyKey &o) const __asm__("ASMemberKeyEqual");
     const PropertyKey &key() const { return *(const PropertyKey *)this; }
 };
+inline ClipEntry::ClipEntry(swg06Key k, VarHandle o) : key(k.key()), object(o) {}
 /* a handle around a new value; the count is written through the handle's own pointer */
 struct swg06NewHandle {
     Variable *object;
@@ -16565,7 +16588,7 @@ struct swg06Object {
     virtual int kind();                                             /* 6 */
     virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12();
     virtual VarHandle getMember(const swg06Key &key);               /* 13 */
-    virtual void setMember(const swg06Key &key, VarHandle value);   /* 14 */
+    virtual int setMember(const swg06Key &key, VarHandle value);    /* 14 */
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
     virtual swg06Key toKey(ASContext *vm);                          /* 20 */
     virtual void v21(); virtual void v22();
@@ -16674,7 +16697,7 @@ Clip *ASContextSetTarget2(ASContext *vm) {
    HOW: the null test and the cast's result, a plain word, are joined in one condition as in ASContextRemoveSprite.
    WAITS: no
    entry: a0 = machine; exit: v0 = clip
-   Remaining difference: 2 of 75 words: retail has `move a3,sp` in the slot of the closing jump, ours has it ahead of the jump with an empty slot; ours ranks the argument above the iterator's store. */
+   Remaining difference: 2 of 75 words: retail stores the iterator before it sets a3, so that `move a3,sp` fills the slot of the closing jump; ours ranks the argument above the store and leaves the slot empty. */
 Clip *ASContextWith(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -17123,12 +17146,11 @@ void ASContextDefineLocal(ASContext *vm, bool hasValue) {
     vm->locals->setMember(name->toKey(vm), value);
 }
 
-/* @draft 0x0539dc us ASContextSetMember
+/* @implements 0x0539dc us ASContextSetMember
    WHAT IT DOES: the "set member" action: pops a value, a member name and an object and sets the member. An object given as the empty string stands for the current scope; for a clip (kind 10) a number below 20 picks one of the built-in property names at kASClipPropertyNames.
-   HOW: the key is a temporary of the call; the value goes by value, copied after the key is made.
+   HOW: the key is a temporary of the call; the value goes by value, copied after the key is made. The key's constructor loads the movie before it clears the name.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 5 of 276 words: at the table of built-in names retail scales the index before it forms the table's address, so v0 and v1 are exchanged; the address, used four times in a short life, gets its register first here. `[i]` and `*(table + i)` give the same. */
+   entry: a0 = machine; exit: none */
 void ASContextSetMember(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
@@ -17155,7 +17177,7 @@ template <class Arg> struct SetMemberOf {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
     virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
     virtual void v12(); virtual void v13();
-    virtual void setMember(const PropertyKey &key, Arg value);      /* 14 */
+    virtual int setMember(const PropertyKey &key, Arg value);       /* 14 */
 };
 template <class Arg> static inline SetMemberOf<Arg> *swg05Members(Variable *v) { return (SetMemberOf<Arg> *)v; }
 struct KeyOut { int w[4]; };
@@ -17265,7 +17287,7 @@ struct __attribute__((may_alias)) swg05HandleArg {
    HOW: both handles passed by value are copied by the out-of-line copy constructor and share one stack place; the first is destroyed in line, the second by the out-of-line destructor.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 568 bytes against 584: retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5), ours keeps one register; v0/v1 at that call as in ASContextCloneSprite. */
+   Remaining difference: 568 bytes against 584, 142 of 146 words: retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5); ours joins the two and keeps one register, whichever way the handle is constructed. */
 void AnCASContextStartMovie(ASContext *vm) {
     if (vm->extension && !vm->extensionReady) {
         ContextStart(vm);
@@ -17318,12 +17340,11 @@ void ASContextSetVariable(ASContext *vm) {
     scopes.back()->setMember(key, value);
 }
 
-/* @draft 0x053534 us ASContextGetMember
+/* @implements 0x053534 us ASContextGetMember
    WHAT IT DOES: the "get member" action: pops a member name and an object and pushes the member's value, or undefined when there is none; the object and key rules are those of ASContextSetMember.
    HOW: the key is a temporary of the lookup's own statement (it takes the place of the first key at sp+80, and the result at sp+96 comes before the key's working objects).
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 5 of 298 words: the table of built-in names, as in ASContextSetMember. */
+   entry: a0 = machine; exit: none */
 void ASContextGetMember(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
@@ -17445,7 +17466,7 @@ struct swg05ClipMap {
     int alloc;
     TreeNode *header;
     int count;
-    swg05ClipIter lowerBound(Clip *const &k) __asm__("SwgClipMapLowerBound");
+    swg05ClipIter lowerBound(Clip *const &k) throw() __asm__("SwgClipMapLowerBound");
     swg05ClipIter insertUnique(swg05ClipIter pos, const swg05ClipPair &v) __asm__("SwgClipMapInsertHint");
     swg05ClipIter find(Clip *const &k) __asm__("SwgClipMapFind");
     swg05ClipIter end() { return swg05ClipIter(header); }
@@ -17516,8 +17537,38 @@ struct swg05ClipVector {
     Clip *&at(unsigned n) { return *(begin().pos + n); }
     void resize(unsigned n, Clip *const &v = 0) __asm__("SwgClipVectorResize");
 };
-/* the object part of a clip object: it gets the clip object's vtable once its member map stands */
-struct swg05ClipBase : SObject { swg05ClipBase() { vt = ASMovieClipVtable; } };
+/* the member map of a clip object, whose nodes keep their colour as an enumeration */
+enum swg05Colour { swg05Red, swg05Black };
+struct swg05MemberNode { swg05Colour colour; swg05MemberNode *parent, *left, *right; };
+struct swg05MemberMap {
+    int alloc;
+    swg05MemberNode *header;
+    int count;
+    int compare;
+    swg05MemberMap() : header(0) {
+        { NodeAllocator g; header = (swg05MemberNode *)HeapAlloc(40); }
+        count = 0;
+        header->colour = swg05Red;
+        header->parent = 0;
+        header->left = header;
+        header->right = header;
+    }
+};
+struct swg05ObjectPart : ValueBase {
+    swg05MemberMap members;
+    swg05ObjectPart() : ValueBase(ASSObjectVtable) {}
+    static void *operator new(unsigned, void *place) { return place; }
+};
+/* the object part of a clip object: it gets the clip object's vtable once its member map stands; complete, it is
+   destroyed by the script object's own destructor */
+struct swg05ClipBase {
+    void *vt;
+    int words[5];
+    swg05ClipBase() { new (this) swg05ObjectPart; vt = ASMovieClipVtable; }
+    ~swg05ClipBase() { SObjectDtor(this); }
+    static void *operator new(unsigned n) { CharAllocator g; unsigned *p = (unsigned *)HeapAlloc(n + 4); *p = n + 4; return p + 1; }
+    static void operator delete(void *p) { CharAllocator g; HeapFree((char *)p - 4); }
+};
 /* an empty object of the level table's access; it takes over the stack place of the clip map entry made before */
 struct swg05LevelGuard { ~swg05LevelGuard() {} };
 struct swg05MovieClip : swg05ClipBase {
@@ -17551,12 +17602,11 @@ struct swg05MovieClip : swg05ClipBase {
 struct swg05LinkedClip { char pad0[332]; swg05MovieClip *object; };
 static inline void swg05Link(Clip *clip, Variable *object) { ((swg05LinkedClip *)clip)->object = (swg05MovieClip *)object; }
 
-/* @draft 0x050e04 us ASContextRegisterClip
+/* @implements 0x050e04 us ASContextRegisterClip
    WHAT IT DOES: gives a new clip its script object: a MovieClip object whose __proto__ is the clip class, linked from the clip (+332), entered in the clip map under its instance name (or "_mc<address>_" when it has none) and made a member of its parent's object under that name; a clip without parent becomes the root object.
    HOW: both map accesses go through one reference to the machine's clip map. The object part gets the clip object's vtable in a base constructor; the handle writes the count through its own pointer.
    WAITS: no
-   entry: a0 = machine, a1 = clip; exit: none
-   Remaining difference: 107 of 458 words, size and block order are retail's. The frame is 16 bytes larger: the temporary key (sp+160) is not of the type the entry's constructor takes by value, so that copy gets a stack place of its own. s4/s6 and s7/s8 are exchanged, and v0/v1 at the first setMember as in ASContextCloneSprite. */
+   entry: a0 = machine, a1 = clip; exit: none */
 void ASContextRegisterClip(ASContext *vm, Clip *clip) {
     swg06NewHandle object(new swg05MovieClip(clip, false));
     swg05Link(clip, object.object);
@@ -17570,7 +17620,7 @@ void ASContextRegisterClip(ASContext *vm, Clip *clip) {
         key = swg06Key(vm, text);
     }
     swg05ClipMap &clips = (swg05ClipMap &)vm->clips;
-    clips[clip] = ClipEntry(key.key(), object.handle());
+    clips[clip] = ClipEntry(key, object.handle());
     Clip *outer = clip->parent;
     Clip *parent = outer;
     if (outer) clips[parent].object->setMember(key.key(), object.handle());
@@ -17648,7 +17698,7 @@ inline swg05Text swg05ClipNode::name() const {
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 1556 bytes against 1552: retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; it also loads the parent in the slot of the map access, and s7/s8 and s2/s3 (last string destructor) are exchanged. Taking the movie's string first, or the name in place with ?:, is 8 bytes too long. */
+   Remaining difference: 1556 bytes against 1552, 130 of 389 words: retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; s7/s8 and s2/s3 (last string destructor) are exchanged. Taking the movie's string first, or the name in place with ?:, is 8 bytes too long. */
 void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -17736,14 +17786,6 @@ typedef swg09Text (Variable::*ToText)();
 extern "C" {
 extern char kASToBooleanMethod[], kASToNumberMethod[], kASToStringMethod[];
 
-/* a clip map entry built and destroyed by calls; may_alias lets it take over the stack place of the empty entry the
-   map access before it made */
-struct __attribute__((may_alias)) swg05EntryOut {
-    KeyWords key;
-    int object[2];
-    swg05EntryOut(PropertyKey k, HandleArgC o) { ClipEntryCtor(this, &k, &o); }
-    ~swg05EntryOut() { ClipEntryDtor(this); }
-};
 static inline void swg05StoreEntry(ClipEntryRef &to, const ClipEntryRef &from) {
     to.key.owner = from.key.owner;
     to.key.id = from.key.id;
@@ -17761,14 +17803,21 @@ struct SwgHandle {
     explicit SwgHandle(void *o);
     ~SwgHandle() { HandleDestroy(this); }
 };
+/* the clip map's entry, named by its constructor in the same way; may_alias lets it take over the stack place of the
+   empty entry the map access before it made */
+struct __attribute__((may_alias)) SwgClipEntry {
+    KeyWords key;
+    int object[2];
+    SwgClipEntry(PropertyKey k, HandleArgC o);
+    ~SwgClipEntry() { ClipEntryDtor(this); }
+};
 }
 
-/* @draft 0x0517f8 us ASContextCloneSprite
+/* @implements 0x0517f8 us ASContextCloneSprite
    WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
    HOW: the first map access is in line, the second a call; from the new object on, the handles' copies, constructors and destructors are calls too. The key is held by reference, as the lookup returned it.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 7 of 384 words, all order: a0/a2 at the first map access, a0/a1 at the entry's constructor, and v0/v1 at the first setMember, where retail sets a1 to &vm->keyProto before it loads the slot, as in every setMember(vm->keyProto, ...). */
+   entry: a0 = machine; exit: none */
 void ASContextCloneSprite(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle depth = stack.back(); stack.pop_back();
@@ -17790,7 +17839,7 @@ void ASContextCloneSprite(ASContext *vm) {
         swg05Clone::SwgHandle object(new MovieClipObjectOut(made, 1));
         swg05Link(made, object.object);
         swg05Members<HandleArgC>(object.object)->setMember(vm->keyProto, HandleArgC(&vm->clipClass));
-        swg05StoreEntry(ClipMapEntry(&vm->clips, made), (const ClipEntryRef &)swg05EntryOut(key, HandleArgC(&object)));
+        swg05StoreEntry(ClipMapEntry(&vm->clips, made), (const ClipEntryRef &)swg05Clone::SwgClipEntry(key, HandleArgC(&object)));
         if (parent) {
             swg05Members<HandleArgC>(into->asVariable())->setMember(key, HandleArgC(&object));
             into->setLevel(level, made);
@@ -18200,11 +18249,29 @@ void ASSObjectEnumerateNames(SObject *self, HandleList *out) {
 /* the entry the hook map takes: its key is constant */
 struct swg04HookPair { const PropertyKey key; const HookName *hook; swg04HookPair(const PropertyKey &k, const HookName *const &h) : key(k), hook(h) {} };
 struct swg04HookOrder { bool operator()(const PropertyKey &a, const PropertyKey &b) const { return KeyLess(a, b); } };
-static inline const HookName *&swg04HookSlot(HookTable &t, const PropertyKey &k) {
-    HookIter i = t.lowerBound(k);
-    if (i == t.end() || swg04HookOrder()(k, i->key)) i.node = t.insert(i, (const HookPair &)swg04HookPair(k, 0)).node;
-    return i->hook;
-}
+/* an iterator that is copied by assignment as a whole, and the hook map that uses it */
+struct swg04HookPos {
+    TreeNode *node;
+    swg04HookPos(TreeNode *n) : node(n) {}
+    swg04HookPos(const swg04HookPos &o) : node(o.node) {}
+    HookNode *operator->() const { return (HookNode *)node; }
+    bool operator==(const swg04HookPos &o) const { return node == o.node; }
+};
+struct swg04HookTable {
+    int alloc;
+    TreeNode *header;
+    int count;
+    int compare;
+    swg04HookPos lowerBound(const PropertyKey &k) __asm__("ASHookMapLowerBound");
+    swg04HookPos insertUnique(swg04HookPos pos, const swg04HookPair &v) __asm__("ASHookMapInsertHint");
+    swg04HookPos insert(swg04HookPos pos, const swg04HookPair &v) { return insertUnique(pos, v); }
+    swg04HookPos end() { return swg04HookPos(header); }
+    const HookName *&operator[](const PropertyKey &k) {
+        swg04HookPos i = lowerBound(k);
+        if (i == end() || swg04HookOrder()(k, i->key)) i = insert(i, swg04HookPair(k, 0));
+        return i->hook;
+    }
+};
 static inline void swg04ClearHooks(HookTable &t) {
     if (t.count) {
         t.eraseSubtree(t.header->parent);
@@ -18215,18 +18282,17 @@ static inline void swg04ClearHooks(HookTable &t) {
     }
 }
 
-/* @draft 0x050018 us ASPropertyHandlerAttach
+/* @implements 0x050018 us ASPropertyHandlerAttach
    WHAT IT DOES: attaches an object with built-in methods to a machine: remembers the machine, empties the object's method map and enters each name of its table (slot 41, 16-byte entries ended by a null name) under the machine's key for it.
    HOW: the map's operator[] adds a missing key with a null entry, which is then set.
    WAITS: no
-   entry: a0 = object, a1 = machine; exit: none
-   Remaining difference: 644 bytes against 648, 112 of 162 words, mostly branch distances: retail loads the new entry's node into v0, stores it and copies it to t2, ours loads it into t2; in the key's copy retail reads the owner first, ours the name. */
+   entry: a0 = object, a1 = machine; exit: none */
 void ASPropertyHandlerAttach(HookedObject *self, ASContext *vm) {
     self->owner = vm;
     swg04ClearHooks(self->hooks);
     for (const HookName *h = ((Variable *)self)->hooks(); h && h->name; ++h) {
         swg04NameKey key(vm, h->name);
-        swg04HookSlot(self->hooks, key.key()) = h;
+        ((swg04HookTable &)self->hooks)[key.key()] = h;
     }
 }
 
@@ -18329,7 +18395,7 @@ int SwgDrawGlyph(void *state, int x0, int y0, int z0, int u0, int v0, int x1, in
    HOW: the opening finds the text in the ring of kept ones or lays it out; the glyph's corners go through small arrays; a texture's place in the table is worked out before the old one is let go.
    WAITS: no
    entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 4 of 282 words: $f20/$f21, the saved registers of b and a, are exchanged. The registers follow the weight of the drawing loops, which here comes out at about .37 of the entry's, in retail .62: retail's compiler took the way past the opening tests for likelier. */
+   Remaining difference: 4 of 282 words: $f20/$f21, the saved registers of b and a, are exchanged. The registers follow the weight of the drawing loops: retail has the registers GCC gives when the way past the two opening tests is likely (about .93), here it comes out at .365; returning 0 from them does not make them unlikely, and no source form that does was found. */
 int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];

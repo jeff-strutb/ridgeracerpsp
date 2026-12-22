@@ -20,3 +20,4 @@ addr,name,evidence
 0x02c870,_Z23SelectReflectionSceneryv,SelectReflectionScenery as the sources that declare it as a C++ function call it
 0x0451b4,_Z11SwgHeapIniti,SwgHeapInit as the sources that declare it as a C++ function call it
 0x0a737c,_ZN7CamCtrl7CMotion15CarPhysSetPointEffff,CarPhysSetPoint as the sources that declare it as a C++ function call it
+0x05f524,_ZN5swgVm10swg05Clone12SwgClipEntryC1ENS_11PropertyKeyENS_10HandleArgCE,"SwgClipEntryConstruct as the constructor of the clip map entry class, called directly by the function that stores a duplicated clip"
