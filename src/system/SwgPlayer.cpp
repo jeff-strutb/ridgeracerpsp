@@ -6818,9 +6818,9 @@ void swg01SetSourceRef(void *source, int index, int ref) __asm__("f_07d880");
         self->page = page; \
         if (page == -1) return 0; \
         slot = self->next; \
-        self->pages[slot] = page; \
         self->key[slot] = key; \
         self->width[slot] = width_; \
+        self->pages[slot] = page; \
     } \
     self->dirty = 0; \
     self->next = slot + 1; \
@@ -6831,8 +6831,8 @@ void swg01SetSourceRef(void *source, int index, int ref) __asm__("f_07d880");
     v[0] = (g).v0; v[1] = (g).v1; \
     int number = v[0] / 1000; \
     if (number != current) { \
-        int offset = number * 10; \
         current = number; \
+        int offset = number * 10; \
         f_04639c(state); \
         f_04637c(state, textures[self->page + offset]); \
     } \
@@ -6845,28 +6845,27 @@ void swg01SetSourceRef(void *source, int index, int ref) __asm__("f_07d880");
 #define SWG01_SCALED_CORNERS(PLACE) \
     if (j == rec->group[i].count - 1) { \
         px[0] = PLACE(at); \
-        py[0] = top + y; \
         at += (int)((u[1] - u[0]) * sx); \
         px[1] = PLACE(at); \
+        py[0] = top + y; \
         py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
     } else { \
         px[0] = PLACE(at); \
-        py[0] = top + y; \
         at += (int)((u[1] - u[0]) * sx); \
         px[1] = PLACE(at); \
+        py[0] = top + y; \
         py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
         at = at + rec->group[i].glyph[j + 1].x - (rec->group[i].glyph[j].x + (u[1] - u[0])); \
     }
 #define SWG01_FROM_X(at) ((at) + x)
 #define SWG01_FROM_LEFT(at) ((int)((at) + left))
 /* a list call: the base word with the address's upper bits, then the call; none for a null list */
-#define SWG01_CALL_LIST(address) { \
-    unsigned call = (address); \
+#define SWG01_CALL_LIST(address) \
+    call = (address); \
     if (call) { \
-        *list++ = (call >> 24 & 0xf) << 16 | 0x10000000; \
-        *list++ = (call & 0xffffff) | 0x0a000000; \
-    } \
-}
+        *list++ = ((unsigned)call >> 24 & 0xf) << 16 | 0x10000000; \
+        *list++ = ((unsigned)call & 0xffffff) | 0x0a000000; \
+    }
 
 /* @implements 0x046894 us SwgSetTextRef
    WHAT IT DOES: puts a reference (a number a text shows in one of its places) into the text drawer: a changed one is noted for the kept text in turn and marks the drawer dirty, so the text is laid out again; the text source is told in any case.
@@ -7167,26 +7166,28 @@ void SwgHeapReset(void) {
     }
 }
 
-/* @draft 0x046c8c us SwgMeasureText
-   WHAT IT DOES: looks up the clip data with f_07dacc, caches the key (a1, a2); if the result is a type-1 list, returns the sum of (end - start) halfword spans over its 16-byte records, else 0. */
-int SwgMeasureText(char *s, int a1, int a2) {
-    int *p = *(int **)(s + 4);
-    int r = f_07dacc(*(void **)s, a1, (int)p, a2);
-    *(int *)(s + 8) = r;
-    if (r == -1) return 0;
-    *(int *)(s + 12) = a1;
-    *(int *)(s + 16) = a2;
-    if (*p != 1) return 0;
-    int sum = 0, i;
-    volatile int sp_[2];
-    short *q = (short *)(p + 1);
-    for (i = 0; i < p[1]; i++, q += 8) {
-        int x = q[4], y = q[6];
-        sp_[0] = x;
-        sp_[1] = y;
-        sum += y - x;
+/* @implements 0x046c8c us SwgMeasureText
+   WHAT IT DOES: lays a text out into the drawer's own record and returns its length: the sum of its glyphs' widths when it is a single line, 0 when it has more lines or cannot be laid out.
+   HOW: the text's key and line width are kept with the record, so that f_046d50 can use it again.
+   WAITS: no
+   entry: a0 = drawer, a1 = text key, a2 = line width; exit: v0 = length */
+int SwgMeasureText(swg01Drawer *self, int key, int width) {
+    void *source = self->source;
+    swg01Record *rec = self->measured;
+    int page = swg01LayOut(source, key, rec, width);
+    self->page = page;
+    if (page == -1) return 0;
+    self->measuredKey = key;
+    self->measuredWidth = width;
+    if (rec->groups != 1) return 0;
+    int u[2];
+    int length = 0;
+    for (int i = 0; i < rec->group->count; i++) {
+        u[0] = rec->group->glyph[i].u0;
+        u[1] = rec->group->glyph[i].u1;
+        length += u[1] - u[0];
     }
-    return sum;
+    return length;
 }
 
 }
@@ -9055,7 +9056,7 @@ struct Swg02TextOwner {
     void *drawer;               /* +24 */
 };
 
-/* @draft 0x049e0c us f_049e0c
+/* @implements 0x049e0c us f_049e0c
    WHAT IT DOES: draws a movie's text item at its placement: a right aligned text is moved left by its width, a centred one by half of it, and both are drawn like a left aligned one; any other alignment is drawn with SwgDrawTextCentred. The colour is the placement's times the item's.
    HOW: SwgMeasureText takes the line width 480 as its third argument; that argument is set ahead of the alignment tests, which keeps y in a float register until the draw calls.
    WAITS: no
@@ -9064,11 +9065,14 @@ void f_049e0c(Swg02TextOwner *owner, Swg02TextItem *item, int unused, Swg02Place
     int x = (int)place->matrix[3][0];
     int y = (int)place->matrix[3][1];
     unsigned align = item->align;
+    int length;
     if (align != SWG02_LEFT) {
         if (align == SWG02_RIGHT) {
-            x -= SwgMeasureLine(owner->drawer, item->key, 480);
+            length = SwgMeasureLine(owner->drawer, item->key, 480);
+            x -= length;
         } else if (align == SWG02_CENTRE) {
-            x -= SwgMeasureLine(owner->drawer, item->key, 480) / 2;
+            length = SwgMeasureLine(owner->drawer, item->key, 480);
+            x -= length / 2;
         } else {
             f_046de0a(owner->drawer, x, y, item->key, 480, owner->textures,
                       place->r * (item->colour[0] / 255.0f), place->g * (item->colour[1] / 255.0f),
@@ -17862,45 +17866,12 @@ int f_0463a4(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1
     return 0;
 }
 
-/* the opening every drawer shares: find the text among the kept ones or lay it out, and move the ring on */
-#define TEXT_RECORD(rec, width_) \
-    void *source = self->source; \
-    if (x > 480) return 0; \
-    int slot = self->next; \
-    TextRecord *rec = self->records + slot; \
-    self->page = self->pages[slot]; \
-    if (key != self->key[slot] || self->width[slot] != width_ || self->dirty) { \
-        int page = f_07dacc(source, key, rec, width_); \
-        self->page = page; \
-        if (page == -1) return 0; \
-        slot = self->next; \
-        self->pages[slot] = page; \
-        self->key[slot] = key; \
-        self->width[slot] = width_; \
-    } \
-    self->dirty = 0; \
-    self->next = slot + 1; \
-    if (self->next >= 20) self->next = 0
-/* a glyph's texture corners; the thousands of v number the texture, which is sent when it changes */
-#define GLYPH_TEXTURE(g) \
-    u[0] = (g).u0; u[1] = (g).u1; \
-    v[0] = (g).v0; v[1] = (g).v1; \
-    int number = v[0] / 1000; \
-    if (number != current) { \
-        current = number; \
-        f_04639c(state); \
-        f_04637c(state, textures[self->page + number * 10]); \
-    } \
-    v[0] %= 1000; v[1] %= 1000
-#define DRAW_GLYPH(alpha) \
-    f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, alpha)
-#define LOWER(a, b) ((a) > (b) ? (a) : (b))
-
 /* @draft 0x046de0 us SwgDrawTextCentred
    WHAT IT DOES: draws a text with each line centred on x: sums the line's glyph widths, starts half of that left of x and draws the glyphs; the next line starts one row below the lowest glyph so far (an empty line keeps the row before). Returns 1, or 0 when x is off the screen or the text cannot be laid out.
    HOW: the opening finds the text in the ring of kept ones or lays it out; the glyph's corners go through small arrays; a texture's place in the table is worked out before the old one is let go.
    WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
+   Remaining difference: 4/282 words differ, first at +0x34: only $f20/$f21 are exchanged, the saved registers of b and a. The two have the same uses, so their lifetimes decide; f_047b84 has the same body and gets them right. */
 int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -17909,21 +17880,20 @@ int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *
     int current = self->page;
     f_046620(state, -1);
     int bottom = 0, previous = 0;
-    i = 0;
     f_04637c(state, textures[self->page]);
-    for (; i < rec->groups; i++) {
-        int length = 0;
+    for (i = 0; i < rec->groups; i++) {
+        int left = 0;
         for (j = 0; j < rec->group[i].count; j++) {
             u[0] = rec->group[i].glyph[j].u0;
             u[1] = rec->group[i].glyph[j].u1;
-            length += u[1] - u[0];
+            left += u[1] - u[0];
         }
-        int left = x - length / 2;
+        left = x - left / 2;
         for (j = 0; j < rec->group[i].count; j++) {
             SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
             px[0] = rec->group[i].glyph[j].x + left;
-            py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + left;
+            py[0] = rec->group[i].glyph[j].y + y;
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
             bottom = SWG01_LOWER(bottom, py[1]);
             SWG01_DRAW_GLYPH();
@@ -17940,7 +17910,8 @@ int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *
    WHAT IT DOES: as SwgDrawTextCentred with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
    HOW: the line's length and left edge are floats, and a glyph's x is cut to a whole pixel after the edge is added.
    WAITS: no
-   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+   entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
+   Remaining difference: compiled 1380 bytes, retail 1384; 95/346 words differ: the colours and sy sit in other saved float registers, and in the corners of a glyph that is not the last retail starts the running x's conversion before the width's and loads y late, ours early. */
 int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -17949,18 +17920,17 @@ int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *t
     int current = self->page;
     f_046620(state, -1);
     int bottom = 0, previous = 0;
-    i = 0;
     f_04637c(state, textures[self->page]);
     int top = rec->group[0].glyph[0].y;
-    for (; i < rec->groups; i++) {
-        float length = 0;
+    for (i = 0; i < rec->groups; i++) {
+        float left = 0;
         int at = rec->group[i].glyph[0].x;
         for (j = 0; j < rec->group[i].count; j++) {
             u[0] = rec->group[i].glyph[j].u0;
             u[1] = rec->group[i].glyph[j].u1;
-            length += (u[1] - u[0]) * sx;
+            left += (u[1] - u[0]) * sx;
         }
-        float left = x - length * 0.5f;
+        left = x - left * 0.5f;
         for (j = 0; j < rec->group[i].count; j++) {
             SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
             SWG01_SCALED_CORNERS(SWG01_FROM_LEFT);
@@ -17979,7 +17949,8 @@ int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *t
    WHAT IT DOES: draws a text at x, y: lays it out or takes it from the ring of kept ones, then draws each line's glyphs; the next line starts one row below the lowest glyph so far. Returns 1, or 0 when x is off the screen or the text cannot be laid out.
    HOW: as SwgDrawTextCentred without the measuring of each line.
    WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
+   Remaining difference: 4/245 words differ, first at +0x34: only $f21/$f22 are exchanged, the saved registers of g and b, as in SwgDrawTextCentred. */
 int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -17988,14 +17959,13 @@ int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *texture
     int current = self->page;
     f_046620(state, -1);
     int bottom = 0;
-    i = 0;
     f_04637c(state, textures[self->page]);
-    for (; i < rec->groups; i++) {
+    for (i = 0; i < rec->groups; i++) {
         for (j = 0; j < rec->group[i].count; j++) {
             SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
             px[0] = rec->group[i].glyph[j].x + x;
-            py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
+            py[0] = rec->group[i].glyph[j].y + y;
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
             bottom = SWG01_LOWER(bottom, py[1]);
             SWG01_DRAW_GLYPH();
@@ -18006,12 +17976,11 @@ int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *texture
     return 1;
 }
 
-/* @draft 0x047b84 us f_047b84
+/* @implements 0x047b84 us f_047b84
    WHAT IT DOES: as SwgDrawText with an x offset for each line.
-   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn
-   Remaining difference (compiled 1008 bytes, retail 1016; 224/254 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
+   entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn */
 int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, int *textures, float r, float g, float b, float a) {
-    TEXT_RECORD(rec, width);
+    SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     int i, j;
@@ -18021,13 +17990,13 @@ int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, i
     f_04637c(state, textures[self->page]);
     for (i = 0; i < rec->groups; i++) {
         for (j = 0; j < rec->group[i].count; j++) {
-            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
             px[0] = rec->group[i].glyph[j].x + x + offsets[i];
-            py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x + offsets[i];
+            py[0] = rec->group[i].glyph[j].y + y;
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
-            bottom = LOWER(bottom, py[1]);
-            DRAW_GLYPH(a);
+            bottom = SWG01_LOWER(bottom, py[1]);
+            SWG01_DRAW_GLYPH();
         }
         y = bottom + 1;
     }
@@ -18035,28 +18004,12 @@ int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, i
     return 1;
 }
 
-/* the scaled place of a glyph and the running x behind it; the last glyph of a line has no gap after it */
-#define SCALED_CORNERS() \
-    if (j == rec->group[i].count - 1) { \
-        px[0] = at + x; \
-        py[0] = top + y; \
-        py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
-        at += (int)((u[1] - u[0]) * sx); \
-        px[1] = at + x; \
-    } else { \
-        px[0] = at + x; \
-        py[0] = top + y; \
-        py[1] = top + (int)((v[1] - v[0]) * sy) + y; \
-        at += (int)((u[1] - u[0]) * sx); \
-        px[1] = at + x; \
-        at = at + rec->group[i].glyph[j + 1].x - (rec->group[i].glyph[j].x + (u[1] - u[0])); \
-    }
-
 /* @draft 0x047f7c us f_047f7c
    WHAT IT DOES: as SwgDrawText with the glyphs scaled by sx and sy: the running x advances by the scaled width plus the gap to the next glyph.
    HOW: every line takes the height of the text's first glyph; the scaled sizes are cut to whole pixels one by one.
    WAITS: no
-   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn */
+   entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
+   Remaining difference: 31/293 words differ, first at +0x24: sx/sy and b/a are exchanged in their saved registers, and in the corners retail reads the glyph's x after the width's conversion and stores py[1] before px[1], ours the other way round. */
 int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18065,10 +18018,9 @@ int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, 
     int current = self->page;
     f_046620(state, -1);
     int bottom = 0;
-    i = 0;
     f_04637c(state, textures[self->page]);
     int top = rec->group[0].glyph[0].y;
-    for (; i < rec->groups; i++) {
+    for (i = 0; i < rec->groups; i++) {
         int at = rec->group[i].glyph[0].x;
         for (j = 0; j < rec->group[i].count; j++) {
             SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
@@ -18082,33 +18034,33 @@ int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, 
     return 1;
 }
 
-/* @draft 0x048410 us SwgDrawTextFading
+/* @implements 0x048410 us SwgDrawTextFading
    WHAT IT DOES: as SwgDrawText with an alpha that fades along the text: each glyph multiplies it by (from - t), kept in 0..1, and t grows by step for every glyph.
-   entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn
-   Remaining difference (compiled 1032 bytes, retail 1064; 263/266 words differ): retail computes number * 10 before the f_04639c call (f_04699c, the same loop without the opening, shows it alone), ours after; and the opening keeps its values in other registers and order. */
+   entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn */
 int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a, float from, float step) {
-    TEXT_RECORD(rec, width);
+    SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     int i, j;
     int current = self->page;
     f_046620(state, -1);
-    int bottom = 0;
+    i = 0;
     float t = 0;
+    int bottom = 0;
     f_04637c(state, textures[self->page]);
-    for (i = 0; i < rec->groups; i++) {
+    for (; i < rec->groups; i++) {
         for (j = 0; j < rec->group[i].count; j++) {
-            GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
             px[0] = rec->group[i].glyph[j].x + x;
-            py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
+            py[0] = rec->group[i].glyph[j].y + y;
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
-            bottom = LOWER(bottom, py[1]);
+            bottom = SWG01_LOWER(bottom, py[1]);
             float fade = from - t;
             if (fade < 0.0f) fade = 0.0f;
             if (fade > 1.0f) fade = 1.0f;
             a *= fade;
-            DRAW_GLYPH(a);
+            SWG01_DRAW_GLYPH();
             t += step;
         }
         y = bottom + 1;
@@ -18121,26 +18073,10 @@ int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *t
    WHAT IT DOES: draws a text scaled by sx and sy with the fading alpha of SwgDrawTextFading.
    HOW: a pen moves along each group by the scaled width of a glyph and the unscaled gap to the next one; the last glyph of a group has no gap after it.
    WAITS: no
-   entry: a0-t1 as SwgDrawTextFading, $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn, else 0 */
+   entry: a0-t1 as SwgDrawTextFading, $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn, else 0
+   Remaining difference: 53/313 words differ, first at +0x24: the same two places as f_047f7c; the other registers at the end of the loops follow from the reloads there. */
 int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a, float from, float step) {
-    void *source = self->source;
-    if (x > 480) return 0;
-    int slot = self->next;
-    TextRecord *rec = self->records + slot;
-    self->page = self->pages[slot];
-    if (key != self->key[slot] || self->width[slot] != width || self->dirty) {
-        int page = f_07dacc(source, key, rec, width);
-        self->page = page;
-        if (page == -1) return 0;
-        slot = self->next;
-        self->pages[slot] = page;
-        self->key[slot] = key;
-        self->width[slot] = width;
-    }
-    self->dirty = 0;
-    self->next = slot + 1;
-    if (self->next >= 20) self->next = 0;
-
+    SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     int i, j;
@@ -18153,39 +18089,14 @@ int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, 
     for (i = 0; i < rec->groups; i++) {
         int at = rec->group[i].glyph[0].x;
         for (j = 0; j < rec->group[i].count; j++) {
-            u[0] = rec->group[i].glyph[j].u0;
-            u[1] = rec->group[i].glyph[j].u1;
-            v[0] = rec->group[i].glyph[j].v0;
-            v[1] = rec->group[i].glyph[j].v1;
-            int number = v[0] / 1000;
-            if (number != current) {
-                int offset = number * 10;
-                current = number;
-                f_04639c(state);
-                f_04637c(state, textures[self->page + offset]);
-            }
-            v[0] %= 1000;
-            v[1] %= 1000;
-            if (j == rec->group[i].count - 1) {
-                px[0] = at + x;
-                py[0] = top + y;
-                py[1] = top + (int)((v[1] - v[0]) * sy) + y;
-                at += (int)((u[1] - u[0]) * sx);
-                px[1] = at + x;
-            } else {
-                px[0] = at + x;
-                py[0] = top + y;
-                py[1] = top + (int)((v[1] - v[0]) * sy) + y;
-                at += (int)((u[1] - u[0]) * sx);
-                px[1] = at + x;
-                at = at + rec->group[i].glyph[j + 1].x - (rec->group[i].glyph[j].x + (u[1] - u[0]));
-            }
-            bottom = bottom >= py[1] ? bottom : py[1];
+            SWG01_GLYPH_TEXTURE(rec->group[i].glyph[j]);
+            SWG01_SCALED_CORNERS(SWG01_FROM_X);
+            bottom = SWG01_LOWER(bottom, py[1]);
             float fade = from - t;
             if (fade < 0.0f) fade = 0.0f;
             if (fade > 1.0f) fade = 1.0f;
             a *= fade;
-            f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
+            SWG01_DRAW_GLYPH();
             t += step;
         }
         y = bottom + 1;
@@ -18198,26 +18109,10 @@ int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, 
    WHAT IT DOES: draws one line that scrolls round and round in a window whose left edge is x.
    HOW: the scroll is kept between minus the line's length (with a gap) and 0; each glyph is wrapped by that length and cut at the window's edges, and glyphs outside are left out.
    WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out */
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out
+   Remaining difference: 33/283 words differ, first at +0x88: the record and the length have exchanged s4 and s5 (retail gives the record its register first), and v0/v1 are exchanged for the glyph's x and for px[1] against py[1]. */
 int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
-    void *source = self->source;
-    if (x > 480) return 0;
-    int slot = self->next;
-    TextRecord *rec = self->records + slot;
-    self->page = self->pages[slot];
-    if (key != self->key[slot] || self->width[slot] != width || self->dirty) {
-        int page = f_07dacc(source, key, rec, width);
-        self->page = page;
-        if (page == -1) return 0;
-        slot = self->next;
-        self->pages[slot] = page;
-        self->key[slot] = key;
-        self->width[slot] = width;
-    }
-    self->dirty = 0;
-    self->next = slot + 1;
-    if (self->next >= 20) self->next = 0;
-
+    SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     float shift = *scroll;
@@ -18226,7 +18121,8 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
     f_04637c(state, textures[self->page]);
     int count = rec->group->count;
     int length = (rec->group->glyph[count - 1].x - rec->group->glyph[0].x)
-        + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0) + gap;
+        + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0);
+    length += gap;
     int top = rec->group->glyph[0].y;
     if (shift > 0) {
         shift -= length;
@@ -18237,19 +18133,7 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
         *scroll = shift;
     }
     for (int j = 0; j < rec->group->count; j++) {
-        u[0] = rec->group->glyph[j].u0;
-        u[1] = rec->group->glyph[j].u1;
-        v[0] = rec->group->glyph[j].v0;
-        v[1] = rec->group->glyph[j].v1;
-        int number = v[0] / 1000;
-        if (number != current) {
-            int offset = number * 10;
-            current = number;
-            f_04639c(state);
-            f_04637c(state, textures[self->page + offset]);
-        }
-        v[0] %= 1000;
-        v[1] %= 1000;
+        SWG01_GLYPH_TEXTURE(rec->group->glyph[j]);
         px[0] = (int)(rec->group->glyph[j].x + x + shift);
         if (px[0] < x - (u[1] - u[0])) px[0] += length;
         else if (px[0] > x + length) px[0] -= length;
@@ -18265,7 +18149,7 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
             u[1] -= px[1] - x - width;
             px[1] = x + width;
         }
-        f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
+        SWG01_DRAW_GLYPH();
     }
     f_04639c(state);
     return 1;
@@ -18275,26 +18159,10 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
    WHAT IT DOES: as SwgDrawTextScrolling with a window whose left edge is given apart from the text's x.
    HOW: glyphs are wrapped about x and cut at left and left + width.
    WAITS: no
-   entry: a0-a3 as SwgDrawTextScrolling, t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll, $f12-$f15 = colour; exit: v0 = 1 when drawn, else 0 */
+   entry: a0-a3 as SwgDrawTextScrolling, t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll, $f12-$f15 = colour; exit: v0 = 1 when drawn, else 0
+   Remaining difference: 33/286 words differ, first at +0x8c: as SwgDrawTextScrolling, here with s3 and s4. */
 int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
-    void *source = self->source;
-    if (x > 480) return 0;
-    int slot = self->next;
-    TextRecord *rec = self->records + slot;
-    self->page = self->pages[slot];
-    if (key != self->key[slot] || self->width[slot] != width || self->dirty) {
-        int page = f_07dacc(source, key, rec, width);
-        self->page = page;
-        if (page == -1) return 0;
-        slot = self->next;
-        self->pages[slot] = page;
-        self->key[slot] = key;
-        self->width[slot] = width;
-    }
-    self->dirty = 0;
-    self->next = slot + 1;
-    if (self->next >= 20) self->next = 0;
-
+    SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     float shift = *scroll;
@@ -18303,7 +18171,8 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
     f_04637c(state, textures[self->page]);
     int count = rec->group->count;
     int length = (rec->group->glyph[count - 1].x - rec->group->glyph[0].x)
-        + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0) + gap;
+        + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0);
+    length += gap;
     int top = rec->group->glyph[0].y;
     if (shift > 0) {
         shift -= length;
@@ -18314,19 +18183,7 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
         *scroll = shift;
     }
     for (int j = 0; j < rec->group->count; j++) {
-        u[0] = rec->group->glyph[j].u0;
-        u[1] = rec->group->glyph[j].u1;
-        v[0] = rec->group->glyph[j].v0;
-        v[1] = rec->group->glyph[j].v1;
-        int number = v[0] / 1000;
-        if (number != current) {
-            int offset = number * 10;
-            current = number;
-            f_04639c(state);
-            f_04637c(state, textures[self->page + offset]);
-        }
-        v[0] %= 1000;
-        v[1] %= 1000;
+        SWG01_GLYPH_TEXTURE(rec->group->glyph[j]);
         px[0] = (int)(rec->group->glyph[j].x + x + shift);
         if (px[0] < x - (u[1] - u[0])) px[0] += length;
         else if (px[0] > x + length) px[0] -= length;
@@ -18342,7 +18199,7 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
             u[1] -= px[1] - left - width;
             px[1] = left + width;
         }
-        f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
+        SWG01_DRAW_GLYPH();
     }
     f_04639c(state);
     return 1;
@@ -18352,26 +18209,10 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
    WHAT IT DOES: as SwgDrawTextScrolling with the glyphs scaled by sx and sy.
    HOW: the parts cut off at the window's edges are divided by sx to go back to texture units.
    WAITS: no
-   entry: a0-t3 as SwgDrawTextScrolling, $f12/$f13 = sx, sy, $f14-$f17 = colour; exit: v0 = 1 when drawn, else 0 */
+   entry: a0-t3 as SwgDrawTextScrolling, $f12/$f13 = sx, sy, $f14-$f17 = colour; exit: v0 = 1 when drawn, else 0
+   Remaining difference: 37/334 words differ, first at +0x34: the four colours sit in $f24-$f27 in another order, and from +0xf0 the reloads of width, gap, top and y take other registers. */
 int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float sx, float sy, float r, float g, float b, float a) {
-    void *source = self->source;
-    if (x > 480) return 0;
-    int slot = self->next;
-    TextRecord *rec = self->records + slot;
-    self->page = self->pages[slot];
-    if (key != self->key[slot] || self->width[slot] != width || self->dirty) {
-        int page = f_07dacc(source, key, rec, width);
-        self->page = page;
-        if (page == -1) return 0;
-        slot = self->next;
-        self->pages[slot] = page;
-        self->key[slot] = key;
-        self->width[slot] = width;
-    }
-    self->dirty = 0;
-    self->next = slot + 1;
-    if (self->next >= 20) self->next = 0;
-
+    SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
     float shift = *scroll;
@@ -18379,8 +18220,10 @@ int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *t
     f_046620(state, -1);
     f_04637c(state, textures[self->page]);
     int count = rec->group->count;
-    int length = (int)(((rec->group->glyph[count - 1].x - rec->group->glyph[0].x)
-        + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0)) * sx) + gap;
+    int length = (rec->group->glyph[count - 1].x - rec->group->glyph[0].x)
+        + (rec->group->glyph[count - 1].u1 - rec->group->glyph[count - 1].u0);
+    length = (int)(length * sx);
+    length += gap;
     int top = rec->group->glyph[0].y;
     if (shift > 0) {
         shift -= length;
@@ -18391,24 +18234,12 @@ int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *t
         *scroll = shift;
     }
     for (int j = 0; j < rec->group->count; j++) {
-        u[0] = rec->group->glyph[j].u0;
-        u[1] = rec->group->glyph[j].u1;
-        v[0] = rec->group->glyph[j].v0;
-        v[1] = rec->group->glyph[j].v1;
-        int number = v[0] / 1000;
-        if (number != current) {
-            int offset = number * 10;
-            current = number;
-            f_04639c(state);
-            f_04637c(state, textures[self->page + offset]);
-        }
-        v[0] %= 1000;
-        v[1] %= 1000;
+        SWG01_GLYPH_TEXTURE(rec->group->glyph[j]);
         px[0] = (int)((int)((rec->group->glyph[j].x - rec->group->glyph[0].x) * sx + rec->group->glyph[0].x) + x + shift);
         if (px[0] < x - (u[1] - u[0]) * sx) px[0] += length;
         else if (px[0] > x + length) px[0] -= length;
-        py[0] = top + y;
         px[1] = (int)((u[1] - u[0]) * sx) + px[0];
+        py[0] = top + y;
         py[1] = top + (int)((v[1] - v[0]) * sy) + y;
         if (px[1] < x || px[0] > x + width) continue;
         if (px[0] < x) {
@@ -18419,16 +18250,11 @@ int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *t
             u[1] -= (int)((px[1] - x - width) / sx);
             px[1] = x + width;
         }
-        f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
+        SWG01_DRAW_GLYPH();
     }
     f_04639c(state);
     return 1;
 }
-#undef TEXT_RECORD
-#undef GLYPH_TEXTURE
-#undef DRAW_GLYPH
-#undef SCALED_CORNERS
-#undef LOWER
 #define LOWER(a, b) ((a) > (b) ? (a) : (b))
 
 /* @draft 0x04699c us f_04699c
@@ -18564,18 +18390,15 @@ void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
 }
 
 struct ListState { int texture; int blend; };
-struct TextureCalls { char pad0[220]; unsigned list, palette; };
+struct TextureCalls { char pad0[220]; unsigned *list, *palette; };
 unsigned *f_0e7114(unsigned *list, Quad *quad);
 unsigned *f_0e71d4(unsigned *list, Quad *quad);
 unsigned *f_0cb3f4(void *effect, int argument, TextureCalls *texture, unsigned *list);
 TextureCalls *FindTextureInfo(int);
 void *memcpy(void *, const void *, unsigned);
 extern unsigned D_1d2d74, D_1d2d78;
-#define LIST_CALL(address) \
-    *list++ = ((address) >> 24 & 0xf) << 16 | 0x10000000; \
-    *list++ = ((address) & 0xffffff) | 0x0a000000
 
-/* @draft 0x045f8c us f_045f8c
+/* @implements 0x045f8c us f_045f8c
    WHAT IT DOES: writes one quad's drawing commands into a display list: the effect kinds 1 and 2 first add their own words, a changed blend mode its three words, a changed texture its palette and texture list calls, then the vertices are copied to frame memory and drawn, once inside the quad's clip rectangle or once for each 64-pixel column it covers.
    HOW: each word is stored through *list++, so the pointer moves after every store; the list calls hold their address in a variable; the vertices go to a void pointer, whose alignment is not known, so the built-in copy tests it at run time.
    WAITS: no
@@ -18594,14 +18417,14 @@ unsigned *f_045f8c(ListState *state, Quad *quad, int *textures, unsigned *list) 
         state->blend = quad->blend;
     }
     if (state->texture != quad->texture) {
-        TextureCalls *texture;
+        TextureCalls *texture = (TextureCalls *)quad->texture;
+        unsigned *call;
         if (quad->palette) {
             texture = FindTextureInfo(textures[quad->palette]);
             if (quad->effect) list = f_0cb3f4(quad->effect, quad->effectArgument, texture, list);
             SWG01_CALL_LIST(texture->list);
             texture = (TextureCalls *)quad->texture;
         } else {
-            texture = (TextureCalls *)quad->texture;
             if (quad->effect) list = f_0cb3f4(quad->effect, quad->effectArgument, texture, list);
             SWG01_CALL_LIST(texture->list);
         }
@@ -18630,6 +18453,5 @@ unsigned *f_045f8c(ListState *state, Quad *quad, int *textures, unsigned *list) 
     *list++ = 0xd5043ddf;
     return list;
 }
-#undef LIST_CALL
 }
 }
