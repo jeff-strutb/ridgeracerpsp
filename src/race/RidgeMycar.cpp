@@ -89,7 +89,7 @@ struct SpecRef {
         Spec *m48;
         float f48;
     };
-    void Set(Spec *s) { m48 = s; }
+    void Set(Spec *s) { *(Spec *volatile *)&m48 = s; }
 };
 
 /* The car's physics record (+5792, 1888 bytes). */
@@ -362,13 +362,11 @@ int CRidgeMycar::MapInputTo127(int v, int lo, int hi)
     return v;
 }
 
-/* @draft 0x0bfe38 us RidgeMycarReadInput
+/* @implements 0x0bfe38 us RidgeMycarReadInput
    WHAT IT DOES: Packs the input record into the control word: the steering byte, the brake and
    throttle levels (7 when pressed), the two shift bits and (except while replayed) the nitro bit.
-   HOW: both levels are shifted in place before the first test.
-   Remaining difference (8 of 86 words, same size): the mask that clears the nitro bit is made in
-   t2 and copied to t1, here the reverse, and two instructions of the nitro bit are one place off:
-   the two arms' masks are given out in the other order. */
+   HOW: both levels are shifted in place before the first test; the nitro bit is written in the
+   first arm of the replay test and cleared in the second, which gives the mask's register. */
 void CRidgeMycar::RidgeMycarReadInput()
 {
     Pad *pad = input;
@@ -392,10 +390,10 @@ void CRidgeMycar::RidgeMycarReadInput()
     controls.b11 = throttle;
     controls.b14 = up;
     controls.b15 = down;
-    if (replayState == 2)
-        controls.b16 = 0;
-    else
+    if (replayState != 2)
         controls.b16 = nitro;
+    else
+        controls.b16 = 0;
 }
 
 /* @implements 0x0bff90 us f_0bff90
@@ -604,10 +602,10 @@ void CRidgeMycar::PlayerFrameStep()
 
 /* @draft 0x0c071c us RidgeMycarLoadSpec
    WHAT IT DOES: Clears the physics record, loads the spec, and keeps the spec pointer.
-   DIFFERS (108 of 112 bytes): retail keeps this in s1 and the spec in s0 (swapped here), and
-   stores the spec pointer through this+7092 with offset 48 instead of folding it to 7140. The
-   address taken into a pointer before the calls gives that store and the size, but the 1.0 is
-   then loaded ahead of it and the two registers stay swapped (17 of 28 words). */
+   HOW: the spec pointer goes in through a volatile store: that keeps retail's two steps, this+7092
+   and then offset 48.
+   DIFFERS (16 of 28 words, same size): the 1.0 is loaded before the record's store here, after it
+   in retail; this and the spec then swap s0 and s1. */
 void CRidgeMycar::RidgeMycarLoadSpec(Spec *s)
 {
     Phys *p = &phys;

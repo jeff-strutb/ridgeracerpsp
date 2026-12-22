@@ -66,6 +66,14 @@ struct Vec4 {
     }
 };
 
+/* A vector on a 16-byte boundary whose parts are an array. Parts reached through different pointers
+   may be the same one to the compiler, so the loads of a sum come before every store of the
+   result. */
+enum { VX, VY, VZ, VW };
+struct V4f {
+    float v[4];
+} __attribute__((aligned(16)));
+
 extern "C" {
 extern "C" void _ZN3RRP12CRidgeComcarC2Ev(void *car);
 extern "C" void _ZN3RRP12CRidgeComcarD2Ev(void *car);
@@ -81,7 +89,7 @@ float Atan2Poly(float x, float z);
 void CarSpeedCurveFollow(void *f, float a, float b);
 void CarBlockApplySteering(void *o, float a, float b, float c, float d, float e, float g, float h);
 void NetcarLeanStep(void *car, void *bits);
-void Vec3SetTransformedPointMat43pWrap(struct Vec4 *out, struct Mat43p *m, struct Vec4 *v);
+void Vec3SetTransformedPointMat43pWrap(struct V4f *out, struct Mat43p *m, struct V4f *v);
 void QuatToMat34(struct Mat34 *m, const struct Quat *q);
 extern "C" void _ZN6Mat43pC1Ef(void *m, float s);
 float sqrtf(float);
@@ -226,12 +234,12 @@ public:
     virtual void StepBoostAndTimeScale();
     virtual void Frame();
 
-    void Offset(Vec4 &r, const Vec4 &p)
+    void Offset(V4f &r, const V4f &p)
     {
-        r.x = p.x + bodyOffset.x;
-        r.y = p.y + bodyOffset.y;
-        r.z = p.z + bodyOffset.z;
-        r.w = 1.0f;
+        r.v[VX] = p.v[VX] + bodyOffset.v[VX];
+        r.v[VY] = p.v[VY] + bodyOffset.v[VY];
+        r.v[VZ] = p.v[VZ] + bodyOffset.v[VZ];
+        r.v[VW] = 1.0f;
     }
 
     char p4[140];
@@ -241,15 +249,15 @@ public:
     char p196[12];
     char rot[16];         /* 208: orientation quaternion */
     char p224[32];
-    Vec4 wheelBasePos[4];          /* 256: wheel offsets */
-    Vec4 wheelPos[4];          /* 320: wheel positions */
+    V4f wheelBasePos[4];          /* 256: wheel offsets */
+    V4f wheelPos[4];          /* 320: wheel positions */
     AVec frontAngles;             /* 384: front wheel angles */
     AVec rearAngles;             /* 400 */
     Angle wheel2Steer;
     char p420[12];
     Angle wheel3Steer;
     char p436[12];
-    Vec4 wheelHeightKept[4];          /* 448 */
+    V4f wheelHeightKept[4];          /* 448 */
     char p512[4];
     Angle wheel0Spin;
     char p520[12];
@@ -276,7 +284,7 @@ public:
     char p1796[40];
     float receivedBoost;           /* 1836: received boost level */
     char p1840[160];
-    Vec4 prevWheelPos[4];         /* 2000: previous wheel positions */
+    V4f prevWheelPos[4];         /* 2000: previous wheel positions */
     char p2064[40];
     int skidState;             /* 2104 */
     int shownBoostState;
@@ -312,7 +320,7 @@ public:
     char p9220[324];
     float spinAngle;           /* 9544 */
     char p9548[180];
-    Vec4 bodyOffset;            /* 9728: body offset */
+    V4f bodyOffset;            /* 9728: body offset */
     float frontHeight;           /* 9744: front ride height */
     float rearHeight;           /* 9748: rear ride height */
     char p9752[16];
@@ -509,29 +517,27 @@ extern "C" void Matrix43To44(Mat44 *d, const Mat43p *s)
     d->m[3][3] = 1.0f;
 }
 
-/* @draft 0x0c1e54 us _ZN3RRP12CRidgeNetcar11PlaceWheelsEv
+/* @implements 0x0c1e54 us _ZN3RRP12CRidgeNetcar11PlaceWheelsEv
    WHAT IT DOES: Places the body and the wheels from the received state: copies the wheel
    heights, sets the front and rear wheel angles (steering, spin), builds the body matrix
    from the orientation quaternion and the offset position, keeps it in both the 4x3 and the
    4x4 form, then moves each wheel to its offset position (less the front or rear ride
    height) transformed by the body matrix, keeping the previous positions.
    HOW: written as the race car's own step (0x0b9644): the matrix, the point and the rotation
-   are declared first, so their stack slots come before the angles'. The body offset is a vector
-   of the same type as the points: its loads then stay behind the point's.
-   Remaining difference (6 of 215 words, same size and registers): in the wheel loop retail loads
-   the point's x before the y sum and makes the x sum before the w store (as in 0x0b9644). Choosing
-   the ride height before the wheel's height is read is further away (29 words). */
+   are declared first, so their stack slots come before the angles'. Every vector is of the array
+   kind: once registers are given out each load may be one of the result's parts, so it has more
+   dependants than a sum and is issued before it, and the 1.0 waits for the last load. */
 void CRidgeNetcar::PlaceWheels()
 {
     Mat43p mat;
-    Vec4 v;
+    V4f v;
     Mat34 t;
     WheelAngles *fr = (WheelAngles *)&frontAngles;
     WheelAngles *rr = (WheelAngles *)&rearAngles;
-    wheelHeightKept[0].y = wheelBasePos[0].y;
-    wheelHeightKept[1].y = wheelBasePos[1].y;
-    wheelHeightKept[2].y = wheelBasePos[2].y;
-    wheelHeightKept[3].y = wheelBasePos[3].y;
+    wheelHeightKept[0].v[VY] = wheelBasePos[0].v[VY];
+    wheelHeightKept[1].v[VY] = wheelBasePos[1].v[VY];
+    wheelHeightKept[2].v[VY] = wheelBasePos[2].v[VY];
+    wheelHeightKept[3].v[VY] = wheelBasePos[3].v[VY];
     WrappedAngle sf(-steer0);
     fr->Set(sf, WrappedAngle(wheelSpin), WrappedAngle(0.0f));
     WrappedAngle sr(-steer1);
@@ -541,8 +547,8 @@ void CRidgeNetcar::PlaceWheels()
     *(WrappedAngle *)&wheel0Spin = WrappedAngle(wheelSpin);
     *(WrappedAngle *)&wheel1Spin = WrappedAngle(wheelSpin);
     _ZN6Mat43pC1Ef(&mat, 1.0f);
-    Offset(v, pos);
-    *(Vec4 *)mat.m[3] = v;
+    Offset(v, *(V4f *)&pos);
+    *(V4f *)mat.m[3] = v;
     QuatToMat34(&t, (Quat *)rot);
     *(Mat34 *)mat.m = t;
     bodyMat = mat;
@@ -551,7 +557,7 @@ void CRidgeNetcar::PlaceWheels()
         prevWheelPos[i] = wheelPos[i];
         Offset(v, wheelBasePos[i]);
         wheelPos[i] = v;
-        wheelPos[i].y -= i < 2 ? frontHeight : rearHeight;
+        wheelPos[i].v[VY] -= i < 2 ? frontHeight : rearHeight;
         Vec3SetTransformedPointMat43pWrap(&v, &mat, &wheelPos[i]);
         wheelPos[i] = v;
     }

@@ -33,6 +33,16 @@ struct Vec4 {
     }
 } __attribute__((aligned(16)));
 
+/* The same vector as whole words. */
+struct VecWords {
+    int w[4];
+};
+
+/* An angle as a member: one float in a class of its own. */
+struct CarAngle {
+    float a;
+};
+
 union Angle;
 extern "C" Angle *WrapAngleSplitTurn(Angle *a);
 
@@ -107,7 +117,7 @@ struct Car {
     Vec4 m1872;     /* the contact's correction */
     int hitKind;    /* 1888: 0 none */
     int m1892;
-    float m1896;    /* angle and speed of the contact */
+    CarAngle m1896; /* angle and speed of the contact */
     float m1900;
     Vec4 m1904;     /* the wall's direction */
     char m1920[208];
@@ -210,9 +220,11 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
    WAITS: no
    entry: the event list, the car; exit: none
    Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
-   the third copy and loads them back (four instructions, gone here), and stores the contact's
-   values nearly in source order; here they come mixed. The registers after that follow: retail
-   has the edge pointer in s2 and the sum in s7, here the address of slide is kept in s8. */
+   the third copy and loads them back (four instructions, gone here; a 64-bit zero goes through two
+   registers and is not it), and stores the contact's values nearly in source order; here they come
+   mixed. Copying lastPos as whole words puts the flipped end position ahead of it as in retail;
+   only the end position's x is still early. The registers follow: retail has the edge pointer in
+   s2 and the sum in s7, here the address of slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = D_2456d0;
@@ -229,19 +241,21 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
 
     Vec4 to = ph->pos;
     to.SetYZ1(-to.v[VY], -to.v[VZ]);
-    Vec4 from = ph->lastPos;
+    Vec4 from;
+    *(VecWords *)&from = *(VecWords *)&ph->lastPos;
     float toAngle = car->phys.heading;
     float fromAngle = car->phys.lastHeading;
     Vec4 push, slide, dir, endA, endB, up, out;
-    float angle, speed;
+    CarAngle angle;
+    float speed;
     Vec3ScaleSelf(&to, 1000.0f);
     from.SetYZ1(-from.v[VY], -from.v[VZ]);
     Vec3ScaleSelf(&from, 1000.0f);
-    int kind = PushOutlineFromWalls(walls, &to, &from, &push, &slide, &angle, &speed, &dir, toAngle,
+    int kind = PushOutlineFromWalls(walls, &to, &from, &push, &slide, &angle.a, &speed, &dir, toAngle,
                                     fromAngle, &endA, &endB);
 
     out.Set(0.0f, 0.0f, 0.0f, 0.0f);
-    car->m1896 = 0.0f;
+    car->m1896.a = 0.0f;
     car->m1872 = out;
     car->m1856 = out;
     car->m1900 = 0.0f;

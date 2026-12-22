@@ -196,9 +196,14 @@ struct Follow {
     float m24;
 };
 
-/* Clears the shared computer car counter on construction. */
+/* The second base: clears the shared catch-up flag and the car's own word at +10120 before the
+   vtable pointer is set. The word is handed in, as the members here are laid out in one class. */
 struct ComCount {
-    ComCount() { g_comcarCatchUp = 0; }
+    ComCount(int &word)
+    {
+        g_comcarCatchUp = 0;
+        word = 0;
+    }
 };
 
 namespace RRP {
@@ -353,17 +358,17 @@ using namespace RRP;
 /* @draft 0x0c078c us _ZN3RRP12CRidgeComcarC2Ev
    WHAT IT DOES: Builds the race car, clears the two shared counters, and starts with no
    target (-1) and one lap (base object constructor).
-   DIFFERS: scheduling only: retail clears g_comcarCatchUp before forming the vtable address and
-   stores 10140 before 10136; every statement order, a clearing base class and volatile
-   globals were tried. */
+   HOW: a second base clears the flag and the word at +10120 before the vtable pointer is set: the
+   store between the two addresses lets both have v0.
+   DIFFERS (8 of 21 words, order and registers): retail finishes the vtable pointer's store before
+   it makes 1 and -1, and stores 10140 before 10136; here both constants come first. */
 /* @draft 0x0c07e0 us _ZN3RRP12CRidgeComcarC1Ev
    WHAT IT DOES: The same (complete object constructor).
    DIFFERS: as the base object constructor. */
-CRidgeComcar::CRidgeComcar()
+CRidgeComcar::CRidgeComcar() : ComCount(m10120)
 {
     m10140 = 1;
     m10136 = -1;
-    m10120 = 0;
     g_playerCar = 0;
 }
 
@@ -456,9 +461,11 @@ void CRidgeComcar::SetupFromTable(int i, CarRow *tab)
    WHAT IT DOES: Sets the car up from a spec record: as the table setup, with the parameter
    block copied into the car, the start heading taken from the course areas at the car's
    start position, and the target and lap counters reset.
-   DIFFERS (15 of 113 words, registers only): retail keeps the physics record in s2, the constant
-   1 in s0 and the lane in s1 (here s1, s2, s0): there the 1 is given its register before the
-   lane, so its life is shorter or it has one more use. */
+   HOW: the lane is read inside the sum, and the two 1s are stored after the speeds: that shortens
+   the life of the constant, which gives it s0 ahead of the lane.
+   DIFFERS (6 of 113 words, registers right but one): retail clears g_comcarCatchUp before it stores
+   10140. Written in that order the registers are wrong (15
+   words), with the 1s ahead of the speeds or after them. */
 void CRidgeComcar::SetupFromSpec(Spec *s)
 {
     Phys *p = &phys;
@@ -477,15 +484,13 @@ void CRidgeComcar::SetupFromSpec(Spec *s)
         d->targetHeading = across.v.a - 6.2831855f;
     else if (across.v.a < -3.1415927f)
         d->targetHeading = across.v.a + 6.2831855f;
+    d->m16 = d->m20 = p->m456;
     d->m4 = 1;
     d->m0 = 1;
-    d->m16 = d->m20 = p->m456;
     d->m28 = RandomStepFloat(p->random) * 3.0f + 5.0f;
-    Lane *l = f->m0;
-    float g = RandomStepFloat(p->random);
-    g_comcarCatchUp = 0;
+    d->m576 = f->m0->m128 + RandomStepFloat(p->random) * 3000.0f;
     m10140 = 1;
-    d->m576 = l->m128 + g * 3000.0f;
+    g_comcarCatchUp = 0;
     m10136 = -1;
     f->m24 = 1.0f;
     m10124 = 0.0f;

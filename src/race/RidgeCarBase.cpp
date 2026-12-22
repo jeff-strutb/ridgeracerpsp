@@ -692,10 +692,10 @@ struct V4f {
     }
 } __attribute__((aligned(16)));
 
-/* A float vector of named parts. */
-struct V4parts {
-    float x, y, z, w;
-};
+/* An orientation quaternion, a class of its own: its copy does not wait for the vectors'. */
+struct CarQuat {
+    float v[4];
+} __attribute__((aligned(16)));
 
 /* A vector rounded through whole numbers. */
 struct IVec4 {
@@ -915,7 +915,7 @@ struct RaceCar {
     V4f accel;
     float speed;
     char gap1[12];
-    V4f rot;                    /* orientation quaternion */
+    CarQuat rot;                /* orientation quaternion */
     V4f angAccel;
     V4f angVel;
     V4f wheelPos[4];
@@ -1889,16 +1889,15 @@ extern "C" void RidgeCarLoadPointLists(void *cp, char *key)
 extern "C" void f_0a28c4(void *m, float s);
 extern "C" void QuatToMat34(void *m, const void *q);
 
-/* A point moved by the car's body offset at +9728, w set to 1.0. The offset is read as the
-   fields of a V4parts: fields of one struct type with different names never conflict with the
-   stores to the result's other fields, so these loads have fewer dependants than p's and
-   sched2 orders them after the point's loads, as retail does (0x0b9644, 12 words -> 6). */
-static inline void BodyOffset(V4parts &r, char *c, const V4parts &p)
+/* A point moved by the car's body offset at +9728, w set to 1.0. All three are vectors of the array
+   kind: in sched2 every load may be one of the result's parts, so the loads come before the
+   stores and have more dependants than the sums. */
+static inline void BodyOffset(V4f &r, char *c, const V4f &p)
 {
-    r.x = p.x + ((V4parts *)(c + 9728))->x;
-    r.y = p.y + ((V4parts *)(c + 9728))->y;
-    r.z = p.z + ((V4parts *)(c + 9728))->z;
-    r.w = 1.0f;
+    r.v[VX] = p.v[VX] + ((V4f *)(c + 9728))->v[VX];
+    r.v[VY] = p.v[VY] + ((V4f *)(c + 9728))->v[VY];
+    r.v[VZ] = p.v[VZ] + ((V4f *)(c + 9728))->v[VZ];
+    r.v[VW] = 1.0f;
 }
 
 /* @draft 0x0b94b0 us RidgeCarLoadDriftValues
@@ -1936,7 +1935,7 @@ extern "C" void RidgeCarLoadDriftValues(void *cp)
     FLT(c, 9724) = *(float *)g_cellValue;
 }
 
-/* @draft 0x0b9644 us RidgeCarPlaceWheels
+/* @implements 0x0b9644 us RidgeCarPlaceWheels
    WHAT IT DOES: Places the body and the wheels: each wheel offset's height (+260 + 16 i) is
    the front (+9744) or rear (+9748) ride height plus the wheel's own (+9752 + 4 i), also kept
    at +452 + 16 i. Sets the front and rear wheel angles at +384 and +400 (steering from the
@@ -1944,17 +1943,14 @@ extern "C" void RidgeCarLoadDriftValues(void *cp)
    Builds the body matrix from the orientation quaternion (+208) and the offset position,
    keeps it at +1152 (4x3) and +576 (4x4), then moves each wheel to its offset position (less
    the ride height) transformed by the body matrix, keeping the previous positions at +2000.
-   Remaining difference (6 of 225 words, same size and registers): in the wheel loop retail loads
-   p.x before the p.y add and issues the add of x before the w store. Cause (sched1 dump): the
-   y chain is one insn longer (the reload of wp[i].y after the copy), so the c.y load has
-   priority 16 against 13 for the others and is issued first; its add is then ready at t=20,
-   before the p.x load, and sched2 keeps that luid order. Retail's p.x load comes first, so
-   c.y was issued one slot later there. Not found what shortens the y chain. */
+   HOW: every vector is of the array kind: once registers are given out each load of a sum may be
+   one of the result's parts, so it has more dependants than a sum and is issued before it, and
+   the 1.0 waits for the last load. */
 extern "C" void RidgeCarPlaceWheels(void *cp)
 {
     char *c = (char *)cp;
     M44 mat;
-    V4parts v;
+    V4f v;
     M34 t;
     Euler *fr = (Euler *)(c + 384);
     Euler *rr = (Euler *)(c + 400);
@@ -1975,18 +1971,18 @@ extern "C" void RidgeCarPlaceWheels(void *cp)
     *(Angle *)(c + 516) = Angle(FLT(c, 9768));
     *(Angle *)(c + 532) = Angle(FLT(c, 9768));
     f_0a28c4(&mat, 1.0f);
-    BodyOffset(v, c, *(V4parts *)(c + 144));
-    *(V4parts *)mat.m[3] = v;
+    BodyOffset(v, c, *(V4f *)(c + 144));
+    *(V4f *)mat.m[3] = v;
     QuatToMat34(&t, c + 208);
     *(M34 *)mat.m = t;
     *(M44 *)(c + 1152) = mat;
     Matrix44CopyRotation((float *)(c + 576), (float *)&mat);
-#define wp ((V4parts *)(c + 320))
+#define wp ((V4f *)(c + 320))
     for (int i = 0; i < 4; i++) {
-        ((V4parts *)(c + 2000))[i] = wp[i];
-        BodyOffset(v, c, ((V4parts *)(c + 256))[i]);
+        ((V4f *)(c + 2000))[i] = wp[i];
+        BodyOffset(v, c, ((V4f *)(c + 256))[i]);
         wp[i] = v;
-        wp[i].y = wp[i].y - (i < 2 ? FLT(c, 9744) : FLT(c, 9748));
+        wp[i].v[VY] = wp[i].v[VY] - (i < 2 ? FLT(c, 9744) : FLT(c, 9748));
         Vec3SetTransformedPointMat43pWrap(&v, &mat, &wp[i]);
         wp[i] = v;
     }
@@ -2165,7 +2161,7 @@ extern "C" void RidgeCarOpenDriveGate(void *c)
     FLT(c, 7836) = 1.0f;
 }
 
-/* @draft 0x0b9e1c us RidgeCarPublishState
+/* @implements 0x0b9e1c us RidgeCarPublishState
    WHAT IT DOES: Copies the step's results from the physics record to the fields the rest of the
    game reads: the wheel spin, gear, engine speed and pedals (three bits each of the input word),
    the boost share, the slip ratio of each wheel, the wheel travel, the three nitro gauges (the
@@ -2176,8 +2172,7 @@ extern "C" void RidgeCarOpenDriveGate(void *c)
    height over the ground.
    HOW: the gear and the engine speed are chained assignments that end at the car's own field.
    The zero of the angle triple and of the last comparison is one value (f22), see Rcb01Angle.
-   Remaining difference (5 of 418 words, registers the same): the load of the velocity's x
-   (+9952) is issued before the four loads of the new orientation, in retail after them.
+   The quaternion is a class of its own, so its copy does not wait for the vectors' stores.
    WAITS: no
    entry: c = the car; exit: nothing */
 extern "C" void RidgeCarPublishState(void *cp)
@@ -2246,7 +2241,7 @@ extern "C" void RidgeCarPublishState(void *cp)
     c->pos = t;
     c->pos.SetYZ1(-c->pos.v[VY], -c->pos.v[VZ]);
     Vec3ScaleSelf(&c->pos, 1000.0f);
-    V4f q;
+    CarQuat q;
     Rcb01Rot r(-ph->rot.a[0], ph->rot.a[1], ph->rot.a[2], 4);
     EulerToQuatDup(&q, &r);
     c->rot = q;
@@ -2453,7 +2448,7 @@ extern "C" void RidgeCarPlaceAtStart(void *cp)
     c->pos = v;
     c->pos.SetYZ1(-c->pos.v[VY], -c->pos.v[VZ]);
     Vec3ScaleSelf(&c->pos, 1000.0f);
-    V4f q;
+    CarQuat q;
     Rot3 r(-ph->rot.a[0], ph->rot.a[1], ph->rot.a[2], 4);
     EulerToQuatDup(&q, &r);
     c->rot = q;
