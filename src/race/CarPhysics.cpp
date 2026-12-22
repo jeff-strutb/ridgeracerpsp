@@ -873,7 +873,10 @@ union NormalUnion {
    pending, so the scheduler's limit of 32 plays no part.
    Also the same 18 words: setters that take const references, an assignment operator for the lap, the
    flag worked out from the lap, the flags set again after the normal. Worse: x stored twice (21), the
-   normal assigned from a braced value (7 words too long). */
+   normal assigned from a braced value (7 words too long).
+   Only the normal's w waiting for the lap (w stored through a union, y and z as plain floats, the flag set
+   after them) gives 7 words: all of retail's order up to the flag, which then waits for w as well. What fits
+   everything is a w that waits for the lap but not for the flag; no ordinary type of w does that. */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     float zero = 0.0f;
