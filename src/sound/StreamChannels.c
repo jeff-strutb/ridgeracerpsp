@@ -1,11 +1,11 @@
-/* @cflags: -fno-strict-aliasing */
 /* The stream channels (retail 0x110e2c to 0x111900): the two disc stream channels of the sound
    library, 196 bytes each (g_discStream, the count in g_discStreamCount), with the UMD check callback that
    sets g_umdReady, the channel's three 64-byte buffers, and the per-channel 12-byte slot records
    (g_streamFade) that hold a start time. Errors: 0x8000000a for a bad channel, 0x8000000c for a
    channel in the wrong state, 0x80000000 for a count out of range. */
 
-struct Chan {
+/* What a stream reports about itself; every channel keeps its own copy. */
+struct Info {
     int length;
     int rate;
     unsigned char copied8;
@@ -14,13 +14,19 @@ struct Chan {
     int loop;
     unsigned short state;
     unsigned short bus;
-    short volUnits;
-    short panBase;
+    short volume;
+    short pan;
     int copied24;
     int copied28;
     int cursor;
     int copied36;
-    char p40[12];
+    int time;
+    char p44[4];
+};
+
+struct Chan {
+    struct Info info;
+    char p48[4];
     int dataLength;
     int dataRate;
     int loopPoint;
@@ -40,25 +46,6 @@ struct Chan {
     void *voiceBufL;
     void *voiceBufR;
     void *readBuf;
-};
-
-struct Info {
-    int length;
-    int rate;
-    unsigned char copied8;
-    unsigned char bufferFlag;
-    char p10[2];
-    int loop;
-    short state;
-    short bus;
-    short volume;
-    short pan;
-    int copied24;
-    int copied28;
-    int cursor;
-    int copied36;
-    int time;
-    char p44[4];
 };
 
 struct Slot {
@@ -117,7 +104,7 @@ int InitDiscStreams(int n)
         return 0x80000000;
     g_discStreamCount = n;
     for (i = 0; i < n; i++) {
-        g_discStream[i].state = 0;
+        g_discStream[i].info.state = 0;
         g_discStream[i].fd = -1;
         g_discStream[i].volume = kStreamStartVolume;
     }
@@ -152,7 +139,7 @@ int nuSoundStreamStart(int ch, int name, int id)
     if (badch(ch))
         return 0x8000000a;
     c = &g_discStream[ch];
-    if (c->state != 0) {
+    if (c->info.state != 0) {
         nuSoundStreamStop(ch);
         c->volume = kStreamResetVolume;
         StepDiscStream();
@@ -168,11 +155,11 @@ int nuSoundStreamStop(int ch)
     int i;
     if (ch == -1) {
         for (i = 0; i < g_discStreamCount; i++)
-            if (g_discStream[i].state)
-                g_discStream[i].state = 5;
+            if (g_discStream[i].info.state)
+                g_discStream[i].info.state = 5;
     } else {
-        if (g_discStream[ch].state)
-            g_discStream[ch].state = 5;
+        if (g_discStream[ch].info.state)
+            g_discStream[ch].info.state = 5;
     }
     g_streamFade[ch].ticks = 0;
     return 0;
@@ -183,16 +170,16 @@ int nuSoundStreamStop(int ch)
 int nuSoundStreamSetPause(int ch, int a1)
 {
     if (a1) {
-        if ((unsigned short)(g_discStream[ch].state - 1) < 3) {
-            g_discStream[ch].state = 4;
+        if ((unsigned short)(g_discStream[ch].info.state - 1) < 3) {
+            g_discStream[ch].info.state = 4;
             HoldStreamVoices(ch, a1);
         }
     } else {
-        if (g_discStream[ch].state == 4) {
+        if (g_discStream[ch].info.state == 4) {
             if (g_discStream[0].phase < 6) {
-                g_discStream[ch].state = 1;
+                g_discStream[ch].info.state = 1;
             } else {
-                g_discStream[ch].state = 3;
+                g_discStream[ch].info.state = 3;
                 HoldStreamVoices(ch, a1);
             }
         }
@@ -206,7 +193,7 @@ int nuSoundStreamReady(int ch, int a1, int a2)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {
-        if (g_discStream[ch].state) {
+        if (g_discStream[ch].info.state) {
             nuSoundStreamStop(ch);
             StepDiscStream();
         }
@@ -224,12 +211,12 @@ int nuSoundStreamGo(int ch)
 
     if (ch == -1) {
         for (i = 0; i < g_discStreamCount; i++)
-            g_discStream[i].state = 3;
+            g_discStream[i].info.state = 3;
         return 0;
     }
-    if (g_discStream[ch].state != 2)
+    if (g_discStream[ch].info.state != 2)
         return 0x8000000c;
-    g_discStream[ch].state = 3;
+    g_discStream[ch].info.state = 3;
     return 0;
 }
 
@@ -251,19 +238,19 @@ int nuSoundStreamFadeOut(int ch, int ms)
 
     if (ch == -1) {
         for (i = 0; i < g_discStreamCount; i++) {
-            if (g_discStream[i].state != 2)
+            if (g_discStream[i].info.state != 2)
                 nuSoundStreamStop(i);
         }
     } else {
         float v;
 
         c = &g_discStream[ch];
-        if ((unsigned short)(c->state - 1) < 2) {
+        if ((unsigned short)(c->info.state - 1) < 2) {
             nuSoundStreamStop(ch);
-            c->state = 5;
+            c->info.state = 5;
             return 0x8000000c;
         }
-        if ((unsigned short)(c->state - 3) >= 2)
+        if ((unsigned short)(c->info.state - 3) >= 2)
             return 0x8000000c;
         v = c->volume;
         g_streamFade[ch].ticks = ms;
@@ -273,54 +260,31 @@ int nuSoundStreamFadeOut(int ch, int ms)
     return 0;
 }
 
-/* @draft 0x1113e4 us nuSoundGetParam
-   WHAT IT DOES: Fills info with stream ch's state: the disc stream's length and loop words
+/* @implements 0x1113e4 us nuSoundGetParam
+   WHAT IT DOES: Fills info with stream ch's state: the disc stream's length and rate words
    (also kept in the channel), its format bytes, volume (0..127), state, pan, position and
    the played time from 0x111900; returns the channel's sub-state, 0x8000000a for a bad
    channel.
-   DRAFT: 20 words, register numbers: retail keeps the address of the +16 block in t4, given out after
-   the copied fields; here it is given out before them, in a2. Storing volUnits last puts it in t4,
-   but then that store comes last too and the first four fields still differ. */
+   HOW: the channel's own copy is the same struct as the caller's, so a store to one field never
+   holds back a load of another. */
 int nuSoundGetParam(int ch, struct Info *info)
 {
-    int len, rate, loop, vol;
-    unsigned char kind, flag;
-    unsigned short state, bus;
-    short pan;
-    int copied24, copied28, cursor, copied36;
-
     if (badch(ch))
         return 0x8000000a;
-    len = g_discStream[0].dataLength;
-    g_discStream[ch].length = len;
-    info->length = len;
-    rate = g_discStream[0].dataRate;
-    kind = g_discStream[ch].copied8;
-    flag = g_discStream[ch].bufferFlag;
-    loop = g_discStream[ch].loop;
-    vol = (int)(g_discStream[ch].volume * kStreamVolumeUnits);
-    g_discStream[ch].rate = rate;
-    info->bufferFlag = flag;
-    info->loop = loop;
-    info->rate = rate;
-    info->copied8 = kind;
-    pan = g_discStream[ch].panBase + g_discStream[ch].pan;
-    state = g_discStream[ch].state;
-    bus = g_discStream[ch].bus;
-    copied24 = g_discStream[ch].copied24;
-    copied28 = g_discStream[ch].copied28;
-    cursor = g_discStream[ch].cursor;
-    copied36 = g_discStream[ch].copied36;
-    g_discStream[ch].volUnits = vol;
-    info->state = state;
-    info->bus = bus;
-    info->pan = pan;
-    info->copied24 = copied24;
-    info->copied28 = copied28;
-    info->cursor = cursor;
-    info->copied36 = copied36;
-    info->volume = vol;
-    info->time = StreamCursorToTime(ch, len);
+    info->length = g_discStream[ch].info.length = g_discStream[0].dataLength;
+    info->rate = g_discStream[ch].info.rate = g_discStream[0].dataRate;
+    info->volume = g_discStream[ch].info.volume = (int)(g_discStream[ch].volume * kStreamVolumeUnits);
+    info->copied8 = g_discStream[ch].info.copied8;
+    info->bufferFlag = g_discStream[ch].info.bufferFlag;
+    info->loop = g_discStream[ch].info.loop;
+    info->state = g_discStream[ch].info.state;
+    info->bus = g_discStream[ch].info.bus;
+    info->pan = g_discStream[ch].info.pan + g_discStream[ch].pan;
+    info->copied24 = g_discStream[ch].info.copied24;
+    info->copied28 = g_discStream[ch].info.copied28;
+    info->cursor = g_discStream[ch].info.cursor;
+    info->copied36 = g_discStream[ch].info.copied36;
+    info->time = StreamCursorToTime(ch, info->length);
     return g_discStream[ch].phase;
 }
 
@@ -332,7 +296,7 @@ int SetStreamBuffers(int ch, int a1, int a2, int flag)
     if (!badch(ch)) {
         g_discStream[ch].readBufSize = 0x40000;
         g_discStream[ch].voiceBufSize = 0xc000;
-        g_discStream[ch].bufferFlag = flag;
+        g_discStream[ch].info.bufferFlag = flag;
         r = 0;
     }
     return r;
@@ -362,12 +326,12 @@ int nuSoundStreamSetPlayCursor(int ch, unsigned int size)
     int v;
     if (badch(ch))
         return 0x8000000a;
-    if (g_discStream[ch].state == 2 || g_discStream[ch].state == 3)
+    if (g_discStream[ch].info.state == 2 || g_discStream[ch].info.state == 3)
         return 0x80000000;
     v = (int)((size / 28) << 4);
     v = v / 4096 * 4096;
     g_discStream[ch].resumePos = v;
-    g_discStream[ch].cursor = v;
+    g_discStream[ch].info.cursor = v;
     return 0;
 }
 
@@ -377,7 +341,7 @@ int SetStreamBus(int ch, int v)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {
-        g_discStream[ch].bus = v;
+        g_discStream[ch].info.bus = v;
         r = 0;
     }
     return r;
@@ -389,7 +353,7 @@ int SetStreamLoop(int ch, int v)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {
-        g_discStream[ch].loop = (short)v;
+        g_discStream[ch].info.loop = (short)v;
         r = 0;
     }
     return r;
@@ -464,7 +428,7 @@ int StreamCursorToTime(int ch, int a1)
 {
     int r = 0x8000000c;
 
-    if (g_discStream[ch].state >= 2 && g_discStream[0].dataRate > 0) {
+    if (g_discStream[ch].info.state >= 2 && g_discStream[0].dataRate > 0) {
         r = 0;
         if (a1 >= 17)
             r = (int)((float)(a1 / 16 * 28) / (float)g_discStream[0].dataRate * kStreamMsPerSecond);

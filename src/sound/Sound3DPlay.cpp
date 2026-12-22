@@ -13,17 +13,20 @@ struct SoundReq {
     float vol;
 };
 
-/* A listener record: 16 bytes of header and its 80-byte entries. */
-struct ListenerEntry {
+/* A tone of a sound bank (80 bytes). */
+struct BankTone {
     char m[80];
 };
 
-struct Listener {
-    char m0[8];
-    unsigned short n;
-    char m10[6];
-    ListenerEntry e[1];
+/* A sound bank's header (16 bytes); its tones follow it, and after them their 3D parameters. */
+struct BankHeader {
+    char p0[8];
+    unsigned short count;
+    char p10[2];
+    unsigned int size;
 };
+
+struct Sound3DParams;
 
 extern "C" {
 int FindBankByName(unsigned short name);
@@ -31,7 +34,7 @@ int IsBank3D(unsigned short bank);
 int StartTone(unsigned short bank, unsigned short idx, short a, short b, SoundReq *q, int mode, float vol, int bus, float gain);
 void nuSoundKeyOff(SoundReq *r);
 int nuSoundSetVol(SoundReq *r, float v);
-void NuSoundLoadBank(struct Listener *l, int a, unsigned short *b);
+int NuSoundLoadBank(BankHeader *bank, void *src, unsigned short *id);
 int NuSoundReleaseLastBank(void);
 }
 
@@ -48,7 +51,7 @@ public:
     void PlaceVoice(SoundReq *r, void *pos, void *vel, void *x);
     void SetPitch(int ch, short a);
     void SetListener(int a, int b, int c, int d);
-    void SetBankParams(int a, int b, void *p);
+    int SetBankParams(int n, unsigned short b, Sound3DParams *p);
     int FreeLastParams();
     float Attenuation(void *pos, unsigned short bank, unsigned short idx);
 };
@@ -294,19 +297,16 @@ int Sound3DSetDopplerScale2(float v)
     return 0;
 }
 
-/* @draft 0x114184 us Sound3DLoadBank
-   WHAT IT DOES: Updates the listener record (0x10d334) and passes its current entry to the
-   3D sound object (0x1148f4).
-   DRAFT: 17 words, 4 bytes short: retail has n in v1 and copies it to a1 before its last use, and the
-   entry in a3; here n is loaded into a1 and the entry shares v0 with its offset. */
-int Sound3DLoadBank(Listener *l, int a, unsigned short *b)
+/* @implements 0x114184 us Sound3DLoadBank
+   WHAT IT DOES: Loads a sound bank (0x10d334) and gives the 3D sound object the 3D parameters that
+   stand behind the bank's tones (0x1148f4).
+   HOW: the count is read twice, through a second pointer to the header. */
+int Sound3DLoadBank(BankHeader *bank, void *src, unsigned short *id)
 {
-    int n;
-
-    NuSoundLoadBank(l, a, b);
-    n = l->n;
-    l = (Listener *)&l->e[n];
-    g_sound3D->SetBankParams(n, *b, l);
+    NuSoundLoadBank(bank, src, id);
+    BankHeader *h = bank;
+    bank = (BankHeader *)((BankTone *)(bank + 1) + h->count);
+    g_sound3D->SetBankParams(h->count, *id, (Sound3DParams *)bank);
     return 0;
 }
 
