@@ -302,7 +302,8 @@ void MakeCurveTables(Fireworks *m)
    The 33rd pending memory insn is a barrier in sched1; with lowest first the barrier moves and the
    1 is loaded late (39 words): retail has one more memory insn ahead of it, dropped later.
    With lowest and fadeRate both loaded before the stores the barrier is right, but bigChance then
-   goes last: it ends no register's life, the three stores after it do. */
+   goes last: it ends no register's life, the three stores after it do. m84 set between m80 and m88,
+   as a position, moves none of this. */
 void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;

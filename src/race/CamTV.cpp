@@ -795,8 +795,8 @@ struct ctv01_Owner {
     Vec3 pos;
 };
 
-/* RotatePair, declared here with a value (not proven: the registers after it are the same). */
-int ctv01_TurnPair(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
+/* RotatePair (src/system/Vector3.cpp). */
+void ctv01_TurnPair(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
 
 /* Makes v the point (0, 0, -1). */
 static inline void ctv01_SetBack(Vec4 &v)
@@ -813,8 +813,9 @@ static inline void ctv01_SetBack(Vec4 &v)
    carried one is assigned to the member itself.
    REMAINING DIFFERENCE: 4 words: v0 and v1 are swapped in the last test of the shot's kind (retail
    has the shot in v1 and the 2 in v0). Two arguments of the last call are moved up ahead of the
-   test's first load, retail moves them after it: they rank one above the load here. A switch, an
-   early return, a local shot and a named result give the same.
+   test's first load, retail moves them after it: they rank one above the load here (7 to 6), as the
+   copy of the result follows the call in its block. A switch, an early return, a local shot, a
+   named result and an int result of RotatePair give the same.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()

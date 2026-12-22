@@ -918,7 +918,8 @@ static inline int CarEach(int mode)
    scheduling pass forms the key's address in a1 before that store, which waits two cycles for the
    store ahead of it. With the high half of the key's or of g_playerCar's address still in the loop
    the address would come after it, but PRE takes both out, as they are certain on every round.
-   The key as a direct argument or the database as a reference gives the same words. */
+   The key as a direct argument, the database as a reference, g_playerCar set before the two list
+   values and a bool result give the same words. */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
 {
     float rz, rx;

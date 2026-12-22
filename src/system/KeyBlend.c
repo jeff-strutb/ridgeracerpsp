@@ -245,10 +245,11 @@ struct AngObj {
 
 /* @draft 0x0e1e34 us UnpackAngles
    WHAT IT DOES: Unpacks three 16-bit angles from a byte stream: formats below 6 hold three plain little-endian halfwords; the others pack them in four bytes of 14, 5 and 5 bit fields.
-   Remaining difference: size right, 19 words, registers: retail keeps the source in t1 and the
+   Remaining difference: size right, 18 words, registers: retail keeps the source in t1 and the
    outputs x and y in t2 and t3, here the source is in a0. In retail the second halfword's high
-   byte is in a0, which keeps the source out of it: its low byte was given a register first,
-   here the two tie. An inline halfword reader, returning int or unsigned short, does not help. */
+   byte is in a0, which keeps the source out of it. A reader that steps a cursor before it reads
+   its copy puts all three right, but the copy then stays as a move, one word too many; one that
+   steps after it reads, and a packed halfword, give what is here or worse. */
 void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
 {
     if ((o->src->fmt >> 28) < 6) {

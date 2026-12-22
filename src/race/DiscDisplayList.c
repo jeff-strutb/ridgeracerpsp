@@ -31,7 +31,8 @@ static inline unsigned int CallCommand(const void *p)
    the command buffer. Returns the next command slot, or the same slot when the disc is too
    small to draw.
    Open (15 of 48 words): the order of the entry block. The scale's compare has priority 8 in sched1
-   against 7 for the shift of the address, so it issues first; retail's order needs 9 there. */
+   against 7 for the shift of the address, so it issues first; retail's order needs 9 there.
+   Stepping p at each store (*p++) is further off: the steps stay in the code. */
 unsigned int *WriteDiscMask(unsigned int *p)
 {
     float w, h;
