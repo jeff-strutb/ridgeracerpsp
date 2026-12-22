@@ -206,8 +206,8 @@ static void page_result(void)
             button(L"Done", 352, BOTTOM, 100, ID_DONE, 0);
             button(L"Open Folder", 464, BOTTOM, 100, ID_SHOW, 1);
         } else {
-            text(L"It is played with the keyboard or a game controller; F1, or both sticks pressed in, opens the page of the "
-                 L"controls, where they can be changed. Alt+Enter switches to full screen and back.", 24, 146, 540, 60, s_font);
+            text(L"It is played with the keyboard or a game controller; Escape, or both sticks pressed in, opens the pause "
+                 L"menu, where the controls can be changed. Alt+Enter switches to full screen and back.", 24, 146, 540, 60, s_font);
             text(L"Saves are in your AppData folder, not with the game, so a new build keeps them.", 24, 214, 540, 60, s_font);
             button(L"Done", 240, BOTTOM, 100, ID_DONE, 0);
             button(L"Open Folder", 352, BOTTOM, 100, ID_SHOW, 0);

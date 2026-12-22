@@ -8,7 +8,7 @@
 #   --no-build   publish what is in build/builder/dist already; it must be built from HEAD (build.sh writes the commit
 #                to dist/REV): for files built and tried before the release
 #
-# VERSION: 1.0 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
+# VERSION: 0.9 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
 # Running it again at the same version replaces the files of that release.
 set -e
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ for a in "$@"; do
         *) echo "release.sh: --dry-run or --no-build (got $a)" >&2; exit 2 ;;
     esac
 done
-VERSION=${VERSION:-1.0}
+VERSION=${VERSION:-0.9}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=RidgeRacerBuilder-$VERSION-macOS.zip
@@ -79,7 +79,9 @@ Saves are in your own user folder, not with the game, so building again keeps th
 - Any window and any shape, at the window's own pixels; a wider window sees more of the course.
 - The menus' lettering drawn anew in high resolution, in all five languages.
 - The original movies, bit for bit; music, voices and sounds converted without loss.
-- Keyboard and game controllers, with a page (F1) that changes the keys; touch controls on phones and tablets, held either way.
+- Network battle: races for two to four players on one local network, Mac, Windows, Linux, iPhone, iPad and Android together. It takes the place of the PSP's wireless battle.
+- Keyboard and game controllers; touch controls on phones and tablets, held either way.
+- A pause menu over anything (Escape, both sticks pressed in, or three fingers): change every control, full screen, a frame counter, back to the title.
 
 What has not been tried yet is listed in the [README](https://github.com/jeff-strutb/ridgeracerpsp/blob/$REV/README.md#not-done).
 

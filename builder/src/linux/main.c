@@ -390,8 +390,8 @@ static void page_result(void)
             button("Done", quit, 0);
             button("Open Folder", open_folder, 1);
         } else {
-            text("It is played with the keyboard or a game controller; F1, or both sticks pressed in, opens the page of the "
-                 "controls, where they can be changed. Alt+Enter switches to full screen and back.");
+            text("It is played with the keyboard or a game controller; Escape, or both sticks pressed in, opens the pause "
+                 "menu, where the controls can be changed. Alt+Enter switches to full screen and back.");
             text("Add to Applications puts it in your desktop's menu, where Steam's Add a Non-Steam Game finds it (on a Steam "
                  "Deck, it then plays in Gaming Mode).");
             text("Saves are in <tt>~/.local/share/Ridge Racer</tt>, not with the game, so a new build keeps them.");

@@ -84,8 +84,8 @@ On a phone it is played with the thumbs, held either way:
 
 ### Getting it: Ridge Racer Builder
 
-[Ridge Racer Builder](builder/README.md) makes the game from your own disc image, with nothing else to install. It is not
-released yet; `builder/build.sh` makes the three downloads.
+**[Download Ridge Racer Builder](https://github.com/jeff-strutb/ridgeracerpsp/releases/latest).** It makes the game from your
+own disc image, with nothing else to install ([how it works](builder/README.md)).
 
 | It runs on | and builds for |
 |---|---|

@@ -496,8 +496,8 @@ static void check_progress(void *ctx, double f, const char *s)
         } else {
             play = [self button:@"Open the Game" action:@selector(play:)];
             play.identifier = out;
-            how = @"It is played with the keyboard or a game controller; F1, or both sticks pressed in, opens the page of the "
-                  @"controls, where they can be changed. Saves are in your Library (Application Support, " RB_PRODUCT "), so a new build keeps them.";
+            how = @"It is played with the keyboard or a game controller; Escape, or both sticks pressed in, opens the pause "
+                  @"menu, where the controls can be changed. Saves are in your Library (Application Support, " RB_PRODUCT "), so a new build keeps them.";
         }
         (play ?: show).keyEquivalent = @"\r";
         [self setPage:vstack(@[ label(@RB_PRODUCT " is ready", 20, YES),
