@@ -226,6 +226,10 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    has the second word in t1, here t2; and with a contact it holds the 1 for hitWall in v1 across the
    copies, so the last word of dir needs s0. Here the 1 is set next to its store, and the address of
    slide takes s8, which retail gives to the raised normal.
+   Cause of the last two: sched1 forces a barrier at the first store with more than 32 memory accesses
+   pending in the block. At the store of dir's third word it would make that word last to get a register
+   (s0), and the fourth word (v0) and the 1 (v1) first, as in retail. Here only 25 come before it in the
+   arm; retail needs 33 or 34, of which 8 or 9 are gone in the end.
    Tried: the zero vectors as locals in blocks of their own, hitWall set after hitKind (both the same
    size); one inline that stores a contact, for both arms (1800); one zero vector for all three (1772:
    the second pair of clears is lost), also cleared as whole words (1776, 1760), with memset (1764,
