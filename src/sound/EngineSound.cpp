@@ -738,7 +738,7 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
     return r;
 }
 
-/* @draft 0x0c8bf4 us _ZN12CEngineSound7StepRowEiii
+/* @implements 0x0c8bf4 us _ZN12CEngineSound7StepRowEiii
    WHAT IT DOES: Steps a row of the sound slots (row 0 the engine samples, row 1 the common
    ones; add counts the time a slot waited, start allows new voices). For every sample it
    skips the ones this car does not use, and unless the engine is stopping gets the sample's
@@ -747,11 +747,10 @@ float CEngineSound::SampleStrength(int ended, Sample *s, int i, short *pan)
    is free and has waited long enough, stops it when it has gone quiet, or updates it. For
    row 0 it ends by saving the state and the position for the next frame.
    HOW: a volume below a thousandth is silence and one above a tenth starts a voice; the pitch
-   of the last sounding sample stands where none is worked out.
+   of the last sounding sample stands where none is worked out. A quiet sample leaves for the
+   voice step at once.
    WAITS: no
-   entry: Step has placed the sound; exit: every slot of the row is stepped.
-   DRAFT: 34 words, register numbers only: retail gives the pitch and the curve index s1 and the
-   slot pointer s3, and the volume the last of f21 to f23; allocation priority, cause not found. */
+   entry: Step has placed the sound; exit: every slot of the row is stepped. */
 void CEngineSound::StepRow(int row, int add, int start)
 {
     short pan = 0;
@@ -776,44 +775,45 @@ void CEngineSound::StepRow(int row, int add, int start)
             s = &g_mapEmitter.set->s[i];
         else
             s = &Emitter()->set->s[i];
-        if (run != 2) {
+        if (run == 2) {
+            vol = 0;
+        } else {
             int ended = -1;
 
             if (slot[row][i].req.key)
                 ended = ReapVoice(row, i);
             float strength = SampleStrength(ended, s, i, &pan);
 
-            if (!(strength < 0.001f)) {
-                float viewed = ViewVolume(view, s);
+            if (strength < 0.001f)
+                goto volumeKnown;
+            float viewed = ViewVolume(view, s);
 
-                if (!(viewed < 0.001f)) {
-                    int x;
+            if (viewed < 0.001f)
+                goto volumeKnown;
+            int x;
 
-                    if (!s->bySpeed)
-                        x = revIndex;
-                    else
-                        x = speedIndex;
-                    float curve = CurveAt(x, slot[row][i].volumeCurve);
+            if (!s->bySpeed)
+                x = revIndex;
+            else
+                x = speedIndex;
+            float curve = CurveAt(x, slot[row][i].volumeCurve);
 
-                    int level = (int)CurveAt(x, slot[row][i].pitchCurve) + s->basePitch;
+            int level = (int)CurveAt(x, slot[row][i].pitchCurve) + s->basePitch;
 
-                    pitch = level;
-                    if (s->kind == 21) {
-                        if (slot[row][i].state) {
-                            int raised = pitch + m168;
+            pitch = level;
+            if (s->kind == 21) {
+                if (slot[row][i].state) {
+                    int raised = pitch + m168;
 
-                            pitch = raised;
-                            m168++;
-                        } else {
-                            m168 = 0;
-                        }
-                    }
-                    vol = curve * strength * viewed * nearScale;
+                    pitch = raised;
+                    m168++;
+                } else {
+                    m168 = 0;
                 }
             }
-        } else {
-            vol = 0;
+            vol = curve * strength * viewed * nearScale;
         }
+    volumeKnown:
         if (slot[row][i].state == 0) {
             if (0.1f < vol) {
                 if (slot[row][i].wait >= s->restartWait && start) {

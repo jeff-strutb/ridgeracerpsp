@@ -430,7 +430,8 @@ extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int
    DIFFERS: 29 of 112 words, registers only: the shared child offset j*8 has v1, in retail a0, in
    both loops; the other registers of the second loop follow from that. Retail keeps the child's
    address in a register of its own per loop (v1, then a1); a pointer to the child, a reference and
-   variables of each loop's own change nothing. */
+   variables of each loop's own change nothing. Here j*8 is dead once the child's address is formed, so
+   both take v1; in retail the two overlap. */
 extern "C" void EventListSortBands(EventList *l, int n)
 {
     Band *a = l->bands - 1;

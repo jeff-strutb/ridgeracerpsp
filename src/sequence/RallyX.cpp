@@ -487,7 +487,8 @@ void RallyXDemoEnter(void)
    The cells are ints and the speeds go through short locals (retail loads them with lh).
    REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
    position in a0, here the other way round (the constant 1 is served before the pointer, 1260
-   against 1232: the pointer lives one instruction too long). The tile is stored before the position, as
+   against 1232: the loop counter's clear falls inside the pointer's life; a test around the loop
+   takes it out and gives retail's registers, but the clear then misses the branch's delay slot). The tile is stored before the position, as
    in the enemies' loop: the stores are then in retail's order.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
@@ -555,7 +556,8 @@ void RallyXResetRound(void)
    count can be skipped. Returns whether there was fuel left to count; with none, restores the
    remembered gauge and the final score.
    REMAINING DIFFERENCE: 3 words: the counting flag's clear comes after the two address halves
-   around the first branch; retail does it first. The halves have more instructions waiting on them. */
+   around the first branch; retail does it first. The halves are joined to the first block before
+   the first schedule and have more instructions waiting on them; in retail they join it later. */
 int RallyXCountFuel(int start)
 {
     int counting = 0;

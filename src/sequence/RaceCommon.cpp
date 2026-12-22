@@ -543,8 +543,9 @@ static inline int rcm01ManagerKind(const RaceCar *car)
    0x8001, else 1), and clears the blink flags.
    The copy in the try block leaves no code but keeps the instructions in their blocks.
    REMAINING DIFFERENCE: 2 of 119 words: the constants 0x1001 and 0x8001 are lifted out of the car
-   loop in the order they are met; retail meets 0x1001 first, here the test against 0x8001 has to
-   be worked out ahead of the one against 0x1001. */
+   loop in the order they are met; retail meets 0x1001 first and
+   still works the test against 0x8001 out above that branch. Meeting it first here leaves that test
+   below the branch: the try keeps every block's instructions in place. */
 void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     g_raceMirroredCopy = number;

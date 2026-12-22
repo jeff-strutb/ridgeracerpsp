@@ -108,7 +108,8 @@ extern "C" void PolyTreeFree(PolyTree *t)
    all of them in t2).
    HOW: the branch of cells is written first and returns; the other codes follow as one chain. The
    rectangle's height is read before the first index is clamped and scaled after.
-   Open (5 of 148 words, same size). */
+   Open (5 of 148 words, same size): retail clears ret ahead of the first test and still clamps against
+   a zero of its own (t1); with ret cleared there the clamps take ret. */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int root, Rect *r, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
@@ -175,9 +176,9 @@ extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int r
    returns the depth reached.
    HOW: the level and the block index start as two copies of the node's first halfword.
    The height is read before the first index is clamped, as in PolyTreeGatherNode.
-   Open (68 of 77 words, same size, most of them only registers): retail sets the result to the depth ahead of the test and
-   clamps against a zero of its own (t5); with the result written that way cse2 clamps against
-   the level, known to be 0 there, and the function is one word short. */
+   Open (68 of 77 words, same size, most of them only registers): retail clamps against a zero of its
+   own (t5). Returning 0 and the depth directly gives retail's order of the results, but the clamps
+   then take the level, known to be 0 there, and the function is two words short. */
 extern "C" int PolyTreeLeafDepthNode(PolyTree *t, Rect *r, Node *n, int depth, float x, float z)
 {
     int block = *(short *)n;
