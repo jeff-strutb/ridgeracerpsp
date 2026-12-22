@@ -33,21 +33,35 @@ struct Vec4 {
         z = 0;
     }
     float Length() { return sqrtf(x * x + y * y + z * z); }
+    /* Moves the point by bx, by, bz: each sum is stored before the next is read. */
+    void Add(const float &bx, const float &by, const float &bz)
+    {
+        float *to = &x;
+        to[0] += bx;
+        to[1] += by;
+        to[2] += bz;
+    }
     void Add(const Vec4 &b)
     {
-        x += b.x;
-        y += b.y;
-        z += b.z;
+        float *to = &x;
+        to[0] += b.x;
+        to[1] += b.y;
+        to[2] += b.z;
     }
 };
 
-/* The point at a plus b. */
-inline Vec4 Point(const Vec4 &a, const Vec4 &b)
+/* A position as the car keeps it (a type of its own). */
+struct E3Pos {
+    float x, y, z, w;
+};
+
+/* The point x, y, z. */
+inline Vec4 Point(float x, float y, float z)
 {
     Vec4 r;
-    r.x = a.x + b.x;
-    r.y = a.y + b.y;
-    r.z = a.z + b.z;
+    r.x = x;
+    r.y = y;
+    r.z = z;
     r.w = 1.0f;
     return r;
 }
@@ -55,13 +69,13 @@ inline Vec4 Point(const Vec4 &a, const Vec4 &b)
 /* An angle, passed by value in an integer register. */
 union Angle {
     float f;
-    int i;
+    long i;
 };
 
 }
 
 extern "C" {
-void WrapAngleSplitTurn(CamCtrl::Angle *);
+CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 float Atan2Poly(float, float);
 float TanRational(float a);
 void f_0a6fac(void *m);
@@ -97,20 +111,43 @@ struct Rad {
     }
 };
 
-/* Rotation angles with a fourth (unused) word. */
+/* The order of the axes angles are taken about. */
+enum AxisOrder { AxisOrderNone };
+
+/* Rotation angles with their axis order. */
 struct Rot4 {
     Rad r[3];
-    int w;
+    AxisOrder order;
     Rot4(float x, float y, float z)
     {
         r[0] = Rad(x);
         r[1] = Rad(y);
         r[2] = Rad(z);
-        w = 0;
+        order = AxisOrderNone;
     }
 };
 struct Ang4 {
-    int v[4];
+    float v[4];
+};
+
+/* The same, the three angles first set to a zero the caller keeps. */
+struct ce301_Turn {
+    Angle r[3];
+    AxisOrder order;
+    ce301_Turn(float zero)
+    {
+        Angle *a = r;
+        int left = 2;
+        do {
+            a->f = zero;
+            a++;
+            left--;
+        } while (left != -1);
+        r[0] = Rad(0).a;
+        r[1] = Rad(0).a;
+        r[2] = Rad(0).a;
+        order = AxisOrderNone;
+    }
 };
 
 /* The chase camera's tuning block (CCamEye3::tune). */
@@ -155,7 +192,7 @@ struct Eye3Param {
 /* The followed car as the camera reads it. */
 struct E3Car {
     char p0[144];
-    Vec4 pos;
+    E3Pos pos;
     char p160[48];
     float m208[4];
     char p224[1904];
@@ -191,7 +228,7 @@ struct E3View {
     char p500[72];
     int lapsDone;
     char p576[32];
-    int angleX;
+    Angle angleX;
     float angleY;
     float angleZ;
     char p620[40];
@@ -222,17 +259,6 @@ struct CMotion {
     ~CMotion() { f_0a6fac(this); }
 };
 
-/* Puts the eye and the point looked at on a view. */
-inline void Look(E3View *v, const Vec4 &at, const Vec4 &eye)
-{
-    v->angleX = *(int *)&at.x;
-    v->angleY = at.y;
-    v->angleZ = at.z;
-    v->x = eye.x;
-    v->y = eye.y;
-    v->z = eye.z;
-}
-
 class CCamEye3 : public CCamProto {
 public:
     virtual ~CCamEye3() {}
@@ -246,7 +272,6 @@ public:
 
     E3View *View() { return (E3View *)param.v[0]; }
     E3Car *Car() { return (E3Car *)param.v[2]; }
-    Vec4 At() { return look; }
 
     int m28;
     CMotion motion;
@@ -268,7 +293,7 @@ public:
     float m748;
     float m752;
     float m756;
-    Vec4 look;
+    Rot4 look;       /* the angles looked along */
     int m776[2];
     Vec4 eyePos;
     Vec4 push;
@@ -303,16 +328,6 @@ static inline void ce301_Clear(float *v)
     v[3] = 0;
 }
 
-/* x held within lim either side of zero. */
-static inline float ce301_Within(float x, float lim)
-{
-    if (x > lim)
-        x = lim;
-    else if (x < -lim)
-        x = -lim;
-    return x;
-}
-
 /* The road under the car (car +2128): the turned frame's up direction is at +64. */
 struct ce301_Road {
     char p0[64];
@@ -322,7 +337,7 @@ struct ce301_Road {
 /* Puts the eye and the look angles on a view. */
 static inline void ce301_Look(E3View *v, const Rot4 &at, const Vec4 &eye)
 {
-    v->angleX = at.r[0].a.i;
+    v->angleX.i = at.r[0].a.i;
     v->angleY = at.r[1].a.f;
     v->angleZ = at.r[2].a.f;
     v->x = eye.x;
@@ -336,28 +351,31 @@ static inline void ce301_Look(E3View *v, const Rot4 &at, const Vec4 &eye)
    length and angle, the car's position, and the remaining state cleared, with a lens angle
    of a quarter turn.
    HOW: the push is cleared through a float pointer, x, y, z then w, so the offset is read again
-   from memory for its length.
+   from memory for its length; the eye's three sums are made before any is stored.
+   REMAINING DIFFERENCE: 25 words, same size: the car pointer is in t0 (retail v1, then a2), which
+   moves the registers after it, and the car's x is loaded after its y and z (retail first).
    WAITS: no
    entry: this; exit: the camera's state set from the car */
 void CCamEye3::PlaceEyes()
 {
     E3Car *c = Car();
+    float height = c->m7708;
     ofs = c->cameraOffset;
-    ofs.y += c->m7708 + c->m7744;
+    ofs.y += height + c->m7744;
     ofs.z += c->m7748;
-    lastEye = eyePos = Point(c->pos, ofs);
+    const E3Pos &from = c->pos;
+    lastEye = eyePos = Point(from.x + ofs.x, from.y + ofs.y, from.z + ofs.z);
     ce301_Clear(&push.x);
     dist = ofs.Length();
     ang = Atan2Poly(ofs.y, ofs.z);
     m756 = Atan2Poly(ofs.y, ofs.z);
     c = Car();
     m680 = 0;
-    Vec4 *pp = &c->pos;
+    Vec4 *pp = (Vec4 *)&c->pos;
     carPos = *pp;
     eyePitch = 0;
     motion.Set(c->m2128);
     m740 = 1.0f;
-    m752 = 0.78539819f;
     m720 = 0;
     m724 = 0;
     m728 = 0;
@@ -365,6 +383,14 @@ void CCamEye3::PlaceEyes()
     m744 = 0;
     m736 = 0;
     m748 = 0.78539819f;
+    m752 = 0.78539819f;
+}
+
+/* The vector a times s, put in out. */
+static inline const Vec4 &ce301_Scaled(Vec4 *out, const Vec4 *a, float s)
+{
+    Vec3ScaleInl(out, a, s);
+    return *out;
 }
 
 /* @draft 0x0c4df4 us _ZN7CamCtrl8CCamEye34StepEv
@@ -378,27 +404,31 @@ void CCamEye3::PlaceEyes()
    has no negative constant for it); the turn added to the heading starts as the cleared
    offset's x, read before the first clamp. The wheel loop keeps the last wheel only, as retail
    does.
-   REMAINING DIFFERENCE: retail holds a float zero from entry through the angles' clearing loop
-   to the first clamp; no source for it was found.
+   REMAINING DIFFERENCE: same size. The angles' clearing loop stores an integer zero (retail the
+   float zero it holds from entry; no source found); the roll's variable is in f2 (retail f4);
+   two adds of the turn are in another order, and one address load is ahead of the roll's test
+   (retail has it in the arm), which shifts everything after it by a word.
    WAITS: no
    entry: this; exit: look, eyePos, lastEye, push and the eased terms updated */
 void CCamEye3::Step()
 {
-    Rot4 r(0, 0, 0);
+    float low = 0.0f;
+    float step, want;
+    ce301_Turn r(low);
     Vec4 d;
     Vec4 q;
     E3Car *c = Car();
     E3Body *b = &c->body;
     Ang4 e;
     QuatToEulerDup(&e, c->m208, 4);
-    *(Ang4 *)&r = e;
+    r = *(ce301_Turn *)&e;
     d.x = 0;
     d.y = 0;
     d.z = 0;
     d.w = 1.0f;
     m720 -= 0.008f;
     float turn = d.x;
-    if (m720 < 0)
+    if (m720 < low)
         m720 = 0;
     float k = Vec3LengthInl(&c->body.m864) - 1.944446f;
     if (k < 0)
@@ -411,29 +441,49 @@ void CCamEye3::Step()
     k -= m720;
     if (k < 0)
         k = 0;
-    float sp = Car()->m8040 * k;
-    m724 += (sp * -37.5f - m724) * 0.12f;
-    m728 += (sp * -0.01308997f - m728) * 0.12f;
-    m732 += (sp * -0.017453292f - m732) * 0.2f;
-    turn += m728;
-    turn += m732;
-    float roll = b->m1136;
-    if (roll > 1.5707964f)
-        roll = 3.1415927f - roll;
-    else if (roll < -1.5707964f)
-        roll = -3.1415927f - roll;
-    roll *= k;
-    m744 = ce301_Within(roll - m744, 0.15707964f) + m744;
-    turn += m744 * 0.25f;
-    r.r[1].Add(turn);
-    Rotate2D(r.r[1].a, &d.z, &d.x);
 
-    float w;
+    /* The sway terms ease toward shares of the speed scaled value. */
+    float sway = Car()->m8040 * k;
+    step = sway * -37.5f;
+    step -= m724;
+    step *= 0.12f;
+    m724 += step;
+    step = sway * -0.01308997f;
+    step -= m728;
+    step *= 0.12f;
+    m728 += step;
+    turn += m728;
+    step = sway * -0.017453292f;
+    step -= m732;
+    step *= 0.2f;
+    m732 += step;
+    turn += m732;
+
+    want = b->m1136;
+    if (want > 1.5707964f)
+        want = 3.1415927f - want;
+    else if (want < -1.5707964f)
+        want = -3.1415927f - want;
+    want *= k;
+    step = want - m744;
+    float most = 0.15707964f;
+    if (!(step > most)) {
+        if (step < -most)
+            step = -most;
+    } else
+        step = most;
+    want = step + m744;
+    m744 = want;
+    turn += want * 0.25f;
+    r.r[1].f += turn;
+    WrapAngleSplitTurn(&r.r[1]);
+    Rotate2D(r.r[1], &d.z, &d.x);
+
     E3Car *c2 = Car();
     for (int i = 0; i < 4; i++)
-        w = c2->wheelHeight[i];
+        low = c2->wheelHeight[i];
     float lift = c2->m7708 * c2->m7712;
-    w *= 0.25f;
+    low *= 0.25f;
     Vec4 up;
     up.x = 0;
     up.y = 1.0f;
@@ -442,72 +492,81 @@ void CCamEye3::Step()
     Vec4 t;
     Vec3TransformBankE100(&t, b->m768, &up);
     up = t;
-    Vec4 *pp = &Car()->pos;
+    Vec4 *pp = (Vec4 *)&Car()->pos;
     carPos = *pp;
-    float h = (carPos.y + w) * 0.5f - carPos.y;
-    if (h > 50.0f)
-        h = 50.0f;
-    else if (h < -50.0f)
-        h = -50.0f;
-    carPos.y += SinPolyHalfTurn(h / 50.0f * 3.1415927f * 0.5f) * 50.0f;
-    Vec3ScaleInl(&t, &up, lift);
-    carPos.Add(t);
-    carPos.Add(d);
+    step = (carPos.y + low) * 0.5f - carPos.y;
+    if (step > 50.0f)
+        step = 50.0f;
+    else if (step < -50.0f)
+        step = -50.0f;
+    carPos.y += SinPolyHalfTurn(step / 50.0f * 3.1415927f * 0.5f) * 50.0f;
+    carPos.Add(ce301_Scaled(&t, &up, lift));
+    carPos.Add(d.x, d.y, d.z);
 
     if (b->m1036 >= 2)
         m680 = -1;
     else {
-        q = ((const ce301_Road *)&Car()->m2128)->up;
-        Rotate2D(Rad(-r.r[1].a.f).a, &q.z, &q.x);
-        float a = Atan2Poly(q.z, q.y);
+        const ce301_Road *road = (const ce301_Road *)&Car()->m2128;
+        q = road->up;
+        Rotate2D(Rad(-r.r[1].f).a, &q.z, &q.x);
+        want = Atan2Poly(q.z, q.y);
         float f;
-        if (a > 0)
+        if (want > 0)
             f = 0.25f;
         else
             f = 1.25f;
-        a *= f;
-        float da = a - eyePitch;
+        want *= f;
+        step = want - eyePitch;
         if (m680 == -1) {
             m680 = 1;
-            m684 = da > 0;
+            m684 = step > 0;
         }
-        if (da < m748 && da > -m752)
+        float rise = m748;
+        float fall = m752;
+        if (step < rise && step > -fall)
             m680 = 0;
-        else if (da > 0) {
-            if (m684 != 1)
+        else {
+            int way = m684;
+            if (step > 0) {
+                if (way != 1)
+                    m680 = 0;
+            } else if (way != 0)
                 m680 = 0;
-        } else if (m684 != 0)
-            m680 = 0;
-        if (da > 0) {
-            if (da > m748)
-                da = m748;
-        } else if (da < -m752)
-            da = -m752;
-        eyePitch += da;
-        m752 = 0.017453292f;
+        }
+        if (step > 0) {
+            if (step > rise)
+                step = rise;
+        } else if (step < -fall)
+            step = -fall;
+        eyePitch += step;
         m748 = 0.017453292f;
+        m752 = 0.017453292f;
     }
 
     eyePos = ofs;
     Rotate2D(Rad(eyePitch).a, &eyePos.y, &eyePos.z);
     float y = eyePos.y;
-    Rotate2D(r.r[1].a, &eyePos.z, &eyePos.x);
-    eyePos.Add(carPos);
+    Rotate2D(r.r[1], &eyePos.z, &eyePos.x);
+    eyePos.Add(carPos.x, carPos.y, carPos.z);
     float lim = motion.m12 + 300.0f;
-    if (eyePos.y < lim) {
-        float s = (lim - eyePos.y + y) / dist;
-        if (!(s < 1.0f))
-            s = 1.0f;
-        eyePitch = -(FastAsinTable(s) - ang);
+    want = eyePos.y;
+    if (want < lim) {
+        step = lim - want;
+        step += y;
+        step /= dist;
+        if (!(step < 1.0f))
+            step = 1.0f;
+        step = FastAsinTable(step) - ang;
+        eyePitch = -step;
         eyePos = ofs;
         Rotate2D(Rad(eyePitch).a, &eyePos.y, &eyePos.z);
-        Rotate2D(r.r[1].a, &eyePos.z, &eyePos.x);
-        eyePos.Add(carPos);
+        Rotate2D(r.r[1], &eyePos.z, &eyePos.x);
+        eyePos.Add(carPos.x, carPos.y, carPos.z);
     }
     motion.m0 = eyePos.x;
     motion.m4 = eyePos.z;
     f_0a88ac(&motion);
-    eyePos.Add(push);
+    eyePos.Add(push.x, push.y, push.z);
     _Z13CollectPlanesP9PlaneListiff(m848, motion.m112, eyePos.x, eyePos.z);
     if (PushOffPlanes(m848, &eyePos, &lastEye, &t, 5.0f)) {
         Vec3AddSelf(&eyePos, &t);
@@ -515,16 +574,16 @@ void CCamEye3::Step()
     } else
         Vec3ScaleSelf(&push, 0.95f);
     lastEye = eyePos;
-    E3Tune *tn = (E3Tune *)tune;
-    r.r[1].Add(tn->m20 * 1.5f * 9.5873e-05f);
-    Rot4 &v = *(Rot4 *)&look;
-    v = r;
-    float pitch = eyePitch + -0.017453292f;
-    if (!(pitch > -0.7853982f))
-        pitch = -0.7853982f;
-    pitch += tn->m36 * 0.0002684444f;
-    v.r[0] = Rad(pitch);
-    v.r[2] = Rad(0);
+    r.r[1].f += ((E3Tune *)tune)->m20 * 1.5f * 9.5873e-05f;
+    WrapAngleSplitTurn(&r.r[1]);
+    look = *(Rot4 *)&r;
+    step = eyePitch + -0.017453292f;
+    want = -0.7853982f;
+    if (!(step > want))
+        step = want;
+    step += ((E3Tune *)tune)->m36 * 0.0002684444f;
+    look.r[0] = Rad(step);
+    look.r[2] = Rad(0);
 }
 
 /* @implements 0x0c56f0 us _ZN7CamCtrl8CCamEye35StartEPi
@@ -549,18 +608,16 @@ void CCamEye3::Start(int *arg)
    lens and its scale, the car's setting, speed and position, and the lens span.
    HOW: the angles looked along are a local set to zero and then copied over (retail's zero
    rotation and the copy share one stack slot, and the third angle's store is dead).
-   REMAINING DIFFERENCE: 340 against 352 bytes when graded with the lens folded to one constant
-   (retail loads two and multiplies); the lens is now halved at run time, changed after the one
-   grade from what the listing shows, not graded again. The third and later angle loads are also
-   ordered differently. */
+   REMAINING DIFFERENCE: 5 words: t0 and t1 are swapped between the first and the last word of the
+   angles' copy. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;
     Rot4 at(0, 0, 0);
-    at = *(Rot4 *)&look;
+    at = look;
     eye = eyePos;
     E3View *v = View();
-    Look(v, *(Vec4 *)&at, eye);
+    ce301_Look(v, at, eye);
     float lens = 0.95993108f;
     v->halfFov = lens * 0.5f;
     v->lensScale = 1.0f / TanRational(v->halfFov);

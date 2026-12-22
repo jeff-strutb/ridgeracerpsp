@@ -8,7 +8,7 @@ namespace CamCtrl {
 /* An angle, passed by value in an integer register. */
 union Angle {
     float f;
-    int i;
+    long i;
 };
 
 struct CamParam {
@@ -56,7 +56,7 @@ struct Eye1Param {
 }
 
 extern "C" {
-void WrapAngleSplitTurn(CamCtrl::Angle *);
+CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 float TanRational(float a);
 void QuatRotateVector(CamCtrl::Vec4 *o, void *m, CamCtrl::Vec4 *v);
 extern "C" void _ZN5Mat3411SetIdentityEv(CamCtrl::M34 *m);
@@ -108,10 +108,20 @@ inline M34 Mul(const M34 &a, const M34 &b)
     return r;
 }
 
+/* A position as the car and the view keep it (a type of its own, not the camera's Vec4). */
+struct E1Pos {
+    float x, y, z, w;
+};
+
+/* A vector of the car's. */
+struct E1CarVec {
+    float v[4];
+};
+
 /* The followed car as the camera reads it. */
 struct E1Car {
     char p0[144];
-    Vec4 pos;
+    E1Pos pos;
     char p160[48];
     float q[4];       /* 208, the orientation */
     char p224[1904];
@@ -124,12 +134,12 @@ struct E1Car {
     char p2496[5212];
     float bodyHeight;
     char p7712[2416];
-    Vec4 eyeOffset;   /* the eye's offset from the car */
+    E1CarVec eyeOffset;   /* the eye's offset from the car */
 };
 
 /* The view the camera drives. */
 struct E1View {
-    Vec4 eye;
+    E1Pos eye;
     char p16[464];
     float halfFov;    /* lens angle */
     float aspect;
@@ -148,7 +158,7 @@ struct E1View {
     int lens;
     int firstPerson;
     char p676[12];
-    Vec4 eyeKept;
+    E1Pos eyeKept;
     float coursePos;
     float fov;
     char p712[32];
@@ -217,42 +227,32 @@ void CCamEye1::Reset()
     CCamProto::Reset();
 }
 
+/* The order of the axes angles are taken about. */
+enum ce101_Order { ce101_OrderNone };
+
 /* Rotation angles with their axis order. */
 struct ce101_Euler {
     Rad r[3];
-    int order;
+    ce101_Order order;
     ce101_Euler(float x, float y, float z)
     {
         r[0] = Rad(x);
         r[1] = Rad(y);
         r[2] = Rad(z);
-        order = 0;
+        order = ce101_OrderNone;
     }
 };
 
-/* The followed car's position, as the car keeps it (a type of its own, not the camera's Vec4). */
-struct ce101_Pos {
-    float x, y, z, w;
-};
-struct ce101_Car {
-    char p0[144];
-    ce101_Pos pos;
-};
-static inline ce101_Car *ce101_Followed(int car)
+/* Makes p the point x, y, z. */
+static inline void ce101_SetPoint(E1CarVec &p, float x, float y, float z)
 {
-    return (ce101_Car *)car;
+    p.v[0] = x;
+    p.v[1] = y;
+    p.v[2] = z;
+    p.v[3] = 1.0f;
 }
 
-/* Makes v the point x, y, z. */
-static inline void ce101_SetPoint(Vec4 &v, float x, float y, float z)
-{
-    v.x = x;
-    v.y = y;
-    v.z = z;
-    v.w = 1.0f;
-}
-
-/* @draft 0x0c4498 us _ZN7CamCtrl8CCamEye15StartEPi
+/* @implements 0x0c4498 us _ZN7CamCtrl8CCamEye15StartEPi
    WHAT IT DOES: Starts the camera: marks its view (and clears the previous camera's mark),
    sets a near distance of 300, puts the eye's offset on the car (0.9 of its height up, 100
    forward) and takes a copy of it.
@@ -273,11 +273,11 @@ void CCamEye1::Start(int *arg)
     v->nearDistance = 300.0f;
     E1Car *c = Car();
     ce101_SetPoint(c->eyeOffset, 0.0f, c->bodyHeight * 0.9f, -100.0f);
-    Vec4 t = Car()->eyeOffset;
+    Vec4 t = *(Vec4 *)&Car()->eyeOffset;
     ofs = t;
 }
 
-/* @draft 0x0c453c us _ZN7CamCtrl8CCamEye111ApplyToViewEv
+/* @implements 0x0c453c us _ZN7CamCtrl8CCamEye111ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view: the eye is the car's offset point and the look
    angles come from the car's orientation turned a fixed angle about one axis, nudged by the
    second parameter block and wrapped; the eye is held at or above the mean height of the four
@@ -300,12 +300,12 @@ void CCamEye1::ApplyToView()
     Vec4 u(lowest, 1000.0f, lowest, 1.0f);
     QuatRotateVector(&t, &Car()->q, &u);
     v2 = t;
-    v1.x += ce101_Followed(param.v[2])->pos.x;
-    v1.y += ce101_Followed(param.v[2])->pos.y;
-    v1.z += ce101_Followed(param.v[2])->pos.z;
-    v2.x += ce101_Followed(param.v[2])->pos.x;
-    v2.y += ce101_Followed(param.v[2])->pos.y;
-    v2.z += ce101_Followed(param.v[2])->pos.z;
+    v1.x += Car()->pos.x;
+    v1.y += Car()->pos.y;
+    v1.z += Car()->pos.z;
+    v2.x += Car()->pos.x;
+    v2.y += Car()->pos.y;
+    v2.z += Car()->pos.z;
     M34 m;
     _ZN5Mat3411SetIdentityEv(&m);
     _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.017444444f).a, 1, 2);
@@ -331,9 +331,9 @@ void CCamEye1::ApplyToView()
     SetEye(v, v1);
     float lens = 0.9599311f;
     float half = 0.5f;
-    lens *= half;
-    v->halfFov = lens;
-    v->lensScale = 1.0f / TanRational(lens);
+    float angle = lens * half;
+    v->halfFov = angle;
+    v->lensScale = 1.0f / TanRational(angle);
     E1View *w = View();
     E1Car *c = Car();
     int prev = param.v[1];
@@ -349,15 +349,15 @@ void CCamEye1::ApplyToView()
         p->angleY = w->angleY + 3.14159f;
         p->angleZ = -w->angleZ;
         float lift = g->m40 * 1000.0f;
-        Vec4 a = w->eye;
-        Vec4 b = w->eye;
+        E1Pos a = w->eye;
+        E1Pos b = w->eye;
         float y = b.y + lift;
-        Vec4 d = w->eye;
+        E1Pos d = w->eye;
         p->eye.x = a.x;
         p->eye.y = y;
         p->eye.z = d.z;
-        p->halfFov = lens;
-        p->lensScale = 1.0f / TanRational(lens);
+        p->halfFov = angle;
+        p->lensScale = 1.0f / TanRational(angle);
         c = Car();
         E1View *q = Prev();
         q->lapsDone = c->lapsDone;

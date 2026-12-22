@@ -7,7 +7,7 @@
 struct CourseAreas {
     int WrapIndex(int pos);
     int FindNearestPointBetween(int a, int b, float x, float z);
-    void ProjectOnRoad(int area, int *out, float *at, float x, float z);
+    void ProjectOnRoad(int area, float *side, float *at, float x, float z);
     int m0;
 };
 
@@ -124,7 +124,10 @@ struct SView {
     int lens;
     int firstPerson;
     char p676[12];
-    Vec4 eyeKept;    /* the eye, kept */
+    union {
+        V3 posKept;
+        Vec4 eyeKept;    /* the eye, kept */
+    };
     float coursePos;
     float fov;
     float m712;
@@ -201,9 +204,27 @@ inline void SetEye(SView *v, const Vec4 &eye)
     v->pos.z = eye.z;
 }
 
-inline float Lerp(float a, float b, float t)
+/* The value t of the way from a to b (read where they are, a first). */
+inline float Lerp(const float &a, const float &b, float t)
 {
-    return (b - a) * t + a;
+    float from = a;
+    return (b - from) * t + from;
+}
+
+/* Puts the look angles of a on the three angles at to. */
+static inline void csn01_SetAngles(Angle *to, const Vec4 &a)
+{
+    to[0].f = a.x;
+    to[1].f = a.y;
+    to[2].f = a.z;
+}
+
+/* Takes x, y, z off v. */
+static inline void csn01_Less(Vec4 &v, float x, float y, float z)
+{
+    v.x -= x;
+    v.y -= y;
+    v.z -= z;
 }
 
 }
@@ -253,15 +274,14 @@ void CCamScenery::Reset()
     CCamProto::Reset();
 }
 
-/* @draft 0x0f4ac4 us _ZN7CamCtrl11CCamScenery5StartEPi
+/* @implements 0x0f4ac4 us _ZN7CamCtrl11CCamScenery5StartEPi
    WHAT IT DOES: Starts the camera at point *arg: marks the view, resets both sways and runs
    the first ahead by 50, puts lens setting 5 on the view, places it at the point with the
    point's lens angle (and its scale), aims it at the point's target, finds the course area
    around the followed car (1000 either side of it) that the point looks onto, sets a near
    distance of 3500, marks the previous camera's view and takes the point's view setting.
-   HOW: the course areas' address is taken right after the sway has run, before the point is
-   chosen (retail builds its high half in the sway call's delay slot, in the sway pointer's
-   register).
+   HOW: the course areas' address is taken where it is first used; the scheduler moves its high
+   half up to the sway call.
    WAITS: no
    entry: this, arg the point's index; exit: cur, coursePos, moveFrame and the view set */
 void CCamScenery::Start(int *arg)
@@ -272,7 +292,6 @@ void CCamScenery::Start(int *arg)
     sway.SetDefault();
     sway2.SetDefault();
     sway.Step(50.0f);
-    CourseAreas *areas = g_mapManager.Areas();
     cur = &table[*arg];
     SetLensSetting(5, View());
     SPoint *e = cur;
@@ -291,6 +310,7 @@ void CCamScenery::Start(int *arg)
     int d = (int)car->courseDistance;
     int lo = d - 1000;
     int hi = d + 1000;
+    CourseAreas *areas = g_mapManager.Areas();
     lo = areas->WrapIndex(lo);
     hi = areas->WrapIndex(hi);
     coursePos = areas->FindNearestPointBetween(lo, hi, cur->pos.x, cur->pos.z);
@@ -314,20 +334,21 @@ void CCamScenery::Start(int *arg)
    by the two sways (stronger while moving) and turned by the point's fixed angles, the eye is
    kept (or the point's base eye), the view's distance is the car's (or the point's), and the
    course area under the eye is updated.
-   HOW: the not started move is an arm of its own that sets only the share; that arm is one move,
-   done ahead of the test, which leaves the other four arms after the epilogue. The speed starts
-   at zero and is left so before and after the move.
+   HOW: the not started move is an arm of its own, which puts the other four after the epilogue.
+   REMAINING DIFFERENCE: the share and the speed are zero at entry, as in retail, but the second arm
+   then comes in line, where retail has it after the epilogue. Also: the view's angles are stored through a pointer of their own, li a2,4 is one
+   place early, and the y of the eye is loaded later in the aim.
    WAITS: no
    entry: this; exit: moveFrame, coursePos and the view set */
 void CCamScenery::ApplyToView()
 {
-    float speed = 0.0f;
-    float share;
+    float share = 0.0f, speed = 0.0f;
     moveFrame += 5;
     SPoint *e = cur;
     float total = (float)(e->accel + e->decel) * 0.5f + (float)e->cruise;
     if (moveFrame <= e->start) {
         share = 0.0f;
+        speed = share;
     } else if (moveFrame <= e->start + e->accel) {
         speed = (float)(moveFrame - e->start) / (float)e->accel;
         share = speed * speed * 0.5f * (float)e->accel / total;
@@ -360,9 +381,7 @@ void CCamScenery::ApplyToView()
     d.x = Lerp(c->at.x, c->at1.x, share);
     d.y = Lerp(c->at.y, c->at1.y, share);
     d.z = Lerp(c->at.z, c->at1.z, share);
-    d.x -= p.x;
-    d.y -= p.y;
-    d.z -= p.z;
+    csn01_Less(d, p.x, p.y, p.z);
     Rot r = DirectionToEuler(d);
     M34 m = FromRot(r);
     sway2.Step(cur->swayRate * g_camTimeScale);
@@ -379,16 +398,14 @@ void CCamScenery::ApplyToView()
     SView *w = View();
     Mat34ToEulerDup(&out, &m, 4);
     SPoint *g = cur;
-    w->lookAngles.x = out.x;
-    w->lookAngles.y = out.y;
-    w->lookAngles.z = out.z;
+    csn01_SetAngles((Angle *)&w->lookAngles.x, out);
     SView *t = View();
     if (g->base.x == 0.0f) {
         t->eyeKept = t->eye;
     } else {
-        t->eyeKept.x = g->base.x;
-        t->eyeKept.y = g->base.y;
-        t->eyeKept.z = g->base.z;
+        t->posKept.x = g->base.x;
+        t->posKept.y = g->base.y;
+        t->posKept.z = g->base.z;
     }
     SCar *car = (SCar *)param.v[2];
     if (g->coursePos != 0.0f)
@@ -397,8 +414,8 @@ void CCamScenery::ApplyToView()
         t->coursePos = car->courseDistance;
     t->lapsDone = car->lapsDone + 1;
     t->fov = t->halfFov + t->halfFov;
-    int area[2];
-    g_mapManager.Areas()->ProjectOnRoad((int)coursePos, area, &coursePos, p.x, p.z);
+    float side;
+    g_mapManager.Areas()->ProjectOnRoad((int)coursePos, &side, &coursePos, p.x, p.z);
 }
 
 /* @implements 0x0f525c us _ZN7CamCtrl11CCamScenery4StopEv

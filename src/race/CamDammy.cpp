@@ -37,7 +37,7 @@ struct Vec4 {
 /* An angle, passed by value in an integer register. */
 union Angle {
     float f;
-    int i;
+    long i;
 };
 
 /* A 3x4 matrix. */
@@ -251,14 +251,13 @@ void CCamDammyEye1::Start(int *arg)
    and the car's setting, speed and the eye position are copied. If a previous view exists,
    it is set up as the mirror of this one (turned half a turn, eye raised by the screen's
    offset) with the screen's lens, aspect, far distance and clip rectangle.
-   Remaining difference: the three residues of the third eye camera's step below (the
-   offset vectors' store order: here the copy passed to the transform is stored first,
+   Remaining difference: three residues that CCamDammyEye3::ApplyToView below, now exact, once
+   shared (the offset vectors' store order: here the copy passed to the transform is stored first,
    since only its address is taken and its stores lead to the call; rot.w's zero store
    before the third angle's reload; the output copy into rot against the m608 store and
    the lens loads), plus the car setting's load scheduled after the previous view's load
    (retail loads the setting first; the store into the view is an int store, so the
-   previous view must be read before it in the source, which sched1 then issues first).
-   2026-11-16: residues as recorded for CCamDammyEye3::ApplyToView below; no new lever. */
+   previous view must be read before it in the source, which sched1 then issues first). */
 void CCamDammyEye1::ApplyToView()
 {
     Vec4 eye;
@@ -366,16 +365,19 @@ void CCamDammyEye3::Start(int *arg)
     v->lens = 1;
 }
 
+/* The order of the axes angles are taken about. */
+enum cdm01_Order { cdm01_OrderNone };
+
 /* Rotation angles with their axis order, as the matrix gives them back. */
 struct cdm01_Euler {
     Rad r[3];
-    int order;
+    cdm01_Order order;
     cdm01_Euler(float x, float y, float z)
     {
         r[0] = Rad(x);
         r[1] = Rad(y);
         r[2] = Rad(z);
-        order = 0;
+        order = cdm01_OrderNone;
     }
 };
 
@@ -390,7 +392,7 @@ static inline Vec4 cdm01_Moved(const Vec4 &a, float x, float y, float z)
     return r;
 }
 
-/* @draft 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye311ApplyToViewEv
+/* @implements 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye311ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view: the eye is a point 800 above the car's height
    and 5000 along the car, turned with the car's orientation; the look angles are the car's
    orientation turned a fixed angle about one axis. The lens is 55 degrees, halved, with its

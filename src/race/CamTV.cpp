@@ -53,13 +53,25 @@ public:
 
 struct Vec4 {
     float x, y, z, w;
+    /* The coordinates are taken as an array, each sum stored before the next is read. */
     void operator+=(const Vec4 &o)
     {
-        x += o.x;
-        y += o.y;
-        z += o.z;
+        float *to = &x;
+        const float *by = &o.x;
+        to[0] += by[0];
+        to[1] += by[1];
+        to[2] += by[2];
     }
 };
+
+/* Takes the point x, y, z off v, one coordinate after the other. */
+static inline void ctv01_Less(Vec4 &v, const float &x, const float &y, const float &z)
+{
+    float *from = &v.x;
+    from[0] -= x;
+    from[1] -= y;
+    from[2] -= z;
+}
 
 /* A vector scaled, as a point (w = 1). */
 static inline Vec4 operator*(float t, const Vec4 &v)
@@ -782,6 +794,19 @@ struct ctv01_Owner {
     Vec3 pos;
 };
 
+/* RotatePair, declared here with a value (not proven: the registers after it are the same). */
+int ctv01_TurnPair(Angle a, float *x, float *y) __asm__("_Z10RotatePair5AngleRfS0_");
+
+/* Makes v the point (0, 0, -1). The int store for x is only what gives retail's store order; the
+   real source form is not known. */
+static inline void ctv01_SetBack(Vec4 &v)
+{
+    *(int *)&v.x = 0;
+    v.y = 0.0f;
+    v.z = -1.0f;
+    v.w = 1.0f;
+}
+
 /* @draft 0x0804bc us _ZN7CamCtrl6CCamTV3AimEv
    WHAT IT DOES: Aims the camera: the followed object's position less the shot position
    (the height raised by 350, the car's and the shot's heights, then halved) and its
@@ -789,26 +814,23 @@ struct ctv01_Owner {
    shot's two angles, carried into the object's frame for mode 2.
    HOW: the look direction is set as a point (straight back, w = 1), turned in place, and the
    carried one is assigned to the member itself.
-   REMAINING DIFFERENCE: retail loads g_cameraHeight before the position copy; the copy's stores
-   hold it here, const or not.
+   REMAINING DIFFERENCE: 9 words, same size: the look mode is loaded 2 instructions late and into
+   v0 (retail v1), and v0 and v1 are swapped in the last test of the shot's kind.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
 {
     aimDir = *((TVOwner *)param.v[2])->Pos();
-    aimDir.x = aimDir.x - shotPos.x;
     aimDir.y = (aimDir.y + (g_cameraHeight + car->m12 + shot->m240)) * 0.5f;
-    Vec4 *d = &aimDir;
-    d->y = d->y - shotPos.y;
-    d->z = d->z - shotPos.z;
-    rampValue = Vec3LengthInl(d);
+    ctv01_Less(aimDir, shotPos.x, shotPos.y, shotPos.z);
+    rampValue = Vec3LengthInl(&aimDir);
     TVLook *lk = &shot->look;
     lookBlend = lk->on;
     if (lookBlend != 0) {
-        ctv01_SetPoint(lookDir, 0.0f, 0.0f, -1.0f);
+        ctv01_SetBack(lookDir);
         lookHold = lk->mode;
-        _Z10RotatePair5AngleRfS0_(Rad(lk->a).a, &lookDir.y, &lookDir.z);
-        _Z10RotatePair5AngleRfS0_(Rad(lk->b).a, &lookDir.z, &lookDir.x);
+        ctv01_TurnPair(Rad(lk->a).a, &lookDir.y, &lookDir.z);
+        ctv01_TurnPair(Rad(lk->b).a, &lookDir.z, &lookDir.x);
         if (shot->fixed == 2)
             lookDir = QuatRotateVector(((TVOwner *)param.v[2])->State(), &lookDir);
     }
@@ -861,14 +883,14 @@ float CCamTV::StepTiming()
     return 0.0f;
 }
 
-/* @draft 0x080660 us _ZN7CamCtrl6CCamTV13StepLookBlendEv
+/* @implements 0x080660 us _ZN7CamCtrl6CCamTV13StepLookBlendEv
    WHAT IT DOES: Runs the shot's look blend: while the look is on and its time has come
    round, first counts down the hold at 616 and then the blend at 612 by 5 frames; the
    eased share left (kept at 592) mixes the look direction at 576 with the camera's
    own direction (normalised, or straight ahead when it has no length) into 624, and
    sets the look angle at 728 and blends half the look's value into 512.
-   HOW: the two shares of the mix are both taken before the look direction is put in, and the
-   camera's own direction is added to it in place.
+   HOW: the camera's own direction is added to the look direction in place, one coordinate
+   stored before the next is read.
    WAITS: no
    entry: this; exit: lookShare and, while blending, aimDir, lookAngle and fieldOfView set */
 void CCamTV::StepLookBlend()
@@ -898,9 +920,8 @@ void CCamTV::StepLookBlend()
             dir.z /= len;
         }
         float share = lookShare;
-        float rest = 1.0f - share;
         aimDir = share * lookDir;
-        aimDir += rest * dir;
+        aimDir += (1.0f - share) * dir;
         lookAngle = lookShare * lk->m24;
         fieldOfView = lk->m12 * 0.5f * lookShare + fieldOfView * (1.0f - lookShare);
     } else {
@@ -986,6 +1007,9 @@ static inline Vec4 ctv01_Carry(const Car::Mat43p &m, const Vec4 &v)
     return r;
 }
 
+/* Puts the matrix of the car at car in m (CCarBufferPSP::GetMatrix). */
+extern "C" void f_0ec724(Car::Mat43p *m, const void *car);
+
 /* @draft 0x080b50 us _ZN7CamCtrl6CCamTV9StepGlideEv
    WHAT IT DOES: Runs the shot's glide once its start time comes round (time wrapped by
    twice the period at 736, or at once in the timed mode at 740): on its first frame (unless
@@ -995,8 +1019,11 @@ static inline Vec4 ctv01_Carry(const Car::Mat43p &m, const Vec4 &v)
    frames counting the ease frames as half), carried into the car's frame for a
    car-relative shot; and moves the glide position by the speed, eased up over the speed-up
    frames and down over the slow-down frames. The shot position follows it.
-   HOW: both points are carried by one inline operation on references, so the start position
-   and the speed share one stack address; the car's position is taken off one coordinate at a time.
+   HOW: one point, one matrix and one speed serve both carries, and the speed's address is taken
+   once, ahead of the first frame's test; the car's position is taken off one coordinate at a time.
+   REMAINING DIFFERENCE: 952 against 948 bytes: in the eased arms retail loads the glide position's
+   z before its x, and the slow-down arm shares one more add with the speed-up arm; and two
+   argument moves of the first carry are swapped. The frame and its registers match.
    WAITS: no
    entry: this; exit: glideFrame, glidePos and shotPos stepped */
 void CCamTV::StepGlide()
@@ -1007,12 +1034,16 @@ void CCamTV::StepGlide()
         while (d < 0.0f)
             d += period * 2.0f;
         if ((timedMode != 0 && g->start <= g_tvClock) || d <= period) {
+            Vec4 p;
+            Car::Mat43p m;
+            Vec4 v;
+            Vec4 *carried = &v;
             if (glideFrame == 0 && g->keep == 0) {
                 if (shot->fixed == 2) {
-                    Vec4 p = ctv01_Point(shot->pos.x, shot->pos.y, shot->pos.z);
-                    Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
-                    Vec4 q = ctv01_Carry(m, p);
-                    glidePos = q;
+                    ctv01_SetPoint(p, shot->pos.x, shot->pos.y, shot->pos.z);
+                    f_0ec724(&m, (const void *)param.v[2]);
+                    Vec3SetTransformedPointMat43pWrap(carried, &m, &p);
+                    glidePos = v;
                 } else {
                     glidePos.x = shot->pos.x;
                     glidePos.y = shot->pos.y;
@@ -1026,14 +1057,13 @@ void CCamTV::StepGlide()
                     glideFrame = total;
             }
             float n = ((float)(g->accel + g->decel) * 0.5f + (float)g->cruise) / g_shotFrameStep;
-            Vec4 v;
             v.x = (g->tgt.x - shot->pos.x) / n;
             v.y = (g->tgt.y - shot->pos.y) / n;
             v.z = (g->tgt.z - shot->pos.z) / n;
             if (shot->fixed == 2) {
-                Car::Mat43p m = ((Car::CCarBufferPSP *)param.v[2])->f_0ec724();
-                Vec4 r = ctv01_Carry(m, v);
-                v = r;
+                f_0ec724(&m, (const void *)param.v[2]);
+                Vec3SetTransformedPointMat43pWrap(&p, &m, carried);
+                v = p;
                 ctv01_Owner *o = (ctv01_Owner *)param.v[2];
                 v.x -= o->pos.x;
                 v.y -= o->pos.y;
@@ -1053,17 +1083,14 @@ void CCamTV::StepGlide()
                 glidePos.y += v.y * f;
                 glidePos.z += v.z * f;
             }
-            ShotPos() = glidePos;
+            shotPos = glidePos;
         }
     }
 }
 
 /* @draft 0x080f90 us _ZN7CamCtrl6CCamTV8StepTurnEv
-   Remaining difference (21 words, same size): the turn frames value is in f4 in retail
-   (f2 here, FP register choice only), and the final add into the shot position loads the
-   aim's y and z before storing x in retail, while here the position's y and z are loaded
-   first. Checked 2026-11-16: the position is now a real Vec4 member (shotPos, proven by
-   Step) and the code is unchanged, so the member form is not the cause.
+   Remaining difference: 5 words, same size, from +0x2f0 (the slow-down share); cause not known.
+   The turn frames value is divided in a statement of its own.
    WHAT IT DOES: Runs the shot's aim turn: while its start time has come round (time wrapped
    by twice the period at 736, or at once in the timed mode at 740) counts the turn frame
    at 700 up by 5 to its end. Takes the two angles' speeds (each angle's distance over the
@@ -1089,7 +1116,8 @@ void CCamTV::StepTurn()
                 turnFrame = total;
         }
     }
-    float n = ((float)(t->accel + t->decel) * 0.5f + (float)t->cruise) / g_shotFrameStep;
+    float n = (float)(t->accel + t->decel) * 0.5f + (float)t->cruise;
+    n /= g_shotFrameStep;
     float db = t->b1 - t->b0;
     while (g_pi < db)
         db -= g_pi * 2.0f;
@@ -1253,7 +1281,7 @@ void Mat34ToEulerDup(CamCtrl::Vec4 *o, const CamCtrl::Mat34 *m, int order);
 
 namespace CamCtrl {
 
-/* @draft 0x07fa84 us _ZN7CamCtrl6CCamTV4StepEv
+/* @implements 0x07fa84 us _ZN7CamCtrl6CCamTV4StepEv
    WHAT IT DOES: Steps the camera once a frame. When the shot to show changes it takes the
    new shot (placing a fixed mode's shot first), puts its position on the course or carries
    it by the car's matrix, puts its glide target on the course and restarts every part of
@@ -1348,16 +1376,11 @@ void CCamTV::Step()
     StepGlide();
     StepTurn();
     aimDir = *((TVOwner *)param.v[2])->Pos();
-    aimDir.x = aimDir.x - shotPos.x;
     aimDir.y = g_cameraHeight + car->m12 + shot->m240 * (1.0f - progress);
-    Vec4 *dir = &aimDir;
-    dir->y = dir->y - shotPos.y;
-    dir->z = dir->z - shotPos.z;
+    ctv01_Less(aimDir, shotPos.x, shotPos.y, shotPos.z);
     Vec4 v = LookAheadOffset();
-    aimDir.x = aimDir.x + v.x;
-    dir->y = dir->y + v.y;
-    dir->z = dir->z + v.z;
-    rampValue = Vec3LengthInl(dir);
+    aimDir += v;
+    rampValue = Vec3LengthInl(&aimDir);
     fieldOfView = _Z8ReadRampP4Rampf((Ramp *)((char *)shot + 24), rampValue) * 0.5f;
     StepZoom();
     AimChange();
@@ -1387,8 +1410,9 @@ void CCamTV::Step()
     Euler e = DirectionToEuler(v);
     Mat34 m;
     _ZN5Mat34C1ERK5Euler(&m, e);
+    Euler turn(EAngle(shot->ang[0]), EAngle(shot->ang[1]), EAngle(shot->ang[2] + lookAngle), 4);
     Mat34 t;
-    _ZN5Mat34C1ERK5Euler(&t, Euler(EAngle(shot->ang[0]), EAngle(shot->ang[1]), EAngle(shot->ang[2] + lookAngle), 4));
+    _ZN5Mat34C1ERK5Euler(&t, turn);
     Mat34 mt;
     Mat3Mul(&mt, &m, &t);
     m = mt;
@@ -1453,6 +1477,8 @@ void CCamTV::Start(int *arg)
    mode 2 five across at the race position with its height raised 4000, aimed at a point
    1.5 the other side raised 2200, with fixed spans of 450.
    HOW: each mode takes the course areas' address at its start, mode 1 after the car.
+   REMAINING DIFFERENCE: 2 words: in mode 2 the store of the target's x and the move of its
+   address into a1 are swapped; the copy before or after the 450s gives the same code.
    WAITS: no
    entry: this; exit: the mode's entry of g_tvFixedShots placed */
 void CCamTV::PlaceFixedShot()
@@ -1476,8 +1502,9 @@ void CCamTV::PlaceFixedShot()
         areas->GetRoadPosition(&g_tvFixedShots[1].pos.x, &g_tvFixedShots[1].pos.y, &g_tvFixedShots[1].pos.z, 5.0f, pos);
         g_tvFixedShots[1].pos.y = g_tvFixedShots[1].pos.y + 4000.0f;
         g_tvFixedShots[1].glide.start = g_raceInfo->coursePos - 10.0f;
-        g_tvFixedShots[1].glide.accel = g_tvFixedShots[1].glide.decel = 450;
         g_tvFixedShots[1].glide.tgt = g_tvFixedShots[1].pos;
+        g_tvFixedShots[1].glide.accel = 450;
+        g_tvFixedShots[1].glide.decel = 450;
         g_tvFixedShots[1].glide.cruise = 0;
         g_tvFixedShots[1].glide.retarget = 0;
         g_tvFixedShots[1].glide.keep = 0;
