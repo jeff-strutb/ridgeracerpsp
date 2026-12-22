@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.3%, M2 99.3%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.5%, M2 99.5%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -2333,7 +2333,7 @@
 <rect x="495.2" y="222.8" width="40.8" height="33.6" fill="#1f6feb"><title>FitWheelsToRoad  0x0ac630 src/race/CarPhysics.cpp  1,872 B  M2  [Cars]</title></rect>
 <rect x="495.2" y="256.8" width="40.8" height="32.6" fill="#1f6feb"><title>PlaceModelFromCar  0x01e648 src/race/CarModel.cpp  1,820 B  M2  [Cars]</title></rect>
 <rect x="495.2" y="290.0" width="40.8" height="32.3" fill="#1f6feb"><title>_ZN14CCarJobCtrlPSP16BuildCircuitCarsEP7CarList  0x03bc38 src/race/CarJobCtrl.cpp  1,800 B  M2  [Cars]</title></rect>
-<rect x="495.2" y="322.7" width="40.8" height="32.0" fill="#e3b341"><title>CarBuildFrameBlock  0x0be874 src/race/CarEventDispatch.cpp  1,784 B  written  [Cars]</title></rect>
+<rect x="495.2" y="322.7" width="40.8" height="32.0" fill="#1f6feb"><title>CarBuildFrameBlock  0x0be874 src/race/CarEventDispatch.cpp  1,784 B  M2  [Cars]</title></rect>
 <rect x="536.5" y="67.5" width="34.6" height="36.8" fill="#1f6feb"><title>_ZN14CCarJobCtrlPSP16BuildNetRaceCarsEP7CarList  0x03c8c8 src/race/CarJobCtrl.cpp  1,740 B  M2  [Cars]</title></rect>
 <rect x="536.5" y="104.8" width="34.6" height="36.7" fill="#1f6feb"><title>_ZN3Car13CCarBufferPSP5ResetEv  0x0ecc4c src/race/CarBuffer.cpp  1,736 B  M2  [Cars]</title></rect>
 <rect x="536.5" y="142.0" width="34.6" height="36.4" fill="#1f6feb"><title>_ZN17CPlayerInputProxy2DoEv  0x037f48 src/race/PlayerInputProxy.cpp  1,724 B  M2  [Cars]</title></rect>
