@@ -75,14 +75,16 @@ Vec3 &Vec3::SetCross(const Vec3 &a, const Vec3 &b)
     return *this;
 }
 
-/* @draft 0x09b4dc us _ZNK4Vec38DistanceERKS_
-   WHAT IT DOES: Returns the distance to b.
-   Remaining difference: retail loads b's x and y before this vector's components; the
-   instructions are otherwise the same (operator- and Length forms tried). */
+/* @implements 0x09b4dc us _ZNK4Vec38DistanceERKS_
+   WHAT IT DOES: Returns the distance to b. One variable holds the y difference, then the z
+   one. */
 float Vec3::Distance(const Vec3 &b) const
 {
-    float x = v[0] - b.v[0], y = v[1] - b.v[1], z = v[2] - b.v[2];
-    return sqrtf(x * x + y * y + z * z);
+    float x = v[0] - b.v[0];
+    float d = v[1] - b.v[1];
+    float s = x * x + d * d;
+    d = v[2] - b.v[2];
+    return sqrtf(s + d * d);
 }
 
 /* @implements 0x09b548 us _ZN4Vec37SetLerpERKS_S1_f

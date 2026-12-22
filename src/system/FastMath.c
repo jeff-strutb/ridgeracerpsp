@@ -1,10 +1,6 @@
 /* The fast trigonometry object file (retail 0x099b98 to 0x09ab88): angle wrapping, table
    driven sines and cosines (cubic pieces over 64 or 32 steps per half turn) and polynomial
-   sines and cosines with a two part pi for the range reduction.
-   Drafts: retail computes each absolute value into a second register (mov.s in the branch
-   slot, then neg.s) and copies it back later; here the copy is propagated away and the
-   branch becomes bc1tl with an in-place neg.s. A ternary, an inline helper and an
-   if-assign helper give the same code. The angle wrap differs in its loop shape. */
+   sines and cosines with a two part pi for the range reduction. */
 
 #include <math.h>
 
@@ -12,7 +8,7 @@
 extern const float g_sinStepTable[][4];
 extern const float g_cosStepTable[][4];
 
-typedef struct Angle {
+typedef union Angle {
     float a;
 } Angle;
 
@@ -32,24 +28,23 @@ Angle *WrapAngleSplitTurn(Angle *p)
     return p;
 }
 
-/* @draft 0x099c30 us SinTable
+/* @implements 0x099c30 us SinTable
    WHAT IT DOES: Sine from the 64 step table: wraps the angle to a half turn and keeps the
-   sign separately.
-   Remaining difference: the wrap loop: retail keeps the loop value in f0 through a branch with
-   a plain delay slot; here pi has f0 and the loop closes with a branch likely. */
+   sign separately. The value being wrapped is held in an Angle beside x. */
 float SinTable(float x)
 {
     int neg = 0;
     int i;
-    float t, r, w;
+    float t, r;
+    Angle w;
     const float *c;
     if (x < 0.0f) {
         x = -x;
         neg = 1;
     }
-    w = x;
+    w.a = x;
     while (x > 3.14159274f)
-        w = x = w - 6.28320312f + 1.78178198e-05f;
+        w.a = x = w.a - 6.28320312f + 1.78178198e-05f;
     if (x < 0.0f) {
         x = -x;
         neg ^= 1;

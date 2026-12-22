@@ -182,25 +182,18 @@ extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int
     *d = 0;
 }
 
-/* @draft 0x07d948 us SetMessageArgSjis
+/* @implements 0x07d948 us SetMessageArgSjis
    WHAT IT DOES: Sets an argument slot to a Shift-JIS string converted to a font's glyph codes.
    Lead bytes 0x81 to 0x9f and 0xe0 to 0xef take the next byte with them; each character code
    is looked up in the font's map and characters not in it are dropped. Does nothing when no
-   message file is attached.
-   REMAINING DIFFERENCE: 3 words at the loop's back edge. Retail tests the reloaded byte in
-   v0 and copies it to t0 in the branch slot; this build tests t0 directly and fills the slot
-   from the loop head. Unsigned char, int and short variables and four loop shapes tried.
-   CAUSE: at the back edge retail has the widened byte in a value of its own that is tested and
-   then copied to c. `while (*s) { c = *s; ...` gives just that copy, but the lead byte then
-   comes from c, not from the raw byte again (55 words); a break on *s with c = *s behind it
-   gives the slot too, with one copy of the raw byte too many (57 words). */
+   message file is attached. */
 extern "C" void SetMessageArgSjis(CMessageText *m, int slot, const unsigned char *s, int font)
 {
     short *d;
     MsgFontEnt *e;
     MsgFont *f;
-    int c;
-    int code;
+    unsigned char c;
+    unsigned short code;
     MsgMap *map;
     int k;
 
@@ -209,8 +202,9 @@ extern "C" void SetMessageArgSjis(CMessageText *m, int slot, const unsigned char
     d = m->arg[slot];
     f = &m->font[font];
     e = &m->fontEnt[font];
-    while ((c = *s) != 0) {
-        if ((unsigned char)(c - 0x81) < 31 | (unsigned char)(c - 0xe0) < 16) {
+    while (*s) {
+        c = *s;
+        if ((c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xef)) {
             code = s[0] | (s[1] << 8);
             s += 2;
         } else {

@@ -71,14 +71,8 @@ Vec4 *InverseRotateVec(Vec4 *d, const Vec4 *a)
     return d;
 }
 
-/* @draft 0x02822c us RotationMatrixAxis
-   WHAT IT DOES: Builds the matrix of a rotation by an angle about an axis (a unit vector).
-   Remaining difference: two instruction pairs in the multiply block are swapped (retail
-   computes s*z before s*x and stores the m[1][0] difference before the m[2][1] one); the
-   register use is otherwise identical. sched1 issues s*x first because, last in source, it
-   kills s (REG_DEAD weight). Declaring sx, sy, sz (s*z last) fixes both pairs, but then
-   local-alloc gives xy - sz $f12 and xz + sy $f4 (retail the reverse); that drops sched2's
-   anti dependence 131 -> s*y, so s*y loses its tie with y*y*t: 6 words, reverted. */
+/* @implements 0x02822c us RotationMatrixAxis
+   WHAT IT DOES: Builds the matrix of a rotation by an angle about an axis (a unit vector). */
 Matrix *RotationMatrixAxis(Matrix *m, const float *axis, float angle)
 {
     VMatrix *r = (VMatrix *)m;
@@ -90,27 +84,30 @@ Matrix *RotationMatrixAxis(Matrix *m, const float *axis, float angle)
     float xy = x * y * t;
     float xz = x * z * t;
     float yz = y * z * t;
-    float sz = s * z;
-    float sy = s * y;
     float sx = s * x;
+    float sy = s * y;
+    float sz = s * z;
+    float xx = c + x * x * t;
+    float yy = c + y * y * t;
+    float zz = c + z * z * t;
 
-    r->r[0].x = c + x * x * t;
+    r->r[0].x = xx;
     r->r[0].y = xy + sz;
     r->r[0].z = xz - sy;
     r->r[1].x = xy - sz;
-    r->r[1].y = c + y * y * t;
+    r->r[1].y = yy;
     r->r[1].z = yz + sx;
     r->r[2].x = xz + sy;
     r->r[2].y = yz - sx;
-    r->r[2].z = c + z * z * t;
+    r->r[2].z = zz;
     r->r[3].z = r->r[3].y = r->r[3].x = r->r[2].w = r->r[1].w = r->r[0].w = 0.0f;
     r->r[3].w = 1.0f;
     return m;
 }
 
-/* @draft 0x02832c us RotationMatrixAxisInverse
+/* @implements 0x02832c us RotationMatrixAxisInverse
    WHAT IT DOES: Builds the matrix of a rotation by an angle about an axis, in the opposite
-   direction to RotationMatrixAxis (its transpose). Same remaining difference as RotationMatrixAxis. */
+   direction to RotationMatrixAxis (its transpose). */
 Matrix *RotationMatrixAxisInverse(Matrix *m, const float *axis, float angle)
 {
     VMatrix *r = (VMatrix *)m;
@@ -122,19 +119,22 @@ Matrix *RotationMatrixAxisInverse(Matrix *m, const float *axis, float angle)
     float xy = x * y * t;
     float xz = x * z * t;
     float yz = y * z * t;
-    float sz = s * z;
-    float sy = s * y;
     float sx = s * x;
+    float sy = s * y;
+    float sz = s * z;
+    float xx = c + x * x * t;
+    float yy = c + y * y * t;
+    float zz = c + z * z * t;
 
-    r->r[0].x = c + x * x * t;
+    r->r[0].x = xx;
     r->r[0].y = xy - sz;
     r->r[0].z = xz + sy;
     r->r[1].x = xy + sz;
-    r->r[1].y = c + y * y * t;
+    r->r[1].y = yy;
     r->r[1].z = yz - sx;
     r->r[2].x = xz - sy;
     r->r[2].y = yz + sx;
-    r->r[2].z = c + z * z * t;
+    r->r[2].z = zz;
     r->r[3].z = r->r[3].y = r->r[3].x = r->r[2].w = r->r[1].w = r->r[0].w = 0.0f;
     r->r[3].w = 1.0f;
     return m;
