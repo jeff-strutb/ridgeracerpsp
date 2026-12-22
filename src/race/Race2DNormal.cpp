@@ -296,22 +296,16 @@ static inline void *FindCarPart(const char *name)
     return ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(g_sceneName))->FindFile(name);
 }
 
-/* @draft 0x089cd4 us LoadPanelParts
+/* @implements 0x089cd4 us LoadPanelParts
    WHAT IT DOES: Loads the race panel's parts. Takes the panel package for the panel type
    (soukou_pm_swg for type 20, soukou_rx_swg for 21, soukou_nm_swg otherwise) from the
    language's package, then walks the type's part table up to its -1 end: part 27 comes from
-   the sequence loader, parts below 28 from the language's package, and the rest from the
-   player car's own package ("<car name>_M"), using the "_MPH" variant of the speedometer
-   parts for American English. Each part is registered as a texture (kind 0) or in area 1
-   by its id, and its object and id are kept in the overlay's tables. Returns 0.
-   Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here and the
-   g_sceneName address in retail. global.c compares 2 * 14886 / 282 (21: 4 uses, 7100 of the weight
-   from the test at the loop's head) with 2 * 12081 / 290 (the address: 5 uses). With one test of 21
-   fewer the address wins, and the "_MPH" body then comes out as in retail, so that body is written once
-   and prints straight into its buffer. Tried without change: break for the return, the table picked
-   by a switch, a flag for the miles variant. Written out in all three type tests the
-   address has 9 uses and wins, but the bodies take v0 and v1 the other way round and only two merge
-   (28 bytes too long); 24 too long with two bodies. */
+   the sequence loader, parts from 28 on from the player car's own package ("<car name>_M"),
+   using the "_MPH" variant of the speedometer parts for American English, and the rest from
+   the language's package. Each part is registered as a texture (kind 0) or in area 1 by its
+   id, and its object and id are kept in the overlay's tables. Returns 0.
+   HOW: the "_MPH" body is written in each of the three type tests; the compiler merges them.
+   The parts from 28 on are handled before the language's parts. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];
@@ -347,17 +341,21 @@ int CRace2DNormal::LoadPanelParts(int arg)
             return 0;
         if (i == 27)
             obj = FindNamedData((CSequence *)g_sequence, name);
-        else if (i < 28)
+        else if (i >= 28) {
+            if (type == 20 && (id == 0x400001f && IsAmericanEnglish())) {
+                sprintf(mph, "%s%s", name, "_MPH");
+                obj = FindCarPart(mph);
+            } else if (type == 21 && (id == 0x400001e && IsAmericanEnglish())) {
+                sprintf(mph, "%s%s", name, "_MPH");
+                obj = FindCarPart(mph);
+            } else if (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023) && IsAmericanEnglish()))) {
+                sprintf(mph, "%s%s", name, "_MPH");
+                obj = FindCarPart(mph);
+            } else {
+                obj = FindCarPart(name);
+            }
+        } else
             obj = ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer(GetPauseMenuName()))->FindFile(name);
-        else if ((type == 20 && (id == 0x400001f && IsAmericanEnglish()))
-                 || (type == 21 && (id == 0x400001e && IsAmericanEnglish()))
-                 || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
-                                                    && IsAmericanEnglish())))) {
-            sprintf(mph, "%s%s", name, "_MPH");
-            obj = FindCarPart(mph);
-        } else {
-            obj = FindCarPart(name);
-        }
         if (kind == 0)
             EnterTextureFile(obj, id);
         else
