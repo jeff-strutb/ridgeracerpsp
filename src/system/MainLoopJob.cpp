@@ -65,12 +65,12 @@ public:
 
 /* The display timing settings. Their base part is only known by its constructor, at 0x0992fc;
    the compiler supplies the constructor of the whole. */
-struct f_0992fc_t {
-    f_0992fc_t();
+struct DisplayTimingSettings {
+    DisplayTimingSettings();
     int m0[15];
 };
 
-struct CDisplayTiming : f_0992fc_t {
+struct CDisplayTiming : DisplayTimingSettings {
     /* Inline: the store goes through this, so it is not moved past the stores to other globals. */
     void Reset() { m60 = -1; }
     void f_099354(int a, int b);
