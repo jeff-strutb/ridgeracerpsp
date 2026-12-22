@@ -42,7 +42,7 @@ extern bool g_resumedFromSleep;
 void SwgMovieConstruct(void *);
 void SwgMovieDestruct(void *);
 void SwgMovieRestart(void *);
-void f_04b2d4(void *);
+void SwgMovieSetPaused(void *);
 void *SwgMovieGetTextDrawer(void *);
 void SwgSetTextRef(void *, int, int);
 void SwgCountTextLines(void *, int, int);
@@ -55,27 +55,27 @@ extern "C" void _ZN9CCarModel7ReleaseEv(int);
 extern "C" void _ZN6Select26CWirelessRaceEntryListData4InitEv(void *);
 extern "C" void _ZN6Select21CWirelessRaceListData4InitEv(void *);
 
-/* @implements 0x06e864 us f_06e864
+/* @implements 0x06e864 us MainMenuEmptySlot10
    WHAT IT DOES: Empty function: returns at once. */
-void f_06e864(void)
+void MainMenuEmptySlot10(void)
 {
 }
 
-/* @implements 0x073198 us f_073198
+/* @implements 0x073198 us MenuGlyphEmptyHook
    WHAT IT DOES: Empty function: returns at once. */
-void f_073198(void)
+void MenuGlyphEmptyHook(void)
 {
 }
 
-/* @implements 0x074428 us f_074428
+/* @implements 0x074428 us ResultMenuEmptySlot10
    WHAT IT DOES: Empty function: returns at once. */
-void f_074428(void)
+void ResultMenuEmptySlot10(void)
 {
 }
 
-/* @implements 0x075b6c us f_075b6c
+/* @implements 0x075b6c us ResultMenuStepMovie
    WHAT IT DOES: Empty function: returns at once. */
-void f_075b6c(void)
+void ResultMenuStepMovie(void)
 {
 }
 
@@ -93,11 +93,11 @@ void _ZN6Select9CBaseMenu12RestartMovieEv(void *self)
     SwgMovieRestart((char *)self + 4);
 }
 
-/* @implements 0x06c938 us f_06c938
+/* @implements 0x06c938 us MenuSetPaused
    WHAT IT DOES: Forwards to the routine at 0x04b2d4 on the sub-object at offset 4. */
-void f_06c938(void *self)
+void MenuSetPaused(void *self)
 {
-    f_04b2d4((char *)self + 4);
+    SwgMovieSetPaused((char *)self + 4);
 }
 
 /* @implements 0x06e86c us TourSecondLineTextId
@@ -289,13 +289,13 @@ void __static_initialization_and_destruction_0(int a, int b);
    WHAT IT DOES: Virtual method slot that does nothing and returns 0. */
 int _ZN6Select10CPauseMenu4CSub11AnswerQueryEi(void *self) { return 0; }
 
-/* @implements 0x075c6c us f_075c6c
+/* @implements 0x075c6c us PauseMenuEmptySlot10
    WHAT IT DOES: Virtual method slot that does nothing. */
-void f_075c6c(void *self) { }
+void PauseMenuEmptySlot10(void *self) { }
 
-/* @implements 0x076280 us f_076280
+/* @implements 0x076280 us PauseMenuStepMovie
    WHAT IT DOES: Virtual method slot that does nothing. */
-void f_076280(void *self) { }
+void PauseMenuStepMovie(void *self) { }
 
 /* @implements 0x076288 us _ZN6Select10CPauseMenu10TakeResultEi
    WHAT IT DOES: Virtual method slot that returns 0. */
@@ -317,9 +317,9 @@ void _ZN6Select9CBaseMenu11AddTexturesEPv(void *self) { }
    WHAT IT DOES: Empty virtual method slot. */
 void _ZN6Select9CBaseMenu14RemoveTexturesEPv(void *self) { }
 
-/* @implements 0x076a5c us f_076a5c
+/* @implements 0x076a5c us BaseMenuStepMovie
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a5c(void *self) { }
+void BaseMenuStepMovie(void *self) { }
 
 /* @implements 0x076a64 us _ZN6Select9CBaseMenu10TakeResultEi
    WHAT IT DOES: Virtual method slot that returns 0. */
@@ -337,41 +337,41 @@ void _ZN6Select9CBaseMenu26ShowWirelessSwitchOffType2Ev(void *self) { }
    WHAT IT DOES: Empty virtual method slot. */
 void _ZN6Select9CBaseMenu18ShowWirelessCErrorEv(void *self) { }
 
-/* @implements 0x076a84 us f_076a84
+/* @implements 0x076a84 us BaseMenuStepTakeover
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076a84(void *self) { return 0; }
+int BaseMenuStepTakeover(void *self) { return 0; }
 
 /* @implements 0x076a8c us _ZN6Select9CBaseMenu7StepPadEv
    WHAT IT DOES: Empty virtual method slot. */
 void _ZN6Select9CBaseMenu7StepPadEv(void *self) { }
 
-/* @implements 0x076a94 us f_076a94
+/* @implements 0x076a94 us BaseMenuReleaseCarModel
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a94(void *self) { }
+void BaseMenuReleaseCarModel(void *self) { }
 
-/* @implements 0x076a9c us f_076a9c
+/* @implements 0x076a9c us BaseMenuLoadingFinished
    WHAT IT DOES: Empty virtual method slot. */
-void f_076a9c(void *self) { }
+void BaseMenuLoadingFinished(void *self) { }
 
-/* @implements 0x076aa4 us f_076aa4
+/* @implements 0x076aa4 us BaseMenuRallyXLoaded
    WHAT IT DOES: Empty virtual method slot. */
-void f_076aa4(void *self) { }
+void BaseMenuRallyXLoaded(void *self) { }
 
-/* @implements 0x076aac us f_076aac
+/* @implements 0x076aac us BaseMenuGetStartMenuRecord
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076aac(void *self) { return 0; }
+int BaseMenuGetStartMenuRecord(void *self) { return 0; }
 
-/* @implements 0x076ab4 us f_076ab4
+/* @implements 0x076ab4 us BaseMenuGetMusicTextTable
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076ab4(void *self) { return 0; }
+int BaseMenuGetMusicTextTable(void *self) { return 0; }
 
-/* @implements 0x076abc us f_076abc
+/* @implements 0x076abc us BaseMenuSetCourse
    WHAT IT DOES: Empty virtual method slot. */
-void f_076abc(void *self) { }
+void BaseMenuSetCourse(void *self) { }
 
-/* @implements 0x076ac4 us f_076ac4
+/* @implements 0x076ac4 us BaseMenuGetCourse
    WHAT IT DOES: Virtual method slot that returns 0. */
-int f_076ac4(void *self) { return 0; }
+int BaseMenuGetCourse(void *self) { return 0; }
 
 /* @implements 0x076b2c us _ZN6Select9CMainMenu18GetStartMenuRecordEv
    WHAT IT DOES: Returns the settings record LoadStartMenuRecord fills (+3656). */
@@ -389,9 +389,9 @@ void _ZN6Select11CResultMenu9SetCourseEi(char *self, int v) { FIELD(int, self, 4
    WHAT IT DOES: Returns the course chosen on the result menu (+4356). */
 int _ZN6Select11CResultMenu9GetCourseEv(char *self) { return FIELD(int, self, 4356); }
 
-/* @implements 0x076c0c us f_076c0c
+/* @implements 0x076c0c us PauseMenuGetFlagBlock
    WHAT IT DOES: Returns the address of the byte flag block at offset 472 of the object. */
-void *f_076c0c(char *self) { return self + 472; }
+void *PauseMenuGetFlagBlock(char *self) { return self + 472; }
 
 /* @implements 0x076d50 us _ZN6Select8CLoading11SetSettingsEPNS_9CMenuDataEi
    WHAT IT DOES: Virtual method slot that returns 0. */
@@ -1477,7 +1477,7 @@ void _ZN6Select9CMainMenuD1Ev(PBase *self) { self->~PBase(); }
    WHAT IT DOES: destroys the menu object (as _ZN6Select9CMainMenuD2Ev) and then frees its memory with operator delete. */
 void _ZN6Select9CMainMenuD0Ev(PBase *self) { self->~PBase(); _ZdlPv(self); }
 
-/* @implements 0x07659c us f_07659c
+/* @implements 0x07659c us StartMenuDrawItem
    WHAT IT DOES: draws the start menu's line of text about the mini game, once the game is loaded or offered;
    until then the item stays blank. The line scrolls sideways when it is wider than 480 pixels. Returns 1, or 0
    for an item that is not a scrolling line and is left to the movie.
@@ -1503,7 +1503,7 @@ int Menu04DrawScrollingLine(void *, int, int, float, float, float, float, int, i
 #undef OWNER
 /* the menu that owns this sub-object */
 #define OWNER at<Menu04StartMenu *>(self, 12)
-int f_07659c(void *self, char *name, float x, float y, float xa, float xb, float xc, float xd)
+int StartMenuDrawItem(void *self, char *name, float x, float y, float xa, float xb, float xc, float xd)
 {
     void *text = SwgMovieGetTextDrawer(OWNER->movie);
     int id = atoi(name + 4);
@@ -1580,12 +1580,12 @@ void _ZN6Select9CMainMenu9StepMovieEv(char *self)
 }
 
 
-/* @draft 0x074240 us f_074240
+/* @draft 0x074240 us ResultMenuAnswerQuery
    WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
    LEFT, 7 of 86 words: registers of cases 12 and 21. Retail has the remainder and the word of case 21 in a0 and forms
    the row's address index first (index in v1, owner in v0); t, shared by the two cases, takes v1 here. With the
    sums written out in each case, case 12 is exact, but case 21 then forms its own sum, one word too long. */
-int f_074240(void *self, int a)
+int ResultMenuAnswerQuery(void *self, int a)
 {
     int r, t, k, off;
     char *o;
@@ -1658,7 +1658,7 @@ int f_074240(void *self, int a)
 }
 
 
-/* @implements 0x06dac0 us f_06dac0
+/* @implements 0x06dac0 us MainMenuAnswerEntryQuery
    WHAT IT DOES: answers a question of the main menu's movie that names one entry of a list: whether a tour, course
    or car is newly open, a tour's progress, points and car level, a car's maker, which prizes are won. Questions
    it does not know give 0.
@@ -1696,7 +1696,7 @@ struct Menu01Tables {
 #undef OWNER
 /* the menu that owns this sub-object */
 #define OWNER at<Menu01Tables *>(self, 12)
-int f_06dac0(void *self, int query, int entry)
+int MainMenuAnswerEntryQuery(void *self, int query, int entry)
 {
     int i;
     switch (query) {
@@ -1795,7 +1795,7 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
     }
     return 1;
 }
-/* @implements 0x073840 us f_073840
+/* @implements 0x073840 us OpenNameKeyboard
    WHAT IT DOES: opens the system's on-screen keyboard for a player name: copies the title into its buffer of 64
    characters, clears the result, widens the seven characters of the present name, fills the keyboard's
    parameters (language, buffers, sizes, thread priorities) and starts it.
@@ -1806,64 +1806,64 @@ int _ZN6Select9CMainMenu11GetSettingsEPNS_9CMenuDataEi(void *self, void *out)
 void *memset(void *, int, unsigned int);
 int sceUtilityOskInitStart(void *);
 extern "C" int _Z11GetLanguagev(void);
-extern unsigned short D_1d3320[];
-extern int D_1d3310[];
-extern int D_241434[];
-extern int D_2413c0[];
-extern int D_241400[];
-int f_073840(void *unused, const unsigned short *in, const signed char *init)
+extern unsigned short g_nameKeyboardTitle[];
+extern int g_nameKeyboardInText[];
+extern int g_nameKeyboardOutText[];
+extern int g_nameKeyboardParams[];
+extern int g_nameKeyboardData[];
+int OpenNameKeyboard(void *unused, const unsigned short *in, const signed char *init)
 {
     unsigned short *d;
     int i, x;
-    memset(D_1d3320, 0, 128);
-    d = D_1d3320;
+    memset(g_nameKeyboardTitle, 0, 128);
+    d = g_nameKeyboardTitle;
     while (*in)
         *d++ = *in++;
-    D_241434[0] = 0;
-    D_241434[1] = 0;
-    D_241434[2] = 0;
-    D_241434[3] = 0;
-    D_1d3310[0] = 0;
-    D_1d3310[1] = 0;
-    D_1d3310[2] = 0;
-    D_1d3310[3] = 0;
+    g_nameKeyboardOutText[0] = 0;
+    g_nameKeyboardOutText[1] = 0;
+    g_nameKeyboardOutText[2] = 0;
+    g_nameKeyboardOutText[3] = 0;
+    g_nameKeyboardInText[0] = 0;
+    g_nameKeyboardInText[1] = 0;
+    g_nameKeyboardInText[2] = 0;
+    g_nameKeyboardInText[3] = 0;
     for (i = 0; i < 7; i++)
-        ((short *)D_1d3310)[i] = init[i];
-    memset(D_2413c0, 0, 64);
-    D_2413c0[0] = 64;
+        ((short *)g_nameKeyboardInText)[i] = init[i];
+    memset(g_nameKeyboardParams, 0, 64);
+    g_nameKeyboardParams[0] = 64;
     if (_Z11GetLanguagev() == 0)
-        D_2413c0[1] = 0;
+        g_nameKeyboardParams[1] = 0;
     else if ((x = _Z11GetLanguagev()) == 2)
-        D_2413c0[1] = x;
+        g_nameKeyboardParams[1] = x;
     else if ((x = _Z11GetLanguagev()) == 3)
-        D_2413c0[1] = x;
+        g_nameKeyboardParams[1] = x;
     else if ((x = _Z11GetLanguagev()) == 4)
-        D_2413c0[1] = x;
+        g_nameKeyboardParams[1] = x;
     else
-        D_2413c0[1] = 1;
-    D_2413c0[2] = 1;
-    D_2413c0[3] = 17;
-    D_2413c0[4] = 19;
-    D_2413c0[5] = 18;
-    D_2413c0[6] = 16;
-    D_2413c0[8] = 0;
-    D_2413c0[9] = 0;
-    D_2413c0[12] = 1;
-    D_2413c0[13] = (int)D_241400;
-    D_241400[1] = 0;
-    D_241400[3] = 0;
-    D_241400[2] = 0;
-    D_241400[5] = 1;
-    D_241400[11] = 0;
-    D_241400[0] = 1;
-    D_241400[6] = 1;
-    D_241400[4] = 13;
-    D_241400[7] = (int)D_1d3320;
-    D_241400[8] = (int)D_1d3310;
-    D_241400[9] = 8;
-    D_241400[10] = (int)D_241434;
-    D_241400[12] = 7;
-    sceUtilityOskInitStart(D_2413c0);
+        g_nameKeyboardParams[1] = 1;
+    g_nameKeyboardParams[2] = 1;
+    g_nameKeyboardParams[3] = 17;
+    g_nameKeyboardParams[4] = 19;
+    g_nameKeyboardParams[5] = 18;
+    g_nameKeyboardParams[6] = 16;
+    g_nameKeyboardParams[8] = 0;
+    g_nameKeyboardParams[9] = 0;
+    g_nameKeyboardParams[12] = 1;
+    g_nameKeyboardParams[13] = (int)g_nameKeyboardData;
+    g_nameKeyboardData[1] = 0;
+    g_nameKeyboardData[3] = 0;
+    g_nameKeyboardData[2] = 0;
+    g_nameKeyboardData[5] = 1;
+    g_nameKeyboardData[11] = 0;
+    g_nameKeyboardData[0] = 1;
+    g_nameKeyboardData[6] = 1;
+    g_nameKeyboardData[4] = 13;
+    g_nameKeyboardData[7] = (int)g_nameKeyboardTitle;
+    g_nameKeyboardData[8] = (int)g_nameKeyboardInText;
+    g_nameKeyboardData[9] = 8;
+    g_nameKeyboardData[10] = (int)g_nameKeyboardOutText;
+    g_nameKeyboardData[12] = 7;
+    sceUtilityOskInitStart(g_nameKeyboardParams);
     return 0;
 }
 
@@ -1875,10 +1875,10 @@ int sceCtrlSetSamplingMode(int);
 extern "C" void _Z12WaitGraphicsv(void);
 void f_097524(void *);
 int f_097878(void *, int, int);
-extern int D_24142c;
+extern int g_nameKeyboardResult;
 extern char g_menuBgm[];
-extern int D_2413a8;
-/* @implements 0x073c88 us f_073c88
+extern int g_wirelessMenuTuneOn;
+/* @implements 0x073c88 us MainMenuStepKeyboard
    WHAT IT DOES: one frame of the main menu's name keyboard. While it is open it follows the system keyboard's
    state: draws it, shuts it down, and once it is gone sets the outcome (1 entered, 2 given up) and copies up to
    seven typed characters into the name of player one or two, zeros behind them. While it is closed it asks the
@@ -1915,7 +1915,7 @@ struct menu03MainMenu {
     unsigned char tunePart;    /* +7532 */
     unsigned char playingPart; /* +7533 */
 };
-int f_073c88(menu03MainMenu *self)
+int MainMenuStepKeyboard(menu03MainMenu *self)
 {
     if (self->keyboardOpen) {
         int slot;
@@ -1927,7 +1927,7 @@ int f_073c88(menu03MainMenu *self)
         case 0:
             self->keyboardOpen = 0;
             sceCtrlSetSamplingMode(1);
-            switch (D_24142c) {
+            switch (g_nameKeyboardResult) {
             case 0:
                 self->keyboardResult = 2;
                 break;
@@ -1938,10 +1938,10 @@ int f_073c88(menu03MainMenu *self)
                 int n;
                 self->keyboardResult = 1;
                 for (n = 0; n < 7; n++) {
-                    if (((unsigned short *)D_241434)[n] == 0)
+                    if (((unsigned short *)g_nameKeyboardOutText)[n] == 0)
                         break;
                     slot = self->nameSlot;
-                    unsigned char c = (unsigned char)((unsigned short *)D_241434)[n];
+                    unsigned char c = (unsigned char)((unsigned short *)g_nameKeyboardOutText)[n];
                     if (slot == 1)
                         self->name2[n] = c;
                     else
@@ -1978,9 +1978,9 @@ int f_073c88(menu03MainMenu *self)
             f_097878(g_menuBgm, tune, self->tunePart);
         self->tune = tune;
         if (tune == 6)
-            D_2413a8 = 1;
+            g_wirelessMenuTuneOn = 1;
         else
-            D_2413a8 = 0;
+            g_wirelessMenuTuneOn = 0;
     }
     if (self->tunePart != self->playingPart) {
         f_097878(g_menuBgm, self->tune, self->tunePart);
@@ -2443,7 +2443,7 @@ void PlayMenuMovieSound(const char *name)
     }
     { void *r = _ZN10CMenuVoice3GetEv(); _ZN10CMenuVoice9PlayEventEi(r, 1); }
 }
-/* @implements 0x074430 us f_074430
+/* @implements 0x074430 us ResultMenuDrawItem
    WHAT IT DOES: draws one text item of the result menu's movie: the course's and tour's names, the race number, lap
    times and speeds, the best lap and record marks, and the wireless race's table of names and times. Returns 1
    when it drew the item itself or the item is to stay blank, 0 when the movie is to draw it.
@@ -2548,7 +2548,7 @@ struct Menu04ResultMenu {
     sprintf(buf, kFmt02d, min); \
     SwgSetText(text, 0, buf, 0); }
 
-int f_074430(void *self, char *name, float x, float y, float xa, float xb, float xc, float xd)
+int ResultMenuDrawItem(void *self, char *name, float x, float y, float xa, float xb, float xc, float xd)
 {
     char buf[256];
     char style[16];
@@ -2838,8 +2838,8 @@ int ResetWirelessMenuState(void *);
 void _ZN8CMenuBgm4StopEv(void *);
 extern char g_menuBgm[];
 extern unsigned int g_padReader;
-extern double D_1a6230;
-extern int D_1a52d4[];
+extern double kKmPerMileDouble;
+extern int kDistancePrizeKm[];
 
 struct SlotRow {
     unsigned char slot[10];
@@ -2883,7 +2883,7 @@ struct MenuOwner {
 #define OWNER at<MenuOwner *>(self, 12)
 #define F(T, o) at<T>(OWNER, o)
 
-/* @draft 0x06cfec us f_06cfec
+/* @draft 0x06cfec us MainMenuAnswerQuery
    WHAT IT DOES: answers a question of the main menu's movie about the menu: the mode, car, course, tour and race
    chosen, the volumes, what a tour just won has brought (its prize, courses, tours and cars newly open, points
    and distance reached), and the replies of the wireless screens. Questions it does not know give 0.
@@ -3008,7 +3008,7 @@ struct Menu01State {
 #undef OWNER
 /* the menu that owns this sub-object */
 #define OWNER at<Menu01State *>(self, 12)
-int f_06cfec(void *self, unsigned int query)
+int MainMenuAnswerQuery(void *self, unsigned int query)
 {
     int reached[8];
     int distanceStep[8];
@@ -3159,7 +3159,7 @@ int f_06cfec(void *self, unsigned int query)
             return 0;
         return OWNER->newTours.item[--OWNER->newTours.count];
     case 30: { /* list the distances reached that have not been shown */
-        __builtin_memcpy(distanceStep, D_1a52d4, sizeof distanceStep);
+        __builtin_memcpy(distanceStep, kDistancePrizeKm, sizeof distanceStep);
         float miles = OWNER->distanceMiles;
         unsigned kilometres = (unsigned)((double)miles * 1.609344);
         OWNER->distancePrizes.count = 0;
@@ -3319,29 +3319,29 @@ int FinishStreamChannel(int) __asm__("_Z19FinishStreamChanneli");
 /* RunSequenceUntilIdle is void in SequenceManager.cpp. 0x06dcb0 matches only when the call returns a
    value (unused); as void 4 of its words differ. */
 int Menu01RunSequence(CSequence *) __asm__("_Z20RunSequenceUntilIdleP9CSequence");
-void f_08a71c(int, int);
+void StartMovie(int, int);
 void *_Znwj(unsigned);
 void f_088b58(void *, void *);
 extern "C" int _Z11GetLanguagev(void *);
-void f_073840(void *, int, void *);
+void OpenNameKeyboard(void *, int, void *);
 extern "C" void _ZN9CCarModel7ReleaseEv(int);
 void RallyXStart(int);
 void SwgMovieSetVisible(void *, const char *, int);
 int RaceMusicMenuForCourse(void *, int);
 int MusicTrackNumber(void *, int);
 int PickCustomTourCourses(void *, int, int, void *);
-extern char D_1a57a8[];
-extern char D_1a57f8[];
+extern char kDefaultPlayerNames[];
+extern char kFmtPlayerName[];
 extern unsigned g_menuRandomSeed;
 extern unsigned char g_menuRandomSeeded;
 extern unsigned g_menuRandomSeedInit;
 extern char g_sound[];
-extern int D_1d46f4;
+extern int g_movieHasEnded;
 extern int g_movieFramesPlayed;
 extern char g_sequence[];
 extern void *g_movieSubtitleMenu;
 extern void *g_menuEndRoll;
-extern int D_1d326c[];
+extern int g_nameKeyboardTitles[];
 extern char kPartRrm307[], kPartR999Underbar[], kPartOptionIconGame[], kPartOptionIconAv[], kPartCours006[], kPartCours005[];
 extern char kPartCours004[], kPartCours003[], kPartCours002[], kPartCours001[], kPartMiniLogoPro[], kPartNavi1[];
 extern char kPartNavi2[], kPartNavi3[], kPartNavi4[], kPartNavi5[], kPartNavi6[], kPartMiniLogo1[];
@@ -3351,7 +3351,7 @@ extern char kPartNavi7[], kPartNavi0[];
 #define PTR ((void *)at<int>(self, 12))
 struct B324 { int w[81]; };
 
-/* @implements 0x06dcb0 us f_06dcb0
+/* @implements 0x06dcb0 us MainMenuHandleEvent
    WHAT IT DOES: carries out a command of the main menu's movie on the menu: stores the mode, tour, race, course, car
    or volume chosen, gives the player a name, plays a movie, asks for another car model, enters a menu screen (99),
    and moves the wireless screens on.
@@ -3463,21 +3463,21 @@ struct Menu01Choices {
 #define CUSTOM_TOUR_TIME at<int>(self, 20)
 #define MODEL_ANGLE at<float>(self, 36)
 #define SHOW_PART(part, on) SwgMovieSetVisible(OWNER->movie, part, on)
-void f_06dcb0(void *self, unsigned command, int value)
+void MainMenuHandleEvent(void *self, unsigned command, int value)
 {
     char names[10][8];
     switch (command) {
     case 1:
         if (value == 0) {
             OWNER->newPlayer = 1;
-            __builtin_memcpy(names, D_1a57a8, sizeof names);
+            __builtin_memcpy(names, kDefaultPlayerNames, sizeof names);
             if (!(bool &)g_menuRandomSeeded) {
                 (bool &)g_menuRandomSeeded = true;
                 g_menuRandomSeed = g_menuRandomSeedInit;
             }
             g_menuRandomSeed = g_menuRandomSeed * 1664525 + 1013904223;
             int pick = g_menuRandomSeed % 10;
-            sprintf(OWNER->newOptions.playerName, D_1a57f8, names[pick]);
+            sprintf(OWNER->newOptions.playerName, kFmtPlayerName, names[pick]);
         } else {
             OWNER->result4 = 2;
             OWNER->newPlayer = 0;
@@ -3518,9 +3518,9 @@ void f_06dcb0(void *self, unsigned command, int value)
         SoundSetVolumePercent(g_sound, 2, value);
         break;
     case 81: /* play a movie, once the last one has ended */
-        if (D_1d46f4 == 1) {
+        if (g_movieHasEnded == 1) {
             Menu01Choices *menu = OWNER;
-            D_1d46f4 = 0;
+            g_movieHasEnded = 0;
             g_movieFramesPlayed = 0;
             menu->moviePlayed = value;
             Menu01RunSequence((CSequence *)g_sequence);
@@ -3529,32 +3529,32 @@ void f_06dcb0(void *self, unsigned command, int value)
             switch (value) {
             case 1:
                 OWNER->moviePlaying = true;
-                f_08a71c(0, 1);
+                StartMovie(0, 1);
                 break;
             case 2:
                 OWNER->moviePlaying = true;
-                f_08a71c(1, 1);
+                StartMovie(1, 1);
                 g_movieSubtitleMenu = OWNER;
                 break;
             case 3:
                 OWNER->moviePlaying = true;
-                f_08a71c(13, 1);
+                StartMovie(13, 1);
                 break;
             case 4:
                 OWNER->moviePlaying = true;
-                f_08a71c(9, 1);
+                StartMovie(9, 1);
                 break;
             case 5:
                 OWNER->moviePlaying = true;
-                f_08a71c(8, 1);
+                StartMovie(8, 1);
                 break;
             case 6:
                 OWNER->moviePlaying = true;
-                f_08a71c(7, 1);
+                StartMovie(7, 1);
                 break;
             case 7:
                 OWNER->moviePlaying = true;
-                f_08a71c(10, 1);
+                StartMovie(10, 1);
                 break;
             case 8: /* the staff roll runs over its movie */
                 OWNER->moviePlaying = true;
@@ -3563,7 +3563,7 @@ void f_06dcb0(void *self, unsigned command, int value)
                     g_menuEndRoll = endRoll;
                     f_088b58(endRoll, OWNER);
                 }
-                f_08a71c(12, 1);
+                StartMovie(12, 1);
                 break;
             }
         }
@@ -3598,7 +3598,7 @@ void f_06dcb0(void *self, unsigned command, int value)
         case 204: {
             menu->keyboardOpen = true;
             int language = _Z11GetLanguagev(menu);
-            f_073840(OWNER, D_1d326c[language], OWNER->newOptions.playerName);
+            OpenNameKeyboard(OWNER, g_nameKeyboardTitles[language], OWNER->newOptions.playerName);
             break;
         }
         case 300:
@@ -3628,7 +3628,7 @@ void f_06dcb0(void *self, unsigned command, int value)
         case 310: {
             menu->keyboardOpen = true;
             int language = _Z11GetLanguagev(menu);
-            f_073840(OWNER, D_1d326c[language], OWNER->options.playerName);
+            OpenNameKeyboard(OWNER, g_nameKeyboardTitles[language], OWNER->options.playerName);
             break;
         }
         case 319:
@@ -3861,7 +3861,7 @@ void f_06dcb0(void *self, unsigned command, int value)
 #undef B
 #undef FLD
 #undef DBL
-/* menuI fragment: TU 119 large menu movie function f_06e8c8. */
+/* menuI fragment: TU 119 large menu movie function MainMenuDrawItem. */
 namespace menuI {
 template <class T> inline T &at(void *p, unsigned int off) { return *(T *)((char *)p + off); }
 struct Win { int w[4]; };
@@ -3875,12 +3875,12 @@ int SwgMeasureText(int, int, int);
 int SwgDrawTextScrollingLine(int, int, int, float, float, float, float, int, int, int, int, void *, void *);
 void SwgSetTextRef(int, int, int);
 void SwgSetText(int, int, const char *, int);
-void f_046910(int, int, const char *, int);
+void SwgSetTextSjis(int, int, const char *, int);
 void SwgDrawTextCentred(int, int, int, float, float, float, float, int, int, void *);
 void SwgDrawText(int, int, int, float, float, float, float, int, int, void *);
 void SwgDrawTextScaled(int, int, int, float, float, float, float, float, float, int, int, void *);
-int f_077de4(void *, int, int, int);
-int f_06b748(int);
+int MusicTrackTextId(void *, int, int, int);
+int MenuTrackToCourse(int);
 int GetSpeedUnitMph(void);
 int ConvertSpeed(int);
 int TourFirstLineTextId(int);
@@ -3888,32 +3888,32 @@ int TourSecondLineTextId(int);
 int TourScrollingLineTextId(int);
 void DrawKanaProportionalNoAlign(void *, int, int, float, float, float, float, int, char *);
 extern unsigned g_padReader[];
-extern char D_2400c5;
-extern float g_menuScrollStep, D_1a51d8, D_1a51dc, D_1a51e0, D_1a51e4, D_1a51e8;
-extern char D_1a5d8c[]; /* "999+" */
-extern char D_1a5d9c[]; /* "9999K+/9999M" */
-extern char D_1a5dac[]; /* "9999K+/%04dM" */
-extern char D_1a5dbc[]; /* "WT%02d.CS%02d.CR/%d/%d/%d/%d/%d/%d.SP.%d.PC%c." */
-extern char D_1a5dec[]; /* "WF%s.D%s.C%c." */
-extern char D_1a5dfc[]; /* "%04dK/%04dM" */
+extern signed char g_rallyXAttract;
+extern float g_menuScrollStep, kMetresPerMile, kMileThousandths, kRecordMilesLimit, kKmPerMile, kUnitTextScale;
+extern char kRecordPointsMax[]; /* "999+" */
+extern char kRecordDistanceMax[]; /* "9999K+/9999M" */
+extern char kFmtMaxKmMiles[]; /* "9999K+/%04dM" */
+extern char kFmtRecordCounts[]; /* "WT%02d.CS%02d.CR/%d/%d/%d/%d/%d/%d.SP.%d.PC%c." */
+extern char kFmtRecordTotals[]; /* "WF%s.D%s.C%c." */
+extern char kFmtKmMiles[]; /* "%04dK/%04dM" */
 extern char kFmt03d[]; /* "%03d" */
-extern char D_1a5e10[]; /* "%s   %d%%(%d)" */
-extern char D_1a5e20[]; /* "%d %s" */
+extern char kFmtNamePercentPoints[]; /* "%s   %d%%(%d)" */
+extern char kFmtNumberName[]; /* "%d %s" */
 extern char kFmt02d[]; /* "%02d" */
 struct SA { unsigned w; unsigned char b; char z[11]; };
 struct SB { unsigned w0, w1, w2; unsigned char b; char z[3]; };
 struct T8 { int v[8]; };
-extern T8 D_1a52d4;
+extern T8 kDistancePrizeKm;
 
 /* Three of the functions below come earlier in the object than this one and write nothing, so the
    compiler keeps the owner pointer across their calls. */
-int f_06b748(int) __attribute__((const));
+int MenuTrackToCourse(int) __attribute__((const));
 int GetSpeedUnitMph(void) __attribute__((pure));
 int ConvertSpeed(int) __attribute__((pure));
 int MusicTrackTextId(void *, int, int, int);
 extern signed char g_rallyXAttract;
 
-/* @draft 0x06e8c8 us f_06e8c8
+/* @draft 0x06e8c8 us MainMenuDrawItem
    WHAT IT DOES: draws one text item of the main menu's movie. The item's name ends in its text id. Ids above
    99999999 are single lines that scroll sideways when they are wider than 480 pixels, moved faster or backwards
    with the pad; the others show menu text, a tour's name, a speed, a count, or the win record (5001006).
@@ -4060,7 +4060,7 @@ struct Menu02Owner {
     int thousandths = (int)((miles - (float)whole) * 1000.0f) % 1000; \
     sprintf(buf, "%d.%03d", whole, thousandths); \
     SwgSetText(h, 0, buf, 0); }
-int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f3, float f4, float f5)
+int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2, float f3, float f4, float f5)
 {
     char buf[256];
     Win w;
@@ -4110,7 +4110,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             SELECT_LINE_TEXT
             break;
         case 104010011:
-            t = f_06b748(OWNER->track);
+            t = MenuTrackToCourse(OWNER->track);
             if (t == 255)
                 t = 104010005;
             else if (t == 0)
@@ -4181,7 +4181,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         return 1;
     switch (n) {
     case 2007001:
-        f_046910(h, 0, OWNER->newPlayer == 1 ? OWNER->newPlayerName : OWNER->savedPlayerName, 0);
+        SwgSetTextSjis(h, 0, OWNER->newPlayer == 1 ? OWNER->newPlayerName : OWNER->savedPlayerName, 0);
         return 0;
     case 3001007:
         t = OWNER->course;
@@ -4276,7 +4276,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 4010009:
-        t = f_06b748(OWNER->track);
+        t = MenuTrackToCourse(OWNER->track);
         if (t == 0)
             t = 4010002;
         else if (t == 255)
@@ -4286,7 +4286,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 4010010:
-        t = f_06b748(OWNER->track);
+        t = MenuTrackToCourse(OWNER->track);
         if (t == 0 || t == 255)
             return 1;
         if (GetSpeedUnitMph()) {
@@ -4298,10 +4298,10 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         return 0;
     case 5001003:
     case 5002002:
-        f_046910(h, 0, OWNER->savedPlayerName, 0);
+        SwgSetTextSjis(h, 0, OWNER->savedPlayerName, 0);
         return 0;
     case 5002001:
-        f_046910(h, 0, OWNER->savedPlayerName, 0);
+        SwgSetTextSjis(h, 0, OWNER->savedPlayerName, 0);
         return 0;
     case 5001004:
         SwgSetText(h, 0, OWNER->m1547, 0);
@@ -4336,9 +4336,9 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         if (OWNER->distanceMiles < 10000.0f) {
             int km = (int)(OWNER->distanceMiles * 1.609344f);
             if (km >= 10000)
-                sprintf(distance, D_1a5dac, (int)OWNER->distanceMiles);
+                sprintf(distance, kFmtMaxKmMiles, (int)OWNER->distanceMiles);
             else
-                sprintf(distance, D_1a5dfc, km, (int)OWNER->distanceMiles);
+                sprintf(distance, kFmtKmMiles, km, (int)OWNER->distanceMiles);
         }
         int allTours = OWNER->tourCount - 1;
         if (tours == allTours && courses == 24 && won[0] == 9 && won[1] == 9 && won[2] == 9 &&
@@ -4346,9 +4346,9 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
             all = '+';
         int x = (int)fx, y = (int)fy;
         int secondLine = y + 10;
-        sprintf(buf, D_1a5dbc, tours, courses, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
+        sprintf(buf, kFmtRecordCounts, tours, courses, won[0], won[1], won[2], won[3], won[4], won[5], won[6], complete);
         DrawKanaProportionalNoAlign(&w, x, y, f2, f3, f4, f5, mode, buf);
-        sprintf(buf, D_1a5dec, pointsText, distance, all);
+        sprintf(buf, kFmtRecordTotals, pointsText, distance, all);
         DrawKanaProportionalNoAlign(&w, x, secondLine, f2, f3, f4, f5, mode, buf);
         return 1;
     }
@@ -4404,7 +4404,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
     case 5002020: {
         if (OWNER->distancePrizes.item[OWNER->distancePrizes.count] <= 0)
             return 1;
-        T8 tbl = D_1a52d4;
+        T8 tbl = kDistancePrizeKm;
         t = OWNER->distancePrizes.item[OWNER->distancePrizes.count] - 1;
         SwgSetTextRef(h, 0, tbl.v[t]);
         return 0;
@@ -4514,14 +4514,14 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         t = OWNER->rowPoints[OWNER->raceRow];
         if (t >= 1000)
             t = 999;
-        sprintf(buf, D_1a5e10, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
+        sprintf(buf, kFmtNamePercentPoints, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
         DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
         return 1;
     case 6035018 ... 6035025:
         i = n - 6035018;
         if (OWNER->playerName[i].c[0] == 0)
             return 1;
-        sprintf(buf, D_1a5e20, i + 1, OWNER->playerName[i].c);
+        sprintf(buf, kFmtNumberName, i + 1, OWNER->playerName[i].c);
         DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, 0, buf);
         return 1;
     case 6035026 ... 6035033:
@@ -4600,7 +4600,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
 #undef B
 #undef FLD
 #undef DBL
-/* menuJ fragment: TU 119 menu movie scene function f_0702cc. */
+/* menuJ fragment: TU 119 menu movie scene function MainMenuDrawScene. */
 namespace menuJ {
 template <class T> inline T &at(void *p, unsigned int off) { return *(T *)((char *)p + off); }
 #define VFPU_BEGIN ".set push\n\t.set noreorder\n\t"
@@ -4630,12 +4630,12 @@ struct S6 { Point3 p[2]; };
 extern "C" {
 int sprintf(char *, const char *, ...);
 void _ZdlPv(void *);
-extern V4 D_1a5e70, D_1a5e80;
-extern I9 D_1a5e30;
-extern S4 D_1a5e54;
-extern S6 D_1a5e5c;
-extern char D_1a5e90[]; /* "%02d/25]" */
-extern char D_1a5e9c[]; /* "[" */
+extern V4 kMenuCarCameraPosition, kMenuCarCameraAngles;
+extern I9 kMakerPictureOrder;
+extern S4 kMakerPictureUV;
+extern S6 kMenuFullScreenRect;
+extern char kFmtCarColourOf25[]; /* "%02d/25]" */
+extern char kTextOpenBracket[]; /* "[" */
 extern char kFmtD[]; /* "%d" */
 extern unsigned int g_padPressed;
 extern char g_menuBgm[];
@@ -4645,18 +4645,18 @@ extern "C" void _Z11EndCallListv(void);
 extern "C" int _Z17NextCallListStartv(void);
 extern "C" void _Z13CloseCallListPj(int);
 void f_01f234(void *, int);
-void f_01e5d0(void *, void *);
+void CarModelPlace(void *, void *);
 extern "C" void _ZN5CView8SetEuler(void *, float, float, float);
 extern "C" void _ZN5CView5Apply(void *);
 float TanRational(float);
-void f_118380(float);
-void f_11817c(int);
+void GuSpecular(float);
+void GuAmbient(int);
 void GuEnable(int);
 void GuDisable(int);
 void GuBlendFunc(int, int, int, int, int);
-void f_118738(int, int);
-void f_1187d8(int, int);
-void f_1187fc(int, float);
+void GuTexFilter(int, int);
+void GuTexWrap(int, int);
+void GuTexLevelMode(int, float);
 int f_0cac88(int, int, void *, int);
 void f_026bc8(void *, int, int, int);
 int f_01fad0(int);
@@ -4669,9 +4669,9 @@ void SelectFirstGlyphSet(void *, int);
 void DrawKanaProportional(void *, int, int, float, float, float, float, int, char *);
 extern "C" void _Z19FinishStreamChanneli(int);
 void RcoViewerRestoreScreen(void *);
-void f_0e5a1c(void *);
-void f_0e5a60(void *, float);
-float f_0e62d0(void *);
+void RcoViewerFree(void *);
+void RcoViewerDraw(void *, float);
+float RcoViewerLength(void *);
 extern "C" void _Z14StartMenuMusicPvii(void *, int, int);
 void *SwgMovieGetTextDrawer(void *);
 void SwgSetTextRef(void *, int, int);
@@ -4692,9 +4692,9 @@ static inline void geSetup(float z)
     GuEnable(5);
     GuDisable(7);
     GuDisable(9);
-    f_118738(7, 1);
-    f_1187d8(1, 1);
-    f_1187fc(0, z);
+    GuTexFilter(7, 1);
+    GuTexWrap(1, 1);
+    GuTexLevelMode(0, z);
     GuDisable(10);
     GuDisable(5);
     GuDisable(7);
@@ -4713,7 +4713,7 @@ static inline void rot2(float x, float z, float a, float *o0, float *o2)
 
 extern "C" {
 
-/* @implements 0x0702cc us f_0702cc
+/* @implements 0x0702cc us MainMenuDrawScene
    WHAT IT DOES: draws the 3D part of a main menu layer. Mode 3 plays the unlock movies one after another: it
    steps the movie's frame, draws its fades, picture, underline and texts, and frees the viewer after the last
    one. The other modes set the light and the camera (60 degrees, 45 for mode 4), turn the chosen car, paint it
@@ -4850,7 +4850,7 @@ struct menu03TextStyle {
     float sx;
     float sy;
 };
-void f_0702cc(menu03Layer *self, int mode)
+void MainMenuDrawScene(menu03Layer *self, int mode)
 {
     if (mode == 3) {
         void *viewer = self->owner->viewer;
@@ -4878,19 +4878,19 @@ void f_0702cc(menu03Layer *self, int mode)
         }
         if (self->owner->viewerFrame >= 0.0f) {
             _Z11EndCallListv();
-            f_0e5a60(viewer, self->owner->viewerFrame);
+            RcoViewerDraw(viewer, self->owner->viewerFrame);
             _Z13BeginCallListv();
             geSetup(0.0f);
             int car = self->owner->unlocked[self->owner->viewerIndex];
             void *drawer = SwgMovieGetTextDrawer(self->owner->movie);
             if (self->owner->viewerFrame > 360.0f) {
-                I9 pictureOfMaker = D_1a5e30;
+                I9 pictureOfMaker = kMakerPictureOrder;
                 int maker = self->owner->carMaker[car];
                 int alpha = (int)((self->owner->viewerFrame - 360.0f) * 255.0f / 60.0f);
                 if (alpha > 255)
                     alpha = 255;
                 S6 r;
-                S4 q = D_1a5e54;
+                S4 q = kMakerPictureUV;
                 r.p[0].x = 0; r.p[0].y = 0; r.p[0].z = 0;
                 r.p[1].y = 128; r.p[1].x = 96; r.p[1].z = 0;
                 SendTextureToGe(self->owner->pictures[pictureOfMaker.v[maker]], 0);
@@ -4945,29 +4945,29 @@ void f_0702cc(menu03Layer *self, int mode)
                 int alpha = (int)(255.0f - self->owner->viewerFrame * 255.0f / 100.0f);
                 if (alpha > 255)
                     alpha = 255;
-                S6 r = D_1a5e5c;
+                S6 r = kMenuFullScreenRect;
                 _Z10DrawRect2DPK5Pos16j(&r, alpha << 24);
             }
-            if (f_0e62d0(viewer) - 100.0f <= self->owner->viewerFrame) {
-                float fadeStart = f_0e62d0(viewer) - 100.0f;
+            if (RcoViewerLength(viewer) - 100.0f <= self->owner->viewerFrame) {
+                float fadeStart = RcoViewerLength(viewer) - 100.0f;
                 int alpha = (int)((self->owner->viewerFrame - fadeStart) * 255.0f / 100.0f);
                 if (alpha > 255)
                     alpha = 255;
-                S6 r = D_1a5e5c;
+                S6 r = kMenuFullScreenRect;
                 _Z10DrawRect2DPK5Pos16j(&r, alpha << 24);
             }
         } else {
             geSetup(0.0f);
-            S6 r = D_1a5e5c;
+            S6 r = kMenuFullScreenRect;
             _Z10DrawRect2DPK5Pos16j(&r, 0xff000000);
             GuEnable(9);
         }
         self->owner->viewerFrame = self->owner->viewerFrame + 1.0f;
         if ((g_padPressed & 0x6000) && self->owner->viewerFrame > 0.0f)
-            self->owner->viewerFrame = f_0e62d0(viewer);
-        if (f_0e62d0(viewer) <= self->owner->viewerFrame) {
+            self->owner->viewerFrame = RcoViewerLength(viewer);
+        if (RcoViewerLength(viewer) <= self->owner->viewerFrame) {
             self->owner->viewerFrame = -6.0f;
-            f_0e5a1c(viewer);
+            RcoViewerFree(viewer);
         }
         return;
     }
@@ -4983,8 +4983,8 @@ void f_0702cc(menu03Layer *self, int mode)
             menu->musicChanged = 1;
         }
     }
-    V4 eye = D_1a5e70;
-    V4 angles = D_1a5e80;
+    V4 eye = kMenuCarCameraPosition;
+    V4 angles = kMenuCarCameraAngles;
     C8 spot;
     spot.v[0] = 0; spot.v[1] = 0; spot.v[2] = 0; spot.v[3] = 0;
     spot.v[4] = 0; spot.v[5] = 0; spot.v[6] = 0; spot.v[7] = 0;
@@ -5007,7 +5007,7 @@ void f_0702cc(menu03Layer *self, int mode)
     menu03CarPlace *place = self->owner->carPlace;
     _Z11EndCallListv();
     _Z13BeginCallListv();
-    f_118380(50.0f);
+    GuSpecular(50.0f);
     Direction light;
     light.x = 0.24789f;
     light.y = 0.8369f;
@@ -5024,7 +5024,7 @@ void f_0702cc(menu03Layer *self, int mode)
     GuDisable(13);
     GuDisable(14);
     GuEnable(10);
-    f_11817c(0xff000000);
+    GuAmbient(0xff000000);
     view->position.v[0] = 0;
     view->position.v[1] = 0;
     view->position.v[2] = 0;
@@ -5093,7 +5093,7 @@ void f_0702cc(menu03Layer *self, int mode)
         rot2(x, z, self->turn * 0.63661977f, &spot.v[0], &spot.v[2]);
     }
     model->place = spot;
-    f_01e5d0(model, view->matrix);
+    CarModelPlace(model, view->matrix);
     ColourBlock *colour = &model->colour;
     {
         int variant = self->owner->carPaint[self->owner->car];
@@ -5128,13 +5128,13 @@ void f_0702cc(menu03Layer *self, int mode)
             geSetup(0.0f);
             menu03Text text;
             menu03TextStyle style;
-            sprintf(text.c, D_1a5e90, self->owner->bodyColour[car] + 1);
+            sprintf(text.c, kFmtCarColourOf25, self->owner->bodyColour[car] + 1);
             ResetStyle(&style);
             SelectFirstGlyphSet(&style, 0);
             SetTextures(&style, self->owner->textures);
-            sprintf(text.c, D_1a5e90, self->owner->bodyColour[car] + 1);
+            sprintf(text.c, kFmtCarColourOf25, self->owner->bodyColour[car] + 1);
             DrawKanaProportional(&style, 474, 38, 0.0f, 0.0f, 0.0f, 1.0f, 2, text.c);
-            DrawKanaProportional(&style, 428, 38, 0.0f, 0.0f, 0.0f, 1.0f, 2, D_1a5e9c);
+            DrawKanaProportional(&style, 428, 38, 0.0f, 0.0f, 0.0f, 1.0f, 2, kTextOpenBracket);
             if ((g_padPressed & 1) && self->owner->screen != 551) {
                 self->owner->bodyColour[car]++;
                 if ((unsigned)self->owner->bodyColour[car] >= 25)
@@ -5269,10 +5269,10 @@ void _ZN6Select9CMainMenu5SetupEPvS1_(void *self, int a, char *p)
     _ZN8CMenuBgm4LoadEv(g_menuBgm);
     _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
-/* @implements 0x071510 us f_071510
+/* @implements 0x071510 us MainMenuConstructBase
    HOW: the view's constants are literals and its stores follow SetScreen in SequenceBase.cpp; the flag at +520 is a
    bool. As a char its store waits for every store into the new view, and self+516 is then written last.
-   WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with CarListAllocate and CarListSet. */
+   WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by kMainMenuBaseViewHalf) into fields 508/512/516 and starts them with CarListAllocate and CarListSet. */
 
 extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
 extern "C" void _ZN6Select9CBaseMenuD2Ev(void *);
@@ -5457,41 +5457,41 @@ inline YDer::YDer() {
     }
 
 
-void f_071510(void *self) { new (self) XDer; }
+void MainMenuConstructBase(void *self) { new (self) XDer; }
 
-/* @implements 0x07183c us f_07183c
+/* @implements 0x07183c us MainMenuConstruct
    HOW: the view's constants are literals and its stores follow SetScreen in SequenceBase.cpp; the flag at +520 is a
    bool. As a char its store waits for every store into the new view, and self+516 is then written last.
-   WHAT IT DOES: twin of f_071510 using the float constants at D_1a5284..D_1a529c: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with CarListAllocate and CarListSet. */
-void f_07183c(void *self) { new (self) YDer; }
+   WHAT IT DOES: twin of MainMenuConstructBase using the float constants at kMainMenuViewAngle..kMainMenuViewScale: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with CarListAllocate and CarListSet. */
+void MainMenuConstruct(void *self) { new (self) YDer; }
 
 extern unsigned char *g_mainLoopJob;
 extern float g_menuScrollStep;
-extern const float D_1a51d0;
+extern const float kMenuScrollStepPerFrame;
 extern unsigned g_menuRandomSeedInit;
-extern union Menu01KeyStep { int value; } D_2413b4; /* how far the button sequence is */
+extern union Menu01KeyStep { int value; } g_menuButtonSequenceStep; /* how far the button sequence is */
 extern char g_resumedFromSleep;
-extern int D_2413bc;
+extern int g_menuButtonSequenceLastPad;
 extern int g_padReader;
-extern char D_1d3290[];
-extern char D_1d32d0[];
+extern char g_menuDitherOdd[];
+extern char g_menuDitherEven[];
 void SwgMovieStep(void *);
-void f_04ad54(void *);
-void f_04b2b4(void *);
+void SwgMovieSendPad(void *);
+void SwgMovieDraw(void *);
 extern "C" void _Z13BeginCallListv(void);
 extern "C" void _Z11EndCallListv(void);
 void GuDisable(int);
 void GuEnable(int);
-void f_1187d8(int, int);
-void f_11610c(void *);
+void GuTexWrap(int, int);
+void GuSetDither(void *);
 int f_093330(void);
 int f_0933f8(int, int);
 #define VT(self, i) ((*(int (***)(void *, ...))(self))[i])
 
 /* @implements 0x06c61c us _ZN6Select9CBaseMenu4StepEv
-   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, f_04ad54), calls virtual slot 10 with 6 and runs a button-sequence detector (state D_2413b4 advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds D_1a51d0 to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, f_1187d8, f_11610c, f_04b2b4, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16.
+   WHAT IT DOES: per-frame update of a menu object: returns 1 if it has no sub-object; if the lock byte at +36 is set it calls virtual slot 9 and returns 0. Otherwise, when the global g_mainLoopJob flag is clear it polls the sub-object (SwgMovieStep, SwgMovieSendPad), calls virtual slot 10 with 6 and runs a button-sequence detector (state g_menuButtonSequenceStep advanced by masks 0x80, 0x10, 0x100, 0x20, 0x8000, 0x1000 and finally 0x200, which calls f_0933f8(f_093330(), 10) and sets byte +454). Then, unless locked, it either adds kMenuScrollStepPerFrame to the float g_menuScrollStep or calls virtual slot 14 and, if that returns 0, redraws (_Z13BeginCallListv, GuDisable, GuTexWrap, GuSetDither, SwgMovieDraw, _Z11EndCallListv, GuEnable), calls slot 15 and returns the sub-object word at +16.
    HOW: the lock byte (+36) is a bool. The store that resets the button sequence stays before the second read of the
-   lock, the store of D_2413bc does not, so only the sequence step may alias it: it is a union member here, its
+   lock, the store of g_menuButtonSequenceLastPad does not, so only the sequence step may alias it: it is a union member here, its
    real type is not known. */
 int _ZN6Select9CBaseMenu4StepEv(void *self)
 {
@@ -5509,24 +5509,24 @@ check:
     if (at<bool>(self, 36) != 0)
         return 0;
     if (g_mainLoopJob[14] != 0) {
-        g_menuScrollStep += D_1a51d0;
+        g_menuScrollStep += kMenuScrollStepPerFrame;
         return 0;
     }
     if (VT(self, 14)(self) != 0)
         return 0;
     _Z13BeginCallListv();
     GuDisable(1);
-    f_1187d8(0, 0);
+    GuTexWrap(0, 0);
     if (g_menuRandomSeedInit & 1)
-        f_11610c(D_1d3290);
+        GuSetDither(g_menuDitherOdd);
     else
-        f_11610c(D_1d32d0);
+        GuSetDither(g_menuDitherEven);
     g_menuRandomSeedInit = g_menuRandomSeedInit + 1;
-    f_04b2b4(sub);
-    g_menuScrollStep = D_1a51d0;
+    SwgMovieDraw(sub);
+    g_menuScrollStep = kMenuScrollStepPerFrame;
     _Z11EndCallListv();
     GuEnable(1);
-    f_1187d8(1, 1);
+    GuTexWrap(1, 1);
     VT(self, 15)(self);
     if (at<unsigned char>(self, 452) == 0) {
         at<int>(self, 444) = 0;
@@ -5536,34 +5536,34 @@ check:
     return at<int>(sub, 16);
 slow:
     SwgMovieStep(sub);
-    f_04ad54(sub);
+    SwgMovieSendPad(sub);
     if (VT(self, 10)(self, 6) != 1 || at<unsigned char>(self, 454) != 0) {
-        D_2413b4.value = 0;
+        g_menuButtonSequenceStep.value = 0;
         goto check;
     }
     {
         int s3 = g_padReader;
-        if ((D_2413bc != s3) & (s3 != 0)) {
-            if (D_2413b4.value == 0 && (s3 & 0x80))
-                D_2413b4.value = 1;
-            else if (D_2413b4.value == 1 && (s3 & 0x10))
-                D_2413b4.value = 2;
-            else if (D_2413b4.value == 2 && (s3 & 0x100))
-                D_2413b4.value = 3;
-            else if (D_2413b4.value == 3 && (s3 & 0x20))
-                D_2413b4.value = 4;
-            else if (D_2413b4.value == 4 && (s3 & 0x8000))
-                D_2413b4.value = 5;
-            else if (D_2413b4.value == 5 && (s3 & 0x1000))
-                D_2413b4.value = 6;
-            else if (D_2413b4.value == 6 && (s3 & 0x200)) {
-                D_2413b4.value = 0;
+        if ((g_menuButtonSequenceLastPad != s3) & (s3 != 0)) {
+            if (g_menuButtonSequenceStep.value == 0 && (s3 & 0x80))
+                g_menuButtonSequenceStep.value = 1;
+            else if (g_menuButtonSequenceStep.value == 1 && (s3 & 0x10))
+                g_menuButtonSequenceStep.value = 2;
+            else if (g_menuButtonSequenceStep.value == 2 && (s3 & 0x100))
+                g_menuButtonSequenceStep.value = 3;
+            else if (g_menuButtonSequenceStep.value == 3 && (s3 & 0x20))
+                g_menuButtonSequenceStep.value = 4;
+            else if (g_menuButtonSequenceStep.value == 4 && (s3 & 0x8000))
+                g_menuButtonSequenceStep.value = 5;
+            else if (g_menuButtonSequenceStep.value == 5 && (s3 & 0x1000))
+                g_menuButtonSequenceStep.value = 6;
+            else if (g_menuButtonSequenceStep.value == 6 && (s3 & 0x200)) {
+                g_menuButtonSequenceStep.value = 0;
                 f_0933f8(f_093330(), 10);
                 at<char>(self, 454) = 1;
             } else
-                D_2413b4.value = 0;
+                g_menuButtonSequenceStep.value = 0;
         }
-        D_2413bc = s3;
+        g_menuButtonSequenceLastPad = s3;
     }
     goto check;
 }
@@ -5577,25 +5577,25 @@ void _ZN6Select17CMainMenuSetData217ApplyTourProgressEP15StartMenuRecord(void *,
 extern "C" void _ZN9CCarModel7ReleaseEv(void *);
 void ReleaseTextureArea(int);
 void LoadTexturesIntoArea(int, int, int);
-void *f_022d00(int, int);
+void *EnterTextureFile(int, int);
 extern "C" void _ZN9CCarModel10SetupModelEPviS0_i(void *, int, int, int, int);
 void f_0e55c0(void *);
-void f_0e5760(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
+void RcoViewerInit(void *, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int);
 int FindFileIndex(const void *, const void *);
-void f_113424(int, void *, int);
+void StartStreamChannel(int, void *, int);
 float f_01c858(void *, int);
-int f_1135b8(int, float);
+int SetStreamChannelVolume(int, float);
 extern char g_fileTable[];
 extern char g_sequence[];
 extern char g_sound[];
-extern const float D_1a52a0;
+extern const float kUnlockMovieStartFrame;
 
 struct X1136 { char b[1136]; X1136() { f_0e55c0(this); } };
 
-/* @implements 0x07251c us f_07251c
+/* @implements 0x07251c us MainMenuSetSettings
    HOW: the arms of the inner switch return 1 by themselves, the outer ones break to the shared return.
    WHAT IT DOES: loads saved menu state from the record p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports (4..28): kind 5 copies 292 bytes to self+1216 and, by the mode word at p+280, loads one of the rrm_300/800/500/600 sub-menus and starts the sound state (_Z14StartMenuMusicPvii); kinds 4/11 copy 12 bytes to +2156, 10 copies 324 bytes to +1508 and calls SetSpeedUnitMph, 13 copies 40 bytes to +7468, 16/23/28 copy a byte flag, 19 copies 48 bytes and a float, 20 copies 28 bytes and restarts the menu sound, 25 copies 172 bytes to +7296, 26 copies 328 bytes to +536, creates the 1136-byte sound object if needed, starts it and plays the ATRAC SoundCarGet(Truck/Plane) sound; returns 1 when handled, else 0. */
-int f_07251c(char *self, char *p)
+int MainMenuSetSettings(char *self, char *p)
 {
     switch (_ZNK6Select9CMenuData4TypeEv(p)) {
     case 5:
@@ -5691,7 +5691,7 @@ int f_07251c(char *self, char *p)
         LoadTexturesIntoArea(2, at<int>(self, 1188), 0);
         int a = at<int>(self, 1196);
         if (a != 0 && at<unsigned char>(self, 520) == 0) {
-            f_022d00(a, 1911);
+            EnterTextureFile(a, 1911);
             at<char>(self, 520) = 1;
         }
         _ZN9CCarModel10SetupModelEPviS0_i(h, at<int>(self, 1180), 2, at<int>(self, 1184), 0);
@@ -5720,8 +5720,8 @@ int f_07251c(char *self, char *p)
         if (k1 == 3)
             k1 = 0;
         __builtin_memcpy(self + 536, p, 328);
-        at<float>(self, 528) = D_1a52a0;
-        f_0e5760(obj, at<int>(self, 544), at<int>(self, 584), at<int>(self, 564), at<int>(self, 604), at<int>(self, 624),
+        at<float>(self, 528) = kUnlockMovieStartFrame;
+        RcoViewerInit(obj, at<int>(self, 544), at<int>(self, 584), at<int>(self, 564), at<int>(self, 604), at<int>(self, 624),
                  at<int>(self, 644), at<int>(self, 664), at<int>(self, 684), at<int>(self, 704), at<int>(self, 724),
                  at<int>(self, 744), at<int>(self, 764), at<int>(self, 784), at<int>(self, 804), at<int>(self, 824),
                  at<int>(self, 844), k1);
@@ -5731,8 +5731,8 @@ int f_07251c(char *self, char *p)
         else
             r = FindFileIndex("ATRAC", "SoundCarGetPlane");
         int x = at<int>(g_fileTable + r * 24, 12);
-        f_113424(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer("SoundCarGet"))->FindFile("ATRAC"), x);
-        f_1135b8(0, f_01c858(g_sound, 1));
+        StartStreamChannel(0, ((CPackage *)((CSequence *)g_sequence)->FindScenePlayer("SoundCarGet"))->FindFile("ATRAC"), x);
+        SetStreamChannelVolume(0, f_01c858(g_sound, 1));
         at<char>(self, 3636) = 1;
         SwgMovieStep(self + 4);
         break;

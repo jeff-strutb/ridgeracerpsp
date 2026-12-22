@@ -33,16 +33,16 @@ public:
     void End();
     void Set(int s, float level)
     {
-        m8 = m4;
-        m4 = s;
-        m16 = level;
+        lastState = state;
+        state = s;
+        tintLevel = level;
     }
 
     int m0;
-    int m4;
-    int m8;
+    int state;
+    int lastState;
     float m12;
-    float m16;
+    float tintLevel;
 };
 extern "C" CFadeSequence g_fadeSequence;
 
@@ -159,8 +159,8 @@ struct LightSetup {
     float fogNear;
     float fogFar;
     char p244[248];
-    int m492;
-    float m496;
+    int frame;
+    float time;
 };
 
 /* The map manager, as far as the race view draw uses it. */
@@ -175,31 +175,31 @@ extern MapMgr g_mapManager;
 /* One view of the race (752 bytes). */
 struct View {
     View() {}
-    float m0 __attribute__((aligned(16)));  /* camera position */
-    float m4, m8;
+    float eyeX __attribute__((aligned(16)));  /* camera position */
+    float eyeY, eyeZ;
     char m12[276];
     char m288[192];         /* the view's camera matrix */
-    float m480;             /* lens angle */
-    float m484;             /* aspect */
-    float m488;             /* near */
-    float m492;             /* far */
-    float m496;             /* lens scale */
-    int m500;
-    int m504;
-    int m508;
-    int m512;
-    int m516;
-    float m520;
-    float m524;
+    float halfFov;             /* lens angle */
+    float aspect;             /* aspect */
+    float nearDistance;             /* near */
+    float farDistance;             /* far */
+    float lensScale;             /* lens scale */
+    int widthSign;
+    int width;
+    int height;
+    int screenX;
+    int screenY;
+    float halfWidth;
+    float halfHeight;
     char m528[80];
-    float m608, m612, m616; /* camera angles */
+    float angleX, angleY, angleZ; /* camera angles */
     char m620[40];
     int cameraMode;
-    int m664;
+    int cameraCut;
     int lens;
     int firstPerson;
     char m676[12];
-    float m688, m692, m696; /* camera target */
+    float keptX, keptY, keptZ; /* camera target */
     char m700[4];
     float coursePos;
     char m708[40];
@@ -207,12 +207,12 @@ struct View {
     /* The picture size settings for a w by h picture centred at (2048, 2048). */
     void SetScreen(int w, int h, float half)
     {
-        m512 = 2048;
-        m516 = 2048;
-        m504 = m500 * w;
-        m520 = w * half;
-        m508 = h;
-        m524 = h * half;
+        screenX = 2048;
+        screenY = 2048;
+        width = widthSign * w;
+        halfWidth = w * half;
+        height = h;
+        halfHeight = h * half;
     }
 };
 
@@ -273,29 +273,29 @@ public:
 
 struct RaceCar {
     char m0[80];
-    int m80;
-    bool IsFirstKind() { int kind = m80; return kind & 1; }
+    int carType;
+    bool IsFirstKind() { int kind = carType; return kind & 1; }
     char m84[26];
-    char m110[18];
-    int m128;
+    char playerName[18];
+    int hidden;
     char m132[12];
-    float m144;
-    float m148;
-    float m152;
+    float posX;
+    float posY;
+    float posZ;
     char m156[1792 - 156];
     float fadeLevel;
-    int m1796;
+    int jumpEvent;
     char m1800[2100 - 1800];
-    float m2100;
+    float groundClearance;
     char m2104[4];
     int boostState;
     char m2112[16];
-    Vec4 m2128;
-    float m2144;
+    Vec4 direction;
+    float courseDistance;
     char m2148[44];
-    float m2192;
-    float m2196;
-    float m2200;
+    float upX;
+    float upY;
+    float upZ;
     char m2204[3040 - 2204];
     CCarModel model;
 };
@@ -319,7 +319,7 @@ struct MapLight {
     Col c0[2];              /* 52 */
     Col c1[2];              /* 60 */
     Col c2[2];              /* 68 */
-    unsigned int m76;
+    unsigned int colour;
     const Col &C0(int i) { return c0[i]; }
     const Col &C1(int i) { return c1[i]; }
     Vec4 m80[2];
@@ -358,9 +358,9 @@ void f_0da098(LightSetup *ls, float a, float b);
 
 /* The pad state. */
 struct Pad {
-    int m0;
+    int buttons;
     int m4;
-    int m8;
+    int pressed;
 };
 extern Pad g_padReader;
 extern int g_courseDrawMirrored;
@@ -370,16 +370,16 @@ static inline void Camera(View *v, Matrix *m)
 {
     PushTransform();
     SetIdentityTransform();
-    float rz = v->m612;
+    float rz = v->angleY;
     WrapAngle(&rz);
     RotateY(rz);
-    float ry = v->m608;
+    float ry = v->angleX;
     WrapAngle(&ry);
     RotateX(ry);
-    float rx = v->m616;
+    float rx = v->angleZ;
     WrapAngle(&rx);
     RotateZ(rx);
-    SetTranslation(v->m0, v->m4, v->m8);
+    SetTranslation(v->eyeX, v->eyeY, v->eyeZ);
     InvertTransform();
     StoreTransform(m);
     PopTransform();
@@ -409,9 +409,9 @@ struct SubScreen {
     int depth;
     char m52[12];
     float fov;
-    float m68;
-    float m72;
-    float m76;
+    float textureNear;
+    float textureFar;
+    float textureClipPush;
 };
 extern SubScreen g_mapReflect;
 extern int g_subScreenBorderRed;
@@ -422,12 +422,12 @@ extern unsigned short g_subScreenBorderWidth;
 /* The map's scissor words for the sub screen. */
 struct MapScissor {
     char m0[16];
-    unsigned int m16;
-    unsigned int m20;
-    unsigned int m24;
-    unsigned int TopLeft() const { return m16; }
-    unsigned int BottomRight() const { return m20; }
-    unsigned int Region() const { return m24; }
+    unsigned int topLeft;
+    unsigned int bottomRight;
+    unsigned int region;
+    unsigned int TopLeft() const { return topLeft; }
+    unsigned int BottomRight() const { return bottomRight; }
+    unsigned int Region() const { return region; }
 };
 unsigned int *PutView(View *view, unsigned int *p) __asm__("_ZN5CView3Put");
 extern "C" unsigned int *MapManager4Draw(MapMgr *mm, int a, View *v, unsigned int *p);
@@ -448,15 +448,15 @@ void DrawRaceTexture(View *v, RaceCar *car);
 void StepViews(int a, View *v, View *v2, int n)
 {
     if (!g_mainLoopJob->Paused()) {
-        g_mapManager.light.m492++;
-        g_mapManager.light.m496 += 1.0f;
+        g_mapManager.light.frame++;
+        g_mapManager.light.time += 1.0f;
     }
     g_secondViewInUse = v2->cameraMode != -1;
     g_defaultLens = v->lens == 0;
     if (g_raceMirrored) {
         g_courseDrawMirrored = 1;
-        v2->m500 = -1;
-        v->m500 = -1;
+        v2->widthSign = -1;
+        v->widthSign = -1;
         v->SetScreen(480, 272, 0.5f);
     } else {
         g_courseDrawMirrored = 0;
@@ -473,8 +473,8 @@ void StepViews(int a, View *v, View *v2, int n)
     MapManager6Update(mm, 0, v);
     g_fadeSequence.Step();
     g_raceEffects.StepFrame();
-    int btn = g_padReader.m0;
-    if (g_padReader.m8 & 1) {
+    int btn = g_padReader.buttons;
+    if (g_padReader.pressed & 1) {
         if (g_raceInfo->replay) {
             g_overlayHideMode = (g_overlayHideMode + 1) % 2;
         } else if (g_defaultLens) {
@@ -523,7 +523,7 @@ int GetRaceTexture(void)
    0x8001 and 1 for every other. */
 static inline int rcm01ManagerKind(const RaceCar *car)
 {
-    int type = car->m80;
+    int type = car->carType;
     int kind = 0;
     if (type != 1) {
         if (type != 0x1001)
@@ -565,7 +565,7 @@ void BeginRaceSequence(CarList *list, int number, void *seq)
         RaceCar *car = (RaceCar *)list->cars[i];
         car->model.light.col = 0xff000000;
         CCarModel *model = &car->model;
-        g_carManager.Set(i, model, rcm01ManagerKind(car), car->m110);
+        g_carManager.Set(i, model, rcm01ManagerKind(car), car->playerName);
     }
     g_viewsStepped = 0;
     g_overlayHideMode = 0;
@@ -610,12 +610,12 @@ struct rcm01LightColours {
 /* The picture size settings of a view for a w by h picture centred at (ox, oy). */
 static inline void rcm01SetScreen(View *v, int w, int h, float half, int ox, int oy)
 {
-    v->m512 = ox;
-    v->m516 = oy;
-    v->m504 = v->m500 * w;
-    v->m520 = w * half;
-    v->m524 = h * half;
-    v->m508 = h;
+    v->screenX = ox;
+    v->screenY = oy;
+    v->width = v->widthSign * w;
+    v->halfWidth = w * half;
+    v->halfHeight = h * half;
+    v->height = h;
 }
 
 /* @draft 0x0eaeb0 us _Z12DrawRaceCarsiP4ViewP11CCarJobCtrlP7RaceCar
@@ -640,25 +640,25 @@ void DrawRaceCars(int a, View *v, CCarJobCtrl *ctrl, RaceCar *unused)
     for (int i = 0; i < ctrl->nplayers + ctrl->nrivals; i++) {
         RaceCar *car = (RaceCar *)ctrl->cars[i];
         CCarModel *model = &car->model;
-        if (car->m128) {
+        if (car->hidden) {
             model->PlaceModelFromCar(car, 0, 0, 0, 0);
         } else {
             MapLight *light = &g_mapLight;
-            Vec4 pos = { car->m144, car->m148, car->m152 };
-            LightCar(light, &pos, 0, car->m2144);
-            Vec4 *q = &car->m2128;
+            Vec4 pos = { car->posX, car->posY, car->posZ };
+            LightCar(light, &pos, 0, car->courseDistance);
+            Vec4 *q = &car->direction;
             Vec4 p = { q->x, q->w, q->y };
-            Vec4 d = { car->m2192, car->m2196, car->m2200 };
+            Vec4 d = { car->upX, car->upY, car->upZ };
             model->PlaceModelFromCar(car, v->m288, &p, &d, &light->m112);
             rcm01Colour col;
-            if (car->m1796) {
-                float t = 1.0f - car->m2100 / 1000.0f;
-                col.w = light->m76;
+            if (car->jumpEvent) {
+                float t = 1.0f - car->groundClearance / 1000.0f;
+                col.w = light->colour;
                 if (t < 0.0f)
                     t = 0.0f;
                 col.SetAlpha((unsigned int)(col.b[3] * t));
             } else {
-                col.w = light->m76;
+                col.w = light->colour;
             }
             ModelLight *ml = &model->light;
             ml->col = col.w;
@@ -749,33 +749,33 @@ void ReleaseRaceTexture(void)
 void DrawRaceTexture(View *v, RaceCar *car)
 {
     View lv = *v;
-    lv.m484 = 1.0f;
+    lv.aspect = 1.0f;
     float fov = g_mapReflect.fov / 180.0f * 3.14159f * 0.5f;
-    lv.m480 = fov;
-    lv.m496 = 1.0f / TanRational(fov);
+    lv.halfFov = fov;
+    lv.lensScale = 1.0f / TanRational(fov);
     if (g_raceMirrored)
         rcm01SetScreen(&lv, -64, 64, 0.5f, 1840, 1944);
     else
         rcm01SetScreen(&lv, 64, 64, 0.5f, 1840, 1944);
     SubScreen *sub = &g_mapReflect;
-    lv.m488 = sub->m68 * 1000.0f;
-    lv.m492 = sub->m72 * 1000.0f;
-    SetClipPush(sub->m76);
+    lv.nearDistance = sub->textureNear * 1000.0f;
+    lv.farDistance = sub->textureFar * 1000.0f;
+    SetClipPush(sub->textureClipPush);
     if (!g_defaultLens) {
-        lv.m0 = car->m144;
-        lv.m4 = car->m148;
-        lv.m8 = car->m152;
+        lv.eyeX = car->posX;
+        lv.eyeY = car->posY;
+        lv.eyeZ = car->posZ;
     } else {
-        lv.m0 = v->m0;
-        lv.m4 = v->m4;
-        lv.m8 = v->m8;
+        lv.eyeX = v->eyeX;
+        lv.eyeY = v->eyeY;
+        lv.eyeZ = v->eyeZ;
     }
-    lv.m688 = lv.m0;
-    lv.m692 = lv.m4;
-    lv.m696 = lv.m8;
-    lv.m608 = -v->m608;
-    lv.m612 = v->m612 + 3.14159f;
-    lv.m616 = v->m616;
+    lv.keptX = lv.eyeX;
+    lv.keptY = lv.eyeY;
+    lv.keptZ = lv.eyeZ;
+    lv.angleX = -v->angleX;
+    lv.angleY = v->angleY + 3.14159f;
+    lv.angleZ = v->angleZ;
     Matrix m;
     Camera(&lv, &m);
     unsigned int *p = WriteSetTarget(g_raceTextureFormat, 64, 64, g_raceTextureOffset, (void *)g_raceTextureDepth);
