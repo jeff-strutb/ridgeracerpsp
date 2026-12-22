@@ -98,6 +98,7 @@ public:
     float GetRingDistance(float a, float b);
     void PlaceAlongWalls(int i, float x, float z, float *px, float *py, float *pz, float *nx, float *ny,
                   float *nz, float *ux, float *uy, float *uz, float *head);
+    PolySet *GroundSet(int kind);
 
     RoadPoint *road;
     Danmen *danmen;
@@ -106,6 +107,14 @@ public:
     PolySet roadPoly;
     PolySet runOffPoly;
 };
+
+/* One of the two ground sets: 0 the road, 1 the run-off area. */
+inline PolySet *CourseAreas::GroundSet(int kind)
+{
+    if (kind == 0)
+        return &roadPoly;
+    return &runOffPoly;
+}
 
 /* The point a segment test works on, set in one go (w is 1). */
 static inline void cra01SetPoint(Vec4 *p, float x, float y, float z)
@@ -471,17 +480,12 @@ float CourseAreas::GetHeightBelow(float x, float y, float z)
     return h;
 }
 
-/* @draft 0x0e29b8 us _ZN11CourseAreas15FindHeightBelowEPffff
+/* @implements 0x0e29b8 us _ZN11CourseAreas15FindHeightBelowEPffff
    WHAT IT DOES: Finds the ground height below a point in space; returns 0 when there is no
    ground there.
-   HOW: the road set is asked first, then the run-off set; one id is tested after both. The
-   found arm comes first and the return of 0 last, so the run-off query falls into the store and
-   retail's branch to the epilogue with the 0 in its slot follows.
-   Open (7 of 39 words): the 0xffff and the result's address have each other's register, and the
-   second test branches the other way. The constant's priority is 716, the address's 850: gcc guesses
-   both tests not equal (15 and 29 in 100), so the second search counts little. In retail it counts
-   more, and the 0 is set ahead of the second test. A result cleared before one shared test gives
-   the registers, but the first test then no longer jumps over the second.
+   HOW: the road set is asked first, then the run-off set; one id is tested after both. The sets
+   come through GroundSet: its choice still stands in the second arm at the first cse pass, so the
+   jump over the shared test is made only after the branch guesses, as in retail.
    WAITS: no
    entry: the height's address, the point; exit: 1 and the height, or 0 */
 int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
@@ -494,14 +498,13 @@ int CourseAreas::FindHeightBelow(float *out, float x, float y, float z)
     v.y = y;
     v.z = z;
     v.w = 1.0f;
-    id = PolySetFindHeight(&roadPoly, &v, &h);
+    id = PolySetFindHeight(GroundSet(0), &v, &h);
     if (id == 0xffff)
-        id = PolySetFindHeight(&runOffPoly, &v, &h);
-    if (id != 0xffff) {
-        *out = h;
-        return 1;
-    }
-    return 0;
+        id = PolySetFindHeight(GroundSet(1), &v, &h);
+    if (id == 0xffff)
+        return 0;
+    *out = h;
+    return 1;
 }
 
 /* @implements 0x0e2a54 us _ZN11CourseAreas23GetHeightBelowAndNormalEP4Vec4fff
