@@ -5228,6 +5228,142 @@ void *f_05dbf4(char *s0, char *a1, void *a2) {
 
 }
 
+/* ---- the player's vectors as the C++ library holds them: elements copied by constructor ----
+   Shared by the copies of item selectors and button controllers, and by the vectors of selectors,
+   buttons and words. */
+namespace swgV {
+extern "C" {
+void *swg11HeapAlloc(unsigned) __asm__("SwgHeapAlloc");
+void swg11HeapFree(void *) __asm__("SwgHeapFree");
+void *swg11MoveBytes(void *, const void *, unsigned) throw() __asm__("memmove");
+extern char SwgButtonControllerVtable[];
+}
+
+/* a range over records of the movie file, copied as a view: its destructor only walks it */
+struct swg11Entry { int a, b; };                                            /* 8 bytes */
+struct swg11EntryRange {
+    swg11Entry *first, *last, *cap;
+    swg11EntryRange(const swg11EntryRange &o) : first(o.first), last(o.last), cap(o.cap) {}
+    swg11EntryRange &operator=(const swg11EntryRange &o) { first = o.first; last = o.last; cap = o.cap; return *this; }
+};
+struct swg11Choice { int w[9]; };                                           /* 36 bytes */
+struct swg11ChoiceRange {
+    swg11Choice *first, *last;
+    int count;
+    swg11ChoiceRange(const swg11ChoiceRange &o) : first(o.first), last(o.last), count(o.count) {}
+    swg11ChoiceRange &operator=(const swg11ChoiceRange &o) { first = o.first; last = o.last; count = o.count; return *this; }
+    ~swg11ChoiceRange() { for (swg11Choice *e = last, *p = first; p != e; ++p) { } }
+};
+struct swg11Selector {                                                      /* 56 bytes */
+    void *owner;
+    void *movie;
+    void *record;
+    swg11ChoiceRange items;     /* +12 */
+    int index;
+    int current;
+    int hot;
+    int w36, w40;
+    int cantPressName, cantPassName, noFocusName;
+    static void *operator new(unsigned, void *p) throw() { return p; }
+};
+struct swg11Button {                                                        /* 44 bytes */
+    void *vt;
+    const void *command;
+    int *cursor;
+    void *table;
+    swg11EntryRange actions;    /* +16 */
+    int flag;
+    void *parent;
+    swg11Button *prev;
+    swg11Button *next;
+    static void *operator new(unsigned, void *p) throw() { return p; }
+    swg11Button(const swg11Button &o)
+        : vt(SwgButtonControllerVtable), command(o.command), cursor(o.cursor), table(o.table), actions(o.actions),
+          flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
+};
+
+/* the library's iterator: a class around the element pointer */
+template <class T> struct swg11Iter {
+    T *p;
+    swg11Iter(T *const &q) : p(q) {}
+    T &operator*() const { return *p; }
+    swg11Iter &operator++() { ++p; return *this; }
+    swg11Iter operator+(int n) const { return swg11Iter(p + n); }
+    swg11Iter operator-(int n) const { return swg11Iter(p - n); }
+    int operator-(const swg11Iter &o) const { return p - o.p; }
+    bool operator!=(const swg11Iter &o) const { return p != o.p; }
+    T *const &base() const { return p; }
+};
+template <class T> struct swg11Vector {
+    int alloc;
+    T *first, *last, *cap;
+    unsigned size() const { return last - first; }
+    swg11Iter<T> begin() { return swg11Iter<T>(first); }
+    swg11Iter<T> end() { return swg11Iter<T>(last); }
+    T *allocate(unsigned n) { return (T *)swg11HeapAlloc(n * sizeof(T)); }
+    void deallocate(T *block) { if (block) swg11HeapFree(block); }
+};
+
+/* the library algorithms */
+template <class T> static inline void swg11Construct(T *place, const T &x) { new (place) T(x); }
+template <class T> static inline void swg11Destroy(swg11Iter<T> from, swg11Iter<T> to) { for (; from != to; ++from) (&*from)->~T(); }
+template <class T> static inline T *swg11CopyPtr(T *from, T *to, T *out) {
+    for (int n = to - from; n > 0; --n) {
+        *out = *from;
+        ++from;
+        ++out;
+    }
+    return out;
+}
+template <class T> static inline T *swg11CopyBackPtr(T *from, T *to, T *out) {
+    for (int n = to - from; n > 0; --n) *--out = *--to;
+    return out;
+}
+template <class T> static inline swg11Iter<T> swg11Copy(swg11Iter<T> from, swg11Iter<T> to, swg11Iter<T> out) {
+    return swg11Iter<T>(swg11CopyPtr(from.base(), to.base(), out.base()));
+}
+template <class T> static inline swg11Iter<T> swg11CopyBack(swg11Iter<T> from, swg11Iter<T> to, swg11Iter<T> out) {
+    return swg11Iter<T>(swg11CopyBackPtr(from.base(), to.base(), out.base()));
+}
+template <class T> static inline swg11Iter<T> swg11Erase(swg11Vector<T> *v, swg11Iter<T> first, swg11Iter<T> last) {
+    swg11Iter<T> i(swg11Copy(last, v->end(), first));
+    swg11Destroy(i, v->end());
+    v->last = v->last - (last - first);
+    return first;
+}
+
+/* the same on plain words, which the library moves as a block */
+struct swg11Word {
+    int value;
+    swg11Word(int v) : value(v) {}
+    static void *operator new(unsigned, void *p) throw() { return p; }
+};
+static inline int *swg11CopyWordsPtr(const int *from, const int *to, int *out) {
+    swg11MoveBytes(out, from, sizeof(int) * (to - from));
+    return out + (to - from);
+}
+static inline int *swg11CopyWordsBackPtr(const int *from, const int *to, int *out) {
+    const int n = to - from;
+    swg11MoveBytes(out - n, from, sizeof(int) * n);
+    return out - n;
+}
+static inline swg11Iter<int> swg11CopyWords(swg11Iter<int> from, swg11Iter<int> to, swg11Iter<int> out) {
+    return swg11Iter<int>(swg11CopyWordsPtr(from.base(), to.base(), out.base()));
+}
+static inline swg11Iter<int> swg11CopyWordsBack(swg11Iter<int> from, swg11Iter<int> to, swg11Iter<int> out) {
+    return swg11Iter<int>(swg11CopyWordsBackPtr(from.base(), to.base(), out.base()));
+}
+static inline void swg11ConstructWord(int *place, const int &x) { new (place) swg11Word(x); }
+static inline void swg11DestroyWords(swg11Iter<int>, swg11Iter<int>) {}
+
+/* out of line, one per element type; the last argument is the library's empty tag */
+enum { swg11NotTrivial = 0 };
+swgE::swg12Iter swg11CopyNewHandles(swgE::swg12Iter from, swgE::swg12Iter to, swgE::swg12Iter out, int) __asm__("f_061c7c");
+void swg11FillWords(swg11Iter<int> from, swg11Iter<int> to, const int &x) throw() __asm__("f_06544c");
+int *swg11FillNewWordsPtr(int *out, unsigned n, const int &x) throw() __asm__("f_06547c");
+swg11Iter<int> swg11FillNewWords(swg11Iter<int> out, unsigned n, const int &x) throw() __asm__("f_0618ec");
+}
+
 /* ---- swg2c ---- */
 /* TU 117 fragment swg2c: retail 0x05df24..0x061cc8 (the Flash/ActionScript player range,
    C++ with exceptions). Shared-pointer style copy and release helpers, list and vector
@@ -5258,26 +5394,17 @@ void *f_0655a4(void *, void *);
 unsigned char TaggedIteratorLess(char *, void *);
 void SwgObjectDelete(void *);
 
-/* @draft 0x061c7c us f_061c7c
-   WHAT IT DOES: copies the counted handles in [first, last) into the uninitialized array d,
-   bumping each copied count, and returns the end of the copies (uninitialized_copy).
-   HOW: the library loop `for (; first != last; ++first, ++d) construct(d, *first)` with a
-   placement operator new declared throw(), whose null check is retail's test of d; the inline
-   construct's reference to *first is retail's second pointer (v1).
-   Remaining difference (16/19 words, 68 vs 76 bytes): retail keeps three registers, first (a0),
-   a copy of it used for the loads (v1, set from first at entry and from first+8 in the bne delay
-   slot) and first+8 (v0); ours does the loads from a0 and dbr makes the d test a beqzl. Same
-   bytes as the earlier explicit loop; where retail's extra copy comes from is not found. */
-struct Handle061c7c {
-    char *object;
-    int *count;
-    static void *operator new(unsigned, void *q) throw() { return q; }
-    Handle061c7c(const Handle061c7c &o) : object(o.object), count(o.count) { if (count) ++*count; }
-};
-static inline void Construct061c7c(Handle061c7c *p, const Handle061c7c &v) { new (p) Handle061c7c(v); }
-Handle061c7c *f_061c7c(Handle061c7c *first, Handle061c7c *last, Handle061c7c *d) {
-    for (; first != last; ++first, ++d) Construct061c7c(d, *first);
-    return d;
+/* @implements 0x061c7c us f_061c7c
+   WHAT IT DOES: std::uninitialized_copy over vector iterators for counted handles (8 bytes): copy-constructs [first, last) at out, counting each one up, and returns the end of the copies.
+   HOW: the library loop on class iterators; its try block leaves no code, but keeps the instructions of the loop in their blocks.
+   WAITS: no
+   entry: a0 = first, a1 = last, a2 = out; exit: v0 = end of the copies */
+swgE::swg12Iter f_061c7c(swgE::swg12Iter first, swgE::swg12Iter last, swgE::swg12Iter out) {
+    swgE::swg12Iter cur(out);
+    try {
+        for (; first != last; ++first, ++cur) swgE::swg12Construct(&*cur, *first);
+        return cur;
+    } catch (...) { throw; }
 }
 
 /* @implements 0x060ac4 us f_060ac4
@@ -7881,34 +8008,18 @@ struct T56 {
     int w[14];
 };
 
-/* @draft 0x061e30 us f_061e30
+/* @implements 0x061e30 us f_061e30
    WHAT IT DOES: std::uninitialized_copy over plain pointers for item selectors (56 bytes): copy-constructs [first, last) at result and returns the end of the copies.
-   HOW: a selector is copied member by member, its item range (+12) through that range's own copy constructor.
+   HOW: a selector is copied member by member, its item range (+12) through that range's own copy constructor. The library's try block leaves no code, but keeps the instructions of the loop in their blocks.
    WAITS: no
    entry: a0 = first, a1 = last, a2 = result; exit: v0 = end of the copies */
-struct Items061e30 {
-    void *first;
-    void *last;
-    int count;
-    Items061e30(const Items061e30 &o) : first(o.first), last(o.last), count(o.count) {}
-};
-struct Selector061e30 {
-    void *owner;
-    void *movie;
-    void *record;
-    Items061e30 items;
-    int index;
-    int current;
-    int hot;
-    int w36, w40;
-    int cantPressName, cantPassName, noFocusName;
-    static void *operator new(unsigned, void *p) throw() { return p; }
-};
-static inline void construct061e30(Selector061e30 *p, const Selector061e30 &value) { new (p) Selector061e30(value); }
-Selector061e30 *f_061e30(Selector061e30 *first, Selector061e30 *last, Selector061e30 *result)
+swgV::swg11Selector *f_061e30(swgV::swg11Selector *first, swgV::swg11Selector *last, swgV::swg11Selector *result)
 {
-    for (; first != last; ++first, ++result) construct061e30(result, *first);
-    return result;
+    swgV::swg11Selector *cur = result;
+    try {
+        for (; first != last; ++first, ++cur) swgV::swg11Construct(&*cur, *first);
+        return cur;
+    } catch (...) { throw; }
 }
 
 /* @implements 0x0636fc us f_0636fc
@@ -8101,31 +8212,18 @@ void ASSoundObject_deleting_dtor(void *o)
     SwgObjectDelete(o);
 }
 
-struct Sub44 { int a, b, c; };
-struct E44 {
-    int vt; int w1, w2, w3, w4; int b, c; int d1, d2, d3, d4;
-};
-/* @draft 0x061da4 us f_061da4
-   WHAT IT DOES: uninitialized copy: copy-constructs 44-byte records (vtable SwgButtonControllerVtable plus fields) from [first, last) into dest and returns the end of dest.
-   Remaining difference (30/35 words, but every load and store is now in retail's order: c, b, w1..w4, d1..d4 loaded; c, w1..w4, b, d1..d4, vt stored; the vt field is an int so its store stays behind the loads): the cursor and temporary registers are numbered differently (retail first = t6, dest = t5, last = t7, vtable = t8; here first = t5, dest = t4) because retail's two sub-object pointers share v0 while ours leaves v0 as a load temporary. */
-void *f_061da4(char *first, char *last, char *dest)
+/* @implements 0x061da4 us f_061da4
+   WHAT IT DOES: std::uninitialized_copy over plain pointers for button controllers (44 bytes): copy-constructs [first, last) at result and returns the end of the copies.
+   HOW: a button is copied member by member, its actions (+16) through that range's own copy constructor; the vtable is stored last, since nothing waits for it. The try block is the library's, as in f_061e30.
+   WAITS: no
+   entry: a0 = first, a1 = last, a2 = result; exit: v0 = end of the copies */
+swgV::swg11Button *f_061da4(swgV::swg11Button *first, swgV::swg11Button *last, swgV::swg11Button *result)
 {
-    for (; first != last; first += 44, dest += 44) {
-        if (dest) {
-            E44 *s = (E44 *)first, *d = (E44 *)dest;
-            Sub44 *ss = (Sub44 *)&s->w4;
-            int c = ss->c, b = ss->b;
-            int w1 = s->w1, w2 = s->w2, w3 = s->w3, w4 = s->w4;
-            int d1 = s->d1, d2 = s->d2, d3 = s->d3, d4 = s->d4;
-            Sub44 *ds = (Sub44 *)&d->w4;
-            ds->c = c;
-            d->w1 = w1; d->w2 = w2; d->w3 = w3; d->w4 = w4;
-            ds->b = b;
-            d->d1 = d1; d->d2 = d2; d->d3 = d3; d->d4 = d4;
-            d->vt = (int)SwgButtonControllerVtable;
-        }
-    }
-    return dest;
+    swgV::swg11Button *cur = result;
+    try {
+        for (; first != last; ++first, ++cur) swgV::swg11Construct(&*cur, *first);
+        return cur;
+    } catch (...) { throw; }
 }
 
 /* @implements 0x0625ac us _ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE5ArrayD0Ev
@@ -8276,40 +8374,18 @@ void ASMovieClip_dtor(void *o)
 struct E56 {
     int w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13;
 };
-/* @draft 0x061f88 us f_061f88
+/* @implements 0x061f88 us f_061f88
    WHAT IT DOES: std::uninitialized_copy over vector iterators for item selectors (56 bytes): copy-constructs [first, last) at result and returns the end of the copies.
-   HOW: as f_061e30 on a class iterator passed by value, so its cursor has a frame slot; nothing in a selector is a pointer to a selector, so the loop keeps the cursor in a register and stores it at the end.
+   HOW: as f_061e30 on class iterators, the first of which has a frame slot; nothing in a selector is a pointer to a selector, so the loop keeps the cursor in a register and stores it at the end.
    WAITS: no
    entry: a0 = first, a1 = last, a2 = result; exit: v0 = end of the copies */
-struct Items061f88 {
-    void *first;
-    void *last;
-    int count;
-    Items061f88(const Items061f88 &o) : first(o.first), last(o.last), count(o.count) {}
-};
-struct Selector061f88 {
-    void *owner;
-    void *movie;
-    void *record;
-    Items061f88 items;
-    int index;
-    int current;
-    int hot;
-    int w36, w40;
-    int cantPressName, cantPassName, noFocusName;
-    static void *operator new(unsigned, void *p) throw() { return p; }
-};
-struct Iter061f88 {
-    Selector061f88 *p;
-    Selector061f88 &operator*() const { return *p; }
-    Iter061f88 &operator++() { ++p; return *this; }
-    bool operator!=(const Iter061f88 &o) const { return p != o.p; }
-};
-static inline void construct061f88(Selector061f88 *p, const Selector061f88 &value) { new (p) Selector061f88(value); }
-Selector061f88 *f_061f88(Iter061f88 first, Iter061f88 last, Selector061f88 *result)
+swgV::swg11Iter<swgV::swg11Selector> f_061f88(swgV::swg11Iter<swgV::swg11Selector> first, swgV::swg11Iter<swgV::swg11Selector> last, swgV::swg11Iter<swgV::swg11Selector> result)
 {
-    for (; first != last; ++first, ++result) construct061f88(result, *first);
-    return result;
+    swgV::swg11Iter<swgV::swg11Selector> cur(result);
+    try {
+        for (; first != last; ++first, ++cur) swgV::swg11Construct(&*cur, *first);
+        return cur;
+    } catch (...) { throw; }
 }
 
 void SwgHandleAssign(void *d, void *s);
@@ -9448,52 +9524,24 @@ InsRes4 *f_061910(InsRes4 *out, char *t, unsigned *key) {
 }
 struct E44 { void **vt; int w1, w2, w3, w4, w5, w6, w7, w8, w9, w10; };
 struct P44 { E44 *p; };
-/* @draft 0x060d18 us f_060d18
+/* @implements 0x060d18 us f_060d18
    WHAT IT DOES: vector<ButtonController>::erase(first, last): closes the gap of [first, last) and returns first.
    HOW: the library body: the elements behind the range are assigned down over it, the ones left over at the end are destroyed (virtual destructor, slot 0) and the end pointer comes back by the range's length. The iterators are classes: the new end and the destroying cursor each keep a frame slot.
    WAITS: no
    entry: a0 = vector, a1 = first, a2 = last; exit: v0 = first */
-struct Span060d18 {
-    void *first;
-    void *last;
-    int count;
-    Span060d18 &operator=(const Span060d18 &o) { first = o.first; last = o.last; count = o.count; return *this; }
-};
 struct Button060d18 {
     virtual ~Button060d18();
     const void *command;
     int *cursor;
     void *table;
-    Span060d18 actions;
+    swgV::swg11EntryRange actions;
     int flag;
     void *parent;
     Button060d18 *prev;
     Button060d18 *next;
 };
-struct Vector060d18 { int alloc; Button060d18 *first, *last, *limit; };
-struct Iter060d18 {
-    Button060d18 *p;
-    explicit Iter060d18(Button060d18 *q) : p(q) {}
-    Button060d18 &operator*() const { return *p; }
-    Iter060d18 &operator++() { ++p; return *this; }
-    bool operator!=(const Iter060d18 &o) const { return p != o.p; }
-};
-static inline Button060d18 *copy060d18(const Button060d18 *first, const Button060d18 *last, Button060d18 *result) {
-    for (int n = last - first; n > 0; --n) {
-        *result = *first;
-        ++first;
-        ++result;
-    }
-    return result;
-}
-static inline void destroy060d18(Iter060d18 first, Iter060d18 last) {
-    for (; first != last; ++first) (&*first)->~Button060d18();
-}
-Button060d18 *f_060d18(Vector060d18 *v, Button060d18 *first, Button060d18 *last) {
-    Iter060d18 newEnd(copy060d18(last, v->last, first));
-    destroy060d18(newEnd, Iter060d18(v->last));
-    v->last = v->last - (last - first);
-    return first;
+swgV::swg11Iter<Button060d18> f_060d18(swgV::swg11Vector<Button060d18> *v, swgV::swg11Iter<Button060d18> first, swgV::swg11Iter<Button060d18> last) {
+    return swgV::swg11Erase(v, first, last);
 }
 }
 }
@@ -13190,41 +13238,47 @@ int f_058a44(char *s) {
     return res;
 }
 
-/* @draft 0x05f774 us f_05f774
-   Remaining difference: register allocation only (retail keeps the vector in s2 and reuses s1 for the element count in the in-place path; here x lives in s4), 4 bytes longer.
-   WHAT IT DOES: vector fill insert: inserts n copies of *x at pos in a vector of 4-byte elements; when the spare capacity suffices it shifts the tail up with memmove and fills (uninitialized fill for the part past the old end), otherwise allocates a block of size old + max(old, n), memmoves the head, fills, memmoves the tail, frees the old block and updates begin, end and capacity. */
-void f_05f774(Vec8 *v, unsigned *pos, unsigned n, const unsigned *x) {
+/* @implements 0x05f774 us f_05f774
+   WHAT IT DOES: inserts n copies of a word at a place in a vector of words, moving the tail up inside the spare capacity or else moving everything to a new block of twice the size (or more when n asks for it).
+   HOW: the library's _M_fill_insert, as f_06574c. Words are moved as blocks (memmove), which cannot throw, so the try block leaves no code.
+   WAITS: no
+   entry: a0 = vector, a1 = place, a2 = n, a3 = value; exit: none */
+void f_05f774(swgV::swg11Vector<int> *v, swgV::swg11Iter<int> pos, unsigned n, const int &x) {
+    using namespace swgV;
     if (n != 0) {
-        if ((unsigned)(v->c - v->e) >= n) {
-            unsigned xc = *x;
-            unsigned *old = v->e;
-            unsigned ab = (char *)old - (char *)pos;
-            unsigned after = (int)ab >> 2;
-            if (n < after) {
-                memmove(old, old - n, (char *)old - (char *)(old - n));
-                v->e += n;
-                memmove(old - (old - n - pos), pos, (old - n - pos) * 4);
-                f_06544c(pos, pos + n, &xc);
+        if ((unsigned)(v->cap - v->last) >= n) {
+            int copy = x;
+            const unsigned after = v->end().base() - pos.base();
+            swg11Iter<int> oldLast(v->last);
+            if (after > n) {
+                swg11CopyWordsPtr(v->last - n, v->last, v->last);
+                v->last += n;
+                swg11CopyWordsBack(pos, oldLast - n, oldLast);
+                swg11FillWords(pos, pos + n, copy);
             } else {
-                f_06547c(old, n - after, &xc);
-                v->e += n - after;
-                memmove(v->e, pos, ab);
-                v->e += after;
-                f_06544c(pos, old, &xc);
+                swg11FillNewWordsPtr(v->last, n - after, copy);
+                v->last += n - after;
+                swg11CopyWordsPtr(pos.base(), oldLast.base(), v->last);
+                v->last += after;
+                swg11FillWords(pos, oldLast, copy);
             }
         } else {
-            unsigned osz = v->e - v->b;
-            unsigned len = osz + mx8(osz, n);
-            unsigned *nb = (unsigned *)SwgHeapAlloc(len * 4);
-            unsigned bytes = (char *)pos - (char *)v->b;
-            memmove(nb, v->b, bytes);
-            unsigned *p = f_0618ec((unsigned *)((char *)nb + bytes), n, x);
-            unsigned tail = (char *)v->e - (char *)pos;
-            memmove(p, pos, tail);
-            if (v->b) SwgHeapFree(v->b);
-            v->c = nb + len;
-            v->e = (unsigned *)((char *)p + tail);
-            v->b = nb;
+            const unsigned oldSize = v->size();
+            const unsigned size = oldSize + swgE::swg12Max(oldSize, n);
+            swg11Iter<int> newFirst(v->allocate(size));
+            swg11Iter<int> newLast(newFirst);
+            try {
+                newLast = swg11CopyWords(v->begin(), pos, newFirst);
+                newLast = swg11FillNewWords(newLast, n, x);
+                newLast = swg11CopyWords(pos, v->end(), newLast);
+            } catch (...) {
+                v->deallocate(newFirst.base());
+                throw;
+            }
+            v->deallocate(v->first);
+            v->first = newFirst.base();
+            v->last = newLast.base();
+            v->cap = newFirst.base() + size;
         }
     }
 }
@@ -13884,80 +13938,61 @@ struct Nd9 { int f0, f1; In9 v; int g[8]; static void *operator new(unsigned, vo
 struct Vc9 { int al; Nd9 *b, *e, *c; };
 /* @draft 0x060f8c us f_060f8c
    WHAT IT DOES: vector<ItemSelector>::_M_insert_aux: inserts a copy of the 56-byte selector *x before pos.
-   HOW: the library body, as f_0606e4: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result iterator keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by f_061f88. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
+   HOW: the library body, as f_0606e4: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by f_061f88. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
+   Remaining difference: 46 of 279 words, two places. In `*pos = copy` retail reads the copied range's end (sp+16) first and its start after
+   the plain fields, ours the start first. In the loop over the old block retail tests the range's start in one register and steps a
+   second one (move v1,v0); ours has one register and reads the end first. Cause not known.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
-struct Item060f8c { int w[9]; };
-struct Items060f8c {
-    Item060f8c *first;
-    Item060f8c *last;
-    int count;
-    Items060f8c(const Items060f8c &o) : first(o.first), last(o.last), count(o.count) {}
-    Items060f8c &operator=(const Items060f8c &o) { first = o.first; last = o.last; count = o.count; return *this; }
-    ~Items060f8c() { for (Item060f8c *p = first; p != last; ++p) { } }
-};
-struct Selector060f8c {
+struct Selector060f8c {     /* as swgV::swg11Selector, with +36 a pointer */
     void *owner;
     void *movie;
     void *record;
-    Items060f8c items;
+    swgV::swg11ChoiceRange items;
     int index;
     int current;
     int hot;
-    int w36, w40;
+    void *p36;
+    int w40;
     int cantPressName, cantPassName, noFocusName;
     static void *operator new(unsigned, void *p) throw() { return p; }
 };
-struct Vector060f8c { int alloc; Selector060f8c *first, *last, *limit; };
-struct Iter060f8c {
-    Selector060f8c *p;
-    explicit Iter060f8c(Selector060f8c *q) : p(q) {}
-    Selector060f8c &operator*() const { return *p; }
-    Iter060f8c &operator++() { ++p; return *this; }
-    bool operator!=(const Iter060f8c &o) const { return p != o.p; }
-};
-static inline void construct060f8c(Selector060f8c *p, const Selector060f8c &value) { new (p) Selector060f8c(value); }
-static inline Iter060f8c copyBackward060f8c(Selector060f8c *first, Selector060f8c *last, Selector060f8c *result) {
-    for (int n = last - first; n > 0; --n) *--result = *--last;
-    return Iter060f8c(result);
-}
-static inline void destroy060f8c(Iter060f8c first, Iter060f8c last) {
-    for (; first != last; ++first) (&*first)->~Selector060f8c();
-}
-void f_060f8c(Vector060f8c *v, Selector060f8c *pos, const Selector060f8c *x) {
-    if (v->last != v->limit) {
-        construct060f8c(v->last, *(v->last - 1));
+swgV::swg11Iter<Selector060f8c> copyNew060f8c(swgV::swg11Iter<Selector060f8c> from, swgV::swg11Iter<Selector060f8c> to, swgV::swg11Iter<Selector060f8c> out, int) __asm__("f_061f88");
+void f_060f8c(swgV::swg11Vector<Selector060f8c> *v, swgV::swg11Iter<Selector060f8c> pos, const Selector060f8c &x) {
+    using namespace swgV;
+    if (v->last != v->cap) {
+        swg11Construct(v->last, *(v->last - 1));
         ++v->last;
-        Selector060f8c value = *x;
-        copyBackward060f8c(pos, v->last - 2, v->last - 1);
-        *pos = value;
+        Selector060f8c copy = x;
+        swg11CopyBack(pos, swg11Iter<Selector060f8c>(v->last - 2), swg11Iter<Selector060f8c>(v->last - 1));
+        *pos = copy;
     } else {
-        const unsigned oldSize = v->last - v->first;
-        const unsigned len = oldSize != 0 ? 2 * oldSize : 1;
-        Selector060f8c *newStart = (Selector060f8c *)SwgHeapAlloc(len * sizeof(Selector060f8c));
-        Selector060f8c *newEnd = newStart;
+        const unsigned oldSize = v->size();
+        const unsigned size = oldSize != 0 ? 2 * oldSize : 1;
+        swg11Iter<Selector060f8c> newFirst(v->allocate(size));
+        swg11Iter<Selector060f8c> newLast(newFirst);
         try {
-            newEnd = (Selector060f8c *)f_061f88(v->first, pos, newStart, 0);
-            construct060f8c(newEnd, *x);
-            ++newEnd;
-            newEnd = (Selector060f8c *)f_061f88(pos, v->last, newEnd, 0);
+            newLast = copyNew060f8c(v->begin(), pos, newFirst, swg11NotTrivial);
+            swg11Construct(newLast.base(), x);
+            ++newLast;
+            newLast = copyNew060f8c(pos, v->end(), newLast, swg11NotTrivial);
         } catch (...) {
-            destroy060f8c(Iter060f8c(newStart), Iter060f8c(newEnd));
-            if (newStart) SwgHeapFree(newStart);
+            swg11Destroy(newFirst, newLast);
+            v->deallocate(newFirst.base());
             throw;
         }
-        unsigned oldBlock = (unsigned)v->first;
+        unsigned oldBlock = (unsigned)v->first;     /* a plain word: retail makes no guess about its null test */
         Selector060f8c *old = (Selector060f8c *)oldBlock;
-        Selector060f8c *last = v->last;
+        Selector060f8c *oldLast = v->last;
         for (;;) {
-            if (old == last) break;
+            if (old == oldLast) break;
             old->~Selector060f8c();
             ++old;
         }
-        if (oldBlock) SwgHeapFree((void *)oldBlock);
-        v->limit = newStart + len;
-        v->last = newEnd;
-        v->first = newStart;
+        if (oldBlock) swg11HeapFree((void *)oldBlock);
+        v->first = newFirst.base();
+        v->last = newLast.base();
+        v->cap = newFirst.base() + size;
     }
 }
 extern char D_1a3524[]; /* "abs" */
@@ -14139,212 +14174,112 @@ int strtol(void *, int, int);
 void f_05dbf4(void *, void *, void *);
 /* @draft 0x0626ec us f_0626ec
    WHAT IT DOES: a script array's getMember: returns the member the key names, else the element whose number the key's name gives, else an undefined value.
-   HOW: the general lookup f_05dbf4 comes first. When it finds nothing, the key's name becomes a temporary string value whose toInteger (strtol of its text) is the index; past the end of the elements (+24) a new ASUndefined is returned.
+   HOW: the general lookup f_05dbf4 comes first. When it finds nothing, the key's name becomes a temporary string value whose toInteger (strtol of its text) is the index; past the end of the elements (+24) a new undefined value is returned.
+   Remaining difference: 8 of 164 words. The addresses of the string value (sp+16) and of its text (sp+48) are formed one block earlier than in
+   retail, which forms the text's only after the name is found. Probably the order in which the two temporaries are set up; not measured.
    WAITS: no
    entry: a0 = result handle, a1 = array object, a2 = key; exit: v0 = a0 */
-struct Alloc0626ec { ~Alloc0626ec() {} };
-struct Text0626ec {
-    char *p;
-    Text0626ec(const char *s, const Alloc0626ec &a = Alloc0626ec()) { f_05a3e8(this, (void *)s, (void *)&a); }
-    Text0626ec(const Text0626ec &o) { f_05e4a8(this, (void *)&o); }
-    ~Text0626ec() { SwgStringRelease(this); }
-    unsigned length() const { return ((unsigned *)p)[-3]; }
-    const char *c_str() const { p[length()] = D_1a4d14; return p; }
-};
-const char *MovieString0626ec(void *movie, int kind, int id) __asm__("_ZN3swg5Movie9GetStringEii");
-struct Machine0626ec { void *vt; void *movie; };
-struct Key0626ec {
-    Machine0626ec *owner;
-    int id;
-    void *names;
-    const Text0626ec *name;
-    Key0626ec() : owner(0), id(-1), names(0), name(0) {}
-    const char *c_str() const { return id == -1 ? name->c_str() : MovieString0626ec(owner->movie, 7, id); }
-};
-struct Value0626ec {
-    void *vt;
-    int tag;
-    Value0626ec(void *v) : vt(v), tag(0) {}
-    ~Value0626ec() { SwgVariableBase_base_dtor(this); }
-    static void *operator new(unsigned n) { return SwgObjectNew(n); }
-};
-struct Undefined0626ec : Value0626ec { Undefined0626ec() : Value0626ec(ASUndefinedVtable) {} };
-struct String0626ec : Value0626ec {
-    bool hasText;
-    Key0626ec key;
-    Text0626ec text;
-    String0626ec(const Text0626ec &s) : Value0626ec(ASStringVtable), hasText(true), text(s) {}
-    ~String0626ec() { vt = ASStringVtable; }
-    int toInteger() const {
-        if (hasText) return strtol((void *)text.c_str(), 0, 0);
-        return strtol((void *)key.c_str(), 0, 0);
-    }
-};
-struct Array0626ec { char pad0[24]; Hv9 items; };
-static inline unsigned count0626ec(const Hv9 *v) { return v->e - v->b; }
-Hd9 LookUp0626ec(char *self, Ar9 *key) __asm__("f_05dbf4");
-Hd9 f_0626ec(char *self, Ar9 *a) {
-    Hd9 found = LookUp0626ec(self, a);
-    if (found.p) return found;
-    unsigned index = String0626ec(Text0626ec(((Key0626ec *)a)->c_str())).toInteger();
-    Array0626ec *array = (Array0626ec *)self;
-    if (index < count0626ec(&array->items)) return array->items.b[index];
-    return Hd9(new Undefined0626ec);
+swgE::swg12Handle LookUp0626ec(swgE::swg12Array *self, const swgE::swg12Key &key) __asm__("f_05dbf4");
+static inline int toInteger0626ec(const swgE::swg12StringValue &s) {
+    if (s.hasText) return strtol((void *)s.text.c_str(), 0, 0);
+    return strtol((void *)s.key.c_str(), 0, 0);
+}
+swgE::swg12Handle f_0626ec(swgE::swg12Array *self, const swgE::swg12Key &key) {
+    using namespace swgE;
+    swg12Handle found = LookUp0626ec(self, key);
+    if (void *object = found.object) return found;
+    unsigned index = toInteger0626ec(swg12StringValue(swg12Text(key.c_str())));
+    if (index < self->items.size()) return self->items.first[index];
+    return swg12Handle(new swg12Undefined);
 }
 
-/* @draft 0x0606e4 us f_0606e4
+/* @implements 0x0606e4 us f_0606e4
    WHAT IT DOES: vector<VarHandle>::_M_insert_aux: inserts a copy of the counted handle *x before pos.
-   HOW: the library body. With room for one more the last handle is copy-constructed one up, the handles from pos move up by assignment (copy_backward, whose unused result iterator keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by f_061c7c, and the old handles are released. A throwing copy destroys what was built, frees the block and rethrows.
+   HOW: the library body. With room for one more the last handle is copy-constructed one up, the handles from pos move up by assignment (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by f_061c7c, and the old handles are released. A throwing copy destroys what was built, frees the block and rethrows.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
-struct Iter0606e4 {
-    Hd9 *p;
-    explicit Iter0606e4(Hd9 *q) : p(q) {}
-    Hd9 &operator*() const { return *p; }
-    Iter0606e4 &operator++() { ++p; return *this; }
-    bool operator!=(const Iter0606e4 &o) const { return p != o.p; }
-};
-static inline void construct0606e4(Hd9 *p, const Hd9 &value) { new (p) Hd9(value); }
-static inline Iter0606e4 copyBackward0606e4(Hd9 *first, Hd9 *last, Hd9 *result) {
-    for (int n = last - first; n > 0; --n) {
-        --result;
-        --last;
-        SwgHandleAssign(result, last);
-    }
-    return Iter0606e4(result);
-}
-static inline void destroy0606e4(Iter0606e4 first, Iter0606e4 last) {
-    for (; first != last; ++first) SwgHandleReset(&*first);
-}
-void f_0606e4(Hv9 *v, Hd9 *pos, const Hd9 *x) {
-    if (v->e != v->c) {
-        construct0606e4(v->e, *(v->e - 1));
-        ++v->e;
-        Hd9 value(*x);
-        copyBackward0606e4(pos, v->e - 2, v->e - 1);
-        SwgHandleAssign(pos, &value);
+void f_0606e4(swgE::swg12HandleVector *items, swgE::swg12Iter pos, const swgE::swg12Handle &x) {
+    using namespace swgE;
+    if (items->last != items->cap) {
+        swg12Construct(items->last, *(items->last - 1));
+        ++items->last;
+        swg12Handle copy = x;
+        swg12CopyBack(pos, swg12Iter(items->last - 2), swg12Iter(items->last - 1));
+        *pos = copy;
     } else {
-        const unsigned oldSize = v->e - v->b;
-        const unsigned len = oldSize != 0 ? 2 * oldSize : 1;
-        Hd9 *newStart = (Hd9 *)SwgHeapAlloc(len * sizeof(Hd9));
-        Hd9 *newEnd = newStart;
+        const unsigned oldSize = items->size();
+        const unsigned size = oldSize != 0 ? 2 * oldSize : 1;
+        swg12Iter newFirst(items->allocate(size));
+        swg12Iter newLast(newFirst);
         try {
-            newEnd = (Hd9 *)f_061c7c(v->b, pos, newStart, 0);
-            construct0606e4(newEnd, *x);
-            ++newEnd;
-            newEnd = (Hd9 *)f_061c7c(pos, v->e, newEnd, 0);
+            newLast = swgV::swg11CopyNewHandles(items->begin(), pos, newFirst, swg12NotTrivial);
+            swg12Construct(newLast.base(), x);
+            ++newLast;
+            newLast = swgV::swg11CopyNewHandles(pos, items->end(), newLast, swg12NotTrivial);
         } catch (...) {
-            destroy0606e4(Iter0606e4(newStart), Iter0606e4(newEnd));
-            if (newStart) SwgHeapFree(newStart);
+            swg12Destroy(newFirst, newLast);
+            items->deallocate(newFirst.base());
             throw;
         }
-        Hd9 *last = v->e;
-        Hd9 *old = v->b;
+        swg12Handle *oldLast = items->last;
+        swg12Handle *old = items->first;
         for (;;) {
-            if (old == last) break;
-            SwgHandleReset(old);
+            if (old == oldLast) break;
+            swg12HandleReset(old);
             ++old;
         }
-        if (v->b) SwgHeapFree(v->b);
-        v->c = newStart + len;
-        v->e = newEnd;
-        v->b = newStart;
+        items->deallocate(items->first);
+        items->first = newFirst.base();
+        items->last = newLast.base();
+        items->cap = newFirst.base() + size;
     }
 }
 
 /* ---- vector of 4-byte words: insert-aux ---- */
 void *memmove(void *, const void *, unsigned);
 struct Vi9 { int al; int *b, *e, *c; };
-/* @draft 0x06053c us f_06053c
+/* @implements 0x06053c us f_06053c
    WHAT IT DOES: vector<int>::_M_insert_aux: inserts *x before pos in a vector of words.
-   HOW: the library body. With room for one more the last word is copied up, the words from pos move up by one (copy_backward) and the value is stored; a full vector gets a block of twice the size (1 when empty) that takes the head, the value and the tail and replaces the old one.
+   HOW: the library body. With room for one more the last word is copied up, the words from pos move up by one (copy_backward) and the value is stored; a full vector gets a block of twice the size (1 when empty) that takes the head, the value and the tail and replaces the old one. Destroying words is nothing, but it reads the vector's begin, which the null test of the old block then uses.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
-struct Word06053c {
-    int value;
-    Word06053c(int v) : value(v) {}
-    static void *operator new(unsigned, void *p) throw() { return p; }
-};
-static inline int *copyWords06053c(const int *first, const int *last, int *result) {
-    memmove(result, first, sizeof(int) * (last - first));
-    return result + (last - first);
-}
-static inline int *copyWordsBackward06053c(const int *first, const int *last, int *result) {
-    const int count = last - first;
-    memmove(result - count, first, sizeof(int) * count);
-    return result - count;
-}
-void f_06053c(Vi9 *v, int *pos, const int *x) {
-    if (v->e != v->c) {
-        new (v->e) Word06053c(*(v->e - 1));
-        ++v->e;
-        int value = *x;
-        copyWordsBackward06053c(pos, v->e - 2, v->e - 1);
-        *pos = value;
+void f_06053c(swgV::swg11Vector<int> *v, swgV::swg11Iter<int> pos, const int &x) {
+    using namespace swgV;
+    if (v->last != v->cap) {
+        swg11ConstructWord(v->last, *(v->last - 1));
+        ++v->last;
+        int copy = x;
+        swg11CopyWordsBack(pos, swg11Iter<int>(v->last - 2), swg11Iter<int>(v->last - 1));
+        *pos = copy;
     } else {
-        const unsigned oldSize = v->e - v->b;
-        const unsigned len = oldSize != 0 ? 2 * oldSize : 1;
-        int *newStart = (int *)SwgHeapAlloc(len * sizeof(int));
-        int *newEnd = copyWords06053c(v->b, pos, newStart);
-        new (newEnd) Word06053c(*x);
-        ++newEnd;
-        newEnd = copyWords06053c(pos, v->e, newEnd);
-        unsigned old = (unsigned)v->b;
-        if (old) SwgHeapFree((void *)old);
-        v->c = newStart + len;
-        v->e = newEnd;
-        v->b = newStart;
+        const unsigned oldSize = v->size();
+        const unsigned size = oldSize != 0 ? 2 * oldSize : 1;
+        swg11Iter<int> newFirst(v->allocate(size));
+        swg11Iter<int> newLast(newFirst);
+        try {
+            newLast = swg11CopyWords(v->begin(), pos, newFirst);
+            swg11ConstructWord(newLast.base(), x);
+            ++newLast;
+            newLast = swg11CopyWords(pos, v->end(), newLast);
+        } catch (...) {
+            v->deallocate(newFirst.base());
+            throw;
+        }
+        swg11DestroyWords(v->begin(), v->end());
+        v->deallocate(v->first);
+        v->first = newFirst.base();
+        v->last = newLast.base();
+        v->cap = newFirst.base() + size;
     }
 }
 
-/* @draft 0x060e40 us f_060e40
+/* @implements 0x060e40 us f_060e40
    WHAT IT DOES: vector<ItemSelector>::erase(first, last): closes the gap of [first, last) and returns first.
    HOW: the library body, as f_060d18: assign the tail down, destroy what is left over at the end (the destructor only walks the selector's 36-byte items), pull the end pointer back. The iterator to the new end keeps its frame slot.
    WAITS: no
    entry: a0 = vector, a1 = first, a2 = last; exit: v0 = first */
-struct Item060e40 { int w[9]; };
-struct Items060e40 {
-    Item060e40 *first;
-    Item060e40 *last;
-    int count;
-    Items060e40 &operator=(const Items060e40 &o) { first = o.first; last = o.last; count = o.count; return *this; }
-    ~Items060e40() { for (Item060e40 *p = first; p != last; ++p) { } }
-};
-struct Selector060e40 {
-    void *owner;
-    void *movie;
-    void *record;
-    Items060e40 items;
-    int index;
-    int current;
-    int hot;
-    int w36, w40;
-    int cantPressName, cantPassName, noFocusName;
-};
-struct Vector060e40 { int alloc; Selector060e40 *first, *last, *limit; };
-struct Iter060e40 {
-    Selector060e40 *p;
-    explicit Iter060e40(Selector060e40 *q) : p(q) {}
-    Selector060e40 &operator*() const { return *p; }
-    Iter060e40 &operator++() { ++p; return *this; }
-    bool operator!=(const Iter060e40 &o) const { return p != o.p; }
-};
-static inline Selector060e40 *copy060e40(const Selector060e40 *first, const Selector060e40 *last, Selector060e40 *result) {
-    for (int n = last - first; n > 0; --n) {
-        *result = *first;
-        ++first;
-        ++result;
-    }
-    return result;
-}
-static inline void destroy060e40(Iter060e40 first, Iter060e40 last) {
-    for (; first != last; ++first) (&*first)->~Selector060e40();
-}
-Selector060e40 *f_060e40(Vector060e40 *v, Selector060e40 *first, Selector060e40 *last) {
-    Iter060e40 newEnd(copy060e40(last, v->last, first));
-    destroy060e40(newEnd, Iter060e40(v->last));
-    v->last = v->last - (last - first);
-    return first;
+swgV::swg11Iter<swgV::swg11Selector> f_060e40(swgV::swg11Vector<swgV::swg11Selector> *v, swgV::swg11Iter<swgV::swg11Selector> first, swgV::swg11Iter<swgV::swg11Selector> last) {
+    return swgV::swg11Erase(v, first, last);
 }
 
 /* ---- key-event dispatch (0x060b14) ---- */
@@ -14364,7 +14299,7 @@ struct Vq9 {
   virtual Hq9 s13(void *);
 };
 struct It9 { int *p; It9() {} It9(const It9 &o) { p = o.p; } };
-/* @draft 0x060b14 us f_060b14
+/* @implements 0x060b14 us f_060b14
    WHAT IT DOES: sends a key event to the script objects that listen for keys: calls each one's "onKeyDown" or "onKeyUp" function.
    HOW: makes the member key for the name, then goes through the machine's listener list (+364): asks the object for that member (slot 13), and when it is a function runs its code (RunReplayScript at the function's entry) in the object's clip (slot 9); an object without a clip is put on the scope chain (+340) instead.
    WAITS: no
@@ -14408,9 +14343,8 @@ struct List060b14 {
     void push_back(const Handle060b14 &x) { insert(end(), x); }
 };
 struct Machine060b14 { char pad0[340]; List060b14 scopes; char pad348[16]; List060b14 listeners; };
-static inline Function060b14 *castFunction060b14(Variable060b14 *v) {
-    return v ? (Function060b14 *)__dynamic_cast(v, ASVariableTypeInfo, ASFunctionTypeInfo, 0) : 0;
-}
+/* the cast's result as a plain word: retail makes no guess about its null test */
+unsigned castFunction060b14(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
 void f_060b14(char *self, void *player, unsigned char down) {
     Machine060b14 *vm = (Machine060b14 *)self;
     Iter060b14 it = vm->listeners.begin();
@@ -14418,14 +14352,15 @@ void f_060b14(char *self, void *player, unsigned char down) {
     Key060b14 key(vm, down ? D_1a3220 : D_1a322c);
     for (; it != end; ++it) {
         Handle060b14 member = (*it)->getMember(key);
-        Function060b14 *fn = castFunction060b14(member.object);
-        if (fn) {
+        unsigned fn;
+        if (member.object == 0 || (fn = castFunction060b14(member.object, ASVariableTypeInfo, ASFunctionTypeInfo, 0)) == 0) {
+        } else {
             void *clip = (*it)->clip();
             if (clip) {
-                f_161e48(player, fn->entry, clip);
+                f_161e48(player, ((Function060b14 *)fn)->entry, clip);
             } else {
                 vm->scopes.push_back(*it);
-                f_161e48(player, fn->entry, 0);
+                f_161e48(player, ((Function060b14 *)fn)->entry, 0);
             }
         }
     }
@@ -14438,57 +14373,65 @@ unsigned sceKernelCpuSuspendIntr(void);
 void sceKernelCpuResumeIntr(unsigned);
 void *memcpy(void *, const void *, unsigned);
 struct Em9 { ~Em9() {} };
-/* @draft 0x060920 us f_060920
+/* @implements 0x060920 us f_060920
    WHAT IT DOES: basic_string::_M_mutate: makes room to replace oldLen characters at pos by newLen characters (which the caller then writes).
-   HOW: a string that is shared or too small gets a new buffer from f_065060 (at least twice the old capacity once the length reaches 4068), the head and the tail are copied over and the old buffer loses a reference; else the tail moves within the buffer. Then the string is marked unshared, its length set and its end terminated.
+   HOW: the library's text. A string that is shared or too small gets a new buffer from f_065060 (at least twice the old capacity once the length passes what fits a page, 4067), the head and the tail are copied over and the old buffer loses a reference; else the tail moves within the buffer. Then the string is marked unshared, its length set and its end terminated.
    WAITS: no
    entry: a0 = string, a1 = position, a2 = characters replaced, a3 = characters wanted; exit: none */
+void *copyChars060920(void *, const void *, unsigned) throw() __asm__("memcpy");
+void freeChars060920(void *, const void *) throw() __asm__("SwgHeapFreeNoThrow");
+static inline int exchangeAndAdd060920(volatile int *p, int v) {
+    unsigned intr = sceKernelCpuSuspendIntr();
+    int old = *p;
+    *p += v;
+    sceKernelCpuResumeIntr(intr);
+    return old;
+}
 struct Rep060920 {
     unsigned length;
     unsigned capacity;
     int refs;
     char *data() { return (char *)(this + 1); }
+    bool isShared() const { return refs > 0; }
+    static Rep060920 *create(unsigned capacity, const Em9 &alloc) __asm__("f_065060");
+    void dispose(const Em9 &alloc) { if (exchangeAndAdd060920(&refs, -1) <= 0) freeChars060920(this, &alloc); }
 };
 struct Text060920 {
     char *p;
+    char *data() const { return p; }
     Rep060920 *rep() const { return (Rep060920 *)p - 1; }
+    unsigned size() const { return rep()->length; }
+    unsigned capacity() const { return rep()->capacity; }
+    Em9 getAllocator() const { return Em9(); }
 };
-static inline unsigned growCapacity060920(unsigned capacity, unsigned length) {
-    if (capacity < length) {
-        if (length < 4068) return length;
-        unsigned twice = capacity * 2;
-        return twice < length ? length : twice;
-    }
-    return length;
-}
-static inline void dispose060920(char *data, const Em9 &alloc) {
-    char *rep = data - 12;
-    unsigned intr = sceKernelCpuSuspendIntr();
-    volatile int *refs = (volatile int *)(data - 4);
-    int old = *refs;
-    *refs += -1;
-    sceKernelCpuResumeIntr(intr);
-    if (old <= 0) SwgHeapFreeNoThrow(rep, (void *)&alloc);
-}
-void f_060920(char **self, unsigned pos, unsigned oldLen, unsigned newLen) {
-    Text060920 *s = (Text060920 *)self;
-    const unsigned oldSize = s->rep()->length;
+void f_060920(Text060920 *s, unsigned pos, unsigned oldLen, unsigned newLen) {
+    const unsigned oldSize = s->size();
     const unsigned newSize = oldSize + newLen - oldLen;
-    const char *src = s->p + pos + oldLen;
+    const char *src = s->data() + pos + oldLen;
     const unsigned tail = oldSize - pos - oldLen;
-    if (s->rep()->refs > 0 || newSize > s->rep()->capacity) {
-        Em9 alloc;
-        Rep060920 *r = (Rep060920 *)f_065060(growCapacity060920(s->rep()->capacity, newSize), &alloc);
-        if (pos) memcpy(r->data(), s->p, pos);
-        if (tail) memcpy(r->data() + pos + newLen, src, tail);
-        dispose060920(s->p, alloc);
+    if (s->rep()->isShared() || newSize > s->capacity()) {
+        Em9 alloc = s->getAllocator();
+        const unsigned pageCapacity = 4096 - 4 * sizeof(void *) - sizeof(Rep060920) - sizeof(char);
+        Rep060920 *r;
+        if (newSize > s->capacity() && newSize > pageCapacity)
+            r = Rep060920::create(newSize > 2 * s->capacity() ? newSize : 2 * s->capacity(), alloc);
+        else
+            r = Rep060920::create(newSize, alloc);
+        try {
+            if (pos) copyChars060920(r->data(), s->data(), pos);
+            if (tail) copyChars060920(r->data() + pos + newLen, src, tail);
+        } catch (...) {
+            r->dispose(s->getAllocator());
+            throw;
+        }
+        s->rep()->dispose(alloc);
         s->p = r->data();
     } else if (tail && oldLen != newLen) {
-        memmove(s->p + pos + newLen, src, tail);
+        memmove(s->data() + pos + newLen, src, tail);
     }
     s->rep()->refs = 0;
     s->rep()->length = newSize;
-    s->p[newSize] = 0;
+    s->data()[newSize] = 0;
 }
 
 /* ---- pointer-to-member call on a value object (0x0602c0) ---- */
@@ -14501,7 +14444,7 @@ struct Vz9 {
   virtual int s6(); virtual void s7(); virtual void *s8();
 };
 struct Hz9 { Vz9 *p; int *c; ~Hz9() { SwgHandleReset(this); } };
-/* @draft 0x0602c0 us f_0602c0
+/* @implements 0x0602c0 us f_0602c0
    WHAT IT DOES: the script machine's one-operand operators (increment, decrement): pops a value, applies the operator to a copy of it and pushes the result.
    HOW: an undefined value (kind 3) is replaced by a new integer 0, any other is cloned (slot 8); each arm builds its own handle, runs the operator on it and pushes it.
    WAITS: no
@@ -14513,14 +14456,18 @@ struct Variable0602c0 {
     virtual Variable0602c0 *clone();        /* 8 */
 };
 typedef void (Variable0602c0::*Operator0602c0)();
-struct Handle0602c0 {
+/* the counted handle, named by its out-of-line constructor (0x05daa4, SwgHandleInit): called directly, so that the
+   handle's address is taken after the new object is built */
+struct f_05daa4 {
     Variable0602c0 *object;
     int *refs;
-    explicit Handle0602c0(void *o) { SwgHandleInit(this, o); }
-    Handle0602c0(const Handle0602c0 &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
-    ~Handle0602c0() { SwgHandleReset(this); }
+    explicit f_05daa4(void *o);
+    f_05daa4(const f_05daa4 &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
+    ~f_05daa4() { SwgHandleReset(this); }
     Variable0602c0 *operator->() const { return object; }
+    Variable0602c0 *get() const { return object; }
 };
+typedef f_05daa4 Handle0602c0;
 struct Links0602c0 { Links0602c0 *next, *prev; };
 struct Node0602c0 : Links0602c0 { Handle0602c0 value; };
 struct Iter0602c0 {
@@ -14532,7 +14479,7 @@ struct Iter0602c0 {
 };
 struct Stack0602c0 {
     int alloc;
-    Links0602c0 *head;
+    Node0602c0 *head;
     Iter0602c0 erase(Iter0602c0 pos) __asm__("HandleListErase");
     Iter0602c0 insert(Iter0602c0 pos, const Handle0602c0 &x) __asm__("HandleListInsert");
     Iter0602c0 end() { return Iter0602c0(head); }
@@ -14553,11 +14500,11 @@ void f_0602c0(char *self, Operator0602c0 op) {
     Handle0602c0 operand = stack.back(); stack.pop_back();
     if (operand->kind() == 3) {
         Handle0602c0 value(new Integer0602c0(0));
-        (value.object->*op)();
+        (value.get()->*op)();
         stack.push_back(value);
     } else {
         Handle0602c0 value(operand->clone());
-        (value.object->*op)();
+        (value.get()->*op)();
         stack.push_back(value);
     }
 }
@@ -15277,36 +15224,17 @@ static inline It44 mkIt44(E44 *p) { It44 i; i.p = p; return i; }
 static inline void kill44(E44 *f, E44 *l) {
     for (; f != l; ++f) (*(void (**)(void *))*(void **)f)(f);
 }
-/* @draft 0x061ee0 us f_061ee0
+/* @implements 0x061ee0 us f_061ee0
    WHAT IT DOES: std::uninitialized_copy over vector iterators for button controllers (44 bytes): copy-constructs [first, last) at res and returns the end of the copies; the fourth argument is the library's empty type tag.
    HOW: as f_061da4 on a class iterator passed by value. A button's prev and next are pointers of the iterator's own pointer type, so the stores into the copy may change the cursor: it stays in its frame slot and is read again on every pass, unlike in f_061f88.
    WAITS: no
    entry: a0 = first, a1 = last, a2 = res; exit: v0 = end of the copies */
-struct Span061ee0 {
-    void *first;
-    void *last;
-    int count;
-    Span061ee0(const Span061ee0 &o) : first(o.first), last(o.last), count(o.count) {}
-};
-struct Button061ee0 {
-    char *vt;
-    const void *command;
-    int *cursor;
-    void *table;
-    Span061ee0 actions;
-    int flag;
-    void *parent;
-    E44 *prev;
-    E44 *next;
-    static void *operator new(unsigned, void *p) throw() { return p; }
-    Button061ee0(const Button061ee0 &o)
-        : vt(SwgButtonControllerVtable), command(o.command), cursor(o.cursor), table(o.table), actions(o.actions),
-          flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
-};
-static inline void construct061ee0(E44 *p, const E44 &value) { new (p) Button061ee0((const Button061ee0 &)value); }
-extern "C" E44 *f_061ee0(It44 first, It44 last, E44 *res, int tag) {
-    for (; first != last; ++first, ++res) construct061ee0(res, *first);
-    return res;
+extern "C" swgV::swg11Iter<swgV::swg11Button> f_061ee0(swgV::swg11Iter<swgV::swg11Button> first, swgV::swg11Iter<swgV::swg11Button> last, swgV::swg11Iter<swgV::swg11Button> result) {
+    swgV::swg11Iter<swgV::swg11Button> cur(result);
+    try {
+        for (; first != last; ++first, ++cur) swgV::swg11Construct(&*cur, *first);
+        return cur;
+    } catch (...) { throw; }
 }
 
 /* the button controller as the library copies it: member by member, the vtable first */
@@ -15607,13 +15535,11 @@ struct ObI {
 /* @draft 0x05fce4 us f_05fce4
    WHAT IT DOES: the script machine's binary operators: pops the right and the left operand, applies the operator to a copy of the left one and pushes the result.
    HOW: the copy has the type the operator needs: a left operand that is no string (kind 7) becomes one when the right one is; an integer (5) becomes a float (16-byte object) when the right one is a float (6) or when the operator is the one at slot 30 (D_1a2f84); an undefined value (3) becomes the integer 0; anything else is cloned (slot 8). Each arm builds its own handle, runs the operator on it and pushes it.
+   Remaining difference: 16 bytes too long. Retail has one landing pad that frees the unfinished object for the string and the float arms, ours
+   one for each. The string value comes from the shared swg12 classes and the float from Value05fce4, so the two pads may not be
+   the same to the compiler; not measured.
    WAITS: no
    entry: a0 = machine, a1 = operator (a pointer to member function passed by value: its address); exit: none */
-struct Text05fce4 {
-    char *p;
-    Text05fce4(const Text05fce4 &o) { f_05e4a8(this, (void *)&o); }
-    ~Text05fce4() { SwgStringRelease(this); }
-};
 struct Variable05fce4 {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
     virtual int kind();                     /* 6 */
@@ -15621,20 +15547,24 @@ struct Variable05fce4 {
     virtual Variable05fce4 *clone();        /* 8 */
     virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13(); virtual void v14();
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
-    virtual Text05fce4 toString();          /* 21 */
+    virtual swgE::swg12Text toString();          /* 21 */
     virtual void v22(); virtual void v23();
     virtual double toNumber();              /* 24 */
 };
 typedef void (Variable05fce4::*Operator05fce4)(Variable05fce4 *right);
 struct OperatorWords05fce4 { int entry; int adjust; };
-struct Handle05fce4 {
+/* the counted handle, named by its out-of-line constructor (0x05daa4, SwgHandleInit): called directly, so that the
+   handle's address is taken after the new object is built */
+struct f_05daa4 {
     Variable05fce4 *object;
     int *refs;
-    explicit Handle05fce4(void *o) { SwgHandleInit(this, o); }
-    Handle05fce4(const Handle05fce4 &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
-    ~Handle05fce4() { SwgHandleReset(this); }
+    explicit f_05daa4(void *o);
+    f_05daa4(const f_05daa4 &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
+    ~f_05daa4() { SwgHandleReset(this); }
     Variable05fce4 *operator->() const { return object; }
+    Variable05fce4 *get() const { return object; }
 };
+typedef f_05daa4 Handle05fce4;
 struct Links05fce4 { Links05fce4 *next, *prev; };
 struct Node05fce4 : Links05fce4 { Handle05fce4 value; };
 struct Iter05fce4 {
@@ -15646,7 +15576,7 @@ struct Iter05fce4 {
 };
 struct Stack05fce4 {
     int alloc;
-    Links05fce4 *head;
+    Node05fce4 *head;
     Iter05fce4 erase(Iter05fce4 pos) __asm__("HandleListErase");
     Iter05fce4 insert(Iter05fce4 pos, const Handle05fce4 &x) __asm__("HandleListInsert");
     Iter05fce4 end() { return Iter05fce4(head); }
@@ -15666,13 +15596,6 @@ struct Value05fce4 {
 };
 struct Integer05fce4 : Value05fce4 { int value; Integer05fce4(int v) : Value05fce4(ASIntegerVtable), value(v) {} };
 struct Float05fce4 : Value05fce4 { double value; Float05fce4(double v) : Value05fce4(ASFloatVtable), value(v) {} };
-struct Key05fce4 { void *owner; int id; void *set; void *name; Key05fce4() : owner(0), id(-1), set(0), name(0) {} };
-struct String05fce4 : Value05fce4 {
-    bool hasText;
-    Key05fce4 key;
-    Text05fce4 text;
-    String05fce4(const Text05fce4 &s) : Value05fce4(ASStringVtable), hasText(true), text(s) {}
-};
 void f_05fce4(char *self, Operator05fce4 op) {
     Stack05fce4 &stack = ((Machine05fce4 *)self)->stack;
     Handle05fce4 right = stack.back(); stack.pop_back();
@@ -15680,25 +15603,25 @@ void f_05fce4(char *self, Operator05fce4 op) {
     int leftKind = left->kind();
     int rightKind = right->kind();
     if (leftKind != 7 && rightKind == 7) {
-        Handle05fce4 value(new String05fce4(left->toString()));
-        (value.object->*op)(right.object);
+        Handle05fce4 value(new swgE::swg12StringValue(left->toString()));
+        (value.get()->*op)(right.get());
         stack.push_back(value);
     } else if (leftKind == 5 && rightKind == 6) {
         Handle05fce4 value(new Float05fce4(left->toNumber()));
-        (value.object->*op)(right.object);
+        (value.get()->*op)(right.get());
         stack.push_back(value);
     } else if (leftKind == 5 && rightKind == 5
                && ((OperatorWords05fce4 *)&op)->entry == 120 && ((OperatorWords05fce4 *)&op)->adjust == D_1a2f88) {
         Handle05fce4 value(new Float05fce4(left->toNumber()));
-        (value.object->*op)(right.object);
+        (value.get()->*op)(right.get());
         stack.push_back(value);
     } else if (leftKind == 3) {
         Handle05fce4 value(new Integer05fce4(0));
-        (value.object->*op)(right.object);
+        (value.get()->*op)(right.get());
         stack.push_back(value);
     } else {
         Handle05fce4 value(left->clone());
-        (value.object->*op)(right.object);
+        (value.get()->*op)(right.get());
         stack.push_back(value);
     }
 }
