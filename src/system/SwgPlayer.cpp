@@ -6565,7 +6565,7 @@ extern swg04Block *swg04HeapTop __asm__("D_291748");
    HOW: a large block is taken whole when it has the exact size, or loses its tail when more than a header would be left.
    WAITS: no
    entry: a0 = byte count; exit: v0 = block address or 0
-   STILL DIFFERS: (111 of 128 words, 4 bytes short) the block being looked at is in a0 (retail v1), its size in a1 (a0) and what is left of it in v1 (a1); and retail fills the slot of the test for an empty class list with `li v0,-16`, which it then has twice. The second read of the heap top goes through a volatile pointer only because retail loads it again. */
+   Remaining difference: 508 bytes against 512, 111 of 128 words: retail fills the slot of the test for an empty class list from the branch target (`li v0,-16`, which it then has twice), so that test was not taken for a pointer's; holding the block as a plain word does not give it. The block, its size and what is left of it are in a0, a1 and v1, in retail v1, a0 and a1. The second read of the heap top goes through a volatile pointer only because retail loads it again. */
 void *SwgHeapAlloc(unsigned n) {
     if (n == 0) {
         puts(D_1a2d94);
@@ -9077,7 +9077,7 @@ int f_045e58(int *s, char *a1) {
 
 /* @draft 0x04c7b8 us f_04c7b8
    WHAT IT DOES: for the 172-byte entry a1, packs four float channels (scaled by 255 and converted to unsigned bytes) from the four arrays a2,a3,t0,t1 into one word per corner at offset 4 + 20*i.
-   Remaining difference (11/86, w78): the colour as one expression gives retail's or chain (t2, t2, v1, v0); left is a rotation of three registers: retail i in t3, i*4 in a1, colour in t2; ours i in a1, i*4 in t2, colour in t3. global-alloc takes i*4 (pseudo 198, priority 2631) before i (194, 674) and gives it t2 although a1 is free in the loop; why a1 is passed over is not found. */
+   Remaining difference: 11 of 86 words, a rotation of three registers: retail has i in t3, i*4 in a1 and the colour in t2, ours a1, t2 and t3. The allocator serves i too early. */
 void f_04c7b8(char *s, int a1, float *r, float *g, float *b, float *a) {
     if (*(int *)(s + 32) >= a1) {
         unsigned *w = (unsigned *)(*(char **)(s + 36) + a1 * 172 + 4);
@@ -9180,7 +9180,7 @@ void f_049e0c(Swg02TextOwner *owner, Swg02TextItem *item, int unused, Swg02Place
               place->b * (item->colour[2] / 255.0f), place->a * (item->colour[3] / 255.0f));
 }
 
-/* @draft 0x0451b4 us SwgHeapInit
+/* @implements 0x0451b4 us SwgHeapInit
    WHAT IT DOES: one-time init of the SWG player's heap: returns 1 when D_241000 is already set; otherwise allocates the a0-byte arena (f_153558), sets up the 10-bucket free-list table (memset), computes the aligned remaining size and publishes the arena globals, sets D_241000 and returns 0. */
 int SwgHeapInit(unsigned a0) {
     if (D_241000) return 1;
@@ -9195,10 +9195,9 @@ int SwgHeapInit(unsigned a0) {
     memset((void *)D_291680, 0, n);
     unsigned e = (D_291680 + n + 15) & ~15u;
     unsigned r = D_291420 - (e - D_291680);
-    D_291668 = r;
+    D_291668 = D_29166c = r;
     D_241008 = a0;
     D_241000 = 1;
-    D_29166c = r;
     D_291748 = e;
     D_29174c = 0;
     D_291410 = 0;
@@ -12018,7 +12017,7 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer; ours after. Declaring the answer before or after the block pointer only moves the two clears; cause not found. */
+   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer, ours after; the clears are ready first whichever is declared first. */
 swg05Result f_0502bc(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -12130,7 +12129,7 @@ inline void *operator new(unsigned, void *p) throw() { return p; }
    HOW: the member constructors; when one runs out of memory the members built before it are taken down in reverse order.
    WAITS: no
    entry: a0 = storage for the machine; exit: none
-   STILL DIFFERS: (16 of 197 words) registers only: retail keeps the address of the root handle in the stack slot and that of the locals handle in s8, ours the other way round (allocation order of the two). */
+   Remaining difference: 16 of 197 words, registers only: retail keeps the address of the root handle in the stack slot and that of the locals handle in s8, ours the other way round; in retail the two weigh the same. */
 void swg04RegisterReset(void *) throw() __asm__("SwgHandleReset");
 struct swg04NodeGuard { ~swg04NodeGuard() {} };
 struct swg04CountGuard { ~swg04CountGuard() {} };
@@ -12275,18 +12274,18 @@ static inline bool swg04OfferMember(swgB::swg04Object *self, const swgB::swg04Ke
     return false;
 }
 
-/* @draft 0x04f428 us f_04f428
+/* @implements 0x04f428 us f_04f428
    WHAT IT DOES: sets a member of a script object. The prototype is offered the value first (slot 45) and may take it; else it is stored in the object's own members. When the member is __proto__, the value also becomes the object's prototype (slot 12): the value itself when it is a property handler, else what its slot 11 gives.
    WAITS: no
-   entry: a0 = object, a1 = key, a2 = value handle; exit: v0 = 1
-   STILL DIFFERS: (67 of 189 words, 4 bytes too long, nearly all branch distances) at the null test of the value retail branches straight to the shared `lw v1,0(a0)`; ours takes a copy of that load into the delay slot. */
+   entry: a0 = object, a1 = key, a2 = value handle; exit: v0 = 1 */
 int f_04f428(swgB::swg04Object *self, const swgB::swg04Key &key, const swgB::swg04Handle &value) {
     if (swg04OfferMember(self, key, value)) return 1;
     self->members[key] = value;
     swgB::swg04Machine *machine = value->machine();
     if (machine && machine->keyProto.equals(key)) {
         swgB::swg04Object *prototype;
-        if (value.object == 0 || (prototype = (swgB::swg04Object *)__dynamic_cast(value.object, ASVariableTypeInfo, ASPropertyHandlerTypeInfo, 0)) == 0)
+        void *object = value.object;
+        if (object == 0 || (prototype = (swgB::swg04Object *)__dynamic_cast(object, ASVariableTypeInfo, ASPropertyHandlerTypeInfo, 0)) == 0)
             prototype = value->hookedPart();
         self->setPrototype(prototype);
     }
@@ -12305,7 +12304,7 @@ extern int **D_291690; extern int *D_291410; extern int *D_29174c;
    HOW: a block costs its rounded size plus a 16-byte header; a size word below the number of classes is a class number and stands for 1 << (class + smallest shift + 1) bytes.
    WAITS: no
    entry: none; exit: none
-   STILL DIFFERS: (154 of 186 words, 4 bytes short) ours moves one symbol's high half more out of each loop (the format string's in the first, D_291744's in the others); that takes a saved register and puts the free byte count on the stack. */
+   Remaining difference: 740 bytes against 744, 154 of 186 words: ours moves one symbol's high half more out of each loop (the format string's in the first, D_291744's in the others); that takes a saved register and puts the free byte count on the stack. */
 struct swg04HeapBlock { swg04HeapBlock *next, *prev; unsigned size; int pool; };
 static inline unsigned swg04BlockBytes(unsigned size) {
     unsigned bytes = (size + 15) & ~15u;
@@ -12813,7 +12812,7 @@ struct Swg03OpenHandler : swg3a::Swg03Sized {
 /* @draft 0x04a648 us SwgMovieCreate
    WHAT IT DOES: opens a SWG movie for a player, in place of the one it had. A renderer, a sound controller and a callback object can be passed in; the player makes, and later frees, the ones that are not.
    HOW: makes the movie's memory, the missing objects and the movie; when the file asks for scripts, a script machine with the handler of the game's own functions; restarts the movie, gives it the textures, and turns the file's two lists of offsets (pictures and texts) into tables of addresses for the player's own callback object.
-   DIFFERS: 1748 bytes against 1768, 314 of 442 words. (1) Retail saves the address of a new sound controller, callback object or renderer (move s4,v0) before it writes the vtable, here after. (2) The landing pad of the block vector has its own copy of the free (the 20 bytes), here it jumps into the usual path. (3) s1, s2, s4 and s5 are handed out in another order. Cause of all three not found; an empty base class with its own vtable does not give (1).
+   Remaining difference: 1748 bytes against 1768, 314 of 442 words. (1) Retail saves the address of a new sound controller, callback object or renderer (move s4,v0) before it writes the vtable, here after. (2) The landing pad of the block vector has its own copy of the free (the 20 bytes), here it jumps into the usual path. (3) s1, s2, s4 and s5 are handed out in another order. An empty base class with its own vtable does not give (1).
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = textures, a3 = unused, t0 = callback object, t1 = sound controller, t2 = renderer (each may be 0); exit: v0 = 1, or 0 when there is no valid file */
 int SwgMovieCreate(swg3a::Swg03Player *self, swg3a::Swg03File *file, int *textures, int unused, swg3a::Swg03CallBack *callBack,
@@ -12928,7 +12927,7 @@ void f_04c4c8(swg3a::Swg03Player *self, int index, float cx, float cy, float ang
 /* @draft 0x04cb48 us f_04cb48
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   DIFFERS: 22 of 185 words. Retail negates left and top one after the other, here the negation of top comes two products later, and f5 and f6 are exchanged. Working out the width and height before or after the two negations gives the same code; cause not found.
+   Remaining difference: 22 of 185 words: retail negates left and top one after the other, here the width's product comes between them (all are ready at once and of equal weight), and f5 and f6 are exchanged. Neither the order of the statements nor the products inside right and bottom change it.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void f_04cb48(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -12974,7 +12973,7 @@ void f_04cb48(swg3a::Swg03Player *self, int index, float cx, float cy, float ang
 /* @draft 0x04ce2c us f_04ce2c
    WHAT IT DOES: like 0x04cb48, but the sprite is also moved: the point (cx, cy) of it, about which it is scaled and turned, comes to lie at (x + cx, y + cy).
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   DIFFERS: 6 of 185 words. Retail negates left and top one after the other, here the negation of top comes some products later. Working out the width and height before or after the two negations gives the same code; cause not found.
+   Remaining difference: 6 of 185 words: the same two negations as in f_04cb48.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale, f17, f18 = place; exit: none */
 void f_04ce2c(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy, float x, float y) {
@@ -13565,7 +13564,7 @@ struct Rz {
    WHAT IT DOES: reads a member of an object with built-in methods: an own member first (slot 13); else, when the name is a built-in property, remembers who asks, with no arguments, and lets the object answer it (slot 43, how = 0). A name that is unknown or a method gives an empty handle.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = caller, a3 = key; exit: v0 = a0
-   STILL DIFFERS: (18 of 69 words) saved registers: retail has the result in s2, the object in s3, the key in s1 and the method map in s0. A result that is returned empty last in the source gives the right key and map registers but not the other two. */
+   Remaining difference: 18 of 69 words, saved registers: retail has the map in s0, the key in s1, the result in s2 and the object in s3. Returning the empty result last gives the first two but not the others. */
 swgB::swg04Handle f_04f248(swgB::swg04Hooked *self, swgB::swg04Variable *caller, const swgB::swg04Key &key) {
     swgB::swg04Handle own = self->getMember(key);
     if (!own.isNull()) return own;
@@ -13677,7 +13676,7 @@ void f_04e74c(void *, int);
 /* @draft 0x04b9c4 us f_04b9c4
    WHAT IT DOES: opens a SWG movie whose sprites the player draws itself, in place of the one it had. The renderer it makes only collects the movie's quads; the texture numbers passed in are looked up in place.
    HOW: makes the movie's memory, the renderer, sound controller, callback object and the movie; when the file asks for scripts, a script machine with the handler of the game's own functions; restarts the movie, then turns each sprite's texture number into the texture.
-   DIFFERS: 1312 bytes against 1332, 104 of 333 words: the same as SwgMovieCreate, (1) a new object's address is saved after the vtable is written, not before, (2) the block vector's landing pad has no copy of the free of its own (the 20 bytes), (3) s1 and s2 are exchanged. Cause not found.
+   Remaining difference: 1312 bytes against 1332, 104 of 333 words: (1) and (2) of SwgMovieCreate, and s1 and s2 are exchanged.
    WAITS: no
    entry: a0 = player, a1 = SWG file, a2 = texture numbers, a3, t0 = two words kept in the player; exit: v0 = 1, or 0 when there is no valid file ("NotSWGFILE" is printed for a bad one) */
 int f_04b9c4(swg3a::Swg03Player *self, void *file, int *textures, int a3, int a4) {
@@ -15164,31 +15163,6 @@ int f_126e54x(const char *, ...) __asm__("iprintf");
 extern char D_1a2fec[];
 struct Hn { Vs *p; int *c; Hn() {} ~Hn() { SwgHandleReset(this); } };
 
-/* @draft 0x05099c us f_05099c
-   WHAT IT DOES: finds the entry for the key in the map at +348 (f_05f1f4), inserting a default entry (zero fields, -1, an empty counted reference) at that position with f_05f238 when it is absent or its key is larger; then calls HandleListInsert on the tree at +340 with that tree's end position and the entry's value reference (+36).
-   Remaining difference: 11 of 87 words: argument setup order at the first call and the order of two scratch stores in the insert arm. */
-void f_05099c(char *self, unsigned key) {
-  char *m = self + 348;
-  char *t = self + 340;
-  It4 pos, end, res, h;
-  f_05f1f4(&pos, m, &key);
-  end.p = *(int *)(m + 4);
-  if (pos.p == end.p || lt(key, *(unsigned *)(pos.p + 16))) {
-    h.p = pos.p;
-    KV28 kv;
-    V32 v;
-    kv.key = key; kv.a = v.a; kv.b = v.b; kv.c = v.c; kv.d = v.d;
-    kv.r.p = v.r.p; kv.r.rc = v.r.rc;
-    if (kv.r.rc) ++*(int *)kv.r.rc;
-    H2 h2(h);
-    f_05f238(&res, m, &h2, &kv);
-    pos = res;
-  }
-  It4 out, e2;
-  e2.p = *(int *)(t + 4);
-  HandleListInsert(&out, t, &e2, (char *)pos.p + 36);
-}
-
 /* @implements 0x0552c4 us f_0552c4
    WHAT IT DOES: takes the top node of the registry tree at +328, copies its counted handle (+8/+12), erases the node (HandleListErase), then asks the handle's object for an integer (virtual slot 7) and its name string (virtual slot 21), terminates the name and prints both with iprintf (D_1a2fec); releases the name and the handle.
    The iterator argument is a temporary It4(nxp) (no named copy: retail's 128-byte frame), h is declared before it (retail h at 0, it at 16), and the top-node link is read as int so the first it.p store survives flow's dead-store pass (41 -> 1 word).
@@ -15843,16 +15817,16 @@ static inline void swg04DrawNumber(PictureTable *self, PictureTarget *target, co
     target->draw(&draw, arg, state);
 }
 
-/* @draft 0x04de10 us f_04de10
+/* @implements 0x04de10 us f_04de10
    WHAT IT DOES: draws one picture item of a movie. When the table has a hook object it is told the item's blend and depth and offered the picture with its position and tinted colour (each byte over 255, times the state's tint); when there is none or it declines, a 24-byte draw record with the number the picture's name spells, its blend and colour goes to the target's slot 10.
    HOW: the record is written in both arms, with and without a hook; the compiler joins their tails.
    WAITS: no
-   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none
-   STILL DIFFERS: (17 of 96 words) saved registers only: retail has the item in s0, the state in s1, the target in s3 and the index times 4 in s4; ours swaps each pair (allocation order). */
+   entry: a0 = picture table, a1 = target, a2 = unused, a3 = item, t0 = argument passed on, t1 = drawing state; exit: none */
 void f_04de10(PictureTable *self, PictureTarget *target, int unused, const PictureItem *item, int arg, DrawState *state) {
-    PictureHook *hook = self->hook;
+    unsigned hooked = (unsigned)self->hook;
     int index = item->index;
-    if (hook) {
+    if (hooked) {
+        PictureHook *hook = (PictureHook *)hooked;
         hook->blend = item->blend;
         hook->depth = (int)state->m[3];
         if (hook->draw(self->items[index], state->x, state->y,
@@ -15974,6 +15948,7 @@ struct StrOut {
 
 /* the reference-counted holder of a value object */
 enum HandleOutOfLine { handleOutOfLine };
+enum HandleCounted { handleCounted };
 struct VarHandle {
     Variable *object;
     int *refs;
@@ -15985,6 +15960,13 @@ struct VarHandle {
         if (p) { int *n = (int *)HeapAlloc(4); *n = 1; refs = n; }
     }
     VarHandle(HandleOutOfLine, void *p) { HandleInit(this, p); }
+    /* the first handle of a new object: the count is written through the handle's own pointer */
+    VarHandle(HandleCounted, void *p) {
+        CountAllocator g;
+        object = (Variable *)p;
+        refs = 0;
+        if (p) { refs = (int *)HeapAlloc(4); *refs = 1; }
+    }
     VarHandle(const VarHandle &o) { object = o.object; refs = o.refs; if (refs) ++*refs; }
     VarHandle &operator=(const VarHandle &o) {
         if (this != &o) { HandleReset(this); object = o.object; refs = o.refs; if (refs) ++*refs; }
@@ -16694,7 +16676,7 @@ Clip *f_0524dc(ASContext *vm) {
    HOW: the null test and the cast's result, a plain word, are joined in one condition as in f_051df8.
    WAITS: no
    entry: a0 = machine; exit: v0 = clip
-   Remaining difference: 2 of 75 words: retail has `move a3,sp` in the slot of the closing jump, ours has it ahead of the jump with an empty slot; cause not found. */
+   Remaining difference: 2 of 75 words: retail has `move a3,sp` in the slot of the closing jump, ours has it ahead of the jump with an empty slot; ours ranks the argument above the iterator's store. */
 Clip *f_0525f4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -17132,14 +17114,13 @@ void f_056168(ASContext *vm) {
     stack.push_back(VarHandle(new swg04Boolean(ctor.object == made.object)));
 }
 
-/* @draft 0x053e2c us f_053e2c
+/* @implements 0x053e2c us f_053e2c
    WHAT IT DOES: defines a local variable: takes the value from the operand stack when the flag is set, else a new undefined value; pops the name and sets that member of the machine's locals object.
-   entry: a0 = machine, a1 = value is on the stack; exit: none
-   Remaining difference (6/157 words differ, first at +0x1a8): the order of the stores around the new object: retail stores the vtable before the size word, the tag before the handle's pointer and the count before the handle's count pointer; ours each the other way round (scheduler ties, cause not found). */
+   entry: a0 = machine, a1 = value is on the stack; exit: none */
 void f_053e2c(ASContext *vm, bool hasValue) {
     VarHandle value;
     if (hasValue) { value = vm->stack.back(); vm->stack.pop_back(); }
-    else value = VarHandle(new ASUndefined);
+    else value = VarHandle(handleCounted, new swg04Undefined);
     VarHandle name = vm->stack.back(); vm->stack.pop_back();
     vm->locals->setMember(name->toKey(vm), value);
 }
@@ -17149,7 +17130,7 @@ void f_053e2c(ASContext *vm, bool hasValue) {
    HOW: the key is a temporary of the call; the value goes by value, copied after the key is made.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 5 of 276 words: at the table of built-in names retail scales the index before it forms the table's address, so v0 and v1 are exchanged; `[i]` and `*(table + i)` give the same. Cause not found. */
+   Remaining difference: 5 of 276 words: at the table of built-in names retail scales the index before it forms the table's address, so v0 and v1 are exchanged; the address, used four times in a short life, gets its register first here. `[i]` and `*(table + i)` give the same. */
 void f_0539dc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
@@ -17286,7 +17267,7 @@ struct __attribute__((may_alias)) swg05HandleArg {
    HOW: both handles passed by value are copied by the out-of-line copy constructor and share one stack place; the first is destroyed in line, the second by the out-of-line destructor.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 16 bytes short. Retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5), and loads that call's vtable into v1 and the slot into v0; ours keeps one register and has v0 and v1 exchanged. */
+   Remaining difference: 568 bytes against 584: retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5), ours keeps one register; v0/v1 at that call as in f_0517f8. */
 void f_050754(ASContext *vm) {
     if (vm->extension && !vm->extensionReady) {
         ContextStart(vm);
@@ -17312,12 +17293,11 @@ void f_050af8(ASContext *vm, Clip *clip) {
     vm->locals = VarHandle(new SObject);
 }
 
-/* @draft 0x0530a8 us f_0530a8
+/* @implements 0x0530a8 us f_0530a8
    WHAT IT DOES: the "set variable" action: pops a value and a name and stores the value where the name is already a member, trying the locals, "this", each scope of the chain and the global object in turn; a new name goes into the current scope.
    HOW: one handle holds each lookup's result; the scope chain is taken by reference where its loop starts and used again for the last store; both iterators outlive the loop.
    WAITS: no
-   entry: a0 = machine; exit: none
-   Remaining difference: 36 of 291 words: retail leaves the slots of the second and fourth null tests to the arm that follows, ours fills them from the branch target (vm + 340, and the chain's head); the rest is that shift. Nested else arms in place of the returns give the same. */
+   entry: a0 = machine; exit: none */
 void f_0530a8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
@@ -17325,9 +17305,9 @@ void f_0530a8(ASContext *vm) {
     PropertyKey key = name->toKey(vm);
     VarHandle old;
     old = vm->locals->getMember(key);
-    if (!old.isNull()) { vm->locals->setMember(key, value); return; }
+    if (void *o = old.object) { vm->locals->setMember(key, value); return; }
     old = vm->self->getMember(key);
-    if (!old.isNull()) { vm->self->setMember(key, value); return; }
+    if (void *o = old.object) { vm->self->setMember(key, value); return; }
     HandleList &scopes = vm->scopes;
     ListIter i = scopes.begin();
     ListIter e = scopes.end();
@@ -17336,7 +17316,7 @@ void f_0530a8(ASContext *vm) {
         if (!old.isNull()) { (*i)->setMember(key, value); return; }
     }
     old = vm->global->getMember(key);
-    if (!old.isNull()) { vm->global->setMember(key, value); return; }
+    if (void *o = old.object) { vm->global->setMember(key, value); return; }
     scopes.back()->setMember(key, value);
 }
 
@@ -17578,7 +17558,7 @@ static inline void swg05Link(Clip *clip, Variable *object) { ((swg05LinkedClip *
    HOW: both map accesses go through one reference to the machine's clip map. The object part gets the clip object's vtable in a base constructor; the handle writes the count through its own pointer.
    WAITS: no
    entry: a0 = machine, a1 = clip; exit: none
-   Remaining difference: 107 of 458 words, size and block order are retail's. The frame is 16 bytes larger: the temporary key (sp+160) is not of the type the entry's constructor takes by value, so that copy gets a stack place of its own. Then s4/s6 and s7/s8 are exchanged, and v0/v1 at the first setMember. */
+   Remaining difference: 107 of 458 words, size and block order are retail's. The frame is 16 bytes larger: the temporary key (sp+160) is not of the type the entry's constructor takes by value, so that copy gets a stack place of its own. s4/s6 and s7/s8 are exchanged, and v0/v1 at the first setMember as in f_0517f8. */
 void f_050e04(ASContext *vm, Clip *clip) {
     swg06NewHandle object(new swg05MovieClip(clip, false));
     swg05Link(clip, object.object);
@@ -17597,6 +17577,14 @@ void f_050e04(ASContext *vm, Clip *clip) {
     Clip *parent = outer;
     if (outer) clips[parent].object->setMember(key.key(), object.handle());
     else vm->root = object.handle();
+}
+
+/* @implements 0x05099c us f_05099c
+   WHAT IT DOES: makes a clip the current scope: pushes its object, looked up in the clip map (an empty entry is added when there is none), on the scope chain.
+   WAITS: no
+   entry: a0 = machine, a1 = clip; exit: none */
+void f_05099c(ASContext *vm, Clip *clip) {
+    vm->scopes.push_back(((swg05ClipMap &)vm->clips)[clip].object);
 }
 
 /* @implements 0x05152c us f_05152c
@@ -17662,7 +17650,7 @@ inline swg05Text swg05ClipNode::name() const {
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 4 bytes too long. Retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; it also loads the parent in the slot of the map access, and s7/s8 and s2/s3 (last string destructor) are exchanged. */
+   Remaining difference: 1556 bytes against 1552: retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; it also loads the parent in the slot of the map access, and s7/s8 and s2/s3 (last string destructor) are exchanged. Taking the movie's string first, or the name in place with ?:, is 8 bytes too long. */
 void f_051ecc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
@@ -17766,15 +17754,23 @@ static inline void swg05StoreEntry(ClipEntryRef &to, const ClipEntryRef &from) {
     HandleAssign(to.object, from.object);
 }
 
-/* the out-of-line constructor of a handle, seen as a function that returns one */
-HandleOut swg05MakeHandle(void *p) __asm__("SwgHandleInit");
+/* the counted handle, named by its out-of-line constructor (0x05daa4, SwgHandleInit): called directly, so that the
+   handle's address is taken after the new object is built */
+namespace swg05Clone {
+struct f_05daa4 {
+    Variable *object;
+    int *refs;
+    explicit f_05daa4(void *o);
+    ~f_05daa4() { HandleDestroy(this); }
+};
+}
 
 /* @draft 0x0517f8 us f_0517f8
    WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
    HOW: the first map access is in line, the second a call; from the new object on, the handles' copies, constructors and destructors are calls too. The key is held by reference, as the lookup returned it.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 18 of 384 words, all order: retail forms the new object's handle address (sp+256) only after the constructor call, ours in both arms before it; v0/v1 are exchanged at the first setMember; two argument moves are one place apart. */
+   Remaining difference: 7 of 384 words, all order: a0/a2 at the first map access, a0/a1 at the entry's constructor, and v0/v1 at the first setMember, where retail sets a1 to &vm->keyProto before it loads the slot, as in every setMember(vm->keyProto, ...). */
 void f_0517f8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle depth = stack.back(); stack.pop_back();
@@ -17793,7 +17789,7 @@ void f_0517f8(ASContext *vm) {
             Clip *old = into->levelAt(level);
             if (old) PlayClip(old, 0);
         }
-        HandleOut object = swg05MakeHandle(new MovieClipObjectOut(made, 1));
+        swg05Clone::f_05daa4 object(new MovieClipObjectOut(made, 1));
         swg05Link(made, object.object);
         swg05Members<HandleArgC>(object.object)->setMember(vm->keyProto, HandleArgC(&vm->clipClass));
         swg05StoreEntry(ClipMapEntry(&vm->clips, made), (const ClipEntryRef &)swg05EntryOut(key, HandleArgC(&object)));
@@ -18176,7 +18172,11 @@ struct swg04KeyText {
     }
 };
 static inline swg04KeyText swg04NodeText(MemberNode *n) {
-    if (n->key.id != -1) return swg04KeyText(MovieGetString(n->key.owner->movie, 7, n->key.id));
+    if (n->key.id != -1) {
+        const char *name = MovieGetString(n->key.owner->movie, 7, n->key.id);
+        const CharAllocator &a = CharAllocator();
+        return swg04KeyText(name, a);
+    }
     return swg04KeyText(*n->key.name.key);
 }
 struct swg04TextCopy { char *p; swg04TextCopy(const swg04KeyText &o) { StrCopy((Str *)this, (const Str *)&o); } };
@@ -18188,12 +18188,11 @@ struct swg04String : ValueBase {
     static void *operator new(unsigned n) { return swg04NewValue(n); }
 };
 
-/* @draft 0x04f940 us f_04f940
+/* @implements 0x04f940 us f_04f940
    WHAT IT DOES: enumerates an object's member names onto the operand stack: pushes a null as end mark, then each key's text as a string value.
    HOW: walks the member map in key order; a key the movie knows takes its text from the movie, any other from the machine's own names.
    WAITS: no
-   entry: a0 = object, a1 = operand stack; exit: none
-   STILL DIFFERS: (5 of 192 words) order only: the address of the text (`addiu s5,sp,112`) comes before the call for the movie's string, in retail after it. */
+   entry: a0 = object, a1 = operand stack; exit: none */
 void f_04f940(SObject *self, HandleList *out) {
     out->push_back(swg04NewHandle(new swg04Null).handle());
     for (MemberIter i = self->begin(), e = self->end(); i != e; ++i)
@@ -18223,7 +18222,7 @@ static inline void swg04ClearHooks(HookTable &t) {
    HOW: the map's operator[] adds a missing key with a null entry, which is then set.
    WAITS: no
    entry: a0 = object, a1 = machine; exit: none
-   STILL DIFFERS: (112 of 162 words, 4 bytes short, mostly branch distances) retail loads the new entry's node into v0, stores it and copies it to t2, ours loads it into t2; and in the key's copy retail reads the owner first, ours the name. */
+   Remaining difference: 644 bytes against 648, 112 of 162 words, mostly branch distances: retail loads the new entry's node into v0, stores it and copies it to t2, ours loads it into t2; in the key's copy retail reads the owner first, ours the name. */
 void f_050018(HookedObject *self, ASContext *vm) {
     self->owner = vm;
     swg04ClearHooks(self->hooks);
@@ -18332,7 +18331,7 @@ int f_0463a4(void *state, int x0, int y0, int z0, int u0, int v0, int x1, int y1
    HOW: the opening finds the text in the ring of kept ones or lays it out; the glyph's corners go through small arrays; a texture's place in the table is worked out before the old one is let go.
    WAITS: no
    entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 4/282 words differ, first at +0x34: only $f20/$f21 are exchanged, the saved registers of b and a. The two have the same uses, so their lifetimes decide; f_047b84 has the same body and gets them right. */
+   Remaining difference: 4 of 282 words: $f20/$f21, the saved registers of b and a, are exchanged. The registers follow the weight of the drawing loops, which here comes out at about .37 of the entry's, in retail .62: retail's compiler took the way past the opening tests for likelier. */
 int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18372,7 +18371,7 @@ int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *
    HOW: the line's length and left edge are floats, and a glyph's x is cut to a whole pixel after the edge is added.
    WAITS: no
    entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
-   Remaining difference: compiled 1380 bytes, retail 1384; 95/346 words differ: the colours and sy sit in other saved float registers, and in the corners of a glyph that is not the last retail starts the running x's conversion before the width's and loads y late, ours early. */
+   Remaining difference: 1380 bytes against 1384, 95 of 346 words: the colours and sy sit in other saved float registers (cause as in SwgDrawTextCentred), and in the corners of a glyph that is not the last retail starts the running x's conversion before the width's and loads y late, ours early. */
 int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18411,7 +18410,7 @@ int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *t
    HOW: as SwgDrawTextCentred without the measuring of each line.
    WAITS: no
    entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 4/245 words differ, first at +0x34: only $f21/$f22 are exchanged, the saved registers of g and b, as in SwgDrawTextCentred. */
+   Remaining difference: 4 of 245 words: $f21/$f22, the saved registers of g and b, are exchanged; cause as in SwgDrawTextCentred. */
 int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18470,7 +18469,7 @@ int f_047b84(TextDrawer *self, int x, int y, int key, int *offsets, int width, i
    HOW: every line takes the height of the text's first glyph; the scaled sizes are cut to whole pixels one by one.
    WAITS: no
    entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 31/293 words differ, first at +0x24: sx/sy and b/a are exchanged in their saved registers, and in the corners retail reads the glyph's x after the width's conversion and stores py[1] before px[1], ours the other way round. */
+   Remaining difference: 31 of 293 words: sx/sy and b/a are exchanged in their saved registers (cause as in SwgDrawTextCentred); in the corners retail reads the glyph's x after the width's conversion and stores py[1] before px[1], ours the other way round. */
 int f_047f7c(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18535,7 +18534,7 @@ int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *t
    HOW: a pen moves along each group by the scaled width of a glyph and the unscaled gap to the next one; the last glyph of a group has no gap after it.
    WAITS: no
    entry: a0-t1 as SwgDrawTextFading, $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 53/313 words differ, first at +0x24: the same two places as f_047f7c; the other registers at the end of the loops follow from the reloads there. */
+   Remaining difference: 53 of 313 words: the same two places as f_047f7c; the other registers at the end of the loops follow from the reloads there. */
 int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a, float from, float step) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18571,7 +18570,7 @@ int f_048838(TextDrawer *self, int x, int y, int key, int width, int *textures, 
    HOW: the scroll is kept between minus the line's length (with a gap) and 0; each glyph is wrapped by that length and cut at the window's edges, and glyphs outside are left out.
    WAITS: no
    entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out
-   Remaining difference: 33/283 words differ, first at +0x88: the record and the length have exchanged s4 and s5 (retail gives the record its register first), and v0/v1 are exchanged for the glyph's x and for px[1] against py[1]. */
+   Remaining difference: 33 of 283 words: the record and the length have exchanged s4 and s5 (cause as in SwgDrawTextCentred), and v0/v1 are exchanged for the glyph's x and for px[1] against py[1]. */
 int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18621,7 +18620,7 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
    HOW: glyphs are wrapped about x and cut at left and left + width.
    WAITS: no
    entry: a0-a3 as SwgDrawTextScrolling, t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll, $f12-$f15 = colour; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 33/286 words differ, first at +0x8c: as SwgDrawTextScrolling, here with s3 and s4. */
+   Remaining difference: 33 of 286 words: as SwgDrawTextScrolling, here with s3 and s4. */
 int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18671,7 +18670,7 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
    HOW: the parts cut off at the window's edges are divided by sx to go back to texture units.
    WAITS: no
    entry: a0-t3 as SwgDrawTextScrolling, $f12/$f13 = sx, sy, $f14-$f17 = colour; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 37/334 words differ, first at +0x34: the four colours sit in $f24-$f27 in another order, and from +0xf0 the reloads of width, gap, top and y take other registers. */
+   Remaining difference: 37 of 334 words: the four colours sit in $f24-$f27 in another order (cause as in SwgDrawTextCentred), and from +0xf0 the reloads of width, gap, top and y take other registers. */
 int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float sx, float sy, float r, float g, float b, float a) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
@@ -18716,12 +18715,10 @@ int f_049600(TextDrawer *self, int x, int y, int key, int width, int gap, int *t
     f_04639c(state);
     return 1;
 }
-#define LOWER(a, b) ((a) > (b) ? (a) : (b))
 
-/* @draft 0x04699c us f_04699c
+/* @implements 0x04699c us f_04699c
    WHAT IT DOES: draws a text that is already laid out, as SwgDrawText does once it has the record.
-   entry: a0 = unused, a1/a2 = x, y, a3 = record, t0 = first texture, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1
-   Remaining difference (14/183 words differ, first at +0x120): retail computes number * 10 before the f_04639c call (it lives in s0 across it), ours after; the rest is equal but for the maximum's operand order. The offset belongs in a variable of its own set before that call. */
+   entry: a0 = unused, a1/a2 = x, y, a3 = record, t0 = first texture, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 */
 int f_04699c(void *unused, int x, int y, TextRecord *rec, int page, int *textures, float r, float g, float b, float a) {
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18739,16 +18736,17 @@ int f_04699c(void *unused, int x, int y, TextRecord *rec, int page, int *texture
             int number = v[0] / 1000;
             if (number != current) {
                 current = number;
+                int offset = number * 10;
                 f_04639c(state);
-                f_04637c(state, textures[page + number * 10]);
+                f_04637c(state, textures[page + offset]);
             }
             v[0] %= 1000;
             v[1] %= 1000;
             px[0] = rec->group[i].glyph[j].x + x;
-            py[0] = rec->group[i].glyph[j].y + y;
             px[1] = rec->group[i].glyph[j].x + (u[1] - u[0]) + x;
+            py[0] = rec->group[i].glyph[j].y + y;
             py[1] = rec->group[i].glyph[j].y + (v[1] - v[0]) + y;
-            bottom = LOWER(bottom, py[1]);
+            bottom = SWG01_LOWER(bottom, py[1]);
             f_0463a4(state, px[0], py[0], -1, u[0], v[0], px[1], py[1], -1, u[1], v[1], r, g, b, a);
         }
         y = bottom + 1;
@@ -18756,7 +18754,6 @@ int f_04699c(void *unused, int x, int y, TextRecord *rec, int page, int *texture
     f_04639c(state);
     return 1;
 }
-#undef LOWER
 
 /* the list of quads a movie draws in one pass: 172 bytes each, with the 64-pixel columns the quad covers */
 struct QuadVertex { unsigned short u, v; unsigned colour; float x, y, z; };
@@ -18781,11 +18778,10 @@ struct QuadList { int w0; SpriteMovie *movie; char pad8[20]; Quad *quads; int co
 struct SpriteItem { int w0, w4, w8; int index; };
 extern const float D_1a2b24;    /* 63.0f, read as a variable: retail keeps the sum apart from the scale by 1/64 */
 
-/* @draft 0x049fcc us f_049fcc
+/* @implements 0x049fcc us f_049fcc
    WHAT IT DOES: adds a sprite to the list of quads: with no list it only counts; otherwise it places the sprite's four corners by the matrix, fills the four vertices with place, texture corner and the colour of the state, notes the 64-pixel columns the quad covers and clears the clip and effect fields.
    HOW: every field is written through quads[count]: the type of each field decides when retail reads count and quads again (the pointer at +156 and the bools at +136/+137 leave the int count alone, the byte at +164 does not).
-   entry: a0 = list, a1 = sprite item, a2 = drawing state (matrix, then colour at +64); exit: none
-   Remaining difference (24/333 words differ, first at +0x70): $f10/$f11 (the x translation) are exchanged and retail reads the texture table before the corner arrays are stored; ours after. */
+   entry: a0 = list, a1 = sprite item, a2 = drawing state (matrix, then colour at +64); exit: none */
 void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
     if (!self->quads) {
         self->count++;
@@ -18793,6 +18789,7 @@ void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
     }
     SpriteMovie *movie = self->movie;
     SpriteSize *sprite = &movie->sprites[item->index];
+    int *textures = movie->textures;
     float m0 = m[0], m1 = m[1], m4 = m[4], m5 = m[5];
     float tx = m[12], ty = m[13];
     int width = sprite->width, height = sprite->height;
@@ -18810,7 +18807,6 @@ void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
     y[3] = fh * m5 + ty;
     u[0] = 0; v[0] = 0; u[1] = width; v[1] = 0; u[2] = width; v[2] = height; u[3] = 0; v[3] = height;
     colour[0] = m[16]; colour[1] = m[17]; colour[2] = m[18]; colour[3] = m[19];
-    int *textures = movie->textures;
 #define QUAD self->quads[self->count]
     QUAD.effect = 0;
     QUAD.kind = 0;
@@ -18830,7 +18826,7 @@ void f_049fcc(QuadList *self, SpriteItem *item, float *m) {
     if (edge < x[2]) edge = x[2];
     if (edge < x[3]) edge = x[3];
     QUAD.lastColumn = (int)((edge + D_1a2b24) * (1.0f / 64.0f));
-    QUAD.vertex[3].z = -1.0f; QUAD.vertex[0].z = -1.0f; QUAD.vertex[1].z = -1.0f; QUAD.vertex[2].z = -1.0f;
+    QUAD.vertex[0].z = -1.0f; QUAD.vertex[1].z = -1.0f; QUAD.vertex[2].z = -1.0f; QUAD.vertex[3].z = -1.0f;
     QUAD.vertex[0].u = u[0]; QUAD.vertex[1].u = u[1]; QUAD.vertex[2].u = u[3]; QUAD.vertex[3].u = u[2];
     QUAD.vertex[0].v = v[0]; QUAD.vertex[1].v = v[1]; QUAD.vertex[2].v = v[3]; QUAD.vertex[3].v = v[2];
     QUAD.colour = (ChannelToByte(colour[0]) & 0xff) | (ChannelToByte(colour[1]) & 0xff) << 8 | (ChannelToByte(colour[2]) & 0xff) << 16 | ChannelToByte(colour[3]) << 24;
