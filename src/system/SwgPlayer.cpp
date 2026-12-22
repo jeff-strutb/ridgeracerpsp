@@ -18445,13 +18445,12 @@ int SwgDrawGlyph(void *state, int x0, int y0, int z0, int u0, int v0, int x1, in
     return 0;
 }
 
-/* @draft 0x046de0 us SwgDrawTextCentred
+/* @implements 0x046de0 us SwgDrawTextCentred
    WHAT IT DOES: draws a text with each line centred on x: sums the line's glyph widths, starts half of that left of x and draws the glyphs; the next line starts one row below the lowest glyph so far (an empty line keeps the row before). Returns 1, or 0 when x is off the screen or the text cannot be laid out.
    HOW: the opening finds the text in the ring of kept ones or lays it out; the glyph's corners go through small arrays; a texture's place in the table is worked out before the old one is let go.
    WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 4 of 282 words: $f20/$f21, the saved registers of b and a, are exchanged. The registers follow the weight of the drawing loops: retail has the registers GCC gives when the way past the two opening tests is likely (about .93), here it comes out at .365; returning 0 from them does not make them unlikely, and no source form that does was found. */
-int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+int SwgDrawTextCentred(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18490,8 +18489,8 @@ int SwgDrawTextCentred(TextDrawer *self, int x, int y, int key, int width, int *
    HOW: the line's length and left edge are floats, and a glyph's x is cut to a whole pixel after the edge is added.
    WAITS: no
    entry: as SwgDrawTextCentred with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 1380 bytes against 1384, 95 of 346 words: the colours and sy sit in other saved float registers (cause as in SwgDrawTextCentred), and in the corners of a glyph that is not the last retail starts the running x's conversion before the width's and loads y late, ours early. */
-int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
+   Remaining difference: 4 bytes short, 89 of 346 words: the scaled corners as in SwgDrawTextScaledLeft. */
+int SwgDrawTextScaled(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18524,13 +18523,12 @@ int SwgDrawTextScaled(TextDrawer *self, int x, int y, int key, int width, int *t
     return 1;
 }
 
-/* @draft 0x0477b0 us SwgDrawText
+/* @implements 0x0477b0 us SwgDrawText
    WHAT IT DOES: draws a text at x, y: lays it out or takes it from the ring of kept ones, then draws each line's glyphs; the next line starts one row below the lowest glyph so far. Returns 1, or 0 when x is off the screen or the text cannot be laid out.
    HOW: as SwgDrawTextCentred without the measuring of each line.
    WAITS: no
-   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 4 of 245 words: $f21/$f22, the saved registers of g and b, are exchanged; cause as in SwgDrawTextCentred. */
-int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a) {
+   entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = width, t1 = texture table, $f12-$f15 = colour; exit: v0 = 1 when drawn */
+int SwgDrawText(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18558,7 +18556,7 @@ int SwgDrawText(TextDrawer *self, int x, int y, int key, int width, int *texture
 /* @implements 0x047b84 us SwgDrawTextLineOffsets
    WHAT IT DOES: as SwgDrawText with an x offset for each line.
    entry: as SwgDrawText with t0 = offsets, t1 = width, t2 = texture table; exit: v0 = 1 when drawn */
-int SwgDrawTextLineOffsets(TextDrawer *self, int x, int y, int key, int *offsets, int width, int *textures, float r, float g, float b, float a) {
+int SwgDrawTextLineOffsets(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int *offsets, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18588,8 +18586,8 @@ int SwgDrawTextLineOffsets(TextDrawer *self, int x, int y, int key, int *offsets
    HOW: every line takes the height of the text's first glyph; the scaled sizes are cut to whole pixels one by one.
    WAITS: no
    entry: as SwgDrawText with $f12/$f13 = sx, sy and $f14-$f17 = colour; exit: v0 = 1 when drawn
-   Remaining difference: 31 of 293 words: sx/sy and b/a are exchanged in their saved registers (cause as in SwgDrawTextCentred); in the corners retail reads the glyph's x after the width's conversion and stores py[1] before px[1], ours the other way round. */
-int SwgDrawTextScaledLeft(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a) {
+   Remaining difference: 21 of 293 words, all in the scaled corners: retail makes the running x plus x (s2 + s6) ahead of the glyph loads. */
+int SwgDrawTextScaledLeft(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int *textures) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18616,7 +18614,7 @@ int SwgDrawTextScaledLeft(TextDrawer *self, int x, int y, int key, int width, in
 /* @implements 0x048410 us SwgDrawTextFading
    WHAT IT DOES: as SwgDrawText with an alpha that fades along the text: each glyph multiplies it by (from - t), kept in 0..1, and t grows by step for every glyph.
    entry: as SwgDrawText with $f16 = from, $f17 = step; exit: v0 = 1 when drawn */
-int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *textures, float r, float g, float b, float a, float from, float step) {
+int SwgDrawTextFading(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int width, int *textures, float from, float step) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18653,8 +18651,8 @@ int SwgDrawTextFading(TextDrawer *self, int x, int y, int key, int width, int *t
    HOW: a pen moves along each group by the scaled width of a glyph and the unscaled gap to the next one; the last glyph of a group has no gap after it.
    WAITS: no
    entry: a0-t1 as SwgDrawTextFading, $f12/$f13 = sx, sy, $f14-$f17 = colour, $f18 = from, $f19 = step; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 53 of 313 words: the same two places as SwgDrawTextScaledLeft; the other registers at the end of the loops follow from the reloads there. */
-int SwgDrawTextScaledFading(TextDrawer *self, int x, int y, int key, int width, int *textures, float sx, float sy, float r, float g, float b, float a, float from, float step) {
+   Remaining difference: 41 of 313 words, in the scaled corners as in SwgDrawTextScaledLeft, then the fade factor's registers. */
+int SwgDrawTextScaledFading(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int *textures, float from, float step) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18689,8 +18687,8 @@ int SwgDrawTextScaledFading(TextDrawer *self, int x, int y, int key, int width, 
    HOW: the scroll is kept between minus the line's length (with a gap) and 0; each glyph is wrapped by that length and cut at the window's edges, and glyphs outside are left out.
    WAITS: no
    entry: a0 = drawer, a1/a2 = x, y, a3 = text key, t0 = window width, t1 = gap, t2 = texture table, t3 = scroll (kept by the caller), $f12-$f15 = colour; exit: v0 = 1 when drawn, 0 when x is off the screen or the text cannot be laid out
-   Remaining difference: 33 of 283 words: the record and the length have exchanged s4 and s5 (cause as in SwgDrawTextCentred), and v0/v1 are exchanged for the glyph's x and for px[1] against py[1]. */
-int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
+   Remaining difference: 41 of 283 words: $f21 to $f24 and s4/s5 (the record and the glyph's left edge) are exchanged. */
+int SwgDrawTextScrolling(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int width, int gap, int *textures, float *scroll) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18739,8 +18737,8 @@ int SwgDrawTextScrolling(TextDrawer *self, int x, int y, int key, int width, int
    HOW: glyphs are wrapped about x and cut at left and left + width.
    WAITS: no
    entry: a0-a3 as SwgDrawTextScrolling, t0 = window left, t1 = window width, t2 = gap, t3 = texture table, stack = scroll, $f12-$f15 = colour; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 33 of 286 words: as SwgDrawTextScrolling, here with s3 and s4. */
-int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, int width, int gap, int *textures, float *scroll, float r, float g, float b, float a) {
+   Remaining difference: 41 of 286 words, as in SwgDrawTextScrolling. */
+int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, float r, float g, float b, float a, int key, int left, int width, int gap, int *textures, float *scroll) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
@@ -18789,8 +18787,8 @@ int SwgDrawTextScrollingLine(TextDrawer *self, int x, int y, int key, int left, 
    HOW: the parts cut off at the window's edges are divided by sx to go back to texture units.
    WAITS: no
    entry: a0-t3 as SwgDrawTextScrolling, $f12/$f13 = sx, sy, $f14-$f17 = colour; exit: v0 = 1 when drawn, else 0
-   Remaining difference: 37 of 334 words: the four colours sit in $f24-$f27 in another order (cause as in SwgDrawTextCentred), and from +0xf0 the reloads of width, gap, top and y take other registers. */
-int SwgDrawTextScaledScrolling(TextDrawer *self, int x, int y, int key, int width, int gap, int *textures, float *scroll, float sx, float sy, float r, float g, float b, float a) {
+   Remaining difference: 37 of 334 words, as in SwgDrawTextScrolling. */
+int SwgDrawTextScaledScrolling(TextDrawer *self, int x, int y, float sx, float sy, float r, float g, float b, float a, int key, int width, int gap, int *textures, float *scroll) {
     SWG01_TEXT_RECORD(rec, width);
     int px[2], py[2], u[2], v[2];
     int state[4];
