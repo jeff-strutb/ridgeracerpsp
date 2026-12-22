@@ -289,12 +289,6 @@ void CRace2DNormal::Draw()
     fade->Draw();
 }
 
-/* Writes a part's name with a suffix after it. */
-static inline void NameWithSuffix(char *out, const char *name, const char *suffix)
-{
-    sprintf(out, "%s%s", name, suffix);
-}
-
 /* A piece of the player car's own package ("<car name>_M"). */
 static inline void *FindCarPart(const char *name)
 {
@@ -310,11 +304,14 @@ static inline void *FindCarPart(const char *name)
    player car's own package ("<car name>_M"), using the "_MPH" variant of the speedometer
    parts for American English. Each part is registered as a texture (kind 0) or in area 1
    by its id, and its object and id are kept in the overlay's tables. Returns 0.
-   Remaining difference (138 words, mostly shifted branches): s8 holds the constant 21 here (priority
-   .105) and the g_sceneName address in retail (.083 with 5 uses). With the "_MPH" body written out in
-   each of the three type tests the address has 9 uses and gets s8, but the function is 28 bytes too
-   long: the second loop pass moves the upper half of "_MPH" out as well, with the helpers or without,
-   the bodies take their arguments in different orders and only two merge. */
+   Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here and the
+   g_sceneName address in retail. global.c compares 2 * 14886 / 282 (21: 4 uses, 7100 of the weight
+   from the test at the loop's head) with 2 * 12081 / 290 (the address: 5 uses). With one test of 21
+   fewer the address wins, and the "_MPH" body then comes out as in retail, so that body is written once
+   and prints straight into its buffer. Tried without change: break for the return, the table picked
+   by a switch, a flag for the miles variant. Written out in all three type tests the
+   address has 9 uses and wins, but the bodies take v0 and v1 the other way round and only two merge
+   (28 bytes too long); 24 too long with two bodies. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];
@@ -356,7 +353,7 @@ int CRace2DNormal::LoadPanelParts(int arg)
                  || (type == 21 && (id == 0x400001e && IsAmericanEnglish()))
                  || (type != 21 && (type != 20 && ((id == 0x4000022 || id == 0x4000023)
                                                     && IsAmericanEnglish())))) {
-            NameWithSuffix(mph, name, "_MPH");
+            sprintf(mph, "%s%s", name, "_MPH");
             obj = FindCarPart(mph);
         } else {
             obj = FindCarPart(name);

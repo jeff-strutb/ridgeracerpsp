@@ -411,14 +411,17 @@ CInfoTimeAttack::~CInfoTimeAttack()
        sector and lap are cleared.
    WAITS: no
    entry: this, the race setup; exit: none
-   Remaining difference (14 of 494 words): a3 and t0 swapped between the time left (4 uses over 44,
-   priority .182) and the car controller (5 over 56, .179; reading s->m24 in place changes nothing):
-   one more instruction inside the time left's life turns it, as when the record is loaded after its
-   constant; and the record is loaded after the sector count's cell for the first loop test, before
-   it in retail (equal priority and dependents; SetupNormalCircuit has the order found here).
-   No declared type settles both: the sequence number as long gives the time left its register but
-   lets the setup's words pass its store (39 words); the record's address or the car controller as
-   an int, the setup's words as long, and the rows as pointers are all further off. */
+   Remaining difference (14 of 494 words): a3 and t0 swapped between the time left (8 / 44) and the
+   car controller (10 / 56), and the record is loaded after the sector count's cell for the first
+   loop test, before it in retail. Both would follow if the upper half of g_raceInfoOwner's address
+   were set inside these two blocks at sched1: its load then waits for the stores ahead of it and
+   falls into the time left's life, and at the loop test it goes first. Here gcse keeps one
+   register for it over the whole function. Another symbol for the first two records changes the
+   listing elsewhere, so it is not that.
+   Tried without change: the sector count through an inline, the controller read in place or through
+   inlines, the ghost as a conditional, one record for the laps, the loop counter outside. Further
+   off: the ghost with if and else, the float cleared later, the sequence number as long, the record's
+   address or the controller as an int, the setup's words as long, the rows as pointers. */
 void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();
