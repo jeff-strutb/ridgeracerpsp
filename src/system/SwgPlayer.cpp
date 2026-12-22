@@ -11967,7 +11967,7 @@ struct Pr7 {
 };
 struct Ar { Vo *o; int x; };
 
-/* a word that goes to or comes from the native side: a number of either kind */
+/* a number that goes to or comes from the native side */
 union swg05Word { int i; float f; };
 struct swg05CountGuard { ~swg05CountGuard() {} };
 struct swg05BlockGuard { ~swg05BlockGuard() {} };
@@ -11987,7 +11987,7 @@ struct swg05Result {
 /* the script numbers built for it */
 struct swg05Value {
     void *vt;
-    int tag;
+    long tag;
     swg05Value(void *v) : vt(v), tag(0) {}
     static void *operator new(unsigned n) { swg05BlockGuard g; unsigned *p = (unsigned *)SwgHeapAlloc(n + 4); *p = n + 4; return p + 1; }
     static void operator delete(void *p) { swg05BlockGuard g; SwgHeapFree((char *)p - 4); }
@@ -12010,35 +12010,41 @@ struct swg05NativeCall {
     const swg05Argument *args;      /* +52 */
     int w56;
     swg05Native *receiver;          /* +60 */
+    const swg05Argument &argument(int i) const { return args[i]; }
 };
+static inline void swg05Put(long *words, int at, long value) { words[at] = value; }
 struct swg05NativeHook { const char *name; int kind; int count; unsigned call; };
 
 /* @draft 0x0502bc us f_0502bc
    WHAT IT DOES: runs an entry of a built-in object's member table on the native object behind it. The entry says which of five calls it is (set integer, set float, get integer, get float, get integer by index); a table of format strings per call says what each script argument becomes (I = integer, F = float) and another what the answer is, which is handed back as a new integer or float value; null for a call without answer or an unknown one.
-   HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The answer word is a union of integer and float, also used to pass the float argument.
+   HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0 */
+   entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
+   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer and the answer; ours after. Declaring the answer before or after the block pointer only moves the two clears; cause not found. */
 swg05Result f_0502bc(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
     T5 argumentTypes = *(T5 *)D_1a2c08;
     T5 answerTypes = *(T5 *)D_1a2e60;
     float number = 0;
-    swg05Word *words = 0;
     swg05Word answer;
     answer.i = 0;
+    long *words = 0;
     if (self->count > 0) {
-        words = (swg05Word *)f_04ebf4(self, self->count * 4);
-        swg05Word *word = words;
-        for (int i = 0; i < self->count; i++) {
+        words = (long *)f_04ebf4(self, self->count * 4);
+        int i = 0, n = 0;
+        while (i < self->count) {
             switch (argumentTypes.w[call][i]) {
             case 'I':
-                (word++)->i = self->args[i].object->s23();
+                swg05Put(words, n++, self->argument(i).object->s23());
                 break;
-            case 'F':
-                word->f = (float)self->args[i].object->s24();
-                word++;
-                break;
+            case 'F': {
+                float x = (float)self->argument(i).object->s24();
+                ((float *)words)[n] = x;
+                n++;
+                i++;
+                continue;
+            }
             case 'S':
                 i = self->count;
                 break;
@@ -12046,26 +12052,27 @@ swg05Result f_0502bc(swg05NativeCall *self, int how, const swg05NativeHook *hook
                 i = self->count;
                 break;
             }
+            i++;
         }
     }
     swg05Native *receiver = self->receiver;
     if (receiver) {
         switch (call) {
         case 0:
-            receiver->setInteger(words[0].i, words[1].i);
+            receiver->setInteger(words[0], words[1]);
             break;
         case 1:
-            answer = words[1];
-            receiver->setFloat(words[0].i, answer.f);
+            answer.i = words[1];
+            receiver->setFloat(words[0], answer.f);
             break;
         case 2:
-            answer.i = receiver->getInteger(words[0].i);
+            answer.i = receiver->getInteger(words[0]);
             break;
         case 3:
-            number = receiver->getFloat(words[0].i);
+            number = receiver->getFloat(words[0]);
             break;
         case 4:
-            answer.i = receiver->getIntegerAt(words[0].i, words[1].i);
+            answer.i = receiver->getIntegerAt(words[0], words[1]);
             break;
         }
     }
@@ -16506,9 +16513,6 @@ static inline void *swg06NewValue(unsigned n) {
     *block = size;
     return block + 1;
 }
-struct Swg06Undefined : ASUndefined {
-    static void *operator new(unsigned n) { return swg06NewValue(n); }
-};
 struct Swg06Boolean : ASBoolean {
     Swg06Boolean(bool v) : ASBoolean(v) {}
     static void *operator new(unsigned n) { return swg06NewValue(n); }
@@ -16517,41 +16521,99 @@ struct Swg06Integer : ASInteger {
     Swg06Integer(int v) : ASInteger(v) {}
     static void *operator new(unsigned n) { return swg06NewValue(n); }
 };
-struct Swg06String : ASString {
-    Swg06String(const Str &s) : ASString(s) {}
-    Swg06String(const PropertyKey &k) : ASString(k) {}
+/* undefined and string values: the word after the vtable is no int, since its store passes the int stores beside it */
+struct swg06Value {
+    void *vt;
+    long tag;
+    swg06Value(void *v) : vt(v), tag(0) {}
+    ~swg06Value() { VariableBaseDtor(this); }
     static void *operator new(unsigned n) { return swg06NewValue(n); }
+    static void operator delete(void *p) { CharAllocator g; HeapFree((char *)p - 4); }
 };
-/* a new handle whose first count is passed to the allocation the same way */
-static inline int *swg06NewCount(int first) {
-    int *n = (int *)HeapAlloc(4);
-    *n = first;
-    return n;
-}
-struct Swg06Handle {
+struct swg06Undefined : swg06Value { swg06Undefined() : swg06Value(ASUndefinedVtable) {} };
+struct swg06Text : swg06Value {
+    bool hasText;
+    PropertyKey key;
+    Str text;
+    swg06Text(const Str &s) : swg06Value(ASStringVtable), hasText(true), text(s) {}
+    swg06Text(const PropertyKey &k) : swg06Value(ASStringVtable), hasText(false), key(k) {}
+};
+/* a member key made from a name whose temporary string is freed by a call that cannot throw */
+void swg06FreeText(void *, void *) throw() __asm__("SwgHeapFreeNoThrow");
+struct swg06Name {
+    char *p;
+    swg06Name(const char *s, const CharAllocator &a = CharAllocator()) { StrFromChars((Str *)this, s, &a); }
+    ~swg06Name() {
+        CharAllocator g;
+        char *s0 = p;
+        char *s2 = s0 - 12;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(s0 - 4);
+        int s1 = *c;
+        *c += -1;
+        CpuResumeIntr(intr);
+        if (s1 <= 0) swg06FreeText(s2, &g);
+    }
+};
+struct swg06Key {
+    ASContext *owner;
+    int id;
+    NameRef name;
+    swg06Key() : owner(0), id(-1) {}
+    swg06Key(ASContext *o, int i) : owner(o), id(i) {}
+    swg06Key(ASContext *o, const char *s) : owner(o) {
+        id = FindName(o->movie, 7, s);
+        if (id == -1) name = NameRef(&owner->names, (const Str &)swg06Name(s));
+    }
+    int equal(const PropertyKey &o) const __asm__("f_05df80");
+    const PropertyKey &key() const { return *(const PropertyKey *)this; }
+};
+/* a handle around a new value; the count is written through the handle's own pointer */
+struct swg06NewHandle {
     Variable *object;
     int *refs;
-    Swg06Handle(void *p) {
+    swg06NewHandle(void *p) {
         CountAllocator g;
         object = (Variable *)p;
         refs = 0;
-        if (p) refs = swg06NewCount(1);
+        if (p) { refs = (int *)HeapAlloc(4); *refs = 1; }
     }
-    ~Swg06Handle() { HandleReset(this); }
+    ~swg06NewHandle() { HandleReset(this); }
     const VarHandle &handle() const { return *(const VarHandle *)this; }
 };
+/* the slots of a script value that take or give such a key */
+struct swg06Object {
+    virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
+    virtual int kind();                                             /* 6 */
+    virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11(); virtual void v12();
+    virtual VarHandle getMember(const swg06Key &key);               /* 13 */
+    virtual void setMember(const swg06Key &key, VarHandle value);   /* 14 */
+    virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19();
+    virtual swg06Key toKey(ASContext *vm);                          /* 20 */
+    virtual void v21(); virtual void v22();
+    virtual int toInteger();                                        /* 23 */
+};
+static inline swg06Object *swg06View(const VarHandle &h) { return (swg06Object *)h.object; }
+/* the key a value names in an object: a clip's numbered properties are looked up by their built-in names */
+static inline swg06Key swg06MemberKey(ASContext *vm, swg06Object *object, const VarHandle &name) {
+    if (object->kind() == 10 && swg06View(name)->kind() != 7) {
+        int i = swg06View(name)->toInteger();
+        if ((unsigned)i < 20) return swg06Key(vm, D_1d2d7c[i]);
+    }
+    return swg06View(name)->toKey(vm);
+}
 /* the member function pointer constants of the three comparisons: virtual slots 38, 39 and 40 */
 extern const Compare swg06Equal __asm__("D_1a2fc4");
 extern const Compare swg06Compare39 __asm__("D_1a2fcc");
 extern const Compare swg06Compare40 __asm__("D_1a2fd4");
 
-/* @draft 0x05280c us f_05280c
+/* @implements 0x05280c us f_05280c
    WHAT IT DOES: pushes a string value that is given by the movie's id for it: the object keeps the key (machine, id) and an empty text.
-   HOW: the key is a temporary copied into the new ASString; the empty string shares the static empty rep, counted up with interrupts off inside a throw() constructor.
+   HOW: the key is a temporary copied into the new string value; the empty string shares the static empty rep, counted up with interrupts off inside a throw() constructor. The handle writes the count through its own pointer.
    WAITS: no
    entry: a0 = machine, a1 = name id; exit: none */
 void f_05280c(ASContext *vm, int id) {
-    vm->stack.push_back(Swg06Handle(new Swg06String(PropertyKey(vm, id))).handle());
+    vm->stack.push_back(swg06NewHandle(new swg06Text(PropertyKey(vm, id))).handle());
 }
 
 /* @implements 0x052dfc us f_052dfc
@@ -16605,16 +16667,19 @@ Clip *f_052720(ASContext *vm) {
     return scopes.back()->clip();
 }
 
-/* @draft 0x051df8 us f_051df8
+/* the checked cast as a plain word: retail guesses nothing about the result, as it would about a pointer */
+unsigned swg05DynamicCast(const void *, const void *, const void *, int) throw() __asm__("__dynamic_cast") __attribute__((pure));
+
+/* @implements 0x051df8 us f_051df8
    WHAT IT DOES: pops a value and, when it is a movie clip, starts that clip playing (f_15fb50 with 1).
-   HOW: the null test of the cast is part of the condition, so a null value goes straight to the end; the cast result is kept as a plain word, since retail lays the call out of line, which a pointer variable's non-null prediction would prevent.
+   HOW: the null test and the cast's result are joined in one condition; the result is a plain word, so the call is laid out of line.
    WAITS: no
    entry: a0 = machine; exit: none */
 void f_051df8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
     unsigned clip;
-    if (h.object && (clip = (unsigned)DynamicCast(h.object, VariableTypeInfo, MovieClipTypeInfo, 0)) != 0)
+    if (h.object != 0 && (clip = swg05DynamicCast(h.object, VariableTypeInfo, MovieClipTypeInfo, 0)) != 0)
         PlayClip(((Variable *)clip)->clip(), 1);
 }
 
@@ -16632,13 +16697,14 @@ Clip *f_0524dc(ASContext *vm) {
 
 /* @draft 0x0525f4 us f_0525f4
    WHAT IT DOES: opens a "with" scope: pops a value and pushes it on the scope chain when it is an object with members, else pushes the current scope again; returns the value's clip (slot 9).
-   HOW: the cast's null test is part of the condition, so a null value goes straight to the other arm.
+   HOW: the null test and the cast's result, a plain word, are joined in one condition as in f_051df8.
    WAITS: no
-   entry: a0 = machine; exit: v0 = clip */
+   entry: a0 = machine; exit: v0 = clip
+   Remaining difference: 2 of 75 words: retail has `move a3,sp` in the slot of the closing jump, ours has it ahead of the jump with an empty slot; cause not found. */
 Clip *f_0525f4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
-    if (h.object && DynamicCast(h.object, VariableTypeInfo, SObjectTypeInfo, 0)) vm->scopes.push_back(h);
+    if (h.object != 0 && swg05DynamicCast(h.object, VariableTypeInfo, SObjectTypeInfo, 0) != 0) vm->scopes.push_back(h);
     else vm->scopes.push_back(vm->scopes.back());
     return h->clip();
 }
@@ -16861,44 +16927,37 @@ int f_05687c(ASContext *vm, int ret) {
     return CallFunction(vm, vm->self, fn, ret, false);
 }
 
-/* @draft 0x054358 us f_054358
-   WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with the member function at D_1a2fc4 (slot 38, equality).
-   HOW: the constant is copied to the frame as a whole and the call tests its virtual bit; the pushed handle is built by the out-of-line SwgHandleInit.
-   WAITS: no
-   entry: a0 = machine; exit: none */
-void f_054358(ASContext *vm) {
-    Compare op = swg06Equal;
+/* pops two values and pushes what the member function says of the second popped and the first */
+static inline void swg06PushCompared(ASContext *vm, Compare op) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
     VarHandle b = stack.back(); stack.pop_back();
-    stack.push_back(VarHandleInit(new Swg06Boolean((b.object->*op)(a.object))));
+    stack.push_back(VarHandleInit(new Swg06Boolean((b.operator->()->*op)(a.object))));
 }
+
+/* @draft 0x054358 us f_054358
+   WHAT IT DOES: pops two values and pushes whether the second popped compares true against the first with the member function at D_1a2fc4 (slot 38, equality).
+   HOW: the member function pointer goes by value to a shared inline function; the pushed handle is built by the out-of-line SwgHandleInit.
+   WAITS: no
+   entry: a0 = machine; exit: none
+   Remaining difference: 28 of 135 words: retail reads the operand list's head before the constant, reads the argument (16(sp)) ahead of the test for a virtual member, and forms the pushed handle's address (sp+96) after the comparison. Copying the constant as two ints with an inline that names the argument made it longer. */
+void f_054358(ASContext *vm) { swg06PushCompared(vm, swg06Equal); }
 
 /* @draft 0x0547d0 us f_0547d0
    WHAT IT DOES: as f_054358 with the member function at D_1a2fcc (slot 39).
    HOW: as f_054358.
    WAITS: no
-   entry: a0 = machine; exit: none */
-void f_0547d0(ASContext *vm) {
-    Compare op = swg06Compare39;
-    HandleList &stack = vm->stack;
-    VarHandle a = stack.back(); stack.pop_back();
-    VarHandle b = stack.back(); stack.pop_back();
-    stack.push_back(VarHandleInit(new Swg06Boolean((b.object->*op)(a.object))));
-}
+   entry: a0 = machine; exit: none
+   Remaining difference: as in f_054358 (28 of 135 words). */
+void f_0547d0(ASContext *vm) { swg06PushCompared(vm, swg06Compare39); }
 
 /* @draft 0x0549ec us f_0549ec
    WHAT IT DOES: as f_054358 with the member function at D_1a2fd4 (slot 40).
    HOW: as f_054358.
    WAITS: no
-   entry: a0 = machine; exit: none */
-void f_0549ec(ASContext *vm) {
-    Compare op = swg06Compare40;
-    HandleList &stack = vm->stack;
-    VarHandle a = stack.back(); stack.pop_back();
-    VarHandle b = stack.back(); stack.pop_back();
-    stack.push_back(VarHandleInit(new Swg06Boolean((b.object->*op)(a.object))));
-}
+   entry: a0 = machine; exit: none
+   Remaining difference: as in f_054358 (28 of 135 words). */
+void f_0549ec(ASContext *vm) { swg06PushCompared(vm, swg06Compare40); }
 
 /* @draft 0x054574 us f_054574
    WHAT IT DOES: the untyped equality action: pops two values and pushes whether they are equal, where the 14 by 14 table at D_1d2dc8 says which pairs of kinds can be equal at all and slot 38 of the second popped decides the rest.
@@ -16961,11 +17020,12 @@ void f_055444(ASContext *vm) {
    WHAT IT DOES: the "to string" action: pops a value and pushes its text (slot 21).
    HOW: as f_054c08; the text is a temporary that the new value copies.
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 4 of 150 words: s2 and s3 (block and old count) are exchanged in the temporary string's destructor on the landing pad; a destructor whose free cannot throw gives the same. Cause not found. */
 void f_0555d4(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle a = stack.back(); stack.pop_back();
-    stack.push_back(VarHandle(new Swg06String(a->toString())));
+    stack.push_back(VarHandle(new swg06Text(a->toString())));
 }
 
 /* the string value "typeof" pushes. The size word in front of it and its key's id are not of the type of the other
@@ -17078,15 +17138,16 @@ void f_053e2c(ASContext *vm, bool hasValue) {
    WHAT IT DOES: the "set member" action: pops a value, a member name and an object and sets the member. An object given as the empty string stands for the current scope; for a clip (kind 10) a number below 20 picks one of the built-in property names at D_1d2d7c.
    HOW: the key is a temporary of the call; the value goes by value, copied after the key is made.
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 5 of 276 words: at the table of built-in names retail scales the index before it forms the table's address, so v0 and v1 are exchanged; `[i]` and `*(table + i)` give the same. Cause not found. */
 void f_0539dc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
     VarHandle name = stack.back(); stack.pop_back();
     VarHandle object = stack.back(); stack.pop_back();
-    if (object->kind() == 7 && object->toKey(vm) == vm->keyEmpty) object = vm->scopes.back();
-    Variable *o = object.object;
-    o->setMember(memberKey(vm, o, name), value);
+    if (object->kind() == 7 && swg06View(object)->toKey(vm).equal(vm->keyEmpty)) object = vm->scopes.back();
+    swg06Object *o = swg06View(object);
+    o->setMember(swg06MemberKey(vm, o, name), value);
 }
 }
 /* the member key without the inlined string destructor (the out-of-line copy of the constructor) */
@@ -17107,6 +17168,7 @@ template <class Arg> struct SetMemberOf {
     virtual void v12(); virtual void v13();
     virtual void setMember(const PropertyKey &key, Arg value);      /* 14 */
 };
+template <class Arg> static inline SetMemberOf<Arg> *swg05Members(Variable *v) { return (SetMemberOf<Arg> *)v; }
 struct KeyOut { int w[4]; };
 struct MemberKeyOut : KeyOut { MemberKeyOut(ASContext *vm, const char *s) { MakePropertyKey((PropertyKey *)this, vm, s); } };
 extern "C" {
@@ -17200,10 +17262,11 @@ void f_04fc40(SObject *self, HandleList *out) {
 }
 
 
-/* a handle passed by value whose copy and destructor are both called: plain storage, so that it can take over the
-   stack place of the handle passed before it */
-struct swg05HandleArg {
-    char bytes[8];
+/* a handle passed by value whose copy and destructor are both called; may_alias lets it take over the stack place of
+   the handle passed before it */
+struct __attribute__((may_alias)) swg05HandleArg {
+    Variable *object;
+    int *refs;
     swg05HandleArg(const VarHandle &o) { HandleCopy(this, &o); }
     ~swg05HandleArg() { HandleDestroy(this); }
 };
@@ -17212,15 +17275,18 @@ struct swg05HandleArg {
    WHAT IT DOES: makes the host's extension object available to scripts, once: starts the machine (f_05e980), attaches the object at +388, wraps it in a handle and installs it as the __proto__ of a new object that becomes the member "SWG" of the global object.
    HOW: both handles passed by value are copied by the out-of-line copy constructor and share one stack place; the first is destroyed in line, the second by the out-of-line destructor.
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 16 bytes short. Retail forms &object (sp+32) a second time after the first setMember, in a saved register of its own (s5), and loads that call's vtable into v1 and the slot into v0; ours keeps one register and has v0 and v1 exchanged. */
 void f_050754(ASContext *vm) {
     if (vm->extension && !vm->extensionReady) {
         ContextStart(vm);
         vm->extension->attach(vm);
-        VarHandle proto(vm->extension);
-        VarHandle object(new SObject);
-        ((SetMemberOf<HandleArgA> *)object.object)->setMember(vm->keyProto, proto);
-        ((SetMemberOf<swg05HandleArg> *)vm->global.object)->setMember((const PropertyKey &)MemberKeyOut(vm, D_1a2e90), object);
+        {
+            VarHandle proto(vm->extension);
+            VarHandle object(new SObject);
+            swg05Members<HandleArgA>(object.object)->setMember(vm->keyProto, proto);
+            swg05Members<swg05HandleArg>(vm->global.object)->setMember((const PropertyKey &)MemberKeyOut(vm, D_1a2e90), object);
+        }
         vm->extensionReady = true;
     }
 }
@@ -17238,9 +17304,10 @@ void f_050af8(ASContext *vm, Clip *clip) {
 
 /* @draft 0x0530a8 us f_0530a8
    WHAT IT DOES: the "set variable" action: pops a value and a name and stores the value where the name is already a member, trying the locals, "this", each scope of the chain and the global object in turn; a new name goes into the current scope.
-   HOW: one handle holds each lookup's result; the scope chain is taken by reference where its loop starts and used again for the last store.
+   HOW: one handle holds each lookup's result; the scope chain is taken by reference where its loop starts and used again for the last store; both iterators outlive the loop.
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 36 of 291 words: retail leaves the slots of the second and fourth null tests to the arm that follows, ours fills them from the branch target (vm + 340, and the chain's head); the rest is that shift. Nested else arms in place of the returns give the same. */
 void f_0530a8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle value = stack.back(); stack.pop_back();
@@ -17252,7 +17319,9 @@ void f_0530a8(ASContext *vm) {
     old = vm->self->getMember(key);
     if (!old.isNull()) { vm->self->setMember(key, value); return; }
     HandleList &scopes = vm->scopes;
-    for (ListIter e = scopes.end(), i = scopes.begin(); i != e; ++i) {
+    ListIter i = scopes.begin();
+    ListIter e = scopes.end();
+    for (; i != e; ++i) {
         old = (*i)->getMember(key);
         if (!old.isNull()) { (*i)->setMember(key, value); return; }
     }
@@ -17265,15 +17334,16 @@ void f_0530a8(ASContext *vm) {
    WHAT IT DOES: the "get member" action: pops a member name and an object and pushes the member's value, or undefined when there is none; the object and key rules are those of f_0539dc.
    HOW: the key is a temporary of the lookup's own statement (it takes the place of the first key at sp+80, and the result at sp+96 comes before the key's working objects).
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 5 of 298 words: the table of built-in names, as in f_0539dc. */
 void f_053534(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle name = stack.back(); stack.pop_back();
     VarHandle object = stack.back(); stack.pop_back();
-    if (object->kind() == 7 && object->toKey(vm) == vm->keyEmpty) object = vm->scopes.back();
-    Variable *o = object.object;
-    VarHandle v = o->getMember(memberKey(vm, o, name));
-    stack.push_back(!v.isNull() ? v : VarHandle(new Swg06Undefined));
+    if (object->kind() == 7 && swg06View(object)->toKey(vm).equal(vm->keyEmpty)) object = vm->scopes.back();
+    swg06Object *o = swg06View(object);
+    VarHandle v = o->getMember(swg06MemberKey(vm, o, name));
+    stack.push_back(!v.isNull() ? v : VarHandle(new swg06Undefined));
 }
 
 /* @implements 0x05a61c us f_05a61c
@@ -17370,75 +17440,230 @@ struct swg05ClipPair {
     ClipEntry second;
     swg05ClipPair(Clip *const &f, const ClipEntry &s) : first(f), second(s) {}
 };
-struct swg05ClipNode : TreeNode { swg05ClipPair value; };
-struct swg05ClipMap : ClipMap {
-    static swg05ClipPair &at(const ClipIter &i) { return ((swg05ClipNode *)i.node)->value; }
-    ClipIter insert(ClipIter pos, const swg05ClipPair &v) { return insertUnique(pos, (const ClipPair &)v); }
+struct swg05Text;
+struct swg05ClipNode : TreeNode {
+    swg05ClipPair value;
+    swg05Text name() const;
+};
+struct swg05ClipIter {
+    TreeNode *node;
+    swg05ClipIter(TreeNode *n) : node(n) {}
+    swg05ClipIter(const swg05ClipIter &o) : node(o.node) {}
+    swg05ClipPair *operator->() const { return &((swg05ClipNode *)node)->value; }
+    bool operator==(const swg05ClipIter &o) const { return node == o.node; }
+    bool operator!=(const swg05ClipIter &o) const { return node != o.node; }
+};
+struct swg05ClipMap {
+    int alloc;
+    TreeNode *header;
+    int count;
+    swg05ClipIter lowerBound(Clip *const &k) __asm__("f_05f1f4");
+    swg05ClipIter insertUnique(swg05ClipIter pos, const swg05ClipPair &v) __asm__("f_05f238");
+    swg05ClipIter find(Clip *const &k) __asm__("f_05f56c");
+    swg05ClipIter end() { return swg05ClipIter(header); }
+    swg05ClipIter insert(swg05ClipIter pos, const swg05ClipPair &v) { return insertUnique(pos, v); }
+    void eraseNode(swg05ClipIter pos) {
+        TreeNode *n = RebalanceForErase(pos.node, header->parent, header->left, header->right);
+        HandleReset(&((swg05ClipNode *)n)->value.second.object);
+        HeapFree(n);
+        --count;
+    }
+    void erase(swg05ClipIter pos) { eraseNode(pos); }
     ClipEntry &operator[](Clip *const &k) {
-        ClipIter i = lowerBound(k);
-        if (i == end() || clipLess(k, at(i).first)) i = insert(i, swg05ClipPair(k, ClipEntry()));
-        return at(i).second;
+        swg05ClipIter i = lowerBound(k);
+        if (i == end() || clipLess(k, i->first)) i = insert(i, swg05ClipPair(k, ClipEntry()));
+        return i->second;
+    }
+    swg05ClipNode *nodeOf(Clip *const &k) {
+        swg05ClipIter i = lowerBound(k);
+        if (i == end() || clipLess(k, i->first)) i = insert(i, swg05ClipPair(k, ClipEntry()));
+        return (swg05ClipNode *)i.node;
     }
 };
+/* the map from a child clip to its level, in the same way; its header is a pointer to a whole node, an iterator holds
+   one to its links */
+struct swg05LevelPair { Clip *const first; int second; swg05LevelPair(Clip *const &f, const int &s) : first(f), second(s) {} };
+struct swg05LevelNode : TreeNode { swg05LevelPair value; };
+struct swg05LevelIter {
+    TreeNode *node;
+    swg05LevelIter(TreeNode *n) : node(n) {}
+    swg05LevelIter(const swg05LevelIter &o) : node(o.node) {}
+    swg05LevelPair *operator->() const { return &((swg05LevelNode *)node)->value; }
+    bool operator==(const swg05LevelIter &o) const { return node == o.node; }
+    bool operator!=(const swg05LevelIter &o) const { return node != o.node; }
+};
+struct swg05ClipLess { swg05ClipLess() {} };
+struct swg05LevelMap {
+    int alloc;
+    swg05LevelNode *header;
+    int count;
+    int compare;
+    swg05LevelMap(const swg05ClipLess &c = swg05ClipLess(), const MapAllocator &a = MapAllocator()) { LevelMapCtor(this, &c, &a); }
+    swg05LevelIter lowerBound(Clip *const &k) __asm__("f_05f954");
+    swg05LevelIter insertUnique(swg05LevelIter pos, const swg05LevelPair &v) __asm__("f_05f998");
+    swg05LevelIter find(Clip *const &k) __asm__("f_05f5dc");
+    swg05LevelIter end() { return swg05LevelIter(header); }
+    swg05LevelIter insert(swg05LevelIter pos, const swg05LevelPair &v) { return insertUnique(pos, v); }
+    int &operator[](Clip *const &k) {
+        swg05LevelIter i = lowerBound(k);
+        if (i == end() || clipLess(k, i->first)) i = insert(i, swg05LevelPair(k, int()));
+        return i->second;
+    }
+    void eraseNode(swg05LevelIter pos) {
+        TreeNode *n = RebalanceForErase(pos.node, header->parent, header->left, header->right);
+        HeapFree(n);
+        --count;
+    }
+    void erase(swg05LevelIter pos) { eraseNode(pos); }
+};
+struct swg05ClipSlot { Clip **pos; explicit swg05ClipSlot(Clip **const &p) : pos(p) {} };
+struct swg05ClipVector {
+    int alloc;
+    Clip **first, **last, **cap;
+    swg05ClipVector(const VectorAllocator &a = VectorAllocator()) : first(0), last(0), cap(0) {}
+    ~swg05ClipVector() { ClipVectorDtor(this); }
+    unsigned size() const { return last - first; }
+    Clip *&operator[](unsigned n) { return first[n]; }
+    swg05ClipSlot begin() { return swg05ClipSlot(first); }
+    Clip *&at(unsigned n) { return *(begin().pos + n); }
+    void resize(unsigned n, Clip *const &v = 0) __asm__("f_05f6a8");
+};
+/* the object part of a clip object: it gets the clip object's vtable once its member map stands */
+struct swg05ClipBase : SObject { swg05ClipBase() { vt = ASMovieClipVtable; } };
+/* an empty object of the level table's access; it takes over the stack place of the clip map entry made before */
+struct swg05LevelGuard { ~swg05LevelGuard() {} };
+struct swg05MovieClip : swg05ClipBase {
+    Clip *instance;             /* +24 */
+    bool flag;                  /* +28 */
+    swg05ClipVector levels;     /* +32 */
+    swg05LevelMap depths;       /* +48 */
+    swg05MovieClip(Clip *c, bool f) : instance(c), flag(f) {}
+    Clip *levelAt(unsigned n) {
+        Clip *there;
+        if (n < levels.size()) there = levels.at(n);
+        else there = 0;
+        return there;
+    }
+    void setLevel(unsigned n, Clip *c) {
+        swg05LevelGuard g;
+        if (!(n < levels.size())) levels.resize(n + 1);
+        levels.at(n) = c;
+        depths[c] = n;
+    }
+    void dropLevel(Clip *c) {
+        swg05LevelIter i = depths.find(c);
+        if (i != depths.end()) {
+            if (levels[i->second] == c) levels[i->second] = 0;
+            depths.erase(i);
+        }
+    }
+    Variable *asVariable() { return (Variable *)this; }
+};
+/* the clip's link to its script object, a pointer of that object's own type */
+struct swg05LinkedClip { char pad0[332]; swg05MovieClip *object; };
+static inline void swg05Link(Clip *clip, Variable *object) { ((swg05LinkedClip *)clip)->object = (swg05MovieClip *)object; }
 
 /* @draft 0x050e04 us f_050e04
    WHAT IT DOES: gives a new clip its script object: a MovieClip object whose __proto__ is the clip class, linked from the clip (+332), entered in the clip map under its instance name (or "_mc<address>_" when it has none) and made a member of its parent's object under that name; a clip without parent becomes the root object.
-   HOW: both map accesses go through one reference to the machine's clip map.
+   HOW: both map accesses go through one reference to the machine's clip map. The object part gets the clip object's vtable in a base constructor; the handle writes the count through its own pointer.
    WAITS: no
-   entry: a0 = machine, a1 = clip; exit: none */
+   entry: a0 = machine, a1 = clip; exit: none
+   Remaining difference: 107 of 458 words, size and block order are retail's. The frame is 16 bytes larger: the temporary key (sp+160) is not of the type the entry's constructor takes by value, so that copy gets a stack place of its own. Then s4/s6 and s7/s8 are exchanged, and v0/v1 at the first setMember. */
 void f_050e04(ASContext *vm, Clip *clip) {
-    VarHandle object(new MovieClipObject(clip, 0));
-    clip->object = object.object;
-    object->setMember(vm->keyProto, vm->clipClass);
-    PropertyKey key;
+    swg06NewHandle object(new swg05MovieClip(clip, false));
+    swg05Link(clip, object.object);
+    object.object->setMember(vm->keyProto, vm->clipClass);
+    swg06Key key;
     char text[32];
     if (clip->name != -1) {
-        key = PropertyKey(vm, NameToId(vm->movie, clip->name));
+        key = swg06Key(vm, NameToId(vm->movie, clip->name));
     } else {
         FormatText(text, D_1a2e94, clip);
-        key = PropertyKey(vm, text);
+        key = swg06Key(vm, text);
     }
     swg05ClipMap &clips = (swg05ClipMap &)vm->clips;
-    clips[clip] = ClipEntry(key, object);
-    Clip *parent = clip->parent;
-    if (parent) clips[parent].object->setMember(key, object);
-    else vm->root = object;
+    clips[clip] = ClipEntry(key.key(), object.handle());
+    Clip *outer = clip->parent;
+    Clip *parent = outer;
+    if (outer) clips[parent].object->setMember(key.key(), object.handle());
+    else vm->root = object.handle();
 }
 
-/* @draft 0x05152c us f_05152c
+/* @implements 0x05152c us f_05152c
    WHAT IT DOES: forgets a clip that goes away: takes it out of its parent object's level tables, deletes the parent's member of its name when that still is this clip, and erases its entry from the clip map.
-   entry: a0 = machine, a1 = clip; exit: none
-   Remaining difference (compiled 724 bytes, retail 716; 163/181 words differ): not named; the shape and the calls agree with the listing, registers and stack places do not. */
+   HOW: the header of the clip map has the links' type, so a stored iterator may change it and it is read again for the erase.
+   WAITS: no
+   entry: a0 = machine, a1 = clip; exit: none */
 void f_05152c(ASContext *vm, Clip *clip) {
-    ClipIter i = vm->clips.find(clip);
-    if (i != vm->clips.end()) {
+    swg05ClipIter i = ((swg05ClipMap &)vm->clips).find(clip);
+    if (i != ((swg05ClipMap &)vm->clips).end()) {
         Clip *parent = clip->parent;
         if (parent) {
-            MovieClipObject *p = (MovieClipObject *)castClip(vm->clips[parent].object.object);
+            swg05MovieClip *p = (swg05MovieClip *)castClip(((swg05ClipMap &)vm->clips)[parent].object.object);
             p->dropLevel(clip);
             VarHandle v = p->asVariable()->getMember(i->second.key);
             if (v->clip() == clip) p->asVariable()->deleteMember(i->second.key);
         }
-        vm->clips.erase(i);
+        ((swg05ClipMap &)vm->clips).erase(i);
     }
+}
+
+/* the counted string as this function uses it: made empty with an allocator of its own, freed by a call that cannot
+   throw; the other ways to make one are functions that return it */
+struct swg05EmptyText {
+    char *p;
+    swg05EmptyText() throw() {
+        char *rep = D_291400;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(rep + 8);
+        int o = *c; (void)o;
+        *c += 1;
+        CpuResumeIntr(intr);
+        p = rep + 12;
+    }
+};
+struct swg05Text : swg05EmptyText {
+    swg05Text(const CharAllocator &a = CharAllocator()) {}
+    ~swg05Text() {
+        CharAllocator g;
+        char *s0 = p;
+        char *s2 = s0 - 12;
+        unsigned intr = CpuSuspendIntr();
+        volatile int *c = (volatile int *)(s0 - 4);
+        int s1 = *c;
+        *c += -1;
+        CpuResumeIntr(intr);
+        if (s1 <= 0) swg06FreeText(s2, &g);
+    }
+    void assign(const swg05Text &o) __asm__("f_05fadc");
+};
+swg05Text swg05TextFromChars(const char *s, const CharAllocator &a) __asm__("f_05a3e8");
+swg05Text swg05CopyText(const Str &o) __asm__("f_05e4a8");
+swg05Text swg05Prefix(const char *front, const swg05Text &text) __asm__("f_05a44c");
+swg05Text swg05Join(const swg05Text &front, const swg05Text &back) __asm__("f_05a578");
+inline swg05Text swg05ClipNode::name() const {
+    if (value.second.key.id != -1)
+        return swg05TextFromChars(MovieGetString(value.second.key.owner->movie, 7, value.second.key.id), CharAllocator());
+    return swg05CopyText(*value.second.key.name.key);
 }
 
 /* @draft 0x051ecc us f_051ecc
    WHAT IT DOES: the "target path" action: pops a value and pushes the dotted path of its clip, built from the clip's name outwards through its parents; empty for a value that is no clip.
-   HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far.
+   HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 4 bytes too long. Retail makes the address of the name string (sp+128) in each arm of name(), ours once ahead of the call; it also loads the parent in the slot of the map access, and s7/s8 and s2/s3 (last string destructor) are exchanged. */
 void f_051ecc(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
-    Str path;
+    swg05Text path;
     Clip *clip = h->clip();
     while (clip) {
         Clip *c = clip;
         clip = clip->parent;
-        path = (clip ? D_1a2ea0 : D_1a2e9c) + ((swg05ClipMap &)vm->clips)[c].key.text() + path;
+        path.assign(swg05Join(swg05Prefix(clip == 0 ? D_1a2e9c : D_1a2ea0, ((swg05ClipMap &)vm->clips).nodeOf(c)->name()), path));
     }
-    stack.push_back(VarHandle(new ASString(path)));
+    stack.push_back(VarHandle(new swg06Text((const Str &)path)));
 }
 }
 /* the handle and the clip entry where retail calls their members out of line */
@@ -17506,10 +17731,11 @@ typedef swg09Text (Variable::*ToText)();
 extern "C" {
 extern char D_1a3014[], D_1a301c[], D_1a3024[];
 
-/* a clip map entry built and destroyed by calls: plain storage, so that it can take over the stack place of the
-   empty entry the map access before it made */
-struct swg05EntryOut {
-    char bytes[24];
+/* a clip map entry built and destroyed by calls; may_alias lets it take over the stack place of the empty entry the
+   map access before it made */
+struct __attribute__((may_alias)) swg05EntryOut {
+    KeyWords key;
+    int object[2];
     swg05EntryOut(PropertyKey k, HandleArgC o) { ClipEntryCtor(this, &k, &o); }
     ~swg05EntryOut() { ClipEntryDtor(this); }
 };
@@ -17521,35 +17747,39 @@ static inline void swg05StoreEntry(ClipEntryRef &to, const ClipEntryRef &from) {
     HandleAssign(to.object, from.object);
 }
 
+/* the out-of-line constructor of a handle, seen as a function that returns one */
+HandleOut swg05MakeHandle(void *p) __asm__("SwgHandleInit");
+
 /* @draft 0x0517f8 us f_0517f8
    WHAT IT DOES: the "clone sprite" action: pops a level, a name and a clip, duplicates the clip (f_15fa60), stops the clip that already sat at that level of its parent, and gives the copy its script object: __proto__ from the clip class, an entry in the clip map under the new name, a member of the parent's object and the parent's level tables. Levels from 16384 up count from there.
-   HOW: the first map access is in line, the second a call; from the new object on, the handles' copies, constructors and destructors are calls too.
+   HOW: the first map access is in line, the second a call; from the new object on, the handles' copies, constructors and destructors are calls too. The key is held by reference, as the lookup returned it.
    WAITS: no
-   entry: a0 = machine; exit: none */
+   entry: a0 = machine; exit: none
+   Remaining difference: 18 of 384 words, all order: retail forms the new object's handle address (sp+256) only after the constructor call, ours in both arms before it; v0/v1 are exchanged at the first setMember; two argument moves are one place apart. */
 void f_0517f8(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle depth = stack.back(); stack.pop_back();
     VarHandle name = stack.back(); stack.pop_back();
     VarHandle source = stack.back(); stack.pop_back();
     Clip *clip = source->clip();
-    PropertyKey key = name->toKey(vm);
+    const PropertyKey &key = name->toKey(vm);
     int level = depth->toInteger();
     if (level >= 16384) level -= 16384;
     if (clip) {
         Clip *made = DuplicateClip(clip, vm->scopes.back()->clip());
-        MovieClipObject *into = 0;
+        swg05MovieClip *into = 0;
         Clip *parent = made->parent;
         if (parent) {
-            into = (MovieClipObject *)castClip(((swg05ClipMap &)vm->clips)[parent].object.object);
+            into = (swg05MovieClip *)castClip(((swg05ClipMap &)vm->clips)[parent].object.object);
             Clip *old = into->levelAt(level);
             if (old) PlayClip(old, 0);
         }
-        HandleOut object(new MovieClipObjectOut(made, 1));
-        made->object = object.object;
-        ((SetMemberOf<HandleArgC> *)object.object)->setMember(vm->keyProto, HandleArgC(&vm->clipClass));
+        HandleOut object = swg05MakeHandle(new MovieClipObjectOut(made, 1));
+        swg05Link(made, object.object);
+        swg05Members<HandleArgC>(object.object)->setMember(vm->keyProto, HandleArgC(&vm->clipClass));
         swg05StoreEntry(ClipMapEntry(&vm->clips, made), (const ClipEntryRef &)swg05EntryOut(key, HandleArgC(&object)));
         if (parent) {
-            ((SetMemberOf<HandleArgC> *)into)->setMember(key, HandleArgC(&object));
+            swg05Members<HandleArgC>(into->asVariable())->setMember(key, HandleArgC(&object));
             into->setLevel(level, made);
         }
     }
