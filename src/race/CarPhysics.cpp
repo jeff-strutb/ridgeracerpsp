@@ -3388,34 +3388,31 @@ extern "C" void FollowProbeSegment(CarPhys *p)
         p->probeLateral = -dist;
 }
 
-/* @draft 0x0a9330 us FindProbeStart
+/* @implements 0x0a9330 us FindProbeStart
    WHAT IT DOES: Finds the course point to start the wheel searches from when the car may have moved far: steps from the car's segment to the one that holds its position, takes the course point in the middle of that segment, walks segment by segment to the side the car is on until the middle point is past it, and bisects between the last two.
    HOW: at most 20 segments either way for the first step, then the whole ring; a position is past a segment's start when the vector from the start to it points along the segment, and the side of a course point is CourseSide. probeStart is the middle point itself when no segment is past the car.
    WAITS: no
    entry: p (car, position and segment); exit: p->probeStart
    The two calls give p the uses that keep it in s7; the found case is written first, so its first
    call follows the test directly.
-   Remaining difference: 4 of 362 words, registers only: the angle's load takes v0 and v1 in turn the
-   other way round. Reload hands the two out by turns, so retail has one more reload before the
-   walk's first load: the high half of the scale's address formed again there, or the 1 of the walk's
-   first test kept outside the loop. The side as -1, then 1 behind an if, brings the loaded scale
-   over with the half (354 of 356 instructions); a helper that returns the side changes nothing. */
+   One local holds the 1 of both searches and of the walk's direction; the walk's first test reads
+   it, so its constant is formed again at the test. The wrap of the walk's step takes a RingIndex. */
 extern "C" void FindProbeStart(CarPhys *p)
 {
     CourseAreas *areas = g_mapManager.Areas();
     RoadSegment *segs = areas->segments;
     Vec2 v(p->posX, p->posZ);
     short idx = p->segment;
-    int first = 1; /* the neighbour both searches start from */
+    int ahead = 1; /* one segment ahead: where the searches start, and the walk's direction */
     if (SegmentSide(v, &segs[idx]) >= 0.0f) {
-        for (int k = first; k < 21; k++) {
+        for (int k = ahead; k < 21; k++) {
             if (SegmentSide(v, &segs[SegmentAhead(idx, k)]) < 0.0f) {
                 idx = SegmentAhead(idx, k - 1);
                 break;
             }
         }
     } else {
-        for (int k = first; k < 21; k++) {
+        for (int k = ahead; k < 21; k++) {
             int j = SegmentBehind(idx, k);
             if (SegmentSide(v, &segs[j]) >= 0.0f) {
                 idx = j;
@@ -3429,15 +3426,15 @@ extern "C" void FindProbeStart(CarPhys *p)
     int mid = (IntAngleDiffWrap(&end.i, &lo) >> 1) + lo;
     int m = CourseWrap(mid);
     RoadPoint *points = areas->points;
-    int dir = CourseSide(v, points, m) < 0.0f ? 1 : -1;
+    int dir = CourseSide(v, points, m) < 0.0f ? ahead : -1;
     int found = -1;
     for (int k = 0; k < g_intPeriod2; k++) {
-        cur = Cph02SegWrap(cur + dir);
+        cur = SegWrap(cur + dir);
         lo = (int)segs[cur].pos;
         RingIndex next((int)segs[Cph02SegWrap(cur + 1)].pos);
         mid = (IntAngleDiffWrap(&next.i, &lo) >> 1) + lo;
         int at = CourseWrap(mid);
-        if (dir == 1 && CourseSide(v, points, at) >= 0.0f) {
+        if (dir == ahead && CourseSide(v, points, at) >= 0.0f) {
             found = at;
             break;
         }
@@ -3447,7 +3444,7 @@ extern "C" void FindProbeStart(CarPhys *p)
         }
     }
     if (found != -1) {
-        if (dir == 1)
+        if (dir == ahead)
             p->probeStart = FindRoadPointBetween(&p->posX, m, found);
         else
             p->probeStart = FindRoadPointBetween(&p->posX, found, m);
