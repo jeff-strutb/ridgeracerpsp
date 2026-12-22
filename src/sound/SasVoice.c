@@ -262,22 +262,17 @@ void StepSoundFades(int dt)
     AdvanceFades(dt);
 }
 
-/* @draft 0x10ee74 us FadeSoundTo
-   WHAT IT DOES: Fades sound r's volume from where it is to a target over n ticks.
-   DRAFT: 18 words: retail tests and passes r in a1 and keeps the result in a2; here the copy of r is
-   issued first, which frees a1 for the result. */
+/* @implements 0x10ee74 us FadeSoundTo
+   WHAT IT DOES: Fades sound r's volume from where it is to a target over n ticks. */
 int FadeSoundTo(int n, SoundReq *r, float target)
 {
-    int ret = 0x8000001a;
-
-    if (r && r->ch < 32) {
-        g_soundFades[r->ch].step = (target - SoundVolume(r)) / (float)n;
-        g_soundFades[r->ch].count = n;
-        g_soundFades[r->ch].req = r;
-        g_soundFades[r->ch].stop = 0;
-        ret = 0;
-    }
-    return ret;
+    if (!Valid(r))
+        return 0x8000001a;
+    g_soundFades[r->ch].step = (target - SoundVolume(r)) / (float)n;
+    g_soundFades[r->ch].count = n;
+    g_soundFades[r->ch].req = r;
+    g_soundFades[r->ch].stop = 0;
+    return 0;
 }
 
 /* @implements 0x10ef34 us FadeInSound
@@ -344,29 +339,25 @@ int FadeInSoundHandleSet(unsigned short bank, unsigned short idx, short a, short
     return ret;
 }
 
-/* @draft 0x10f1c4 us FadeOutSound
+/* @implements 0x10f1c4 us FadeOutSound
    WHAT IT DOES: Fades sound r out to silence over n ticks and stops it at the end; a sound
-   that is already silent is stopped (0x10c5a4) at once.
-   DRAFT: 15 words: as in 0x10ee74, retail tests and passes r in a1 and keeps the result in a2 (here a1). */
+   that is already silent is stopped (0x10c5a4) at once. */
 int FadeOutSound(int n, SoundReq *r)
 {
-    int ret = 0x8000001a;
     float step;
 
-    if (Valid(r)) {
-        step = -SoundVolume(r) / (float)n;
-        g_soundFades[r->ch].step = step;
-        if (step >= 0.0f) {
-            nuSoundKeyOff(r);
-            ret = 0;
-        } else {
-            g_soundFades[r->ch].count = n;
-            g_soundFades[r->ch].req = r;
-            g_soundFades[r->ch].stop = 1;
-            ret = 0;
-        }
+    if (!Valid(r))
+        return 0x8000001a;
+    step = -SoundVolume(r) / (float)n;
+    g_soundFades[r->ch].step = step;
+    if (step >= 0.0f) {
+        nuSoundKeyOff(r);
+        return 0;
     }
-    return ret;
+    g_soundFades[r->ch].count = n;
+    g_soundFades[r->ch].req = r;
+    g_soundFades[r->ch].stop = 1;
+    return 0;
 }
 
 /* @implements 0x10f288 us CancelSoundFade

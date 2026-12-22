@@ -117,9 +117,9 @@ void SendFileTexture(TexHeader *h)
    texture area's fill point; its pixels, every mipmap level, follow at the texture area's fill
    point, which then moves past them. The header's palette and pixel addresses are pointed at
    the copies. Stops when the area has no room left.
-   Remaining: 117 words, 4 bytes too long: here the palette's new address is read again after the
-   first store, retail keeps it in v1; and retail keeps w + n in a0 from before the two size loops,
-   here it is added again after them. */
+   Remaining: 10 words: retail sets the level count before the test of the first copy, here it is set
+   after that copy (setting it earlier in the source swaps the saved registers of n and size); and in
+   the level loop the trap for n of 0 comes before the copy's arguments. */
 int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsigned int end)
 {
     if (h->clutOfs) {
@@ -144,13 +144,18 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
         if (!dst)
             return 0;
         memcpy((void *)*dst, (void *)h->clutOfs, size);
-        if (h->clut == h->clutOfs)
-            h->clut = *dst;
-        h->clutOfs = *dst;
+        unsigned int a;
+        if (h->clut == h->clutOfs) {
+            a = *dst;
+            h->clut = a;
+        } else {
+            a = *dst;
+        }
+        h->clutOfs = a;
         if (shared == 1)
-            *dst = h->clutOfs + 1024;
+            *dst = a + 1024;
         else
-            *dst = h->clutOfs + size;
+            *dst = a + size;
     }
     unsigned int img = h->image;
     if (!img)
@@ -159,8 +164,10 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
     int w = h->width;
     int levels = h->levels;
     int ht = h->height;
-    int bw = (w + n - 1) / n * n;
     unsigned int src = img;
+    int bw = w;
+    bw += n;
+    bw = (bw - 1) / n * n;
     int tw, th;
     for (tw = 256; tw > 0; tw >>= 1)
         if (tw & (w - 1)) {
@@ -172,23 +179,22 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
             th <<= 1;
             break;
         }
-    unsigned int size = (w + n - 1) / n * ((ht + 7) / 8) * 128;
     unsigned int d = *pos;
+    unsigned int size = (w + n - 1) / n * ((ht + 7) / 8) * 128;
     unsigned int e = d + size;
     if (end < e)
         return 0;
+    int lv = 0;
     memcpy((void *)d, (void *)img, size);
-    d += size;
-    int lv;
-    for (lv = 0; lv < levels;) {
+    d = e;
+    for (; lv < levels;) {
         w >>= 1;
         ht >>= 1;
         bw >>= 1;
         src += size;
         lv++;
         size = (w + n - 1) / n * ((ht + 7) / 8) * 128;
-        e = d + size;
-        if (end < e)
+        if (end < d + size)
             return 0;
         memcpy((void *)d, (void *)src, size);
         d += size;

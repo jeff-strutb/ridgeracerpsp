@@ -4,15 +4,6 @@
    perspective projections) and hands them to the graphics engine. */
 
 struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
-struct Matrix;
 void StoreTransform(Matrix *);
 void LoadTransform(const Matrix *);
 void PushStack2();
@@ -30,8 +21,13 @@ struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
 
+/* Sixteen named entries: the rows of the x, y and z axes, then the translation. The names matter:
+   a store to one entry never holds back a load of another one. */
 struct Matrix {
-    float m[16];
+    float xx, xy, xz, xw;
+    float yx, yy, yz, yw;
+    float zx, zy, zz, zw;
+    float tx, ty, tz, tw;
 } __attribute__((aligned(16)));
 
 /* Writes the negation of a vector's first three components. */
@@ -121,22 +117,22 @@ static inline void SetMatrix(Matrix *m, float a0, float a1, float a2, float a3, 
                              float a6, float a7, float a8, float a9, float a10, float a11,
                              float a12, float a13, float a14, float a15)
 {
-    m->m[0] = a0;
-    m->m[1] = a1;
-    m->m[2] = a2;
-    m->m[3] = a3;
-    m->m[4] = a4;
-    m->m[5] = a5;
-    m->m[6] = a6;
-    m->m[7] = a7;
-    m->m[8] = a8;
-    m->m[9] = a9;
-    m->m[10] = a10;
-    m->m[11] = a11;
-    m->m[12] = a12;
-    m->m[13] = a13;
-    m->m[14] = a14;
-    m->m[15] = a15;
+    m->xx = a0;
+    m->xy = a1;
+    m->xz = a2;
+    m->xw = a3;
+    m->yx = a4;
+    m->yy = a5;
+    m->yz = a6;
+    m->yw = a7;
+    m->zx = a8;
+    m->zy = a9;
+    m->zz = a10;
+    m->zw = a11;
+    m->tx = a12;
+    m->ty = a13;
+    m->tz = a14;
+    m->tw = a15;
 }
 
 /* Fills the view matrix from a normalised viewing direction, then moves the eye position into
@@ -160,14 +156,12 @@ static inline __attribute__((always_inline)) void LookAt(const Vec4 *eye, Vec4 *
     LoadTransform(m);
     Vec3TransformPoint(&t, eye);
     LoadTransform(&save);
-    SetNeg((Vec4 *)&m->m[12], &t);
+    SetNeg((Vec4 *)&m->tx, &t);
 }
 
-/* @draft 0x0cd688 us _Z13ViewLookAlongPK4Vec4S1_S1_
+/* @implements 0x0cd688 us _Z13ViewLookAlongPK4Vec4S1_S1_
    WHAT IT DOES: Builds the view matrix for an eye position looking along a direction, with the
-   given up vector.
-   DIFFERS: 4 words after the Stack2Top call: retail puts `move s0,v0` before the first matrix
-   store and `addiu s1,sp,48; move a0,s1` before the second; ours one store later each. */
+   given up vector. */
 void ViewLookAlong(const Vec4 *eye, const Vec4 *dir, const Vec4 *up)
 {
     Vec4 d;
@@ -176,18 +170,9 @@ void ViewLookAlong(const Vec4 *eye, const Vec4 *dir, const Vec4 *up)
     LookAt(eye, &d, up);
 }
 
-/* @draft 0x0cd7c0 us _Z15ViewLookAtPointPK4Vec4S1_S1_
+/* @implements 0x0cd7c0 us _Z15ViewLookAtPointPK4Vec4S1_S1_
    WHAT IT DOES: Builds the view matrix for an eye position looking at a target point, with the
-   given up vector.
-   DIFFERS: the same 4 scheduling words as ViewLookAlong.
-   Diagnosis (sched2 -fsched-verbose=4 dump, 2026-11-16): sched1 already emits `move s0,v0`
-   (insn 79) right after the Stack2Top call and before the matrix stores, so the order is made
-   in sched2. At t=38 it leads the v0-based stores only because those are anti-dependent on the
-   just-issued side.x load (last-insn class 2); after `mtc1 zero` (t=39) all are class 3 and
-   sched2 ranks the stores (m[1], then m[2]) above it, and likewise above `move a0,s1`. Every v0
-   reader shares the anti dependence on the reload-rematerialised `lui v0` of the 1.0f constant,
-   so the priorities look equal and the deciding key past the class is not visible (this
-   cc1plus prints no priority table). No source lever identified; no change made. */
+   given up vector. */
 void ViewLookAtPoint(const Vec4 *eye, const Vec4 *at, const Vec4 *up)
 {
     Vec4 d;
@@ -211,7 +196,7 @@ void ViewFromEulerXYZ(const Vec4 *eye, float x, float y, float z)
     LoadTransform(m);
     Vec3TransformDirection(&t, eye);
     LoadTransform(&save);
-    SetNegF((Vec4 *)&m->m[12], &t.x);
+    SetNegF((Vec4 *)&m->tx, &t.x);
 }
 
 /* @implements 0x0cd9c0 us _Z16ViewFromEulerYXZPK4Vec4fff
@@ -228,7 +213,7 @@ void ViewFromEulerYXZ(const Vec4 *eye, float x, float y, float z)
     LoadTransform(m);
     Vec3TransformDirection(&t, eye);
     LoadTransform(&save);
-    SetNegF((Vec4 *)&m->m[12], &t.x);
+    SetNegF((Vec4 *)&m->tx, &t.x);
 }
 
 static const Vec4 kUpAxis = {0.0f, 1.0f, 0.0f, 0.0f};
@@ -253,36 +238,27 @@ void ViewFromAxisAngle(const Vec4 *a, const Vec4 *b, float angle)
     LoadTransform(&save);
 }
 
-/* @draft 0x0cdb2c us _Z24GetViewRotationTransposeP6Matrix
+/* @implements 0x0cdb2c us _Z24GetViewRotationTransposeP6Matrix
    WHAT IT DOES: Writes the transpose of the view matrix's rotation part (its inverse rotation)
-   as a full matrix with no translation. Returns the output.
-   DIFFERS: the nine loads are scheduled in another order (retail loads entry 5 last and gives it
-   $f2); the stores agree.
-   2026-11-16 (lreg dump of WriteRotationTranspose, same body): local-alloc gives m[5] retail's $f2, i.e.
-   the highest priority = shortest live range, so retail's sched1 put m[5]'s load last. Here
-   sched1 issues m[10]'s load (the last non-constant SetMatrix argument) first and the rest
-   in argument order, and m[5] lands 5th ($f5). The source order that makes m[5] the late
-   load is not identified; no change made. */
+   as a full matrix with no translation. Returns the output. */
 Matrix *GetViewRotationTranspose(Matrix *out)
 {
     Matrix *m = Stack2Top();
-    SetMatrix(out, m->m[0], m->m[4], m->m[8], 0.0f,
-              m->m[1], m->m[5], m->m[9], 0.0f,
-              m->m[2], m->m[6], m->m[10], 0.0f,
+    SetMatrix(out, m->xx, m->yx, m->zx, 0.0f,
+              m->xy, m->yy, m->zy, 0.0f,
+              m->xz, m->yz, m->zz, 0.0f,
               0.0f, 0.0f, 0.0f, 1.0f);
     return out;
 }
 
-/* @draft 0x0cdbc4 us WriteRotationTranspose
+/* @implements 0x0cdbc4 us WriteRotationTranspose
    WHAT IT DOES: Writes the transpose of a matrix's rotation part as a full matrix with no
-   translation. Returns the output.
-   DIFFERS: as GetViewRotationTranspose, only the load order and FP registers (see the 2026-11-16 note
-   there). */
+   translation. Returns the output. */
 Matrix *WriteRotationTranspose(const Matrix *m, Matrix *out)
 {
-    SetMatrix(out, m->m[0], m->m[4], m->m[8], 0.0f,
-              m->m[1], m->m[5], m->m[9], 0.0f,
-              m->m[2], m->m[6], m->m[10], 0.0f,
+    SetMatrix(out, m->xx, m->yx, m->zx, 0.0f,
+              m->xy, m->yy, m->zy, 0.0f,
+              m->xz, m->yz, m->zz, 0.0f,
               0.0f, 0.0f, 0.0f, 1.0f);
     return out;
 }
@@ -382,7 +358,7 @@ void SetPerspectiveOffCentre(float a, float b, float c, float d, float e, float 
     B = f * -2.0f * n / (f - n);
     d = d - c;
     mm = Stack1Top();
-    m = mm->m;
+    m = &mm->xx;
     m[10] = A;
     m[11] = -1.0f;
     m[15] = m[13] = m[12] = m[7] = m[6] = m[4] = m[3] = m[2] = m[1] = 0.0f;

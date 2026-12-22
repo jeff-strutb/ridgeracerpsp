@@ -302,8 +302,7 @@ int OpenStreamFile(int unused, const char *name, int a2, int a3)
    WHAT IT DOES: Sets up the two stream voices ch and ch + 1 (left and right, panned -64 and
    +64 from the stream's pan) from the disc stream's header: rate, format bytes, volume and
    pan, then starts them on their SAS voices with full pitch.
-   DRAFT: 14 words: retail holds the g_discStream.busA byte in v1 (here v0) and has 1.0 loaded before the
-   store of volBase; the byte stores after them follow. */
+   DRAFT: 7 words: retail loads the send byte right after storing busB, and into v1. */
 void StartStreamVoices(int ch)
 {
     float mix[20];
@@ -327,9 +326,8 @@ void StartStreamVoices(int ch)
         v->gain = 1.0f;
         v->volBase = 0;
         v->busB = g_discStream.busB;
-        v->send = g_discStream.send;
-        v->flagBit2 = 1;
         v->curve = 1;
+        v->flagBit2 = 1;
         v->vol = rate;
         v->panNow = base + pan;
         v->setPan = pan;
@@ -337,6 +335,7 @@ void StartStreamVoices(int ch)
         v->age = 0;
         v->setPitch = 0;
         v->rate = 4096;
+        v->send = g_discStream.send;
         v->group = 0;
         v->sasPitch = 4096;
         MixBusChain(v->busA, mix);
@@ -432,8 +431,8 @@ void StartStreamVoices(int ch);
    start offset, read and copy the 2048-byte header, read the first 0x40000 bytes (or seek to a
    resume position), set up and start the voices, and in phase 8 refill the voice ring as the
    position crosses 0x4000 and 0x8000. Returns 0, or 0x80000000 when the header read is short.
-   DRAFT: 7 words: the order of the header field loads after the division (retail +48 before +20): here
-   the +20 load has one dependent more, its register being used again. */
+   DRAFT: 7 words: the order of the header field loads after the division. Retail loads the three
+   halfwords (+48, +32, +36) as early as +20, whose register is used again; here only +20 goes ahead. */
 int ReadDiscStream(int ch)
 {
     long long res = 0;

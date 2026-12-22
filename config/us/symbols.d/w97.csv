@@ -46,29 +46,29 @@ addr,name,evidence
 0x044014,_ZN2Is8CHuffman16BuildSymbolTableEv,"src/system/Huffman.cpp doc: Builds the symbol table: for every code of every length, finds the symbol with that code and length and records it at the code's index."
 0x0440e0,_ZN2Is8CHuffman6EncodeEhh,"src/system/Huffman.cpp doc: The code of a zero run (run - 1 + 256, when run is given) or of a byte."
 0x044128,_ZN2Is8CHuffman6DecodeEP4Code,"src/system/Huffman.cpp doc: Decodes the code at the top of c->bits: stores the byte in bits (and 0 in len) or the zero-run length in len (and 0 in bits) and returns the code's length; for an invalid code, a run of 1 and length 1"
-0x0441e4,_ZN6CCodec9TakeBlockEv,src/system/Huffman.cpp doc: Takes a block from the free list; -1 when none is left.
-0x04420c,_ZN6CCodec9GiveBlockEi,src/system/Huffman.cpp doc: Returns block b to the free list.
-0x044228,_ZN6CCodec14FreeBlockCountEv,src/system/Huffman.cpp doc: The number of free blocks.
-0x044230,_ZN6CCodec14ClearWriteByteE4Chan,src/system/Huffman.cpp doc: Clears the byte at a channel's write position.
-0x044294,_ZN6CCodec7PutBitsEiii,"src/system/Huffman.cpp doc: Ors bits into the byte at channel ch's write position; once the byte holds n of 8 bits it moves to the next byte, taking a new block at a block's end (flagging overflow when none is free), clears it a"
-0x0443e0,_ZN6CCodec7PutCodeEi4Code,"src/system/Huffman.cpp doc: Writes a left-aligned code of c.len bits to channel ch, a byte at a time. Remaining difference: the constant 8 of the length clamp is hoisted out of the loop into a saved register; retail loads it in"
-0x04449c,_ZN6CCodec8SkipBitsEP3Posi,"src/system/Huffman.cpp doc: Moves a read position on by n bits, following the block chain."
-0x044500,_ZN6CCodec7GetBitsEP4Chani,src/system/Huffman.cpp doc: Reads the next n bits of channel c (right-aligned) and moves past them.
-0x044608,_ZN6CCodec9SavedSizeEi,src/system/Huffman.cpp doc: The size channel ch takes when saved: its bytes plus an 11-byte header.
-0x04461c,_ZN6CCodec9StartSaveEi,src/system/Huffman.cpp doc: Starts saving channel ch: rewinds it and sets the serialiser to its first state.
-0x044644,_ZN6CCodec8SaveByteEi,"src/system/Huffman.cpp doc: The next byte of channel ch's saved form: a serialiser that gives the channel number, its flag, its bit count, the written and put byte counts, then the data bytes; 0 once done (and after the last dat"
-0x0447ac,_ZN6CCodec12LoadChannelsEPhi,"src/system/Huffman.cpp doc: Loads saved channels from len bytes at p (the form SaveByte gives): each channel's header, then its data copied into fresh blocks. Returns how many channels were loaded."
-0x0449c0,_ZN6CCodec7PutByteEih,src/system/Huffman.cpp doc: Puts byte v into channel ch (-1 once the buffer has overflowed).
-0x044a28,_ZN6CCodec8EndFrameEi,src/system/Huffman.cpp doc: Ends a frame of channel ch: writes out a pending zero run.
-0x044a68,_ZN6CCodec7GetByteEi,src/system/Huffman.cpp doc: Gets the next byte of channel ch.
-0x044aa4,_ZN6CCodec5SetUpEPhi,"src/system/Huffman.cpp doc: Sets the packer up on n blocks of buf (at most 512): all blocks free, every channel closed."
-0x044b44,_ZN6CCodec11OpenChannelEii,src/system/Huffman.cpp doc: Opens channel ch for writing in the given mode (non-zero) with a fresh block; -1 when it is already open.
-0x044c3c,_ZN6CCodec12CloseChannelEi,src/system/Huffman.cpp doc: Closes channel ch and frees its blocks.
-0x044cd4,_ZN6CCodec13RewindChannelEi,src/system/Huffman.cpp doc: Rewinds channel ch for reading and reads its first 16 bits ahead.
-0x044d30,_ZN6CCodec15CheckFreeBlocksEv,"src/system/Huffman.cpp doc: -1 when the free blocks may not last the frame (fewer than the open, written channels whose block is nearly full), else 0."
-0x044e5c,_ZN6CCodec10EncodeByteEih,"src/system/Huffman.cpp doc: Writes byte v to channel ch: zero bytes are counted into a run (written as a run code every 256), any other byte first writes the pending run, then its own code. @draft 0x044fcc us _ZN6CCodec13EncodeZ"
+0x0441e4,_ZN6CCodec9TakeBlockEv,src/system/ChannelPacker.cpp doc: Takes a block from the free list; -1 when none is left.
+0x04420c,_ZN6CCodec9GiveBlockEi,src/system/ChannelPacker.cpp doc: Returns block b to the free list.
+0x044228,_ZN6CCodec14FreeBlockCountEv,src/system/ChannelPacker.cpp doc: The number of free blocks.
+0x044230,_ZN6CCodec14ClearWriteByteE4Chan,src/system/ChannelPacker.cpp doc: Clears the byte at a channel's write position.
+0x044294,_ZN6CCodec7PutBitsEiii,"src/system/ChannelPacker.cpp doc: Ors bits into the byte at channel ch's write position; once the byte holds n of 8 bits it moves to the next byte, taking a new block at a block's end (flagging overflow when none is free), clears it a"
+0x0443e0,_ZN6CCodec7PutCodeEi4Code,"src/system/ChannelPacker.cpp doc: Writes a left-aligned code of c.len bits to channel ch, a byte at a time. Remaining difference: the constant 8 of the length clamp is hoisted out of the loop into a saved register; retail loads it in"
+0x04449c,_ZN6CCodec8SkipBitsEP3Posi,"src/system/ChannelPacker.cpp doc: Moves a read position on by n bits, following the block chain."
+0x044500,_ZN6CCodec7GetBitsEP4Chani,src/system/ChannelPacker.cpp doc: Reads the next n bits of channel c (right-aligned) and moves past them.
+0x044608,_ZN6CCodec9SavedSizeEi,src/system/ChannelPacker.cpp doc: The size channel ch takes when saved: its bytes plus an 11-byte header.
+0x04461c,_ZN6CCodec9StartSaveEi,src/system/ChannelPacker.cpp doc: Starts saving channel ch: rewinds it and sets the serialiser to its first state.
+0x044644,_ZN6CCodec8SaveByteEi,"src/system/ChannelPacker.cpp doc: The next byte of channel ch's saved form: a serialiser that gives the channel number, its flag, its bit count, the written and put byte counts, then the data bytes; 0 once done (and after the last dat"
+0x0447ac,_ZN6CCodec12LoadChannelsEPhi,"src/system/ChannelPacker.cpp doc: Loads saved channels from len bytes at p (the form SaveByte gives): each channel's header, then its data copied into fresh blocks. Returns how many channels were loaded."
+0x0449c0,_ZN6CCodec7PutByteEih,src/system/ChannelPacker.cpp doc: Puts byte v into channel ch (-1 once the buffer has overflowed).
+0x044a28,_ZN6CCodec8EndFrameEi,src/system/ChannelPacker.cpp doc: Ends a frame of channel ch: writes out a pending zero run.
+0x044a68,_ZN6CCodec7GetByteEi,src/system/ChannelPacker.cpp doc: Gets the next byte of channel ch.
+0x044aa4,_ZN6CCodec5SetUpEPhi,"src/system/ChannelPacker.cpp doc: Sets the packer up on n blocks of buf (at most 512): all blocks free, every channel closed."
+0x044b44,_ZN6CCodec11OpenChannelEii,src/system/ChannelPacker.cpp doc: Opens channel ch for writing in the given mode (non-zero) with a fresh block; -1 when it is already open.
+0x044c3c,_ZN6CCodec12CloseChannelEi,src/system/ChannelPacker.cpp doc: Closes channel ch and frees its blocks.
+0x044cd4,_ZN6CCodec13RewindChannelEi,src/system/ChannelPacker.cpp doc: Rewinds channel ch for reading and reads its first 16 bits ahead.
+0x044d30,_ZN6CCodec15CheckFreeBlocksEv,"src/system/ChannelPacker.cpp doc: -1 when the free blocks may not last the frame (fewer than the open, written channels whose block is nearly full), else 0."
+0x044e5c,_ZN6CCodec10EncodeByteEih,"src/system/ChannelCoding.cpp doc: Writes byte v to channel ch: zero bytes are counted into a run (written as a run code every 256), any other byte first writes the pending run, then its own code. @draft 0x044fcc us _ZN6CCodec13EncodeZ"
 0x044fcc,_ZN6CCodec13EncodeZeroRunEi,names the function the symbols list already calls _ZN6CCodec13EncodeZeroRunEi
-0x04506c,_ZN6CCodec10DecodeByteEP4Chan,"src/system/Huffman.cpp doc: Reads the next byte of channel c: from a pending zero run, or by decoding the bits read ahead and refilling them. Remaining difference: scheduling of each code alignment (16 - len computed into a1 bef"
+0x04506c,_ZN6CCodec10DecodeByteEP4Chan,"src/system/ChannelCoding.cpp doc: Reads the next byte of channel c: from a pending zero run, or by decoding the bits read ahead and refilling them. Remaining difference: scheduling of each code alignment (16 - len computed into a1 bef"
 0x07d76c,AttachMessageFile,"src/system/MessageText.cpp doc: Attaches a loaded message file: takes the counts from its header, resolves each font's three tables and the id and string tables to addresses, names the eight argument slots ""ARG 0"" to ""ARG 7"" and set"
 0x07d880,SetMessageArgId,src/system/MessageText.cpp doc: Makes an argument slot refer to another message by id.
 0x07d89c,SetMessageArgAscii,"src/system/MessageText.cpp doc: Sets an argument slot to an ASCII string converted to the small font's glyph codes: capitals from 2, lower case from 28, digits from 54, '.' as 127 and anything else as 1; the string is ended with 0."

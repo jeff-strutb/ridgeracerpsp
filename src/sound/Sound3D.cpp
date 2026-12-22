@@ -75,6 +75,14 @@ float Sound3DAcos(float x);
 float Sound3DCos(float x);
 }
 
+static inline float Sqrt(float x)
+{
+    float r;
+
+    __asm__("sqrt.s %0, %1" : "=f"(r) : "f"(x));
+    return r;
+}
+
 class C3DSound {
 public:
     Sound3DParams *bank[64];
@@ -140,14 +148,12 @@ int C3DSound::SetUp()
     return 0;
 }
 
-/* @draft 0x114300 us _ZN8C3DSound4StepEi
+/* @implements 0x114300 us _ZN8C3DSound4StepEi
    WHAT IT DOES: The 3D update. When the listener moves, rebuilds the listener's view
    (0x115570) and, for every voice registered since the last update, sets its pan from the
    angle to the listener, its attenuation from the distance, and its pitch from the Doppler
    shift of the relative velocity (clamped to the configured limit), stopping voices that
-   become inaudible. flags >> 4 is the frame time.
-   DRAFT: 30 of 296 words, float registers of the pan angle: retail issues the pan division and the
-   loads after it ahead of the squares of the distance; here the squares outrank them. */
+   become inaudible. flags >> 4 is the frame time. */
 int C3DSound::Step(int flags)
 {
     Vec4 t;
@@ -186,7 +192,7 @@ int C3DSound::Step(int flags)
                 ang = -Sound3DAtan(rel.x / rel.z);
             }
             sv->pan = (int)(ang / 0.0247f);
-            dist = __builtin_allegrex_sqrt_s(rel.x * rel.x + rel.y * rel.y + rel.z * rel.z);
+            dist = Sqrt(rel.x * rel.x + rel.y * rel.y + rel.z * rel.z);
             p = v[i].params;
             if (dist < p->nearDist)
                 sv->atten = 1.0f;
@@ -303,18 +309,16 @@ int C3DSound::FreeLastParams()
     return 0;
 }
 
-/* @draft 0x114958 us _ZN8C3DSound11AttenuationEP4Vec4tt
+/* @implements 0x114958 us _ZN8C3DSound11AttenuationEP4Vec4tt
    WHAT IT DOES: The distance attenuation of sound idx of bank b at a position: 1 inside its
-   near distance, falling linearly towards its far distance, 0 beyond.
-   DRAFT: 28 words, the scheduler's order: retail loads the listener's z before the first subtraction
-   and squares z late; here the squares outrank the loads, as in Step. */
+   near distance, falling linearly towards its far distance, 0 beyond. */
 float C3DSound::Attenuation(Vec4 *pos, unsigned short b, unsigned short idx)
 {
     Vec3 d;
     float dist;
 
     d.Set(lpos.x - pos->x, lpos.y - pos->y, lpos.z - pos->z);
-    dist = __builtin_allegrex_sqrt_s(d.x * d.x + d.y * d.y + d.z * d.z);
+    dist = Sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
     if (dist < bank[b][idx].nearDist)
         return 1.0f;
     if (dist < bank[b][idx].mid)

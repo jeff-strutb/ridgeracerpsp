@@ -268,11 +268,7 @@ void GamePacketProc::Put(PacketInfo info, int id, const void *src)
     }
 }
 
-/* @draft 0x083110 us _ZN14GamePacketProc3GetE10PacketInfoPiPv
-   REMAINING DIFFERENCE: the result and the id pointer swap saved registers (retail keeps
-   id in s2 and the result in s1), 8 words. The priorities are 466 for id and 425 for the result;
-   retail's are the other way round. Per-case result locals, a break/return layout and an
-   inline helper were tried.
+/* @implements 0x083110 us _ZN14GamePacketProc3GetE10PacketInfoPiPv
    WHAT IT DOES: Takes the oldest record of a type's queue, copying its data out and its
    sender id to *id; returns -1 when there is none. */
 int GamePacketProc::Get(PacketInfo info, int *id, void *dst)
@@ -287,30 +283,27 @@ int GamePacketProc::Get(PacketInfo info, int *id, void *dst)
             ret = ch[info.ch].Pop(&r);
             memcpy(dst, r.data, info.size);
             *id = r.id;
+            return ret;
         }
-        break;
     case 1: {
         Rec24 r;
         ret = q24.Pop(&r);
         memcpy(dst, r.data, info.size);
         *id = r.id;
-        break;
+        return ret;
     }
     case 3: {
         Rec16 r;
         ret = q16.Pop(&r);
         memcpy(dst, r.data, info.size);
         *id = r.id;
-        break;
+        return ret;
     }
-    default:
-        return -1;
     }
-    return ret;
+    return -1;
 }
 
-/* @draft 0x08321c us _ZN14GamePacketProc7GetLastE10PacketInfoPiPv
-   REMAINING DIFFERENCE: the same saved register swap as Get.
+/* @implements 0x08321c us _ZN14GamePacketProc7GetLastE10PacketInfoPiPv
    WHAT IT DOES: The same as above for the newest record, which stays queued. */
 int GamePacketProc::GetLast(PacketInfo info, int *id, void *dst)
 {
@@ -324,26 +317,24 @@ int GamePacketProc::GetLast(PacketInfo info, int *id, void *dst)
             ret = ch[info.ch].Last(&r);
             memcpy(dst, r.data, info.size);
             *id = r.id;
+            return ret;
         }
-        break;
     case 1: {
         Rec24 r;
         ret = q24.Last(&r);
         memcpy(dst, r.data, info.size);
         *id = r.id;
-        break;
+        return ret;
     }
     case 3: {
         Rec16 r;
         ret = q16.Last(&r);
         memcpy(dst, r.data, info.size);
         *id = r.id;
-        break;
+        return ret;
     }
-    default:
-        return -1;
     }
-    return ret;
+    return -1;
 }
 
 /* A reply to a type 2 packet: the sender's stamp and a time 50 earlier. */

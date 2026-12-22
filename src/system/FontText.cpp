@@ -131,8 +131,8 @@ extern "C" int StringToGlyphs(TextStyle *t, const char *s, Glyph *out)
    mapped character (the GetKanaWidth set) is drawn scaled by the style and the pen advances by
    its scaled width; a space advances 5 and other characters are skipped. Returns 0 when the
    style has no texture table or the string is empty, otherwise 1. */
-extern "C" int DrawKanaProportionalNoAlign(TextStyle *t, int x, int y, int align, const char *s, float r, float g,
-                        float b, float a)
+extern "C" int DrawKanaProportionalNoAlign(TextStyle *t, int x, int y, int align, const char *s,
+                        float r, float g, float b, float a)
 {
     int ret = 0;
     Glyph *gl;
@@ -201,18 +201,16 @@ next:
     return ret;
 }
 
-/* @draft 0x07b4c8 us DrawKanaPitchTightPunct
+/* @implements 0x07b4c8 us DrawKanaPitchTightPunct
    WHAT IT DOES: Draws an ASCII and Shift-JIS half width (katakana) string in a text style at
    (x, y) on a fixed pitch, tinted by a colour given as four 0 to 1 floats: each mapped
    character (the GetKanaWidth set) is drawn scaled by the style and the pen advances by the
    scaled pitch, except punctuation ('!' to '/'), which advances by its own scaled width; a
    space advances half the scaled pitch and other characters are skipped. Alignment 2 ends the
    text at x and 3 centres it on x (using the scaled pitch times the length). Returns 0 when
-   the style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: the style pointer and the alignment swap s0 and s1, and the four
-   colour floats sit in other saved registers; the instructions are the same. */
-extern "C" int DrawKanaPitchTightPunct(TextStyle *t, int x, int y, int pitch, int align, const char *s,
-                        float r, float g, float b, float a)
+   the style has no texture table or the string is empty, otherwise 1. */
+extern "C" int DrawKanaPitchTightPunct(TextStyle *t, int x, int y, int pitch, float r, float g,
+                        float b, float a, int align, const char *s)
 {
     int ret = 0;
     Glyph *gl;
@@ -439,8 +437,8 @@ extern "C" int DrawTexturedRect(TextStyle *t, int x0, int y0, int z0, int u0, in
    3 centres it on x. Returns 0 when the style has no texture table or the string is empty,
    otherwise 1.
    The width is held in one int that both alignment arms set. */
-extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, int align, const char *s,
-                        float r, float g, float b, float a)
+extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, float r, float g, float b,
+                        float a, int align, const char *s)
 {
     int ret = 0;
     Glyph *gl;
@@ -490,17 +488,14 @@ extern "C" int DrawAsciiPitch(TextStyle *t, int x, int y, int pitch, int align, 
     return ret;
 }
 
-/* @draft 0x07c344 us DrawAsciiProportional
+/* @implements 0x07c344 us DrawAsciiProportional
    WHAT IT DOES: Draws an ASCII string in a text style at (x, y) with proportional spacing,
    tinted by a colour given as four 0 to 1 floats: digits and letters are drawn scaled by the
    style and the pen advances by each one's scaled width; other characters are skipped.
    Alignment 2 ends the text at x and 3 centres it on x (using the measured width). Returns 0
-   when the style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: x and the alignment swap s2 and s3 (15 words): the alignment must live two
-   instructions less, so in retail the zeros of the two early returns moved above their tests only
-   after registers were given out. The same holds for the three other drafts of this family. */
-extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, int align, const char *s, float r, float g,
-                        float b, float a)
+   when the style has no texture table or the string is empty, otherwise 1. */
+extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, float r, float g, float b,
+                        float a, int align, const char *s)
 {
     int ret = 0;
     Glyph *gl;
@@ -541,17 +536,15 @@ extern "C" int DrawAsciiProportional(TextStyle *t, int x, int y, int align, cons
     return ret;
 }
 
-/* @draft 0x07c610 us DrawKanaPitch
+/* @implements 0x07c610 us DrawKanaPitch
    WHAT IT DOES: Draws an ASCII and Shift-JIS half width (katakana) string in a text style at
    (x, y), one character cell of the given pitch per glyph, tinted by a colour given as four 0
    to 1 floats: each mapped character (the GetKanaWidth set) draws its glyph scaled by the style
    and centred in its cell, a space is an empty cell and other characters are skipped.
    Alignment 2 ends the text at x and 3 centres it on x. Returns 0 when the style has no
-   texture table or the string is empty, otherwise 1.
-   Remaining difference: the style pointer and the alignment swap s0 and s1 (31 words); the
-   instructions are the same. */
-extern "C" int DrawKanaPitch(TextStyle *t, int x, int y, int pitch, int align, const char *s,
-                        float r, float g, float b, float a)
+   texture table or the string is empty, otherwise 1. */
+extern "C" int DrawKanaPitch(TextStyle *t, int x, int y, int pitch, float r, float g, float b,
+                        float a, int align, const char *s)
 {
     int ret = 0;
     Glyph *gl;
@@ -627,17 +620,15 @@ extern "C" int DrawKanaPitch(TextStyle *t, int x, int y, int pitch, int align, c
     return ret;
 }
 
-/* @draft 0x07cb24 us DrawKanaProportional
+/* @implements 0x07cb24 us DrawKanaProportional
    WHAT IT DOES: Draws an ASCII and Shift-JIS half width (katakana) string in a text style at
    (x, y) with proportional spacing, tinted by a colour given as four 0 to 1 floats: each
    mapped character (the GetKanaWidth set) is drawn scaled by the style and the pen advances by
    its scaled width; a space advances 9 and other characters are skipped. Alignment 2 ends the
    text at x and 3 centres it on x (using the width GetKanaWidth measures). Returns 0 when the
-   style has no texture table or the string is empty, otherwise 1.
-   Remaining difference: the style pointer and the alignment swap s1 and s2, and the four
-   colour floats sit in other saved registers; the instructions are the same. */
-extern "C" int DrawKanaProportional(TextStyle *t, int x, int y, int align, const char *s, float r, float g,
-                        float b, float a)
+   style has no texture table or the string is empty, otherwise 1. */
+extern "C" int DrawKanaProportional(TextStyle *t, int x, int y, float r, float g, float b,
+                        float a, int align, const char *s)
 {
     int ret = 0;
     Glyph *gl;
@@ -719,8 +710,8 @@ extern "C" int DrawKanaProportional(TextStyle *t, int x, int y, int align, const
    the style and centred in its cell; code 255 is an empty cell. Returns 0 when the style has
    no texture table or the string is empty, otherwise 1.
    The width is held in one int that both alignment arms set. */
-extern "C" int DrawCodesPitch(TextStyle *t, int x, int y, int pitch, int align, unsigned int n,
-                        const char *s, float r, float g, float b, float a)
+extern "C" int DrawCodesPitch(TextStyle *t, int x, int y, int pitch, float r, float g, float b,
+                        float a, int align, unsigned int n, const char *s)
 {
     int ret = 0;
     Glyph *gl;
@@ -770,8 +761,8 @@ extern "C" int DrawCodesPitch(TextStyle *t, int x, int y, int pitch, int align, 
    16. Alignment 2 ends the text at x and 3 centres it on x (using the measured width).
    Returns 0 when the style has no texture table or the string is empty, otherwise 1.
    The width is held in one int that both alignment arms set. */
-extern "C" int DrawCodesProportional(TextStyle *t, int x, int y, int align, unsigned int n, const char *s,
-                        float r, float g, float b, float a)
+extern "C" int DrawCodesProportional(TextStyle *t, int x, int y, float r, float g, float b,
+                        float a, int align, unsigned int n, const char *s)
 {
     int ret = 0;
     Glyph *gl;

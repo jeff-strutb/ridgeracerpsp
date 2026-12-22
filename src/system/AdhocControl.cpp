@@ -301,13 +301,9 @@ busy:
     return 0x80000021;
 }
 
-/* @draft 0x0887a8 us _ZN13CAdhocControl10LeaveGroupEv
+/* @implements 0x0887a8 us _ZN13CAdhocControl10LeaveGroupEv
    WHAT IT DOES: Leaves the group and waits until the library reports the disconnection.
-   Returns 1 after waiting, 0 when there was nothing to wait for, or a library error.
-   Remaining difference: 20 words: retail has the result in a0 and loads 0 in the slot of the
-   state 6 test; here the result has v1 and the joining flag is cleared later. Returning 0 early for
-   the other states gives that slot, but the result then takes a1: the 1 of the last return is set
-   while a0 holds the delay. A plain test in place of the switch is 4 bytes short. */
+   Returns 1 after waiting, 0 when there was nothing to wait for, or a library error. */
 int CAdhocControl::LeaveGroup()
 {
     if (GetState() == 9) {
@@ -321,10 +317,14 @@ int CAdhocControl::LeaveGroup()
         return 0;
     }
     if (!joining) {
-        if (s == 8)
+        if (s == 8) {
             SetState(10);
-        else if (s == 6)
+            return 0;
+        }
+        if (s == 6) {
             SetState(7);
+            return 0;
+        }
         return 0;
     }
     if (s == 8)
@@ -337,15 +337,10 @@ int CAdhocControl::LeaveGroup()
         return r;
     }
     joining = 0;
-    for (;;) {
-        switch (GetState()) {
-        case 6:
-        case 9:
-            sceKernelDelayThread(1000);
-            continue;
-        }
-        return 1;
-    }
+    int w;
+    while ((w = GetState()) == 6 || w == 9)
+        sceKernelDelayThread(1000);
+    return 1;
 }
 
 /* @implements 0x0888c8 us _ZN13CAdhocControl9CountScanEv

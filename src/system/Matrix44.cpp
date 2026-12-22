@@ -36,6 +36,8 @@ struct Mat44 {
     Mat44 &Invert();
     float Determinant() const;
     float &At(int r, int c) { return m[0][r * 4 + c]; }
+    float Get(int r, int c) const { return m[0][r * 4 + c]; }
+    void Set(int r, int c, float v) { m[0][r * 4 + c] = v; }
     float At(int r, int c) const { return m[0][r * 4 + c]; }
     Mat44 &SetProduct(const Mat44 &a, const Mat44 &b);
 };
@@ -92,61 +94,56 @@ Mat44 &Mat44::SetIdentity()
     return *this;
 }
 
-/* @draft 0x09b908 us _ZN5Mat446InvertEv
+/* @implements 0x09b908 us _ZN5Mat446InvertEv
    WHAT IT DOES: Inverts the matrix in place by Gauss-Jordan elimination on the diagonal
    (no pivot search) and returns it.
-   The pivot index is r + k from two counters (k, and r = 4k stepped by 4): a sum of two bivs is
-   no giv, so it is recomputed each use as retail does (same size now).
-   One index k * 4 + k in place of the two counters is stepped as a pointer and is 16 bytes short.
-   Remaining difference: 19 words: retail also addresses column k through r (addu t4,a0; move
-   t5,t4) where this source computes k << 2 separately. */
+   HOW: the pivot is read and written by value (Get, Set), the other entries through At. */
 Mat44 &Mat44::Invert()
 {
-    float *f = &m[0][0];
-    int k, r;
-    for (k = 0, r = 0; k < 4; k++, r += 4) {
-        float p = f[r + k];
-        for (int i = 0; i < 4; i++)
-            f[i * 4 + k] /= p;
-        f[r + k] = 1.0f / p;
-        for (int j = 0; j < 4; j++) {
+    int i, j, k;
+    for (k = 0; k < 4; k++) {
+        float p = Get(k, k);
+        for (i = 0; i < 4; i++)
+            At(i, k) /= p;
+        Set(k, k, 1.0f / p);
+        for (j = 0; j < 4; j++) {
             if (j == k)
                 continue;
-            float g = f[r + j];
-            for (int i = 0; i < 4; i++) {
+            float g = At(k, j);
+            for (i = 0; i < 4; i++) {
                 if (i == k)
-                    f[r + j] = -g / p;
+                    At(k, j) = -g / p;
                 else
-                    f[i * 4 + j] -= f[i * 4 + k] * g;
+                    At(i, j) -= At(i, k) * g;
             }
         }
     }
     return *this;
 }
 
-/* @draft 0x09b9f4 us _ZNK5Mat4411DeterminantEv
+/* @implements 0x09b9f4 us _ZNK5Mat4411DeterminantEv
    WHAT IT DOES: Returns the determinant: eliminates a copy of the matrix the same way as the
-   inverse and multiplies the pivots. Same two-counter pivot index and same remaining difference as the inverse. */
+   inverse and multiplies the pivots. */
 float Mat44::Determinant() const
 {
     Mat44 t = *this;
     float d = 1.0f;
-    int k, r;
-    for (k = 0, r = 0; k < 4; k++, r += 4) {
-        float p = t.m[0][r + k];
+    int i, j, k;
+    for (k = 0; k < 4; k++) {
+        float p = t.Get(k, k);
         d *= p;
-        for (int i = 0; i < 4; i++)
-            t.m[0][i * 4 + k] /= p;
-        t.m[0][r + k] = 1.0f / p;
-        for (int j = 0; j < 4; j++) {
+        for (i = 0; i < 4; i++)
+            t.At(i, k) /= p;
+        t.Set(k, k, 1.0f / p);
+        for (j = 0; j < 4; j++) {
             if (j == k)
                 continue;
-            float g = t.m[0][r + j];
-            for (int i = 0; i < 4; i++) {
+            float g = t.At(k, j);
+            for (i = 0; i < 4; i++) {
                 if (i == k)
-                    t.m[0][r + j] = -g / p;
+                    t.At(k, j) = -g / p;
                 else
-                    t.m[0][i * 4 + j] -= t.m[0][i * 4 + k] * g;
+                    t.At(i, j) -= t.At(i, k) * g;
             }
         }
     }

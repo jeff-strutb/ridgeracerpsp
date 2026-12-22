@@ -276,8 +276,8 @@ extern "C" void SetMessageArgText(CMessageText *m, int slot, const unsigned shor
    message it refers to) and codes below -199 insert the message whose id follows in two
    codes. Inserted text is walked through a stack of return positions. Returns the font, or
    -1 when the message id is unknown.
-   Remaining difference: retail keeps the wrap flag and the line number in stack slots (sp+88,
-   sp+96) set at the start; here the flag has s8, and the code is one word shorter. */
+   Remaining difference: 94 words, registers from the wrap flag on. The line reset has to count the line
+   last for the flag to go to the stack as in retail, where the count is stored first. */
 extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
 {
     unsigned short *stk[16];
@@ -318,10 +318,10 @@ extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
             if (right)
                 MoveGlyphs(m, out->line[line].g, n, width - x);
             out->line[line].n = n;
-            line++;
             n = 0;
             x = 0;
             wrap = 0;
+            line++;
         } else if (c >= 0) {
             MsgGlyphImg *e = &((MsgGlyphImg *)m->font[font].glyphs)[c - 1];
             MsgGlyph *g = &out->line[line].g[n];
@@ -345,11 +345,11 @@ extern "C" int LayOutMessage(CMessageText *m, int id, MsgLayout *out, int width)
             stk[depth++] = s + 3;
             s = (unsigned short *)(FindMessageText(m, s[1] | (s[2] << 16)) + 1);
         } else if (c < -99) {
-            MsgArg *a = &m->arg[-100 - c];
             stk[depth++] = s + 1;
-            s = (unsigned short *)a->text;
-            if (a->text[0] < 0)
-                s = (unsigned short *)(FindMessageText(m, a->ref.id) + 1);
+            if (m->arg[-100 - c].text[0] < 0)
+                s = (unsigned short *)(FindMessageText(m, m->arg[-100 - c].ref.id) + 1);
+            else
+                s = (unsigned short *)m->arg[-100 - c].text;
             s--;
         }
         s++;

@@ -654,16 +654,13 @@ int CNetSession::ReleaseSemaphore(char tag)
     return sceKernelSignalSema(sema, 1);
 }
 
-/* @draft 0x085f90 us _ZN11CNetSession11RequestJoinEP3Rec
+/* @implements 0x085f90 us _ZN11CNetSession11RequestJoinEP3Rec
    WHAT IT DOES: Asks a host seen to let this console join (a record without the host flag
    means go back to the host list).
-   HOW: each bad state returns on its own, as in WithdrawJoinRequest; then the wait for the
+   HOW: the state is tested in two nested steps; then the wait for the
    answer starts (30 s) and the host is selected with this console's member entry.
    WAITS: no
-   entry: r the host's record; exit: 1 asked, 0 not in a state to ask, or the library's error
-   Remaining difference: 60 words, 288 bytes against 284: this and r have each other's saved
-   register (priorities 1234 and 1214), and the address of g_adhocControl is formed before the
-   state >= 7 branch; retail forms it after. */
+   entry: r the host's record; exit: 1 asked, 0 not in a state to ask, or the library's error */
 int CNetSession::RequestJoin(Rec *r)
 {
     int ret;
@@ -671,22 +668,23 @@ int CNetSession::RequestJoin(Rec *r)
         SetState(4);
         return 1;
     }
-    if (state < 2)
-        return 0;
-    if (state >= 7)
-        return 0;
-    if (g_adhocControl.GetState() != 5)
-        return 0;
-    SetState(3);
-    hostTimer = 30000000;
-    ret = sceNetAdhocMatchingSelectTarget(matching, r->mac, 40, &ent[0]);
-    if (ret < 0) {
-        ForgetHostSeen(r);
-        return ret;
+    if (state >= 2) {
+        if (state < 7) {
+            if (g_adhocControl.GetState() != 5)
+                return 0;
+            SetState(3);
+            hostTimer = 30000000;
+            ret = sceNetAdhocMatchingSelectTarget(matching, r->mac, 40, &ent[0]);
+            if (ret < 0) {
+                ForgetHostSeen(r);
+                return ret;
+            }
+            ForgetHostSeen(r);
+            self = *r;
+            return 1;
+        }
     }
-    ForgetHostSeen(r);
-    self = *r;
-    return 1;
+    return 0;
 }
 
 /* @implements 0x0860ac us _ZN11CNetSession19WithdrawJoinRequestEP3Rec
@@ -1111,23 +1109,20 @@ int CNetSession::UpdateHelloData()
     return 1;
 }
 
-/* @draft 0x086c50 us _ZN11CNetSession21AnnounceSessionRecordEv
+/* @implements 0x086c50 us _ZN11CNetSession21AnnounceSessionRecordEv
    WHAT IT DOES: Updates the hello data and broadcasts the session record, at most once every
-   180 frames.
-   Remaining difference: 7 words, registers only: retail has 5000000 in v1 and recordThrottle in
-   v0. Here the load is the first insn after the call (the li 180 between them is moved back to
-   its use), so it avoids v0. Setting the timer before the flag did not grade better. */
+   180 frames. */
 int CNetSession::AnnounceSessionRecord()
 {
     UpdateHelloData();
-    if (recordThrottle) {
-        recordPending = 1;
-        broadcastTimer = 5000000;
-        return 1;
+    if (recordThrottle == 0) {
+        recordThrottle = 180;
+        recordPending = 0;
+        return BroadcastSessionRecord();
     }
-    recordThrottle = 180;
-    recordPending = 0;
-    return BroadcastSessionRecord();
+    recordPending = 1;
+    broadcastTimer = 5000000;
+    return 1;
 }
 
 /* @implements 0x086cb4 us _ZN11CNetSession21AnnounceSessionStatusEv
@@ -1145,18 +1140,16 @@ int CNetSession::AnnounceSessionStatus()
     return BroadcastSessionStatus();
 }
 
-/* @draft 0x086d0c us _ZN11CNetSession18ReceiveMemberTableEPcS0_j
+/* @implements 0x086d0c us _ZN11CNetSession18ReceiveMemberTableEPcS0_j
    WHAT IT DOES: A client takes the member table from its host: rebuilds its table from the
    entries, takes its own number, and announces itself again if its entry differs.
    HOW: only a whole number of entries, at most 8, from the host is taken; the other members
    are marked absent and each entry that is not this console's goes into a free one.
    WAITS: no
-   entry: from the sender's address, data and len the packet; exit: none
-   Remaining difference: 2 words: the loop's count is copied before the address of this console's
-   mac is taken (s3), retail after it. Counting up to n does not turn into a down-counter. */
+   entry: from the sender's address, data and len the packet; exit: none */
 void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
 {
-    int n, i;
+    int n;
     if (mode == 0)
         return;
     if (!self.hostFlag)
@@ -1166,20 +1159,18 @@ void CNetSession::ReceiveMemberTable(char *from, char *data, unsigned int len)
     n = len / sizeof(Entry);
     if ((len % sizeof(Entry) != 0) | (n > 8))
         return;
-    for (i = 1; i < 8; i++)
+    for (int i = 1; i < 8; i++)
         ent[i].present = 0;
     Entry *e = (Entry *)data;
-    if (n == 0)
-        return;
-    for (int left = n; left; left--, e++) {
-        if (memcmp(ent[0].mac, e->mac, 6) == 0) {
-            ent[0].number = e->number;
-            if (memcmp(&ent[0], e, sizeof(Entry)) != 0)
+    for (int i = 0; i < n; i++) {
+        if (memcmp(ent[0].mac, e[i].mac, 6) == 0) {
+            ent[0].number = e[i].number;
+            if (memcmp(&ent[0], &e[i], sizeof(Entry)) != 0)
                 BroadcastMemberEntry();
         } else {
             Entry *f = FindFreeMember();
             if (f)
-                *f = *e;
+                *f = e[i];
         }
     }
 }
