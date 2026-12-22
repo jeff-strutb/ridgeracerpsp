@@ -3585,7 +3585,7 @@ struct swg12Hook {
 };
 
 /* the object that runs built-in methods, and the member functions its tables hold */
-struct swg12Handler { };
+struct swg12Handler { swg12Handler *get() { return this; } };
 typedef swg12Handle (swg12Handler::*swg12Method)(int how);
 extern swg12Method swg12SoundMethods[] __asm__("D_1d2ec8");
 extern swg12Method swg12ClipMethods[] __asm__("D_1d2f00");
@@ -4108,6 +4108,8 @@ struct swg13Str {
 };
 swg13Str operator+(const char *, const swg13Str &) __asm__("f_05a44c");
 swg13Str operator+(const swg13Str &, const swg13Str &) __asm__("f_05a578");
+/* a string around ready characters: they are found before the string's address is taken */
+static inline swg13Str swg13MakeStr(const char *s, const swg13CharAllocator &a = swg13CharAllocator()) { return swg13Str(s, a); }
 /* the front part of a joined path, held by reference */
 static inline const swg13Str &swg13Front(const swg13Str &front) { return front; }
 
@@ -4145,6 +4147,8 @@ struct swg13Handle {
     bool operator==(const swg13Handle &o) const { return object == o.object; }
     swg13Variable *operator->() const { return object; }
 };
+/* the handle of a new object: the object is finished before the handle's address is taken */
+static inline swg13Handle swg13Own(void *made) { return swg13Handle(made); }
 struct swg13Clip {
     char pad0[20];
     swg13Clip *parent;          /* +20 */
@@ -4162,7 +4166,7 @@ struct swg13Variable {
     virtual void v7(); virtual void v8();
     virtual swg13Clip *clip();                                          /* 9 */
     virtual void v10(); virtual void v11(); virtual void v12(); virtual void v13();
-    virtual void setMember(const swg13Key &key, swg13Handle value);     /* 14 */
+    virtual int setMember(const swg13Key &key, swg13Handle value);      /* 14, says whether the member was taken */
     virtual void v15(); virtual void v16();
     virtual void takeMembers(swg13Variable *from);                      /* 17 */
     virtual void v18(); virtual void v19(); virtual void v20();
@@ -4289,9 +4293,7 @@ struct swg13ClipObject : swg13Object {
     }
     int levelOf(swg13Clip *c) {
         swg13LevelIter i = depths.find(c);
-        int level = -1;
-        if (i != depths.end()) level = i->second;
-        return level;
+        return i != depths.end() ? i->second : -1;
     }
     void dropLevel(swg13Clip *c) __asm__("f_06b050");
 };
@@ -4319,7 +4321,7 @@ struct swg13Vm {
 inline const char *swg13Key::c_str() const { return id != -1 ? swg13GetString(owner->movie, 7, id) : name.key->c_str(); }
 inline swg13Str swg13Key::text() const {
     if (id == -1) return *name.key;
-    return swg13Str(swg13GetString(owner->movie, 7, id));
+    return swg13MakeStr(swg13GetString(owner->movie, 7, id));
 }
 
 /* an object with built-in methods; the caller, argument count and arguments are those of the running call */
@@ -4332,6 +4334,7 @@ struct swg13Hooked : swg13Object {
     const swg13Handle *args;    /* +52 */
     swg13Movie *movie;          /* +56 */
     int movieName(int name) const { return swg13NameToId(movie, name); }
+    swg13Hooked *get() { return this; }
 };
 typedef swg13Handle (swg13Hooked::*swg13Method)(int how);
 extern swg13Method swg13MathMethods[] __asm__("D_1d3068");
@@ -4957,43 +4960,37 @@ extern "C" void *f_06a888(void *self) {
 struct SwgPmRet { int a, b, c; };
 struct SwgPmObj { };
 typedef SwgPmRet (SwgPmObj::*SwgPmFn)(int);
-/* @draft 0x065d94 us f_065d94
+/* @implements 0x065d94 us f_065d94
    WHAT IT DOES: runs a built-in member of the Sound object: the member function its number selects.
    HOW: slot 43 of ASSoundObjectHandlerVtable. The pointer to member is copied out of the table first (hence the stack slot); the returned handle is built through the hidden result pointer.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0
-   Remaining difference: 7 words, registers only: the virtual flag (lbu, xori, andi) is in v0 and the function's address in v1 in retail, the other way round here.
-   Cause open: the same call without a returned handle (0x162034, 0x15ff90) gets retail's registers; passing the pointer to member through an inline helper changes nothing. */
+   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0 */
 extern "C" swgE::swg12Handle f_065d94(swgE::swg12Handler *self, int how, const swgE::swg12Hook *hook) {
     int id = hook->id;
     swgE::swg12Method method = swgE::swg12SoundMethods[id];
-    return (self->*method)(how);
+    return (self->get()->*method)(how);
 }
 
-/* @draft 0x0663f0 us f_0663f0
+/* @implements 0x0663f0 us f_0663f0
    WHAT IT DOES: runs a built-in member of a movie clip: the member function its number selects.
    HOW: slot 43 of ASMovieClipHandlerVtable. The pointer to member is copied out of the table first (hence the stack slot); the returned handle is built through the hidden result pointer.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0
-   Remaining difference: 7 words, registers only: the virtual flag (lbu, xori, andi) is in v0 and the function's address in v1 in retail, the other way round here.
-   Cause open: the same call without a returned handle (0x162034, 0x15ff90) gets retail's registers; passing the pointer to member through an inline helper changes nothing. */
+   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0 */
 extern "C" swgE::swg12Handle f_0663f0(swgE::swg12Handler *self, int how, const swgE::swg12Hook *hook) {
     int id = hook->id;
     swgE::swg12Method method = swgE::swg12ClipMethods[id];
-    return (self->*method)(how);
+    return (self->get()->*method)(how);
 }
 
-/* @draft 0x066728 us f_066728
+/* @implements 0x066728 us f_066728
    WHAT IT DOES: runs a built-in member of the Key object: the member function its number selects.
    HOW: slot 43 of ASKeyHandlerVtable. The pointer to member is copied out of the table first (hence the stack slot); the returned handle is built through the hidden result pointer.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0
-   Remaining difference: 7 words, registers only: the virtual flag (lbu, xori, andi) is in v0 and the function's address in v1 in retail, the other way round here.
-   Cause open: the same call without a returned handle (0x162034, 0x15ff90) gets retail's registers; passing the pointer to member through an inline helper changes nothing. */
+   entry: a0 = result handle, a1 = object, a2 = how (0 = read, 1 = write, 2 = call), a3 = the member's table entry; exit: v0 = a0 */
 extern "C" swgE::swg12Handle f_066728(swgE::swg12Handler *self, int how, const swgE::swg12Hook *hook) {
     int id = hook->id;
     swgE::swg12Method method = swgE::swg12KeyMethods[id];
-    return (self->*method)(how);
+    return (self->get()->*method)(how);
 }
 
 } /* namespace swgF */
@@ -5010,6 +5007,7 @@ void SwgHeapFree(void *p);
 void *SwgHeapAlloc(void *n);
 void SwgHandleReset(void *s);
 void SwgHeapFreeNoThrow(void *s, void *tag);
+void swg2bFreeText(void *block, void *allocator) throw() __asm__("SwgHeapFreeNoThrow");
 void SwgHandleInit(void *s, int z);
 void f_05c7dc(void *a, void *b);
 void f_05c7dcn(void *, unsigned) __asm__("f_05c7dc");
@@ -5095,10 +5093,9 @@ bool TaggedIteratorLess(TagVal05dcb8 *self, TagVal05dcb8 *o) {
     return LessWord05dcb8(self->x, o->x);
 }
 
-/* @draft 0x05db84 us SwgStringRelease
+/* @implements 0x05db84 us SwgStringRelease
    WHAT IT DOES: reads the object at the first word of *a0, decrements its counter at -4 inside an
-   interrupt-disabled section, and calls SwgHeapFreeNoThrow when the old counter was zero or less.
-   Remaining difference (9 of 28 words): with the volatile counter form of the other string releases the body is retail's; only the delay slot of the final `blez s1` differs: retail fills it from the branch target (`move a0,s2`, the call argument) and keeps `lw ra` behind the call arm, ours fills it with the epilogue's `lw ra` (reorg takes the fall-through thread because the call arm is predicted unlikely; the same cause as f_058a44 and f_0552c4). */
+   interrupt-disabled section, and calls SwgHeapFreeNoThrow when the old counter was zero or less. */
 void SwgStringRelease(char **a0) {
     G2 g;
     char *s0 = *a0;
@@ -5108,7 +5105,7 @@ void SwgStringRelease(char **a0) {
     int s1 = *c;
     *c += -1;
     sceKernelCpuResumeIntr(intr);
-    if (s1 <= 0) SwgHeapFreeNoThrow(s2, &g);
+    if (s1 <= 0) swg2bFreeText(s2, &g);
 }
 
 /* @implements 0x05c8d0 us f_05c8d0
@@ -8560,15 +8557,14 @@ struct Pa { };
 typedef Sx3 (Pa::*PMf)(void *);
 extern PMf D_1d3068[];
 struct Xi { int p[3]; int idx; };
-/* @draft 0x066c60 us f_066c60
+/* @implements 0x066c60 us f_066c60
    WHAT IT DOES: runs a built-in method of the Math object: the entry's number selects a member function of the table D_1d3068, which gets the way of the call (0 = read, else write or call) and returns a value handle.
    HOW: a call through a pointer to member kept in a local; the handle is built in the caller's place.
    WAITS: no
-   entry: a0 = result handle, a1 = object, a2 = how, a3 = entry; exit: v0 = a0
-   Remaining difference (7 of 31 words): the virtual bit is tested in v0 and the callee kept in v1; ours has the two swapped. */
+   entry: a0 = result handle, a1 = object, a2 = how, a3 = entry; exit: v0 = a0 */
 swgF::swg13Handle f_066c60(swgF::swg13Hooked *self, int how, const swgF::swg13HookName *hook) {
     swgF::swg13Method method = swgF::swg13MathMethods[hook->method];
-    return (self->*method)(how);
+    return (self->get()->*method)(how);
 }
 
 struct It4 { int *p; It4() {} It4(const It4 &o) { p = o.p; } void inc() { p = (int *)*p; } It4 &operator=(const It4 &o) { p = o.p; return *this; } };
@@ -9827,7 +9823,7 @@ int TaggedIteratorLess(void *, void *);
 void RbTreeIteratorDecrement(char **);
 void f_064d8c(int *, char *, char *, char *, void *);
 struct InsRes { int a, b; };
-InsRes *f_061528(InsRes *, char *, void *);
+void Swg10InsertUnique(InsRes *, char *, void *) __asm__("f_061528");
 
 /* the order of the member keys, called through the library's inline functor */
 bool Swg10KeyOrder(const void *, const void *) __asm__("TaggedIteratorLess");
@@ -9836,12 +9832,11 @@ struct Swg10KeyLess { bool operator()(const void *a, const void *b) const { retu
 /* an iterator in its 16-byte stack slot */
 struct Swg10HintIter { char *node; int pad[3]; };
 
-/* @draft 0x05e068 us f_05e068
+/* @implements 0x05e068 us f_05e068
    WHAT IT DOES: red-black tree unique insert with a position hint, for the member map keyed by TaggedIteratorLess: inserts at the hint when the key fits there, else through the plain unique insert f_061528.
    HOW: the library shape of f_05f238: the hint is read again through pos each time, the result iterator is declared before the predecessor, and the end case has an else of its own.
    WAITS: no
-   entry: a0 = result iterator, a1 = tree, a2 = hint iterator, a3 = value; exit: v0 = a0
-   Remaining difference: 2 of 83 words: one copy of the inserted node into the result goes through v1, retail uses v0; cause not found. */
+   entry: a0 = result iterator, a1 = tree, a2 = hint iterator, a3 = value; exit: v0 = a0 */
 int *f_05e068(int *out, char *t, char **pos, void *key) {
     Swg10HintIter r;
     Swg10HintIter before;
@@ -9856,7 +9851,7 @@ int *f_05e068(int *out, char *t, char **pos, void *key) {
             f_064d8c(out, t, 0, *(char **)(*(char **)(t + 4) + 12), key);
             return out;
         } else {
-            f_061528((InsRes *)&r, t, key);
+            Swg10InsertUnique((InsRes *)&r, t, key);
             *out = (int)r.node;
             return out;
         }
@@ -9868,28 +9863,27 @@ int *f_05e068(int *out, char *t, char **pos, void *key) {
             else f_064d8c(out, t, *pos, *pos, key);
             return out;
         } else {
-            f_061528((InsRes *)&r, t, key);
+            Swg10InsertUnique((InsRes *)&r, t, key);
             *out = (int)r.node;
             return out;
         }
     }
-    f_061528((InsRes *)&r, t, key);
+    Swg10InsertUnique((InsRes *)&r, t, key);
     *out = (int)r.node;
     return out;
 }
 
 void f_06523c(int *, char *, char *, char *, void *);
-InsRes *f_0616fc(InsRes *, char *, void *);
+void Swg10InsertHookUnique(InsRes *, char *, void *) __asm__("f_0616fc");
 
 /* an iterator of the other map in its 16-byte stack slot */
 struct Swg10HookHintIter { char *node; int pad[3]; };
 
-/* @draft 0x05e834 us f_05e834
+/* @implements 0x05e834 us f_05e834
    WHAT IT DOES: red-black tree unique insert with a position hint, for the map of built-in methods: the twin of f_05e068 over f_06523c and f_0616fc.
    HOW: as f_05e068.
    WAITS: no
-   entry: a0 = result iterator, a1 = tree, a2 = hint iterator, a3 = value; exit: v0 = a0
-   Remaining difference: 2 of 83 words, as in f_05e068. */
+   entry: a0 = result iterator, a1 = tree, a2 = hint iterator, a3 = value; exit: v0 = a0 */
 int *f_05e834(int *out, char *t, char **pos, void *key) {
     Swg10HookHintIter r;
     Swg10HookHintIter before;
@@ -9904,7 +9898,7 @@ int *f_05e834(int *out, char *t, char **pos, void *key) {
             f_06523c(out, t, 0, *(char **)(*(char **)(t + 4) + 12), key);
             return out;
         } else {
-            f_0616fc((InsRes *)&r, t, key);
+            Swg10InsertHookUnique((InsRes *)&r, t, key);
             *out = (int)r.node;
             return out;
         }
@@ -9916,12 +9910,12 @@ int *f_05e834(int *out, char *t, char **pos, void *key) {
             else f_06523c(out, t, *pos, *pos, key);
             return out;
         } else {
-            f_0616fc((InsRes *)&r, t, key);
+            Swg10InsertHookUnique((InsRes *)&r, t, key);
             *out = (int)r.node;
             return out;
         }
     }
-    f_0616fc((InsRes *)&r, t, key);
+    Swg10InsertHookUnique((InsRes *)&r, t, key);
     *out = (int)r.node;
     return out;
 }
@@ -10609,7 +10603,8 @@ extern "C" {
    HOW: does nothing when the movie does not know the symbol or the target is no clip.
    WAITS: no
    entry: a0 = machine, a1 = target, a2 = symbol name, a3 = new name, t0 = level, t1 = init object; exit: none
-   Remaining difference (16 of 259 words): registers. The machine is in s3 and the parent clip in s4, ours the other way round; the vtable of the first setMember call is in v1, ours v0. */
+   Remaining difference: 13 of 259 words, registers only: the machine is in s3 and the parent clip and the flag of the new object in s4, ours the other way
+   round. The machine has too few uses to be served first (priority 394, the flag 474); what else uses it in retail is not found. */
 void f_0678b0(swgF::swg13Vm *vm, swgF::swg13Variable *target, const swgF::swg13Key &symbol, const swgF::swg13Key &name, int level, const swgF::swg13Handle &init) {
     if (level >= 16384) level -= 16384;
     swgF::swg13Movie *movie = vm->movie;
@@ -10635,7 +10630,8 @@ void f_0678b0(swgF::swg13Vm *vm, swgF::swg13Variable *target, const swgF::swg13K
    HOW: the method form of the "clone sprite" action f_0517f8.
    WAITS: no
    entry: a0 = machine, a1 = clip to copy, a2 = new name, a3 = level; exit: none
-   Remaining difference: registers (name s5 and into s4, ours swapped; v0 and v1 swapped in scopes.back() and the first setMember call). The new object and its handle are one expression: retail keeps a flag that frees the storage. */
+   Remaining difference: 5 of 237 words, registers only: in scopes.back() the list's end is in v1 and the last node in v0, ours the other way round (a tie of
+   two values with equal use); cause not found. */
 void f_06b0f0(swgF::swg13Vm *vm, swgF::swg13Clip *source, const swgF::swg13Key &name, int level) {
     if (level >= 16384) level -= 16384;
     swgF::swg13ClipObject *into = 0;
@@ -10647,7 +10643,7 @@ void f_06b0f0(swgF::swg13Vm *vm, swgF::swg13Clip *source, const swgF::swg13Key &
             swgF::swg13Clip *old = into->levelAt(level);
             if (old) swgF::swg13ReleaseClip(old, 0);
         }
-        swgF::swg13Handle object(new swgF::swg13NewClipObject(made, 1));
+        swgF::swg13Handle object = swgF::swg13Own(new swgF::swg13NewClipObject(made, 1));
         made->object = (swgF::swg13ClipObject *)object.get();
         object->setMember(vm->keyProto, vm->clipClass);
         vm->clips[made] = swgF::swg13EntryTemp(name, object);
@@ -10657,12 +10653,11 @@ void f_06b0f0(swgF::swg13Vm *vm, swgF::swg13Clip *source, const swgF::swg13Key &
         }
     }
 }
-/* @draft 0x068bc0 us f_068bc0
+/* @implements 0x068bc0 us f_068bc0
    WHAT IT DOES: swaps the levels of two clips with the same parent.
    HOW: finds the parent's script object through the machine's clip map, looks both levels up, drops both clips from the level tables and enters each at the other's level.
    WAITS: no
-   entry: a0 = machine, a1, a2 = clips; exit: none
-   Remaining difference (26 of 171 words): the address of the second lookup's iterator (sp+16) is made after the first level is read, ours before it; that swaps s6 with s7 and s4 with s5. */
+   entry: a0 = machine, a1, a2 = clips; exit: none */
 void f_068bc0(swgF::swg13Vm *vm, swgF::swg13Clip *a, swgF::swg13Clip *b) {
     swgF::swg13Clip *parent = a->parent;
     if (parent && parent == b->parent) {
@@ -11251,7 +11246,8 @@ extern char ASSObjectVtable[], ASMovieClipVtable[];
 void Swg10ObjectDtor(void *) __asm__("_ZN3swg9ASContextIN3stx11lwallocatorIcLi0EEEE7SObjectD2Ev");
 extern char ASMovieClipVtable[];
 struct Swg10ClipAlloc { ~Swg10ClipAlloc() {} };
-struct Swg10ClipNode { int color; Swg10ClipNode *parent, *left, *right; };
+enum Swg10ClipColor { Swg10ClipRed, Swg10ClipBlack };
+struct Swg10ClipNode { Swg10ClipColor color; Swg10ClipNode *parent, *left, *right; };
 struct Swg10ClipTree {
     int alloc;
     Swg10ClipNode *header;
@@ -11260,7 +11256,7 @@ struct Swg10ClipTree {
     Swg10ClipTree(int nodeSize) : header(0) {
         header = (Swg10ClipNode *)SwgHeapAlloc(nodeSize);
         count = 0;
-        header->color = 0;
+        header->color = Swg10ClipRed;
         header->parent = 0;
         header->left = header;
         header->right = header;
@@ -11294,28 +11290,27 @@ struct Swg10ClipObject {
     ~Swg10ClipObject() { Swg10ObjectDtor(this); }
 };
 struct Swg10ClipLevels {
-    int alloc;
+    Swg10ClipAlloc alloc;
     void **first, **last, **cap;
     Swg10ClipLevels(const Swg10ClipAlloc &a = Swg10ClipAlloc()) : first(0), last(0), cap(0) {}
     ~Swg10ClipLevels() { if (first) SwgHeapFree(first); }
 };
 struct Swg10MovieClip : Swg10ClipObject {
     void *instance;             /* +24 */
-    unsigned char flag;         /* +28 */
+    bool flag;                  /* +28 */
     Swg10ClipLevels levels;     /* +32, the children by level */
     Swg10ClipDepthMap depths;   /* +48, the level of each child */
-    Swg10MovieClip(void *clip, unsigned char f)
+    Swg10MovieClip(void *clip, bool f)
         : Swg10ClipObject(ASMovieClipVtable), instance(clip), flag(f) {}
     static void *operator new(unsigned, void *place) { return place; }
 };
 
-/* @draft 0x05f374 us f_05f374
+/* @implements 0x05f374 us f_05f374
    WHAT IT DOES: constructor of a movie clip's script object: an object with an empty member map, the clip it stands for, a flag, an empty vector of children by level and an empty map from child to level.
    HOW: written as the constructor it is, built in place by a class operator new that is not throw() (no null test). Three default allocator arguments are the three stack slots; a failing allocation destroys what is already built (value base, vector block, member object).
    WAITS: no
-   entry: a0 = storage, a1 = clip, a2 = flag; exit: none
-   Remaining difference: 6 of 75 words: retail issues the count and colour stores after the flag byte, and has one more landing pad (`j; move s1,a0`) after the last cleanup; cause of the pad not found. */
-void f_05f374(char *s0, char *a1, int flag) {
+   entry: a0 = storage, a1 = clip, a2 = flag; exit: none */
+void f_05f374(char *s0, char *a1, bool flag) {
     new (s0) Swg10MovieClip(a1, flag);
 }
 
@@ -11369,29 +11364,35 @@ void f_05c698(swg09EntryList *list, swg09EntryFilter accept) {
     }
 }
 
-/* @draft 0x05f0b8 us f_05f0b8
+/* @implements 0x05f0b8 us f_05f0b8
    WHAT IT DOES: map subscript: finds the entry for the key (f_05f1f4); when it is the end or its key is greater than the requested one, builds a default value (zero fields, -1, an empty counted reference) and inserts the key/value pair at that position with f_05f238; returns the address of the value (+20) of the found or inserted node.
-   HOW: the library map::operator[] with the iterator copies in order (i, end, result, by-value copy) and the temporaries kv and T0 built before the by-value hint copy (arguments in the wrapper are ordered kv, then pos, so the copy comes last in the frame); the assignment of the result is inside the full expression, before the temporaries are destroyed.
-   Remaining difference: 12 words. Retail keeps &T0 (the default value temporary) in s2 across the insert call and uses it for both destructor calls (addiu s2,sp,112 right after the null test); ours recomputes sp+112 at each use. The address is a saved pseudo in retail; what makes it one is not found. */
-struct KLess05f0b8 { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
-struct ItB05f0b8 { int p; int pad[3]; ItB05f0b8() {} ItB05f0b8(const ItB05f0b8 &o) { p = o.p; } ItB05f0b8 &operator=(const ItB05f0b8 &o) { p = o.p; return *this; } };
-struct VT05f0b8 { int a, b, c, d; RefH r; VT05f0b8() : a(0), b(-1), c(0), d(0), r((void *)0) {} };
-struct KV05f0b8 { int key; VT05f0b8 v; KV05f0b8(const unsigned &k, const VT05f0b8 &t) : key(k), v(t) {} };
-static inline void Ins05f0b8(ItB05f0b8 *res, ItB05f0b8 *dst, char *self, const KV05f0b8 &kv, ItB05f0b8 pos) {
-    f_05f238((It4 *)res, self, (It4 *)&pos, (unsigned *)&kv);
-    *dst = *res;
-}
-char *f_05f0b8(char *self, unsigned *key) {
-    ItB05f0b8 i;
-    f_05f1f4(&i, self, key);
-    ItB05f0b8 e;
-    e.p = *(int *)(self + 4);
-    if (i.p == e.p || KLess05f0b8()(*key, *(unsigned *)(i.p + 16))) {
-        ItB05f0b8 res;
-        ItB05f0b8 a48(i);
-        Ins05f0b8(&res, &i, self, KV05f0b8(*key, VT05f0b8()), a48);
+   HOW: the library map::operator[] over an iterator class with one node pointer; the hint is copied once more for the by-value call. */
+struct Swg10EntryValue { int owner, id, nameSet, nameKey; RefH object; Swg10EntryValue() : owner(0), id(-1), nameSet(0), nameKey(0), object((void *)0) {} };
+struct Swg10EntryPair { unsigned first; Swg10EntryValue second; Swg10EntryPair(const unsigned &k, const Swg10EntryValue &v) : first(k), second(v) {} };
+struct Swg10EntryNode { int color; Swg10EntryNode *parent, *left, *right; Swg10EntryPair value; };
+struct Swg10EntryIter {
+    Swg10EntryNode *node;
+    Swg10EntryIter(Swg10EntryNode *n) : node(n) {}
+    Swg10EntryIter(const Swg10EntryIter &o) : node(o.node) {}
+    Swg10EntryPair *operator->() const { return &node->value; }
+    bool operator==(const Swg10EntryIter &o) const { return node == o.node; }
+};
+static inline bool Swg10EntryLess(const unsigned &a, const unsigned &b) { return a < b; }
+struct Swg10EntryMap {
+    int alloc;
+    Swg10EntryNode *header;
+    Swg10EntryIter lowerBound(const unsigned &k) __asm__("f_05f1f4");
+    Swg10EntryIter insertUnique(Swg10EntryIter pos, const Swg10EntryPair &v) __asm__("f_05f238");
+    Swg10EntryIter end() { return Swg10EntryIter(header); }
+    Swg10EntryIter insert(Swg10EntryIter pos, const Swg10EntryPair &v) { return insertUnique(pos, v); }
+    Swg10EntryValue &operator[](const unsigned &k) {
+        Swg10EntryIter i = lowerBound(k);
+        if (i == end() || Swg10EntryLess(k, i->first)) i = insert(i, Swg10EntryPair(k, Swg10EntryValue()));
+        return i->second;
     }
-    return (char *)i.p + 20;
+};
+char *f_05f0b8(char *self, unsigned *key) {
+    return (char *)&(*(Swg10EntryMap *)self)[*key];
 }
 
 struct KLessFn5f { bool operator()(const unsigned &a, const unsigned &b) const { return a < b; } };
@@ -12667,12 +12668,11 @@ Rf f_067ebc(char *self)
     p2->v14(k2, Rf(new NumD(fb)));
     return Rf(0);
 }
-/* @draft 0x068ff8 us f_068ff8
+/* @implements 0x068ff8 us f_068ff8
    WHAT IT DOES: clip property "_target": the names of the clip and its parents joined with dots, outermost first, as a new string value.
    HOW: walks the parents and puts each name from the machine's clip map in front of the path; the outermost gets no dot.
    WAITS: no
-   entry: a0 = result handle, a1 = object; exit: v0 = a0
-   Remaining difference (45 of 148 words, 588 against 592 bytes): retail makes the address of the name string (sp+64) in each arm of the key's text(), ours once before the test; the rest is shifted by that word. */
+   entry: a0 = result handle, a1 = object; exit: v0 = a0 */
 swgF::swg13Handle f_068ff8(swgF::swg13Hooked *self) {
     using namespace swgF;
     swg13Str path;
@@ -12695,17 +12695,19 @@ swgF::swg13Handle f_068588(swgF::swg13Hooked *self) {
         return swgF::swg13Handle(new swgF::swg13String(swgF::swg13Key(self->owner, swgF::swg13NoText)));
     return swgF::swg13Handle(new swgF::swg13String(swgF::swg13Key(self->owner, self->movieName(clip->name))));
 }
-/* @draft 0x067024 us f_067024
+/* @implements 0x067024 us f_067024
    WHAT IT DOES: Sound method: gives the calling sound object the name in the first argument; returns an empty handle.
    HOW: a string value made from the argument's text is assigned to the object's own, field by field.
    WAITS: no
    entry: a0 = result handle, a1 = object; exit: v0 = a0
-   Remaining difference (89 of 99 words, 388 against 396 bytes): block order only. Retail puts the empty return right behind the first null test and jumps back to it; ours puts it last. The rest agrees. */
+   The null arm stands first and apart, so null counts as the likely case. */
 swgF::swg13Handle f_067024(swgF::swg13Hooked *self) {
     swgF::swg13SoundObject *sound;
-    if ((unsigned)self->caller != 0
-        && (sound = (swgF::swg13SoundObject *)swgF::swg13DynamicCast(self->caller, swgF::swg13VariableType, swgF::swg13SoundType, 0)) != 0)
-        sound->setName(swgF::swg13String(self->args[0]->toString()));
+    if ((unsigned)self->caller == 0)
+        sound = 0;
+    else
+        sound = (swgF::swg13SoundObject *)__dynamic_cast(self->caller, ASVariableTypeInfo, ASSoundObjectTypeInfo, 0);
+    if (sound) sound->setName(swgF::swg13String(self->args[0]->toString()));
     return swgF::swg13Handle(0);
 }
 /* @implements 0x068e6c us f_068e6c
@@ -13994,9 +13996,9 @@ struct Vc9 { int al; Nd9 *b, *e, *c; };
 /* @draft 0x060f8c us f_060f8c
    WHAT IT DOES: vector<ItemSelector>::_M_insert_aux: inserts a copy of the 56-byte selector *x before pos.
    HOW: the library body, as f_0606e4: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by f_061f88. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
-   Remaining difference: 46 of 279 words, two places. In `*pos = copy` retail reads the copied range's end (sp+16) first and its start after
-   the plain fields, ours the start first. In the loop over the old block retail tests the range's start in one register and steps a
-   second one (move v1,v0); ours has one register and reads the end first. Cause not known.
+   Remaining difference: 46 of 279 words, two places. In `*pos = copy` retail reads the copied range's start again after the store, but late, as if the
+   store were known not to reach it; a plain pointer as the position drops the second read. In the loop over the old block retail tests the
+   range's start in one register and steps a copy of it (move v1,v0); ours has one register. Causes not found.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
 struct Selector060f8c {     /* as swgV::swg11Selector, with +36 a pointer */
@@ -14227,11 +14229,9 @@ int f_06297c(swgE::swg12Array *self, const swgE::swg12Key &key, swgE::swg12Handl
 
 int strtol(void *, int, int);
 void f_05dbf4(void *, void *, void *);
-/* @draft 0x0626ec us f_0626ec
+/* @implements 0x0626ec us f_0626ec
    WHAT IT DOES: a script array's getMember: returns the member the key names, else the element whose number the key's name gives, else an undefined value.
    HOW: the general lookup f_05dbf4 comes first. When it finds nothing, the key's name becomes a temporary string value whose toInteger (strtol of its text) is the index; past the end of the elements (+24) a new undefined value is returned.
-   Remaining difference: 8 of 164 words. The addresses of the string value (sp+16) and of its text (sp+48) are formed one block earlier than in
-   retail, which forms the text's only after the name is found. Probably the order in which the two temporaries are set up; not measured.
    WAITS: no
    entry: a0 = result handle, a1 = array object, a2 = key; exit: v0 = a0 */
 swgE::swg12Handle LookUp0626ec(swgE::swg12Array *self, const swgE::swg12Key &key) __asm__("f_05dbf4");
@@ -14243,7 +14243,7 @@ swgE::swg12Handle f_0626ec(swgE::swg12Array *self, const swgE::swg12Key &key) {
     using namespace swgE;
     swg12Handle found = LookUp0626ec(self, key);
     if (void *object = found.object) return found;
-    unsigned index = toInteger0626ec(swg12StringValue(swg12Text(key.c_str())));
+    unsigned index = toInteger0626ec(swg12StringValue(swg12MakeText(key.c_str())));
     if (index < self->items.size()) return self->items.first[index];
     return swg12Handle(new swg12Undefined);
 }
@@ -14944,6 +14944,8 @@ struct Swg10Ref {
     ~Swg10Ref() { SwgHandleReset(this); }
     Swg10Value *operator->() const { return object; }
 };
+/* the handle of a new object: the object is finished before the handle's address is taken */
+static inline Swg10Ref Swg10Own(void *made) { return Swg10Ref(made); }
 /* a handle the machine holds */
 struct Swg10Slot {
     Swg10Value *object;
@@ -14956,7 +14958,7 @@ struct Swg10Value {
     virtual void v0(); virtual void v1(); virtual void v2(); virtual void v3(); virtual void v4(); virtual void v5();
     virtual void v6(); virtual void v7(); virtual void v8(); virtual void v9(); virtual void v10(); virtual void v11();
     virtual void v12(); virtual void v13();
-    virtual void setMember(const Swg10Key &key, Swg10Ref value);    /* 14 */
+    virtual int setMember(const Swg10Key &key, Swg10Ref value);     /* 14, says whether the member was taken */
     virtual void v15(); virtual void v16(); virtual void v17(); virtual void v18(); virtual void v19(); virtual void v20();
     virtual void v21(); virtual void v22(); virtual void v23(); virtual void v24(); virtual void v25(); virtual void v26();
     virtual void v27(); virtual void v28(); virtual void v29(); virtual void v30(); virtual void v31(); virtual void v32();
@@ -14998,9 +15000,11 @@ struct Swg10Object {
     static void *operator new(unsigned n) { return SwgObjectNew(n); }
     static void operator delete(void *p) { SwgObjectDelete(p); }
 };
+/* the tree under the map: the map takes the allocator and makes the comparison itself */
+void Swg10HookTreeInit(void *tree, const Swg10Less &less, const Swg10HookAlloc &a) __asm__("f_04ea4c");
 struct Swg10HookMap {
     int w[4];
-    Swg10HookMap(const Swg10Less &c = Swg10Less(), const Swg10HookAlloc &a = Swg10HookAlloc()) { f_04ea4c(this, (void *)&c, (void *)&a); }
+    Swg10HookMap(const Swg10HookAlloc &a = Swg10HookAlloc()) { Swg10HookTreeInit(this, Swg10Less(), a); }
 };
 /* an object with built-in methods (56 bytes) */
 struct Swg10HandlerBase : Swg10Object { Swg10HandlerBase() { vtable = ASPropertyHandlerVtable; } };
@@ -15049,14 +15053,15 @@ struct Swg10Machine {
     int links[2];                   /* +364 */
     Swg10Slot clipClass;            /* +372 */
     Swg10Slot soundClass;           /* +380 */
+    void setGlobal(const Swg10Ref &object) { global = object; }
 };
 
-/* @draft 0x05e980 us f_05e980
+/* @implements 0x05e980 us f_05e980
    WHAT IT DOES: starts the script machine for a movie: forgets the names and clips of the last one, makes the fifteen built-in member keys, an empty root handle and the global object, enters the "Math" and "Key" objects into the global object (each as the __proto__ of an object of its own), makes the clip and sound classes, and empties the list at +364.
    HOW: every object is a new expression of its class, so a failing constructor destroys the finished part and frees the block; keys are temporaries built by f_05e6cc, handles are passed by value through f_05dc90.
    WAITS: no
    entry: a0 = machine, a1 = movie; exit: none
-   Remaining difference: 40 of 462 words: v0/v1 swapped at one attach call, the order of some argument moves round setMember, and the order and targets of the landing pads (the cleanup nesting of the root and global handles). */
+   setGlobal() takes the finished handle before the global slot's address is made. */
 void f_05e980(char *s, int a1) {
     Swg10Machine *vm = (Swg10Machine *)s;
     vm->movie = (void *)a1;
@@ -15067,15 +15072,12 @@ void f_05e980(char *s, int a1) {
         Swg10Ref none(0);
         vm->root = none;
     }
-    {
-        Swg10Ref global(new Swg10Object);
-        vm->global = global;
-    }
+    vm->setGlobal(Swg10Ref(new Swg10Object));
     {
         Swg10MathObject *handler = new Swg10MathObject;
         ((Swg10Value *)handler)->attach(vm);
         Swg10Ref proto(handler);
-        Swg10Ref object(new Swg10Object);
+        Swg10Ref object = Swg10Own(new Swg10Object);
         object->setMember(vm->keys[8], proto);
         vm->global->setMember(Swg10Key(vm, D_1a3214), object);
     }
@@ -15083,7 +15085,7 @@ void f_05e980(char *s, int a1) {
         Swg10KeyObject *handler = new Swg10KeyObject;
         handler->start(vm, vm->movie);
         Swg10Ref proto(handler);
-        Swg10Ref object(new Swg10Object);
+        Swg10Ref object = Swg10Own(new Swg10Object);
         object->setMember(vm->keys[8], proto);
         vm->global->setMember(Swg10Key(vm, D_1a321c), object);
     }
@@ -15274,14 +15276,17 @@ struct swg09Conditions {
     swg09Condition *first, *last, *cap;
     swg09Conditions(const swg09Conditions &o) : first(o.first), last(o.last), cap(o.cap) {}
     swg09Conditions &operator=(const swg09Conditions &o) { first = o.first; last = o.last; cap = o.cap; return *this; }
-    ~swg09Conditions() { for (swg09Condition *p = first; p != last; ++p) { } }
+    ~swg09Conditions() { for (swg09Condition *e = last, *p = first; p != e; ++p) { } }
 };
+/* the vtable pointer is of a type no other field has; each constructor stores its own class's */
+struct swg09ControllerTable;
 struct swg09Controller {
-    void *vt;
-    swg09Controller(void *t) : vt(t) {}
-    ~swg09Controller() { vt = SwgControllerVtable; }
+    swg09ControllerTable *vt;
+    swg09Controller() { vt = (swg09ControllerTable *)SwgControllerVtable; }
+    ~swg09Controller() { vt = (swg09ControllerTable *)SwgControllerVtable; }
 };
-struct swg09Button : swg09Controller {
+struct swg09ButtonBase : swg09Controller { swg09ButtonBase() { vt = (swg09ControllerTable *)SwgButtonControllerVtable; } };
+struct swg09Button : swg09ButtonBase {
     const void *command;
     int *cursor;
     void *table;
@@ -15291,15 +15296,14 @@ struct swg09Button : swg09Controller {
     swg09Button *prev, *next;       /* pointers of the vector's own pointer type: a store may change its ends */
     static void *operator new(unsigned, void *p) throw() { return p; }
     swg09Button(const swg09Button &o)
-        : swg09Controller(SwgButtonControllerVtable), command(o.command), cursor(o.cursor), table(o.table),
-          conditions(o.conditions), flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
+        : command(o.command), cursor(o.cursor), table(o.table), conditions(o.conditions), flag(o.flag), parent(o.parent), prev(o.prev), next(o.next) {}
     swg09Button &operator=(const swg09Button &o) {
         command = o.command; cursor = o.cursor; table = o.table;
         conditions = o.conditions;
         flag = o.flag; parent = o.parent; prev = o.prev; next = o.next;
         return *this;
     }
-    ~swg09Button() { vt = SwgButtonControllerVtable; }
+    ~swg09Button() { vt = (swg09ControllerTable *)SwgButtonControllerVtable; }
     void destroy() { (*(void (**)(swg09Button *))vt)(this); }
 };
 struct swg09ButtonIter {
@@ -15339,7 +15343,9 @@ static inline void swg09DestroyButtons(swg09Button *first, swg09Button *last) {
    HOW: the library's text, the position an iterator by value. The value is copied before the elements move, since it may be one of them; a failing copy destroys what was built, frees the new block and is thrown on.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none
-   Remaining difference: 4 bytes short, registers differ. Retail reads the vector's end again after the construct, sets the vtable after the other fields in the copy constructor and forms the controller vtable's high half before the test; the element's field types are not all found. */
+   Remaining difference: 70 of 250 words, registers and order. Retail forms the address of the last element before the null test of the construct and stores the
+   vtable after the command and the cursor (a base class holds those two). At `*where = copy` it reads the copy's range again, as if the
+   position could point at it, yet orders the loads as if it could not; what gives both is not found. */
 void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09Button &x) __asm__("f_05c2b0");
 void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09Button &x) {
     if (v->last != v->cap) {
@@ -15570,12 +15576,9 @@ struct ObI {
     ObI() { Em e; vt = ASIntegerVtable; z = 0; c = 0; }
 };
 
-/* @draft 0x05fce4 us f_05fce4
+/* @implements 0x05fce4 us f_05fce4
    WHAT IT DOES: the script machine's binary operators: pops the right and the left operand, applies the operator to a copy of the left one and pushes the result.
    HOW: the copy has the type the operator needs: a left operand that is no string (kind 7) becomes one when the right one is; an integer (5) becomes a float (16-byte object) when the right one is a float (6) or when the operator is the one at slot 30 (D_1a2f84); an undefined value (3) becomes the integer 0; anything else is cloned (slot 8). Each arm builds its own handle, runs the operator on it and pushes it.
-   Remaining difference: 16 bytes too long. Retail has one landing pad that frees the unfinished object for the string and the float arms, ours
-   one for each. The string value comes from the shared swg12 classes and the float from Value05fce4, so the two pads may not be
-   the same to the compiler; not measured.
    WAITS: no
    entry: a0 = machine, a1 = operator (a pointer to member function passed by value: its address); exit: none */
 struct Variable05fce4 {
@@ -15629,8 +15632,8 @@ struct Value05fce4 {
     int tag;
     Value05fce4(void *v) : vt(v), tag(0) {}
     ~Value05fce4() { SwgVariableBase_base_dtor(this); }
-    static void *operator new(unsigned n) { return SwgObjectNew(n); }
-    static void operator delete(void *p) { SwgObjectDelete(p); }
+    static void *operator new(unsigned n) { return swgE::swg12ObjectNew(n); }
+    static void operator delete(void *p) { swgE::swg12ObjectDelete(p); }
 };
 struct Integer05fce4 : Value05fce4 { int value; Integer05fce4(int v) : Value05fce4(ASIntegerVtable), value(v) {} };
 struct Float05fce4 : Value05fce4 { double value; Float05fce4(double v) : Value05fce4(ASFloatVtable), value(v) {} };
