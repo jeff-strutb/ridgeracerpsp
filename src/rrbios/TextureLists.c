@@ -95,10 +95,8 @@ void FreeTextureIds(void)
    WHAT IT DOES: Records a texture id at the end of an area's part of the id array, moving the
    later areas up by one. Returns 0 if there is no array, the area is out of range or the array
    is full.
-   Remaining: register allocation of the saved high halves (s4/s5 against id in s3) and the store order after the memmove.
-   The +4 B is the same dbr pattern as ClearAreaTextures (nmQ): retail leaves the stores before both
-   loop branches and fills the slots with `addiu s1,8` from the loop top; here dbr's backward
-   scan takes the store. dbr's backward scan stops only at a label or a resource conflict. */
+   Remaining difference: 23 words, size equal, registers only: retail has the high halves in s4
+   and s5, the id in s3 and the end position in a2; here s5, s3, s4 and s0. */
 int AddAreaTexture(unsigned int area, int id)
 {
     struct Slot *p = g_areaTextures;
@@ -114,14 +112,14 @@ int AddAreaTexture(unsigned int area, int id)
     pos = g->start + g->num;
     next = pos + 1;
     memmove(&p[next], &p[pos], (g_areaTextureCount - pos) * 8);
-    p = &g_areaTextures[pos];
-    p->area = area;
-    p->id = id;
+    g_areaTextures[pos].area = area;
+    g_areaTextures[pos].id = id;
     g_areaTextureCount++;
     g->num++;
+    g++;
     for (area = 2 - area; area != 0; area--) {
-        g++;
         g->start++;
+        g++;
     }
     return 1;
 }
@@ -129,8 +127,8 @@ int AddAreaTexture(unsigned int area, int id)
 /* @draft 0x02463c us RemoveAreaTexture
    WHAT IT DOES: Removes a texture id from an area's part of the id array, moving the later
    areas down by one.
-   Remaining difference: register choice only: retail has the id in t0, the array in a3 and the
-   count in a2; here each is one lower. */
+   Remaining difference: 6 words, registers at the memmove: retail has the count in v1 and the
+   array in a0, here a2 and v1. */
 void RemoveAreaTexture(unsigned int area, int id)
 {
     struct Group *g;
@@ -157,7 +155,8 @@ void RemoveAreaTexture(unsigned int area, int id)
     if (n == 0)
         return;
     next = i++;
-    memmove(&g_areaTextures[next], &g_areaTextures[i], (g_areaTextureCount - i) * 8);
+    e = &g_areaTextures[next];
+    memmove(e, &g_areaTextures[i], (g_areaTextureCount - i) * 8);
     g->num--;
     g_areaTextureCount--;
     g++;
@@ -169,8 +168,8 @@ void RemoveAreaTexture(unsigned int area, int id)
 
 /* @draft 0x024754 us ClearAreaTextures
    WHAT IT DOES: Removes every id of an area from the id array, moving the later areas down.
-   Remaining difference: retail keeps the total in t0 and the area count in a2; here they have
-   a2 and v0, which moves one address word. */
+   Remaining difference: 12 words, registers only: retail keeps the total in t0 and the area
+   count in a2, here a2 and a1. */
 void ClearAreaTextures(unsigned int area)
 {
     struct Slot *p = g_areaTextures;
@@ -183,9 +182,10 @@ void ClearAreaTextures(unsigned int area)
     if (g_areaTextureCount == 0)
         return;
     g = &g_textureAreas[area];
-    if (g->num == 0)
+    n = g->num;
+    if (n == 0)
         return;
-    end = g->start + g->num;
+    end = g->start + n;
     memmove(&p[g->start], &p[end], (g_areaTextureCount - end) * 8);
     n = g->num;
     g_areaTextureCount -= n;

@@ -168,13 +168,10 @@ extern "C" void SetMessageArgId(CMessageText *m, int slot, int id)
     m->arg[slot].ref.id = id;
 }
 
-/* @draft 0x07d89c us SetMessageArgAscii
+/* @implements 0x07d89c us SetMessageArgAscii
    WHAT IT DOES: Sets an argument slot to an ASCII string converted to the small font's glyph
    codes: capitals from 2, lower case from 28, digits from 54, '.' as 127 and anything else as
-   1; the string is ended with 0.
-   REMAINING DIFFERENCE: the control flow and the lbu/seb loads match; retail keeps the
-   capital test in v1 and the glyph value in v0 and puts the lower case sltiu in the first
-   branch's delay slot, where this build puts the -63 add (register allocation order). */
+   1; the string is ended with 0. */
 extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int unused)
 {
     short *d = m->arg[slot].text;
@@ -182,16 +179,15 @@ extern "C" void SetMessageArgAscii(CMessageText *m, int slot, const char *s, int
 
     for (i = 0; s[i]; i++) {
         if ((unsigned char)(s[i] - 'A') < 26)
-            *d = s[i] - 'A' + 2;
+            *d++ = s[i] - 'A' + 2;
         else if ((unsigned char)(s[i] - 'a') < 26)
-            *d = s[i] - 'a' + 28;
+            *d++ = s[i] - 'a' + 28;
         else if ((unsigned char)(s[i] - '0') < 10)
-            *d = s[i] - '0' + 54;
+            *d++ = s[i] - '0' + 54;
         else if (s[i] == '.')
-            *d = 127;
+            *d++ = 127;
         else
-            *d = 1;
-        d++;
+            *d++ = 1;
     }
     *d = 0;
 }

@@ -13,27 +13,27 @@ class Target {
 public:
     virtual int s0();
     virtual int s1();
-    virtual int s2();
-    virtual int s3(Node *seed);
-    virtual int s4();
+    virtual void s2();
+    virtual void s3(Node *seed);
+    virtual void s4();
     virtual int s5();
     virtual int s6();
     virtual int s7();
     virtual int s8();
     virtual int s9();
-    virtual int s10();
+    virtual void s10(Node *node);
     virtual int s11();
     virtual int s12();
     virtual int s13();
     virtual int s14(int v);
 
-    virtual int s15(int v);
-    virtual int s16();
-    virtual int s17();
-    virtual int s18(int v);
-    virtual int s19(int v);
-    virtual int s20(double d);
-    virtual int s21(int v);
+    virtual void s15(int v);
+    virtual void s16();
+    virtual void s17();
+    virtual void s18(int v);
+    virtual void s19(int v);
+    virtual void s20(double d);
+    virtual void s21(int v);
     virtual int s22();
     virtual int s23();
     virtual int s24();
@@ -74,7 +74,7 @@ public:
     virtual int s59();
     virtual int s60();
     virtual int s61();
-    virtual int s62(int off, int a, int n);
+    virtual void s62(int off, int a, int n);
     virtual int s63(int n);
     virtual int s64(int n);
     virtual int s65(int mode);
@@ -163,14 +163,17 @@ int strncpy_(char *d, const char *s, int n) __asm__("strncpy");
    pointer when it is set (else 0), and calls the target's reference method (slot 2).
    WAITS: no
    entry: a0 = replayer, a1 = owner; exit: replayer's owner and target set
-   Remaining difference: same words except register choice (retail keeps self in a3 for the
-   first store and the target in v1; ours uses a0 and a2). Cause not found. */
+   Remaining difference: 7 words, registers only: retail has self in a3 for the first store and
+   the target in v1, here a0 and a2. */
 extern "C" void f_161df8(Replay *self, Owner *owner)
 {
+    Target *t;
+
     self->owner = owner;
-    Target *t = 0;
     if (owner->info->flags & 1)
         t = owner->target;
+    else
+        t = 0;
     self->target = t;
     if (t)
         t->s2();
@@ -206,7 +209,7 @@ extern "C" void RunReplayProviderScript(Replay *self, int len, Provider *prov)
     RunReplayFrom(self, len);
 }
 
-/* @draft 0x161e94 us PlayReplayStream
+/* @implements 0x161e94 us PlayReplayStream
    WHAT IT DOES: asks the target to open a command stream and plays it: the target's slot 78
    returns the offset of the commands (or a negative error), the commands are run, and the
    target's name is copied out.
@@ -217,9 +220,7 @@ extern "C" void RunReplayProviderScript(Replay *self, int len, Provider *prov)
    the target and returns 0.
    WAITS: no
    entry: a0 = replayer, a1 = seed, a2, a3 = open arguments, t0 = out, t1 = out size;
-   exit: 0 or -1
-   Remaining difference: only the final release call (error path): retail loads the method
-   into a1 and moves a0 after it, ours moves a0 first. Cause not found. */
+   exit: 0 or -1 */
 extern "C" int PlayReplayStream(Replay *self, Node *seed, int a2, int a3, char *out, int outlen)
 {
     self->seed = seed;
@@ -285,17 +286,17 @@ extern "C" void RunReplayOps(Replay *self)
    cursor and handler, locks the target, calls RunReplayOps and unlocks the target.
    WAITS: no
    entry: a0 = replayer, a1 = start offset; exit: stream played
-   Remaining difference: retail loads the +8 word ahead of the seed and builds the cursor from
-   it in v0, storing the cursor, handler and base in that order; here the seed and that word
-   swap registers and the stores are reordered. */
+   Remaining difference: 7 words: retail stores the base after the handler and keeps the
+   buffer in a2; here the base goes first and the buffer has v0, the seed a2. */
 extern "C" void RunReplayFrom(Replay *self, int len)
 {
     Owner *o = self->owner;
     if ((o->info->flags & 1) && !self->target)
         return;
-    self->base = o->buffer;
-    self->cursor = (unsigned char *)(self->base + len);
+    char *buf = o->buffer;
+    self->cursor = (unsigned char *)(buf + len);
     self->handler = self->seed;
+    self->base = buf;
     if (self->target)
         self->target->s3(self->seed);
     RunReplayOps(self);
@@ -415,7 +416,7 @@ extern "C" void ReplayOpGotoLabel(Replay *self)
         MovieControllerGotoLabel(self->handler, &v);
 }
 
-/* @draft 0x16237c us f_16237c
+/* @implements 0x16237c us f_16237c
    WHAT IT DOES: follows a path of node ids: a count byte, then that many 32 bit ids. Id -2
    goes to the parent node, id -1 to the owner's root node, any other id to the child with
    that id (found, or made by the owner). After the path the target (slot 13 when the current
@@ -423,10 +424,7 @@ extern "C" void ReplayOpGotoLabel(Replay *self)
    HOW: starts at the seed, loops over the ids moving the current node, falls back to the
    seed when the current node was lost, then calls the target.
    WAITS: no
-   entry: a0 = replayer; exit: handler = the node reached
-   Remaining difference: 320 bytes against 336: the empty path's code after the loop is shared
-   here where retail has its own copy, and the seed test compares its operands the other way
-   round. */
+   entry: a0 = replayer; exit: handler = the node reached */
 extern "C" void f_16237c(Replay *self)
 {
     unsigned char count = *self->cursor++;
@@ -434,7 +432,7 @@ extern "C" void f_16237c(Replay *self)
         self->handler = self->seed;
     } else {
         self->handler = self->seed;
-        for (int n = count; n != 0; n--) {
+        for (int i = 0; i < count; i++) {
             int v = ReadReplayInt(&self->cursor);
             if (v == -2) {
                 if (self->handler)
@@ -455,7 +453,7 @@ extern "C" void f_16237c(Replay *self)
         if (self->handler == self->seed)
             self->target->s13();
         else
-            self->target->s10();
+            self->target->s10(self->handler);
     }
 }
 
@@ -471,13 +469,11 @@ extern "C" void ReplayOpSetTargetByName(Replay *self)
         self->handler = h;
 }
 
-/* @draft 0x162870 us f_162870
+/* @implements 0x162870 us f_162870
    WHAT IT DOES: tells the target (slot 21) the owner's value scaled to 1000 ths:
    owner->m4 * 1000 / owner->m260, as an integer.
    WAITS: no
-   entry: a0 = replayer
-   Remaining difference: three register names: retail has the vtable in v0 and the method in
-   v1, here the other way round. */
+   entry: a0 = replayer */
 extern "C" void f_162870(Replay *self)
 {
     self->target->s21((int)(self->owner->m4 * 1000.0f / self->owner->m260));

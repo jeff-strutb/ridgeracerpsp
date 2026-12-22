@@ -84,9 +84,8 @@ static inline int PutPackets(void *ring, int done, int total)
    WHAT IT DOES: The feeder thread: until told to stop, puts as many packets of the stream as
    the ring buffer has room for (32 at most), signals the decoder, marks the stream complete
    once it is all in, and sleeps 100 microseconds.
-   Remaining difference: the packet count. Retail keeps it in v0 (the put's result, zeroed on
-   each skip path) and computes the remaining size after the size test; here it gets its own
-   register, zeroed ahead of the test, and the remaining size is computed early. */
+   Remaining difference: 12 words: retail keeps the packet count in v0, here it has v1, and the
+   two arms of the 32 packet limit are the other way round. */
 int f_08d190(SceSize args, void *argp)
 {
     FeedArgs *p = (FeedArgs *)argp;
@@ -97,8 +96,8 @@ int f_08d190(SceSize args, void *argp)
         int n;
         if (avail > 0) {
             if (done < a.total) {
-                n = sceMpegRingbufferPut(a.ring, avail >= 32 ? 32 : MIN(avail, a.total - done),
-                                         avail);
+                n = a.total - done;
+                n = sceMpegRingbufferPut(a.ring, avail < 32 ? MIN(n, avail) : 32, avail);
                 if (n < 0)
                     break;
             } else

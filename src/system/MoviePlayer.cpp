@@ -708,20 +708,16 @@ int CMoviePlayer::Start(const char *name)
 /* @draft 0x08b910 us _ZN12CMoviePlayer5ReadyEv
    WHAT IT DOES: Once every display buffer is filled and the stream is either fully read or
    the ring buffer full, signals the display thread to start and returns 0; else -1.
-   DRAFT: 6 words, 128 of 124 bytes: the result lives in a2 instead of v0, probably because
-   the scheduler lifts the first -1 above the test. One joined test gives v0 and 124 bytes but
-   places the return -1 in line (21 words). */
+   Remaining difference: 9 words, size equal: g_movieDisplay is in a2 here, v0 in retail, and
+   the argument loads of the last call follow from it. */
 int CMoviePlayer::Ready()
 {
-    if (*g_movieDisplay->count != *g_movieDisplay->filled)
-        return -1;
-    if (*g_mpegFeeder->state == 1)
-        goto start;
-    if (sceMpegRingbufferAvailableSize(g_mpegFeeder->ring))
-        return -1;
-start:
-    sceKernelSignalSema(g_movieDisplay->start, 1);
-    return 0;
+    if (*g_movieDisplay->count == *g_movieDisplay->filled
+        && (*g_mpegFeeder->state == 1 || !sceMpegRingbufferAvailableSize(g_mpegFeeder->ring))) {
+        sceKernelSignalSema(g_movieDisplay->start, 1);
+        return 0;
+    }
+    return -1;
 }
 
 /* @implements 0x08b98c us _ZN12CMoviePlayer10FindStreamEPvP10CMovieFilePi

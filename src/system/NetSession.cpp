@@ -1087,26 +1087,24 @@ int CNetSession::BroadcastSessionStatus()
     return SendPacket(g_broadcastMac, 3, p, 2);
 }
 
-/* @draft 0x086bec us _ZN11CNetSession15UpdateHelloDataEv
+/* @implements 0x086bec us _ZN11CNetSession15UpdateHelloDataEv
    WHAT IT DOES: As a listening host, sets the matching hello data to the session record (or
    none).
    HOW: the record while members are taken, else no data; each arm makes its own call.
    WAITS: no
-   entry: none; exit: 1 set, 0 not listening, or the library's error
-   Remaining difference: 5 words, the arms are the other way round: retail has the no-data arm
-   in line and both arguments of the record's call set before the branch. */
+   entry: none; exit: 1 set, 0 not listening, or the library's error */
 int CNetSession::UpdateHelloData()
 {
     int r;
     if (state != 8)
         return 0;
-    if (accepting) {
-        r = sceNetAdhocMatchingSetHelloOpt(matching, sizeof self, &self);
+    if (!accepting) {
+        r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
         if (r < 0)
             return r;
         return 1;
     }
-    r = sceNetAdhocMatchingSetHelloOpt(matching, 0, 0);
+    r = sceNetAdhocMatchingSetHelloOpt(matching, sizeof self, &self);
     if (r < 0)
         return r;
     return 1;
@@ -1480,8 +1478,8 @@ int CNetSession::WatchHost(bool quick)
    table each make their own refusal.
    WAITS: no
    entry: none; exit: 1
-   Remaining difference: the shared refusal comes before the accepting arm, retail has it last
-   (one word less, as the address set in FindFreeMember's branch slot serves both). */
+   Remaining difference: 296 bytes against 292: the address set at the head of the shared
+   refusal stays, though every branch to it sets that address in its slot; retail drops it. */
 int CNetSession::HandleJoinRequests()
 {
     int i;
@@ -1489,7 +1487,8 @@ int CNetSession::HandleJoinRequests()
         if (req[i].present) {
             if (running) {
                 if (accepting) {
-                    if (FindFreeMember()) {
+                    Entry *place = FindFreeMember();
+                    if (place) {
                         AcceptJoinRequest(&req[i]);
                         NumberMembers();
                         UpdateHelloData();
