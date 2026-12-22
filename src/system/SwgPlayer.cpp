@@ -5241,7 +5241,8 @@ struct swg11ChoiceRange {
     int count;
     swg11ChoiceRange(const swg11ChoiceRange &o) : first(o.first), last(o.last), count(o.count) {}
     swg11ChoiceRange &operator=(const swg11ChoiceRange &o) { first = o.first; last = o.last; count = o.count; return *this; }
-    ~swg11ChoiceRange() { for (swg11Choice *e = last, *p = first; p != e; ++p) { } }
+    ~swg11ChoiceRange() { destroy(first, last); }
+    static void destroy(swg11Choice *from, swg11Choice *to) { for (swg11Choice *p = from; p != to; ++p) (&*p)->~swg11Choice(); }
 };
 struct swg11Selector {                                                      /* 56 bytes */
     void *owner;
@@ -5251,7 +5252,8 @@ struct swg11Selector {                                                      /* 5
     int index;
     int current;
     int hot;
-    int w36, w40;
+    void *w36;
+    int w40;
     int cantPressName, cantPassName, noFocusName;
     static void *operator new(unsigned, void *p) throw() { return p; }
 };
@@ -14004,65 +14006,37 @@ void *SelectorRangeCopyNewIter(void *, void *, void *, int);
 struct In9 { int w; char *b, *e, *c; In9() {} In9(const In9 &o) : w(o.w), b(o.b), e(o.e), c(o.c) {} In9 &operator=(const In9 &o) { c = o.c; b = o.b; e = o.e; w = o.w; return *this; } ~In9() { for (char *p = b; p != e; p += 36) { } } };
 struct Nd9 { int f0, f1; In9 v; int g[8]; static void *operator new(unsigned, void *p) throw() { return p; } };
 struct Vc9 { int al; Nd9 *b, *e, *c; };
-/* @draft 0x060f8c us SelectorVectorInsertAux
+/* @implements 0x060f8c us SelectorVectorInsertAux
    WHAT IT DOES: vector<ItemSelector>::_M_insert_aux: inserts a copy of the 56-byte selector *x before pos.
-   HOW: the library body, as HandleVectorInsertAux: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by SelectorRangeCopyNewIter. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
-   Remaining difference: 7 of 279 words, the walk over one old selector's items: retail tests the range's start as loaded (v0) and steps a copy of it (v1) in place; ours tests the copy, and steps through a second register.
-   The start is tested as loaded only when the walking pointer is still in memory (reached by reference) in the first cse; but then the step also goes through a register of its own. Whole iterator objects give retail's test, with the pointer kept in the frame (2 instructions more).
-   The same destructor's loops after `*pos = copy` and in the handler have no such copy in retail either and match.
+   HOW: the library body, as HandleVectorInsertAux: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by SelectorRangeCopyNewIter. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items. The old block is destroyed through the vector's iterators and freed.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
-struct Selector060f8c {     /* as swgV::swg11Selector, with +36 a pointer */
-    void *owner;
-    void *movie;
-    void *record;
-    swgV::swg11ChoiceRange items;
-    int index;
-    int current;
-    int hot;
-    void *p36;
-    int w40;
-    int cantPressName, cantPassName, noFocusName;
-    static void *operator new(unsigned, void *p) throw() { return p; }
-};
-/* the walk over a selector's items, its end test on two references as the library's iterators have it */
-static inline bool differ060f8c(swgV::swg11Choice *const &a, swgV::swg11Choice *const &b) { return a != b; }
-static inline void destroyChoices060f8c(swgV::swg11Choice *first, swgV::swg11Choice *last) {
-    for (swgV::swg11Choice *p = first; differ060f8c(p, last); ++p) { }
-}
-swgV::swg11Iter<Selector060f8c> copyNew060f8c(swgV::swg11Iter<Selector060f8c> from, swgV::swg11Iter<Selector060f8c> to, swgV::swg11Iter<Selector060f8c> out, int) __asm__("SelectorRangeCopyNewIter");
-void SelectorVectorInsertAux(swgV::swg11Vector<Selector060f8c> *v, swgV::swg11Iter<Selector060f8c> pos, const Selector060f8c &x) {
+swgV::swg11Iter<swgV::swg11Selector> swg11CopyNewSelectors(swgV::swg11Iter<swgV::swg11Selector> from, swgV::swg11Iter<swgV::swg11Selector> to, swgV::swg11Iter<swgV::swg11Selector> out, int) __asm__("SelectorRangeCopyNewIter");
+void SelectorVectorInsertAux(swgV::swg11Vector<swgV::swg11Selector> *v, swgV::swg11Iter<swgV::swg11Selector> pos, const swgV::swg11Selector &x) {
     using namespace swgV;
     if (v->last != v->cap) {
         swg11Construct(v->last, *(v->last - 1));
         ++v->last;
-        Selector060f8c copy = x;
-        swg11CopyBack(pos, swg11Iter<Selector060f8c>(v->last - 2), swg11Iter<Selector060f8c>(v->last - 1));
+        swgV::swg11Selector copy = x;
+        swg11CopyBack(pos, swg11Iter<swgV::swg11Selector>(v->last - 2), swg11Iter<swgV::swg11Selector>(v->last - 1));
         try { *pos = copy; } catch (...) { throw; }
     } else {
         const unsigned oldSize = v->size();
         const unsigned size = oldSize != 0 ? 2 * oldSize : 1;
-        swg11Iter<Selector060f8c> newFirst(v->allocate(size));
-        swg11Iter<Selector060f8c> newLast(newFirst);
+        swg11Iter<swgV::swg11Selector> newFirst(v->allocate(size));
+        swg11Iter<swgV::swg11Selector> newLast(newFirst);
         try {
-            newLast = copyNew060f8c(v->begin(), pos, newFirst, swg11NotTrivial);
+            newLast = swg11CopyNewSelectors(v->begin(), pos, newFirst, swg11NotTrivial);
             swg11Construct(newLast.base(), x);
             ++newLast;
-            newLast = copyNew060f8c(pos, v->end(), newLast, swg11NotTrivial);
+            newLast = swg11CopyNewSelectors(pos, v->end(), newLast, swg11NotTrivial);
         } catch (...) {
             swg11Destroy(newFirst, newLast);
             v->deallocate(newFirst.base());
             throw;
         }
-        unsigned oldBlock = (unsigned)v->first;     /* a plain word: retail makes no guess about its null test */
-        Selector060f8c *old = (Selector060f8c *)oldBlock;
-        Selector060f8c *oldLast = v->last;
-        for (;;) {
-            if (old == oldLast) break;
-            destroyChoices060f8c(old->items.first, old->items.last);
-            ++old;
-        }
-        if (oldBlock) swg11HeapFree((void *)oldBlock);
+        swg11Destroy(v->begin(), v->end());
+        v->deallocate(v->first);
         v->first = newFirst.base();
         v->last = newLast.base();
         v->cap = newFirst.base() + size;
