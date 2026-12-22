@@ -735,16 +735,21 @@ struct Ri01TexLitVertex {
 extern "C" {
 extern MapWrap g_mapReflect;
 extern char g_effectMgr[];
-int f_0cca30(void *view, void *c, float r);
+int CViewOutsideFar(void *view, void *c, float r)
+    __asm__("_ZN5CView10OutsideFarEPK4Vec4f");
 float Vec3Dot(const void *a, const void *b);
 u32 *WriteSparkRenderState(void *m, u32 *p);
 int iprintf(const char *fmt, ...);
 void WriteReflectedMesh(void *out, u32 *dl, u32 *src, char **outEnd, u32 **dlEnd);
-void f_02b09c(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
-void f_02a910(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
-void f_02a22c(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd);
-void f_029b58(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd,
-              int strips);
+void ClipTexturedNormalStrip(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd)
+    __asm__("_Z23ClipTexturedNormalStripjP13TexNormVertexPKS_PjiPS0_PS3_");
+void ClipTexturedLitStrip(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd)
+    __asm__("_Z20ClipTexturedLitStripjP12TexLitVertexPKS_PjiPS0_PS3_");
+void ClipLitStrip(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd)
+    __asm__("_Z12ClipLitStripjP9LitVertexPKS_PjiPS0_PS3_");
+void ClipTexturedStrip(unsigned planes, char *out, char *in, u32 *dl, int n, char **outEnd, u32 **dlEnd,
+              int strips)
+    __asm__("_Z17ClipTexturedStripjP9TexVertexPKS_PjiPS0_PS3_i");
 }
 
 /* Rounds to the nearest integer (the unit's own conversion, as in src/system/MathFunc.cpp). */
@@ -797,7 +802,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
     if (g_clipModelSparkState)
         dl = WriteSparkRenderState(g_effectMgr, dl);
     if (mode != 0) {
-        int mask = f_0cca30(view, &obj->c, obj->c.w);
+        int mask = CViewOutsideFar(view, &obj->c, obj->c.w);
         if (mask) {
             const V4 *planes = view->planeB;
             int keep = 0;
@@ -874,7 +879,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
                 m = -1;
                 if (mode == 3 || CViewInSphere(view, &obj->sph[sk], obj->sph[sk].w)) {
                     if (mode != 3)
-                        m = f_0cca30(view, &obj->sph[sk], obj->sph[sk].w);
+                        m = CViewOutsideFar(view, &obj->sph[sk], obj->sph[sk].w);
                     if (vt == 0x1200019f) {
                         if (m == 0) {
                             if (g_clipListDrawMask & 4) {
@@ -897,7 +902,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
                                 scis = (char *)(out + n);
                             }
                         } else if (g_clipListDrawMask & 1) {
-                            f_029b58(m, scis, (char *)a, dl, n, &scis, &dl, mode != 2);
+                            ClipTexturedStrip(m, scis, (char *)a, dl, n, &scis, &dl, mode != 2);
                         }
                     } else if (vt == 0x120001dc) {
                         const Ri01LitVertex *in = (const Ri01LitVertex *)a;
@@ -914,7 +919,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
                                 scis = (char *)out;
                             }
                         } else if (g_clipListDrawMask & 1) {
-                            f_02a22c(m, (char *)out, (char *)a, dl, n, &scis, &dl);
+                            ClipLitStrip(m, (char *)out, (char *)a, dl, n, &scis, &dl);
                         }
                     } else if (vt == 0x120001df) {
                         const Ri01TexLitVertex *in = (const Ri01TexLitVertex *)a;
@@ -931,7 +936,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
                                 scis = (char *)out;
                             }
                         } else if (g_clipListDrawMask & 1) {
-                            f_02a910(m, (char *)out, (char *)a, dl, n, &scis, &dl);
+                            ClipTexturedLitStrip(m, (char *)out, (char *)a, dl, n, &scis, &dl);
                         }
                     } else if (vt == 0x120001c3) {
                         const Ri01TexNormVertex *in = (const Ri01TexNormVertex *)a;
@@ -948,7 +953,7 @@ extern "C" void DrawQueuedObject(SubObj *obj, DView *view, int reflect, int mode
                                 scis = (char *)out;
                             }
                         } else if (g_clipListDrawMask & 1) {
-                            f_02b09c(m, (char *)out, (char *)a, dl, n, &scis, &dl);
+                            ClipTexturedNormalStrip(m, (char *)out, (char *)a, dl, n, &scis, &dl);
                         }
                     } else {
                         iprintf("Scissor : Not Support VType : %x %s\n", vt, g_clipModelName);

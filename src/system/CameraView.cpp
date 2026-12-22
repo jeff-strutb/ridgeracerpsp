@@ -375,7 +375,7 @@ int CView::InsideFar(const Vec4 *c, float r)
     return d.x > 0.0f && d.y > 0.0f && d.z > 0.0f && d.w > 0.0f;
 }
 
-/* @implements 0x0cca30 us _ZN5CView10OutsideFar
+/* @implements 0x0cca30 us _ZN5CView10OutsideFarEPK4Vec4f
    WHAT IT DOES: Which of the four second planes a sphere crosses or lies outside of, as
    bits 0 to 3. */
 int CView::OutsideFar(const Vec4 *c, float r)
