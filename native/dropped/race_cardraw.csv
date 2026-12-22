@@ -1,0 +1,5 @@
+addr,reason
+0x0edab8,"static construction of CarBuffer's file scope object, whose constructor does nothing"
+0x0edac0,"start-up entry of the same object"
+0x034bc4,"start of g_carEffectsRandom: it starts as zero here"
+0x034bec,"start-up entry of the same static"

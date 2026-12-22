@@ -1,0 +1,9 @@
+addr,reason
+0x0af2cc,start and end of g_scratchCarPhys: CarPhysics.c defines it with the values its constructor gives; its destructor does nothing
+0x0af340,runs the start of g_scratchCarPhys (0x0af2cc)
+0x0af360,runs the end of g_scratchCarPhys (0x0af2cc)
+0x0bd328,start of g_bodyRecordStorage: its constructors do nothing
+0x0bd3e0,runs the start of g_bodyRecordStorage (0x0bd328)
+0x0c5dc4,start and end of g_wallHit: WallHit.c defines it with the values its constructor gives; the walls lie in the course's file and there is nothing to free at the end
+0x0c5ea4,runs the start of g_wallHit (0x0c5dc4)
+0x0c5ec4,runs the end of g_wallHit (0x0c5dc4)

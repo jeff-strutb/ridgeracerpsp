@@ -1,0 +1,172 @@
+# Ridge Racer: the native port
+
+The decompiled game (`src/`) as a native 64-bit C program for macOS (Metal), Linux (Vulkan) and
+Windows (Direct3D 12, falling back to Direct3D 11). Nothing of the PSP is emulated: no
+instruction set, no GE command words, no kernel calls, no memory map, no Sony codec at run time.
+
+## Principles
+
+1. **The original game first.** The game logic is the decompilation's own logic, function by
+   function: same arithmetic, same order, same tables. The platform layer only draws, plays,
+   stores and reads what the game asks for. Enhancements come later and stay switchable.
+2. **Proper C.** Everything under `native/` is C17 (Objective-C only where Cocoa and Metal need it).
+   The decompiled C++ becomes structs and functions. No C++ and no inline assembly.
+3. **Native objects, native pointers.** Every record is one C struct, declared once, in one header.
+   Pointers are pointers. No raw offsets (`*(int *)(p + 20)`), no pointer kept in an `int`, no
+   padded partial views, no address constants.
+4. **The user's own disc, at build time.** Nothing derived from the disc is committed. The build
+   converts it once into native data (`rrdata.bin`); the game never reads a PSP format.
+5. **Converted audio is lossless.** Music, voices, sound effects and movie sound are decoded once from
+   the disc's own format to 16-bit PCM and kept bit for bit from there: FLAC for streams and movie
+   sound, plain PCM for sound banks. No lossy format, resampling, dither, gain, normalising or
+   trimming at conversion; the sample rate, channels, length and loop points are the original's.
+6. **Movies are the originals.** The disc's movies are already H.264. Their video streams are copied
+   bit for bit, never re-encoded, scaled or filtered, and played by the port's own H.264 decoder in C,
+   the same on every system: no operating system codec, GPU video unit or library. Their sound follows
+   principle 5.
+7. **Decompilation is the master.** `src/` is never edited for the port.
+
+## Layout
+
+| | |
+|---|---|
+| `include/rr/` | shared base: `rr_types.h`, `rr_math.h`, `rr_gfx.h`, `rr_pack.h`, `rr_audio.h`, `rr_os.h`, `rr_movie.h` |
+| `include/<area>/`, `src/<area>/` | the game: `system` (with rrbios), `race`, `sequence`, `sound`, `swg` (the menu movie player) |
+| `platform/gfx/` | runs the game's typed drawing commands and hands draws to a renderer |
+| `platform/render/{metal,vulkan,d3d,null}/` | renderers behind `rdr.h` |
+| `platform/audio/`, `platform/movie/` | voice mixer, streamed music, video playback |
+| `platform/os/` | threads, time, input, saves, dialogs, text entry, network, start-up |
+| `platform/host/` | one small interface per OS (window, input, audio out, files, UDP) |
+| `convert/` | the disc converter, run by the build |
+| `tools/` | `viewdb.py` (what the decomp knows of each record), `liftdata.py` (tables out of BOOT.BIN), `coverage.py` |
+
+## Names
+
+- A class keeps its name without its namespace: `RRP::CRidgeMycar` is `CRidgeMycar`. When two
+  different classes share a name, the header says which got a suffix.
+- A method is `Class_Method(Class *self, ...)`. Constructors are `Class_Init`, destructors
+  `Class_Fini`; a deleting destructor is `Class_Delete`. The C1/C2 and D1/D2 copies are one function.
+- A free function or an `extern "C"` function keeps its decompiled name. Overloads get a
+  descriptive suffix; the header is the authority.
+- A base class is the first member, `base`. A class with virtual methods has `const XVtbl *vt` as
+  the very first word of its root base; `XVtbl` is a struct of function pointers in slot order.
+- Template instantiations (`std::string`, `vector`, `map`, lists) are not transcribed. Use
+  `rr/rr_containers.h`.
+
+## Types and layout
+
+- Use the fixed-width types of `rr_types.h`. Give each field its real type and name; bytes nobody
+  touches are `uint8_t unk_OFFSET[n]` with the PSP offset in hex.
+- Under every record that has a known size, write `RR_SIZE32(T, 0x...)`, and `RR_OFF32(T, field,
+  0x...)` for a few fields across a big record. They are checked by compiling the header for a
+  32-bit target (`native/tools/layout32.sh HEADER...`), where the struct must have the PSP's
+  layout, and mean nothing in the real build.
+- One owner per record. Another area that needs a field asks for it by adding it to the owning
+  header at the right offset, in place of the `unk_` bytes that hold it.
+
+## Tables
+
+A table whose values are only in BOOT.BIN is declared in its header as
+`extern const CarSpec g_carSpec[13] RR_DATA(0x1b9000);`. `tools/liftdata.py` reads the headers, takes
+the 32-bit layout from the compiler, reads the values from the user's BOOT.BIN (pointers through
+its relocations: to other tables, strings or functions) and generates `gen/rr_data.c` in the
+build folder. Zero-initialised globals are plain definitions in their owner's `.c` file.
+
+## Where a function came from
+
+Each ported function carries its retail address in the comment above it, with what it does:
+
+```c
+/* @from 0x0bfae4 0x0bfb30
+   Builds the race car, then clears the input record pointer and the eye offset. */
+void CRidgeMycar_Init(CRidgeMycar *self)
+```
+
+`liftdata.py` resolves function pointers in tables by these tags, and `tools/coverage.py` lists every
+decompiled function that has neither a tag nor a line in `native/dropped/<area>.csv`
+(`addr,reason`: template code, C++ runtime, PSP-only plumbing the platform layer replaces).
+
+## Drawing
+
+The game appends typed commands to a `GfxList` (`rr_gfx.h`). A decompiled writer
+`unsigned int *WriteX(..., unsigned int *p)` becomes `void WriteX(..., GfxList *l)`: read what the GE
+words mean and call the matching `gfx_` function. Never build a command word. Models, course
+geometry and textures arrive from `rrdata.bin` as `GfxMesh` and `GfxTexture`.
+
+Coordinates for 2D stay the game's 480 x 272.
+
+## Resolution, shape and field of view
+
+Unrestricted (`rr/rr_view.h`). The window takes any size and shape, the picture fills all of it at its
+own resolution, and there are no bars, no locked shape and no upper limit.
+
+- **3D:** a wider window sees more to the sides, a taller one more above and below; nothing is stretched
+  or cropped. The player's field-of-view setting multiplies the lens freely on top.
+- **What is drawn follows the lens:** every full-screen camera goes through `rr_view_lens`, and every
+  frustum, clip window, visibility set, screen-edge test and level-of-detail distance uses
+  the opened view, so nothing pops or is missing at the edges. No bare 480 or 272 in a test for
+  "on the screen": use `rr_view()`'s edges.
+- **HUD:** each piece keeps its size and shape, anchored to the edge or corner it sat by (`gfx_anchor`).
+- **Full-screen effects** (fades, flashes, clears, flares, reflections) reach the window's edges.
+- **Menus:** laid out as the original in the middle, their background covering the window; what slides
+  in and out does so from the window's edges.
+- **Movies** are shown whole, as large as fits, uncropped.
+- Mirrors, reflections and pictures in a frame of their own keep their own shape.
+- The view changes what is seen, never what happens: game logic, physics, the computer's cars and replays do
+  not depend on it.
+- At 480:272 and the default field of view the picture is the original's.
+
+## Lettering
+
+The menus' two fonts, and the words that are pictures in the original, are drawn anew at eight (pictures: four)
+times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`).
+
+- Each letter is a stroke drawing (`font_shapes.h`) fitted to the disc's own pixels, so shape, weight and place
+  are the original's. Nothing from the disc is in the source.
+- A font's letters share one baseline, one capital height and one small-letter height. Each letter is fitted alone
+  first, the lines are found from all of them, and then every letter is fitted again on the lines.
+- `GfxTexture.scale` says how much finer a picture is; the game goes on counting the original's pixels.
+- Widths and spacing stay the original's, so every text breaks and sits where it did.
+- The system's dialogs use the game's menu font too (`system/DialogFont.c`).
+- The logos and the lettering of the race's displays are still the disc's pictures.
+
+## Controls
+
+`platform/os/input.c`, over the host's one controller (`host_pad_read`).
+
+- The controller used last plays; any other takes over once the first is let go. One that comes or goes is named on
+  the screen for three seconds.
+- F1, or both sticks pressed in, opens the page of the controls over anything (`platform/os/controls.c`). The game
+  stands still behind it; in a network game it does not open. A key or button belongs to one action only. The page
+  has keys of its own, so no assignment can lock the player out. It writes `keys.cfg`.
+- The game's texts name what the player really presses: the key, or what is printed on the controller's button when
+  a controller was used last (`system/PromptText.c`). The texts in the data are not changed.
+- The game steers by the stick from a quarter to about four fifths of its way, for the PSP's loose nub. The
+  controller's own dead zone (0.08) ends where that range begins, so the car answers from the first movement.
+- The PSP has no motor and the game no signal for one, so there is no rumble.
+
+## Arithmetic
+
+- `-ffp-contract=off`, no fast-math. Float code stays float, in the original's order.
+- VFPU sequences become the plain vector functions of `rr_math.h`.
+- A float converted to int out of range saturates as on the Allegrex: use `rr_f2i`.
+- Integer shifts and overflow the original relied on use unsigned types.
+
+## Threads and time
+
+**The game ticks at exactly 60 Hz, the picture runs at the display's refresh rate.** One step of the game
+per 1/60 s of the monotonic clock, on one thread, whatever the display does: physics, timers, the
+computer's cars, menus, input and replays only ever see that step. The picture has no limit but the
+display (60, 120, 144, 240 Hz, variable refresh), presented with vsync, at the window's native pixels.
+
+- `gfx_submit` ends a tick's drawing. Until the next tick is due, `os_frame_wait` calls `gfx_present` once
+  per refresh with the moment between the last two ticks that will be on the screen, and the executor
+  moves cameras, objects and particles smoothly between them (`gfx_object`, `gfx_cut`). On a 60 Hz
+  display each tick is shown once, as it is, with no added delay.
+- A display slower than 60 Hz, or a slow frame, never slows the game: several ticks pass between pictures.
+- Anything drawn that moves is named with `gfx_object`: cars and each of their parts, scenery that
+  moves, particles by their slot, menu clips. Any jump is announced with `gfx_cut` or `gfx_object_cut`.
+- Every menu, panel and dialog moves at each of the 60 ticks and between them. The movies are drawn for 60 frames
+  a second; a text or picture that moves is placed exactly, not on the original's whole pixels.
+- Loading is immediate from the mapped data file: an asynchronous read finishes at the next poll. The
+  audio mixer runs on the host's audio callback. Nothing polls hardware.

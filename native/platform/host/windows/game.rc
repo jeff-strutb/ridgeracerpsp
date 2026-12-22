@@ -1,0 +1,28 @@
+/* game.rc: what the Windows program says about itself: its name and version, and a manifest. */
+#include <windows.h>
+
+1 RT_MANIFEST "game.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     1, 0, 0, 0
+PRODUCTVERSION  1, 0, 0, 0
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "FileDescription", "Ridge Racer"
+      VALUE "ProductName", "Ridge Racer"
+      VALUE "FileVersion", "1.0"
+      VALUE "ProductVersion", "1.0"
+      VALUE "InternalName", "ridgeracer.exe"
+      VALUE "OriginalFilename", "ridgeracer.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

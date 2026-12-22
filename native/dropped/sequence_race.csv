@@ -1,0 +1,3 @@
+addr,reason
+0x002fe8,"Lz::DecodeStep unpacks the files of RRP.DAT as they load; the converter unpacks them once (native/convert)"
+0x005ec4,"the exit hook that destroys g_sequence; nothing has to be freed when the program ends"

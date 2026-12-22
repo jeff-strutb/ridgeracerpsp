@@ -1,0 +1,11 @@
+addr,reason
+0x00d314,"start-up entry of the race mode's statics: SingleRaceModeJob_InitStatics is called by name"
+0x00d334,"shutdown entry of the same statics: nothing to release"
+0x00d354,"the debug log's print, empty in the game"
+0x00d374,"a job's default Begin, which does nothing: every job here has its own"
+0x00d37c,"a job's default Step, which returns 0: every job here has its own"
+0x00d384,"a job's default End, which does nothing: every job here has its own"
+0x0116ec,"start-up entry of the wireless mode's statics: WirelessBattleModeJob_InitStatics is called by name"
+0x01170c,"shutdown entry of the same statics: nothing to release"
+0x018f8c,"start-up entry of the screen manager's statics: ScreenManager_InitStatics is called by name"
+0x018fac,"shutdown entry of the same statics: the process ends"

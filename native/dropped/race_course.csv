@@ -1,0 +1,8 @@
+addr,reason
+0x029b58,"cut strips at the sides of the view for the original's limited drawing area; the renderers clip for themselves, and a cut made for one tick would show in the pictures between two"
+0x02a22c,"cut strips at the sides of the view for the original's limited drawing area; the renderers clip for themselves, and a cut made for one tick would show in the pictures between two"
+0x02a910,"cut strips at the sides of the view for the original's limited drawing area; the renderers clip for themselves, and a cut made for one tick would show in the pictures between two"
+0x02b09c,"cut strips at the sides of the view for the original's limited drawing area; the renderers clip for themselves, and a cut made for one tick would show in the pictures between two"
+0x02b67c,"the planes the strips were cut with; nothing is cut any more"
+0x02b714,"the planes the strips were cut with; nothing is cut any more"
+0x02b7e4,"the planes the strips were cut with; nothing is cut any more"

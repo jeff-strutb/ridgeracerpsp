@@ -1,0 +1,5 @@
+addr,reason
+0x0fd6f0,CarDriveBlockFloat204: nothing in the game calls it or points to it
+0x0bf190,start of g_carEventList: its constructor does nothing
+0x0bf1fc,start of g_carEventList: its constructor does nothing
+0x0bf21c,end of g_carEventList: its destructor does nothing

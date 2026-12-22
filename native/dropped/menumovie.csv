@@ -1,0 +1,4 @@
+addr,reason
+0x017968,"empty method that the constructor of the race setup's cars calls: does nothing"
+0x0769fc,"static initialiser that clears g_menuRandomSeed: a C global is zero at the start"
+0x076a24,"program-start hook that only calls 0x0769fc"

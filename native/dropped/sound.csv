@@ -1,0 +1,99 @@
+addr,reason
+0x01ca30,start of the globals: Sound_InitStatics or zero data
+0x01ca38,start of the globals: Sound_InitStatics or zero data
+0x01ca58,end of the globals: the process ends
+0x01db58,start of the globals: Sound_InitStatics or zero data
+0x01db9c,start of the globals: Sound_InitStatics or zero data
+0x01dbbc,empty constructor
+0x08cb30,movie sound is a FLAC track on channel 1 of the mixer
+0x08cc44,movie sound is a FLAC track on channel 1 of the mixer
+0x08cd58,movie sound is a FLAC track on channel 1 of the mixer
+0x08cd74,movie sound is a FLAC track on channel 1 of the mixer
+0x08cd90,movie sound is a FLAC track on channel 1 of the mixer
+0x08cdc8,movie sound is a FLAC track on channel 1 of the mixer
+0x08ce0c,movie sound is a FLAC track on channel 1 of the mixer
+0x08ce84,movie sound is a FLAC track on channel 1 of the mixer
+0x08cef8,movie sound is a FLAC track on channel 1 of the mixer
+0x08dc28,debug print
+0x08dd0c,empty destructor
+0x08dd14,empty destructor
+0x08dfb0,start of the globals: Sound_InitStatics or zero data
+0x08e02c,start of the globals: Sound_InitStatics or zero data
+0x08e04c,end of the globals: the process ends
+0x08e0a4,empty destructor
+0x08e0ac,empty destructor
+0x090368,empty function
+0x092388,empty destructor
+0x092390,empty destructor
+0x09284c,start of the globals: Sound_InitStatics or zero data
+0x0928c0,start of the globals: Sound_InitStatics or zero data
+0x0928e0,end of the globals: the process ends
+0x092900,the menu voice has no state of its own to make
+0x09291c,the menu voice has no state of its own to make
+0x092938,empty destructor
+0x092954,empty destructor
+0x09299c,empty function
+0x0929a4,empty function
+0x0929ac,empty function
+0x092bb8,start of the globals: Sound_InitStatics or zero data
+0x092c34,start of the globals: Sound_InitStatics or zero data
+0x092c54,end of the globals: the process ends
+0x092cac,empty destructor
+0x092cc8,empty destructor
+0x092d10,empty function
+0x092d38,empty function
+0x093204,start of the globals: Sound_InitStatics or zero data
+0x093280,start of the globals: Sound_InitStatics or zero data
+0x0932a0,end of the globals: the process ends
+0x0935c4,start of the globals: Sound_InitStatics or zero data
+0x093640,start of the globals: Sound_InitStatics or zero data
+0x093660,end of the globals: the process ends
+0x093f90,debug print
+0x094488,start of the globals: Sound_InitStatics or zero data
+0x0944cc,start of the globals: Sound_InitStatics or zero data
+0x0944ec,end of the globals: the process ends
+0x09615c,start of the globals: Sound_InitStatics or zero data
+0x0961a0,start of the globals: Sound_InitStatics or zero data
+0x0961c0,end of the globals: the process ends
+0x096d5c,start of the globals: Sound_InitStatics or zero data
+0x096dd8,start of the globals: Sound_InitStatics or zero data
+0x096df8,end of the globals: the process ends
+0x096f68,empty function
+0x097004,start of the globals: Sound_InitStatics or zero data
+0x097080,start of the globals: Sound_InitStatics or zero data
+0x0970a0,end of the globals: the process ends
+0x097fec,start of the globals: Sound_InitStatics or zero data
+0x098070,start of the globals: Sound_InitStatics or zero data
+0x098090,end of the globals: the process ends
+0x0980b0,start of the globals: Sound_InitStatics or zero data
+0x09812c,start of the globals: Sound_InitStatics or zero data
+0x09814c,end of the globals: the process ends
+0x0991b8,start of the globals: Sound_InitStatics or zero data
+0x0991fc,start of the globals: Sound_InitStatics or zero data
+0x09921c,end of the globals: the process ends
+0x0ca044,start of the globals: Sound_InitStatics or zero data
+0x0ca07c,start of the globals: Sound_InitStatics or zero data
+0x0ca09c,end of the globals: the process ends
+0x0f6ad4,start of the globals: Sound_InitStatics or zero data
+0x0f6b50,start of the globals: Sound_InitStatics or zero data
+0x0f6b70,end of the globals: the process ends
+0x0f6bcc,start of the globals: Sound_InitStatics or zero data
+0x0f6bf4,start of the globals: Sound_InitStatics or zero data
+0x110e2c,there is no disc drive to lose the disc
+0x111554,the mixer holds the stream buffers
+0x111b04,empty function; the mixer holds the stream buffers
+0x112aa8,the mixer reads the FLAC stream; no ring buffer
+0x112b70,the mixer interleaves the channels
+0x114b58,start of the globals: Sound_InitStatics or zero data
+0x114bac,start of the globals: Sound_InitStatics or zero data
+0x114bcc,end of the globals: the process ends
+0x114bec,empty constructor
+0x114bf4,empty constructor
+0x114da4,empty destructor
+0x114dac,empty destructor
+0x1157f8,empty constructor
+0x095cb0,empty function
+0x11058c,debug print
+0x1105b4,debug print
+0x1157c8,debug print
+0x1157f0,empty function

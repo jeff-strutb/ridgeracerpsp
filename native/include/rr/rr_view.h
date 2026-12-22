@@ -1,0 +1,41 @@
+/* rr_view.h: how the game fills a window of any size and shape, and its field of view.
+ *
+ * The game was laid out for a 480 x 272 screen. The picture always fills the whole window, at the
+ * window's own resolution, with no bars and no limit on its shape. What the window shows is measured
+ * in game pixels: at least 480 x 272, more to the sides when the window is wider, more above and below
+ * when it is taller. The original's 480 x 272 lies in the middle, so its coordinates keep their
+ * meaning, and what the window shows beyond them has x below 0 or from 480 on, y below 0 or from 272 on.
+ *
+ * The camera's lens opens with the window: wider sees more to the sides, taller more above and
+ * below, never stretched, never cropped. On top of that the player's field-of-view setting opens or
+ * narrows it freely. At 480:272 and the default setting everything is exactly the original's.
+ */
+#ifndef RR_VIEW_H
+#define RR_VIEW_H
+
+#include "rr/rr_types.h"
+
+typedef struct RrView {
+    float x0, y0, x1, y1;       /* the window's edges in game pixels: 0, 0, 480, 272 at 480:272 */
+    float w, h;                 /* x1 - x0, y1 - y0 */
+    float kx, ky;               /* w / 480, h / 272: each 1 or more, one of them 1 */
+    float lens;                 /* the field-of-view setting: tan of the half angle times this */
+    int win_w, win_h;           /* the window's drawing area in real pixels */
+} RrView;
+
+/* This frame's view. It changes only between frames. */
+const RrView *rr_view(void);
+/* The platform's: the window's size and the setting for the next frame. */
+void rr_view_update(int win_w, int win_h, float lens);
+
+/* A full-screen camera's lens. fov is the full vertical angle in radians and aspect is w / h, as the
+   game gives them; both are changed to what this window and setting show. Any result short of a
+   half turn is allowed. */
+void rr_view_lens(float *fov, float *aspect);
+/* The same for a lens or culling wedge given as half extents at distance 1. */
+void rr_view_wedge(float *half_w, float *half_h);
+/* The half extents a full-screen camera with the original's half extents 1, 1 now has: what every
+   visibility test, clip plane and level-of-detail distance multiplies by. */
+void rr_view_open(float *sx, float *sy);
+
+#endif
