@@ -340,12 +340,11 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    The boost charge rises with the speed, up to 300.
    WAITS: no
    entry: the car and its drive bits; exit: nothing
-   Remaining difference (40 of 379 words, registers only): in the turn's share retail has the limit in f0, the
-   push in f1 and the zero in f2; here the push comes first, so f2 is free for the turn, which
-   retail has in f7. The limit is a constant, so its live length counts twice in the global
-   pass and it ranks behind the push; set first and replaced by the push it gives the same words.
-   Retail's constants stand as 1.0, 0.5, 0.2, so the share is blended before the grip is worked
-   out; written so, the constants agree but 41 words differ. */
+   Remaining difference (40 of 379 words, registers only; instructions, their order and the
+   constants are retail's): in the first arm of the turn's share retail has 1.5708 in f1 and
+   1 / 60 in f0, here f0 and f1, and the limit, the push, the zero and the turn follow from that.
+   Retail's order comes out when the load of 1 / 60 stays behind the division, where the first
+   schedule puts it; the local allocator moves it down to its use, as it has one use. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -389,22 +388,21 @@ extern "C" void CarSlideDriveStep(void *cp, void *bits)
 
     turn = AngleDifference(CarAngleToRoadAhead(car, 2), body->turnAngle);
     if (body->driveState != 0) {
-        float share;
+        float share, blend;
         if (0.0f < tuning->pullBack) {
             float push = body->pushAngle;
             if (push < 0.0f)
                 push = -push;
             float bent = push < 0.785398185f ? push : 0.785398185f;
             share = bent / 1.57079637f;
-            float grip = (0.5f - share) + 0.2f;
-            share = (1.0f - tuning->turnShare) + share * tuning->turnShare;
-            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
-            drive->grip = grip;
+            blend = (1.0f - tuning->turnShare) + share * tuning->turnShare;
+            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * blend;
+            drive->grip = (0.5f - share) + 0.2f;
         } else {
             share = body->sideShare + 1.0f;
             share = share * 0.5f;
-            share = (1.0f - tuning->turnShare) + share * tuning->turnShare;
-            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * share;
+            blend = (1.0f - tuning->turnShare) + share * tuning->turnShare;
+            body->turnCorrection = turn * 0.0166666675f * tuning->turnRate * blend;
             drive->grip = 1.0f;
         }
     } else {

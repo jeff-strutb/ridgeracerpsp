@@ -692,17 +692,19 @@ static inline float RoadSide(const float *v, RoadPoint *list, int k)
     return (v[1] - e->z) * CosPolyReduced(t) + (v[0] - e->x) * SinPolyReduced(t);
 }
 
-/* @draft 0x0e2f9c us _ZN11CourseAreas13ProjectOnRoadEiPfS0_ff
+/* Sets a to the heading of road point e, in radians, wrapped into half a turn. */
+static inline void SetPointHeading(Angle *a, const RoadPoint *e)
+{
+    a->a = e->angle * 3.14159274f * 3.05175781e-05f;
+    WrapAngleSplitTurn(a);
+}
+
+/* @implements 0x0e2f9c us _ZN11CourseAreas13ProjectOnRoadEiPfS0_ff
    WHAT IT DOES: Finds the road segment under a position near road point n (a binary search
    over the 16 points around it, testing which side of each point's heading line the position
    lies on), then projects the position onto that segment: stores the distance along the road
    (the segment's first point plus the clamped fraction 0..1, corrected for both end points'
-   headings) in *pos and the sideways offset (scaled by 1/1024) in *side.
-   Open (8 of 694 words): side and pos have s7 and s8 the other way round (6): both have two uses,
-   side lives 703 insns and pos 701, and retail's order needs them equal or side the shorter (with
-   side stored first the registers are right and the two stores swap). And after the first heading
-   wrap retail adds den's two products before num's (2), as in ProjectProbeOnRoad: here dx * c is
-   scheduled last of the products. */
+   headings) in *pos and the sideways offset (scaled by 1/1024) in *side. */
 void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z)
 {
     RoadPoint *list = road;
@@ -821,10 +823,8 @@ void CourseAreas::ProjectOnRoad(int n, float *side, float *pos, float x, float z
     float den = dx * c + dz * sn;
     float num = (ex - x) * c + (ez - z) * sn;
     float u = (x - ex) * sn - (z - ez) * c;
-    ra.a = e->angle * 3.14159274f * 3.05175781e-05f;
-    WrapAngleSplitTurn(&ra);
-    rb.a = f->angle * 3.14159274f * 3.05175781e-05f;
-    WrapAngleSplitTurn(&rb);
+    SetPointHeading(&ra, e);
+    SetPointHeading(&rb, f);
     da.a = h.a - ra.a;
     WrapAngleSplitTurn(&da);
     float t = u * TanPoly(da.a);

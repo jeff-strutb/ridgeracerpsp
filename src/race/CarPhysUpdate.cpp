@@ -453,8 +453,9 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
    WAITS: no
    entry: car; exit: none
    Remaining difference: 10 words, same size: the addresses of the turn and of the place turned
-   about have s0 and s7 the other way round; the two tie in the global pass, and in retail the
-   place's address lives a little longer. */
+   about have s0 and s7 the other way round. The two tie in the global pass and the lower number
+   is served first; they are numbered in the order of gcse's hash table, whose size follows the
+   function's length there: 484 insns here, retail needs 472 to 479 or 496 to 519. */
 extern "C" void CarLiftSunkWheels(Car *car)
 {
     Phys *phys = &car->phys;
