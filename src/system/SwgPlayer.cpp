@@ -12021,7 +12021,12 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    It must be a constant the compiler cannot place in its use: one that is stored (1, 16, 20) or compared with (70, 73). A constant argument or a zero is put
    into the use before the first schedule and is gone by then.
    No change (2 words): n cleared ahead of the pointer, number as a class with a constructor, the answer as a class with a constructor and inline accessors, or
-   stored through an inline by reference. A pointer to the answer: 912 bytes. Worse: the block as a class (920 bytes), with a destructor (1036), the answer ahead of the pointer (4 words), a double in the union (908), a second pointer walking the block (924), number and answer in one record (904). */
+   stored through an inline by reference. A pointer to the answer: 912 bytes. Worse: the block as a class (920 bytes), with a destructor (1036), the answer ahead of the pointer (4 words), a double in the union (908), a second pointer walking the block (924), number and answer in one record (904).
+   Fresh versions: each arm of the conversion loop needs its own step, a plain `for` with the step shared is 888 bytes; one value pointer and one exit 872; the conversion
+   as an inline that returns the block 652. Same 2 words: the block as `void *`, `if` for the closing switch. Tables as local arrays with braces give the same code too.
+   Worse: a conditional expression for the return (984), an inline that names the answer's kind (940), the number as a union (924), the answer cleared as a float (924).
+   In the first schedule cycles 16, 17, 19 and 20 are free between the stores; retail has number, X, pointer, answer in them. X is not among the tests' 70 and 73:
+   gcse does not move constants, and the loop's own go to its preheader, not to this block. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -12961,6 +12966,12 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
    No change (18): each corner's x as `float x0 = quad->vertex[0].x = ...` or read back right after its store. The four copies are made but global copy
    propagation removes them, since their targets are set once; a copy that lasts needs a target set more than once and used after this block.
    Worse: smallest and largest of four by an inline helper (748), of two (756), the corners as braced vertices (1188, a temporary each). No change (18): the vector unit's number as a one-float struct filled by braces, which emits no clobber, or handed over by address.
+   Fresh versions (reused arguments, a turning class, a corner helper, corners read straight from the quad): none below 18 words. Left loses by one instruction, not
+   only by three hidden ones: its life is 8 longer than the height's, 7 would do. It is 7 when the first schedule issues top's product after the four loads. The three
+   idle cycles before the quad's address take both products (priority 153) and the angle constant's `lui`; its load has 152 and comes too late, wherever the angle is
+   turned to quarter turns (first in the block, ahead of the block: 18). A fourth instruction of priority 153 there would settle it.
+   A corner's x read into a temporary vanishes only if all its uses come before the first label (the cse after reload forgets at labels): that is the second corner's alone.
+   Worse: the sine and cosine not volatile (656 bytes, equal ones merge, 0x04c4c8 and 0x04ce2c lost), number and result in one struct (756, both lost), `if/else` for the first of the four (760).
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
