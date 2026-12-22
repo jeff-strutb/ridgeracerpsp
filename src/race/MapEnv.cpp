@@ -581,10 +581,11 @@ void CMapEnv::Load(void *course, void *lightDb, int flip, int total)
    before the end: the end, as the last user of the line's terms, is then issued first.
    The slope's variable also takes the span, which keeps it in f5; the colour parts are read
    blue first, so red ends the pointer's life and is issued ahead of blue.
-   DIFFERS: 34 words, the right size: the end command is moved up from the last block into the wait
-   for the divisions (a3); in retail its last step comes after the colour is read, in the a2 the
-   colour's pointer leaves. The distance has f2 for f1. The end command formed ahead of the colour,
-   shifted in a variable, or the end kept in the distance's variable: no better.
+   DIFFERS: 24 words, the right size: the end command is finished in the wait for the start's division,
+   while the colour's pointer still lives, so it has a3; retail finishes it after the colour is read, in
+   the a2 the pointer leaves, and has its bits in a0 for v0. 255 and 0 have f6 and f4, retail f4 and f6.
+   The bits taken through the end's address give it its f1; through a union it has f2. The three guards
+   as one inline helper, or 255 in a variable at the top: no better.
    WAITS: no
    entry: the fog, its colour; exit: its commands and the two distances */
 void CMapEnv::MakeFog(Fog *f, float *col)
@@ -598,17 +599,20 @@ void CMapEnv::MakeFog(Fog *f, float *col)
     if (k == 0.0f)
         k = 1e-06f;
     float b = l0 - k * d0;
-    f->start = (0.0f - b) / k;
-    f->end = (255.0f - b) / k;
-    k = f->end - f->start;
+    float start = (0.0f - b) / k;
+    float end = (255.0f - b) / k;
+    f->start = start;
+    f->end = end;
+    k = end - start;
     int blue = (int)(col[2] * 255.0f);
     int green = (int)(col[1] * 255.0f);
     int red = (int)(col[0] * 255.0f);
     f->cmdColor = red | (green << 8) | (blue << 16) | 0xcf000000;
     if (k == 0.0f)
         k = 1e-06f;
-    f->cmdEnd = (Bits(f->end) >> 8) | 0xcd000000;
-    f->cmdDist = (Bits(1.0f / k) >> 8) | 0xce000000;
+    f->cmdEnd = (*(unsigned int *)&end >> 8) | 0xcd000000;
+    float rate = 1.0f / k;
+    f->cmdDist = (*(unsigned int *)&rate >> 8) | 0xce000000;
 }
 
 /* @implements 0x0da098 us _ZN3Map7CMapEnv6Update

@@ -425,45 +425,40 @@ extern "C" void EventListScoreBuffers(EventList *l, View *v, void *a, int b, int
     EventListSortBands(l, n);
 }
 
-/* @draft 0x0cee28 us EventListSortBands
+/* @implements 0x0cee28 us EventListSortBands
    WHAT IT DOES: Sorts the first n bands by score (a heap sort, highest last).
-   DIFFERS: 29 of 112 words, registers only: j*8 is one value for both loops and has v1, in retail a0;
-   the other registers of the second loop follow from that. Here it dies where the child's address is
-   formed, so the two share v1; in retail they overlap (address v1, then a1). A pointer to the child,
-   variables of each loop's own and j taken from i change nothing or lose the second loop's order. */
+   HOW: the textbook sort counting from 1: the child is worked out from i in the loop's test. */
 extern "C" void EventListSortBands(EventList *l, int n)
 {
     Band *a = l->bands - 1;
     Band t;
     int i, j, k;
 
-    for (k = n / 2; k > 0; k--) {
+    for (k = n / 2; k >= 1; k--) {
         i = k;
         t = a[i];
-        for (j = k * 2; j <= n; j *= 2) {
+        while ((j = 2 * i) <= n) {
             if (j < n && a[j].dist < a[j + 1].dist)
                 j++;
-            if (a[j].dist <= t.dist)
+            if (t.dist >= a[j].dist)
                 break;
             a[i] = a[j];
             i = j;
         }
         a[i] = t;
     }
-    while (n >= 2) {
+    while (n > 1) {
         t = a[n];
         a[n] = a[1];
         n--;
         i = 1;
-        for (j = 2; j <= n; ) {
+        while ((j = 2 * i) <= n) {
             if (j < n && a[j].dist < a[j + 1].dist)
                 j++;
-            if (a[j].dist <= t.dist)
+            if (t.dist >= a[j].dist)
                 break;
             a[i] = a[j];
-            int next = j * 2;
             i = j;
-            j = next;
         }
         a[i] = t;
     }

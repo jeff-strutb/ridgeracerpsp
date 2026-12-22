@@ -409,21 +409,20 @@ void CDjLog::ShowMessage()
     }
 }
 
-/* @draft 0x08de54 us _ZN6CDjLog10AddMessageEPKc
+/* @implements 0x08de54 us _ZN6CDjLog10AddMessageEPKc
    WHAT IT DOES: Puts a message into the first free line; warns when all are in use.
-   DRAFT: 23 words, 4 bytes short: retail steps the line pointer from a copy of it (move v1,s1 and
-   addiu s1,v1,64), here in place. */
+   HOW: the search is the while's test on the indexed line; the count runs out inside the loop. */
 void CDjLog::AddMessage(const char *s)
 {
-    char *line = g_djMessages[0];
-    for (int i = 0; i != 8; i++) {
-        if (!strcmp(line, "NULL")) {
-            sprintf(line, "%s", s);
+    int i = 0;
+    while (strcmp(g_djMessages[i], "NULL")) {
+        i++;
+        if (i == 8) {
+            DebugPrint(g_debugText, 0x800000, 1, 25, 0xffffff, "QUE ga ippai.");
             return;
         }
-        line += sizeof g_djMessages[0];
     }
-    DebugPrint(g_debugText, 0x800000, 1, 25, 0xffffff, "QUE ga ippai.");
+    sprintf(g_djMessages[i], "%s", s);
 }
 
 /* @implements 0x08df0c us _ZN6CDjLog6AddIntEPKci
