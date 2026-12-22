@@ -4739,7 +4739,6 @@ extern "C" {
    The material's colours are an array, with the specular colour in the same record.
    Every rectangle here is one record of two points, so they share a stack slot; the underline's values are given
    at its declaration, which stores the first point's zero first.
-   LEFT: nothing seen in the compiler's listing; this form has not been graded yet.
    WAITS: no
    entry: self the layer, mode 0 to 5; exit: nothing */
 struct Rgba {

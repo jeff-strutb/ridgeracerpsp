@@ -1819,6 +1819,76 @@ From matching the last tenth of the game, in the order found (the addresses are 
      delete, plus a temporary allocator in the base's destructor, keep the second base pointer for
      unwinding. An inline constructor that takes the owner and reads the field inside the call loads
      it straight into the argument register.
+444. PROVEN by 0x02a910, 0x029b58: an index worked out twice in place (`&buf[cur][(i + 1) %
+     cnt[cur]]`, then `dist[(i + 1) % cnt[cur]]`) loses its second division, but the zero trap still
+     counts at register allocation. No named `j` or shared count.
+445. PROVEN by 0x029b58: floats that sit on the stack beside vector asm are plain locals that the
+     asm takes as "m" operands, never `volatile`.
+446. PROVEN by 0x02b854: vector asm that names its vertices as operands ("=m"(out[i]), "m"(src[i]))
+     and is not volatile lets sched2 rank steps that do not depend on it ahead of those that do.
+     Where a `volatile` asm with a "memory" clobber is followed by steps in the wrong order, name
+     its operands first.
+447. PROVEN by 0x02e8e8: `return 0;` in the failing arm and `return 1;` after it, not a flag cleared
+     at the top: the arm ends in a jump, and sched1 lifts its 0 to the top of the function, ahead of
+     the globals' addresses.
+448. PROVEN by 0x0fe674: one variable that holds several limits in turn (1000, then 2000, then 1)
+     lives longer and is used more than three constants; that settles their rank against the values
+     they are compared with.
+449. PROVEN by 0x09c720: a callee whose result is not used may be declared void; a declared result
+     sets v0 and moves the copies after the call.
+450. PROVEN by 0x0e1e34: unaligned halfwords read through one byte union and one variable, the same
+     for all of them (as in RecordTable.cpp).
+451. PROVEN by 0x060f8c: an old block is destroyed through the vector's own iterators
+     (`destroy(begin(), end())`, then deallocate) and an inner range by a plain walk that calls the
+     element's destructor. A private copy of the element type with hand-written walks never matched.
+452. PROVEN by 0x0ee7a4: a sum used for two purposes is worked out at each use (`clock + best`,
+     `clock + r`), not kept in a local: the shared local made the store last before its branch and
+     let the loop's step rise over it.
+453. MEASURED on 0x0804bc: an arm followed by another block ends in a jump, and its last stores then
+     count one less in sched1's priorities; the arguments of its call are lifted later over the test
+     ahead of it.
+454. PROVEN by 0x0fc6e8: results are stored in the order of the structure's fields. The last one
+     stored keeps its variable in use to the end, which lowers its rank for a saved register. When
+     two saved registers are swapped, try the closing stores in field order first.
+455. PROVEN by 0x0e4a9c: fields at a large offset set through an inline setter (`SetCurve(m, k, f)`)
+     form the object's address anew at each call. The object then has more uses and gets its saved
+     register; a spilled constant is rebuilt in place.
+456. PROVEN by 0x0fe674: a value avoids a register that a lower ranked value living at the same time
+     prefers (global.c, regs_someone_prefers), so one variable used again can move another's
+     register.
+457. MEASURED on 0x04cb48: reference counts are taken again after sched1, so for values local to a
+     block only instructions still present count.
+458. MEASURED on 0x0eefd8: loop.c's second pass allows far fewer instructions (259 down to 185), so
+     upper halves it refused in the first are moved then.
+459. MEASURED on the dumps of exact 0x0702cc: a local struct or array filled with braces (`T x = {a,
+     b, c};`, not mostly zeros, every member given) emits a CLOBBER of it first. The CLOBBER counts
+     as an insn in sched1 and in local-alloc's lives, orders the stores and loads of that memory,
+     and makes the compiler forget what the memory held; reload deletes it, so nothing shows in the
+     listing.
+460. PROVEN by 0x089cd4: a body written out in each arm of a test chain is merged into one late
+     (cross jumping), but until then each copy counts: an address used in it has nine uses, not
+     five, and gets its saved register. Which arm comes first (`i >= 28` before the rest, not `i <
+     28`) decides whether all copies merge. A form that has the right register and is some words too
+     long may only need its arms in the other order.
+461. PROVEN by 0x0be874: `x = Vec4(0, 0, 0, 0);` for each member makes a new zero vector
+     each time, all in one stack slot, so parts of it are cleared and read back again.
+462. PROVEN by 0x0eefd8: globals and what hangs on them are named at every use (`g_raceInfoOwner->`,
+     `s->m24->`), with no local pointers. A local pointer changes uses and lives in blocks far from
+     where it is set; drop ALL such locals of a block together, one alone may show nothing.
+463. REG_FREQ is not reset between life_analysis and recompute_reg_usage, so local-alloc's priority
+     still counts uses that combine has removed.
+464. MEASURED on 0x0502bc: a single-set constant that finds no saved register is formed again at
+     each use and shows nowhere, yet counts as an insn of the block it is set in at sched1. It must
+     be nonzero and stored or compared; constant arguments and zeros are propagated before that.
+     Inline accessors' `this` for a local (class, reference or setter) leaves nothing at sched1.
+465. MEASURED on 0x04cb48: `x0 = m = expr`, or x0 read back after the store, makes a register copy,
+     but gcse's copy propagation removes it when x0 is set once. Copies survive to local-alloc only
+     into variables set more than once and live after the block.
+466. PROVEN by 0x0be874: a class with a constructor for the angle (`CarAngle(0.0f)`), used for the
+     fields AND the locals, so its copies do not conflict with another record type's copies (alias
+     sets); both arms set the fields in one order; the callee's parameters grouped by kind
+     (positions, then angles), which a definition that inlines nothing cannot show, only its caller.
+     The "vanished accesses" theory was wrong: nothing was missing, the order was.
 
 ## Shared facts
 
