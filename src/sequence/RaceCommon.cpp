@@ -265,7 +265,7 @@ struct RaceCar;
 /* The car's model (CarModel.cpp). */
 class CCarModel {
 public:
-    void PlaceModelFromCar(RaceCar *s, void *world, Vec4 *p, Vec4 *v, void *c);
+    void PlaceModelFromCar(RaceCar *s, void *world, Vec4 *p, Vec4 *v, void *c) __asm__("PlaceModelFromCar");
     void SetTexture(int tex);
     char m0[288];
     ModelLight light;
@@ -327,7 +327,7 @@ struct MapLight {
     int m128;
 };
 extern MapLight g_mapLight;
-void LightCar(MapLight *l, Vec4 *pos, int max, float dir);
+extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir);
 void StepWheelEffects(RaceCar *c, int idx, unsigned int col, int all);
 
 

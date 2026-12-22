@@ -902,10 +902,7 @@ static inline int Colour565(unsigned int c)
 {
     if (c & 0x8000)
         return -1;
-    unsigned int r = c >> 27;
-    unsigned int g = (c >> 21) & 0x3f;
-    unsigned int b = (c >> 16) & 0x1f;
-    return ((r * 255 / 31) << 16) + ((g * 255 / 63) << 8) + b * 255 / 31;
+    return ((c >> 27) * 255 / 31 << 16) + ((c >> 21 & 63) * 255 / 63 << 8) + (c >> 16 & 31) * 255 / 31;
 }
 
 /* A colour packed as 5, 5 and 5 bits in the bottom half of the word, made into a 24 bit
@@ -920,15 +917,14 @@ static inline int Colour555(unsigned int c)
     return ((r * 255 / 31) << 16) + ((g * 255 / 31) << 8) + b * 255 / 31;
 }
 
-/* @draft 0x0156d4 us BuildWirelessRaceSetup
+/* @implements 0x0156d4 us BuildWirelessRaceSetup
    WHAT IT DOES: Builds the setup of a wireless race. A two player link race sends the local
    player's name entry to the session; other modes send the setup's choices. Every player of
    the session becomes a rival (with its car, colours and options, and in link races its
    name), the local player's own car, colours and name are taken from the link, and the
    sequence manager is given the course, the sequence and the player's car.
-   Remaining difference: 31 of 388 words, same size. The test i + 1 < n takes v0 (retail v1, i + 1 staying in v0 for
-   both copies), and the body colour's registers are permuted (green and its product v0/v1, blue and the
-   constant for 31 a3/t0). */
+   HOW: the next index is a variable of its own, copied to both counters; the packed colours are
+   split in one expression. */
 void BuildWirelessRaceSetup()
 {
     int n;
@@ -944,37 +940,31 @@ void BuildWirelessRaceSetup()
     n = g_raceRivals.count;
     if (g_netSession.IsUp() != 0)
         n = g_netSession.CountMembers() - 1;
-    int i = 0;
-    int k = 0;
-    if (n > 0) {
-        int more;
-        do {
-            if (g_raceRivals.count > 0) {
-                g_setup.rival[k] = g_raceRivals.Car(k);
-            } else {
-                const char *name = "fiera_0_s";
-                Slot &rival = g_setup.rival[i];
-                Pair car;
-                if (name)
-                    car.a = (int)g_carDataBase.Lookup(name, 0, g_carDataBase.rowNames, g_carDataBase.nRows);
-                else
-                    car.a = 0;
-                rival = car;
-            }
-            g_setup.rivalId[i] = g_raceRivals.nameIndex[i];
-            g_setup.rivalNameIndex[i] = g_raceRivals.linkId[i];
-            void *kind = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
-            memcpy(g_cellCopy, kind, s_cellSize[1]);
-            if (IsMode(3))
-                strcpy(g_setup.name[i + 1], g_raceRivals.names[i]);
-            g_setup.rivalBodyColour[i] = g_raceRivals.colour565[i];
-            g_setup.rivalLightColour[i] = g_raceRivals.colour555[i];
-            g_sequence.SetRival(i, g_setup.rival[i]);
-            int next = i + 1;
-            more = next < n;
-            i = next;
-            k = next;
-        } while (more);
+    for (int i = 0, k = 0; k < n;) {
+        if (g_raceRivals.count > 0) {
+            g_setup.rival[k] = g_raceRivals.Car(k);
+        } else {
+            const char *name = "fiera_0_s";
+            Slot &rival = g_setup.rival[i];
+            Pair car;
+            if (name)
+                car.a = (int)g_carDataBase.Lookup(name, 0, g_carDataBase.rowNames, g_carDataBase.nRows);
+            else
+                car.a = 0;
+            rival = car;
+        }
+        g_setup.rivalId[i] = g_raceRivals.nameIndex[i];
+        g_setup.rivalNameIndex[i] = g_raceRivals.linkId[i];
+        void *kind = g_raceDataBase.Get("SequenceNumber", (const char *)seq.a, 0);
+        memcpy(g_cellCopy, kind, s_cellSize[1]);
+        if (IsMode(3))
+            strcpy(g_setup.name[i + 1], g_raceRivals.names[i]);
+        g_setup.rivalBodyColour[i] = g_raceRivals.colour565[i];
+        g_setup.rivalLightColour[i] = g_raceRivals.colour555[i];
+        g_sequence.SetRival(i, g_setup.rival[i]);
+        int next = i + 1;
+        i = next;
+        k = next;
     }
     g_setup.playerId[0] = g_raceRivals.hostNameIndex;
     g_setup.playerNameIndex[0] = g_raceRivals.hostLinkId;

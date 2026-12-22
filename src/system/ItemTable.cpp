@@ -378,15 +378,13 @@ ItemSelector::ItemSelector(ItemOwner *o, void *a, SwgFile *file, int b, ItemReco
     noFocusName = SwgFindName(file, 5, "_NOFOCUSRULE");
 }
 
-/* @draft 0x160000 us _ZN12ItemSelector11MoveHotItemEPK8NavInput
+/* @implements 0x160000 us _ZN12ItemSelector11MoveHotItemEPK8NavInput
    WHAT IT DOES: moves the hot item one step in the direction the input names: follows the
    current item's link in that direction, skipping items whose event table is of kind 8, and
    plays the sound of the link, of a blocked item (kind 4) or of running out of links.
+   HOW: the step to the next link is the loop's own step, and each test that skips an item has a
+   continue of its own: that is what puts the step behind the calls.
    WAITS: no
-   NOTE: DRAFT, size matches, 37 of 113 words differ, from two causes. Retail keeps -1 in s1 and
-   the input, later the link, in s2; here the two are swapped. The step to the next link lies in
-   line, ahead of the kind 4 test; retail has it after the SetHotItem and blocked-sound calls
-   (`beq v1,8` jumps to it). The source form that puts it there is not found.
    entry: this, the input; exit: nothing */
 void ItemSelector::MoveHotItem(const NavInput *in)
 {
@@ -404,14 +402,14 @@ void ItemSelector::MoveHotItem(const NavInput *in)
     Link *l = &items.At(hot)->link[k];
     if (l->sound != -1)
         CallFunction(owner, l->sound, owner->rootClip, 0);
-    for (;;) {
+    for (;; l = &items.At(l->next)->link[k]) {
         if (l->next == -1)
             break;
         EventTable *u = owner->lookup->Find(items.At(l->next)->id);
-        if (!u || u->flags == 8) {
-            l = &items.At(l->next)->link[k];
+        if (!u)
             continue;
-        }
+        if (u->flags == 8)
+            continue;
         if (u->flags == 4) {
             CallFunction(owner, cantPassName, owner->rootClip, 0);
             return;

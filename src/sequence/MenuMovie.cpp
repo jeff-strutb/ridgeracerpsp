@@ -3932,7 +3932,8 @@ extern signed char g_rallyXAttract;
    balancing gives retail's tree node for node.
    LEFT, 6648 bytes against 6660: one register. Retail keeps the return value in t2, ours in a1, where it merges with
    the a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: the 12 bytes) and shifts all that follows;
-   5002019's kind and 6035007's lists take other registers with it. Lined up, about 100 of 1665 words differ.
+   6035007's lists take other registers with it. Lined up, about 90 of 1665 words differ. The place of the
+   17008001 cases in the switch does not change it.
    In 5001006 retail has y and the second line both in s0, y read again from f21: x and y would have to live over
    more than one block, which would also keep a1 from the return value. 6035018: number before name, 2 words.
    WAITS: no
@@ -4390,22 +4391,24 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         t = OWNER->tourPrize[OWNER->wonTour] + 18001000;
         SwgSetTextRef(h, 0, t);
         return 0;
-    case 5002019: {
-        int kind = OWNER->tourPrizeType[OWNER->wonTour];
+    case 5002019:
         t = OWNER->tourPrize[OWNER->wonTour];
-        if (kind == 3) {
+        switch (OWNER->tourPrizeType[OWNER->wonTour]) {
+        case 3:
             if (t == 1)
                 t = 3;
             else if (t == 3)
                 t = 4;
             else if (t == 4)
                 t = 1;
-        } else if (kind == 4)
+            break;
+        case 4:
             t += 4;
+            break;
+        }
         t += 18002000;
         SwgSetTextRef(h, 0, t);
         return 0;
-    }
     case 5002020: {
         if (OWNER->distancePrizes.item[OWNER->distancePrizes.count] <= 0)
             return 1;

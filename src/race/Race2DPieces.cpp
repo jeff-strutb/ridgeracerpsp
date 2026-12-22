@@ -595,13 +595,14 @@ static inline bool r2p01IsWireless(Race *race)
    course runs reversed) and offsets it to the map's centre on the sprite.
    HOW: the map's place on the screen (375, 2) is a pair of constants, written ahead of the
    scale (retail's constant order) and used only after the rotation; the offset between the
-   two centres is worked out on its own before the scaled position is added. The position is
-   scaled in place and the results go through the same two variables (f12, f13).
+   two centres is added to the scaled position, and the results go through the same two
+   variables (f12, f13).
    WAITS: no
    entry: a0 this, f12 x, f13 z, a1 outX, a2 outY; exit: *outX, *outY
-   REMAINING DIFFERENCE: 36 words: after the cosine retail adds 375 and 2 and forms the sine's
+   REMAINING DIFFERENCE: 30 words: after the cosine retail adds 375 and 2 and forms the sine's
    products before it loads the cosine; here the cosine is loaded first, which moves the
-   registers after it. Before that only float registers and one sub.s place differ. */
+   registers after it. Before that the scaled z has a register of its own here (f5), in retail it
+   stays in f13 (scaled in place, the other registers there turn: 37 words). */
 void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 {
     const float left = 375.0f, top = 2.0f;
@@ -610,20 +611,16 @@ void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
     float cx = m->cx, mx = m->mx;
     float cy = m->cy, my = m->my;
     float a = m->rot * 0.017453292f * 0.63661975f;
-    float dx = cx - mx;
-    float dy = cy - my;
     float s, c, u, v, px, py, half;
 
-    x *= k;
-    z *= k;
-    x += dx;
-    z += dy;
+    x = x * k + (cx - mx);
+    z = z * k + (cy - my);
     s = VSin(a);
     c = VCos(a);
-    u = x * c - z * s;
-    v = x * s + z * c;
     px = mx + left;
     py = my + top;
+    v = x * s + z * c;
+    u = x * c - z * s;
     half = 8.0f;
     if (flip)
         u = -u;

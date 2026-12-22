@@ -113,6 +113,7 @@ class CPackage {
 public:
     void Allocate(const char *name, void *heap, int fromTop);
     void Release();
+    void Load(unsigned char nowait);
     void PlaceFile(int file);
     void *FindFile(const char *name);
     int package;
@@ -795,9 +796,7 @@ void CPackage::Release()
     l->raw = 0;
 }
 
-extern "C" {
-
-/* @draft 0x002734 us f_002734
+/* @draft 0x002734 us _ZN8CPackage4LoadEh
    WHAT IT DOES: Queues the read of a package from RRP.DAT unless all its files are already
    placed. A compressed package is read to the end of its buffer, to be unpacked to the start.
    Unless asked not to, it waits for the loading to finish.
@@ -806,8 +805,9 @@ extern "C" {
    and base (a0 against v1) and the order in which the packed request's fields are loaded. Also
    tried: a Request filled by an inline member with int parameters, and int locals for the packed
    request: both lose one of retail's two copies of the request, not kept. */
-void f_002734(CPackage *l, unsigned char nowait)
+void CPackage::Load(unsigned char nowait)
 {
+    CPackage *l = this;
     int first = g_packageTable[l->package].first;
     int n = g_packageTable[l->package].last - first;
     int i;
@@ -831,8 +831,6 @@ void f_002734(CPackage *l, unsigned char nowait)
     }
     if (!nowait)
         WaitLoadJob(&g_loadJob);
-}
-
 }
 
 /* @implements 0x002a74 us _ZN8CPackage9PlaceFileEi

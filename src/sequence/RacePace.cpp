@@ -421,7 +421,8 @@ inline int Colour555(unsigned int c)
    indexes it with the player counter, not its own).
    Remaining difference (15 of 246 words): three saved registers turned: the entry pointer, the
    column name and the cell size are in s4, s5, s6 in retail and in s6, s4, s5 here. The pointer is
-   used too little to be served first: retail expects the loop's body to run less often.
+   used too little to be served first: it would be if the search for the car were expected to take
+   about 4 rounds (6.5 here). The test as a bool inline changes nothing.
    WAITS: no
    entry: this, the name indices by link id; exit: nothing */
 void RaceCars::MakeFromLink(NetName n)
