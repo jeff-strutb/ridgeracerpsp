@@ -33,7 +33,7 @@ public:
     ~CMpegFeeder();
     int Reset(int s);
 
-    int m0;
+    int streamSize;
     SceUID sema;
     void *ring;
     int *state;
@@ -61,11 +61,11 @@ CMpegFeeder::~CMpegFeeder()
 }
 
 /* @implements 0x08d17c us _ZN11CMpegFeeder5ResetEi
-   WHAT IT DOES: Clears the shared state word and records s. Returns 0. */
+   WHAT IT DOES: Clears the shared state word and records s, the stream size. Returns 0. */
 int CMpegFeeder::Reset(int s)
 {
     *state = 0;
-    m0 = s;
+    streamSize = s;
     return 0;
 }
 

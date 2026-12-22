@@ -41,13 +41,13 @@ struct CBankInfo {
     short idx;
     short bank;
     int key;
-    int m12;
+    int entryWord10;
     int vol;
     short pan;
     int delay;
     short pitch;
     short bus;
-    int m32;
+    int flagBit2;
 };
 
 class CSound {
@@ -183,13 +183,13 @@ void CSound::ClearBankInfo(CBankInfo *info)
     info->idx = 0;
     info->bank = 0;
     info->key = 0;
-    info->m12 = 0;
+    info->entryWord10 = 0;
     info->vol = 0;
     info->pan = 0;
     info->delay = 0;
     info->pitch = 0;
     info->bus = 0;
-    info->m32 = 0;
+    info->flagBit2 = 0;
 }
 
 /* @implements 0x01c648 us _ZN6CSound6UpdateEv

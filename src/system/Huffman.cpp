@@ -87,7 +87,7 @@ struct Chan {
     int putCount;    /* bytes put */
     int getCount;    /* bytes read */
     int frameOpen;
-    char m48;
+    char cleared48;
     int zeroRun;    /* zero run */
     int saveState;    /* state of the serialiser */
     Word ahead;   /* bits read ahead */
@@ -99,7 +99,7 @@ struct Chan {
         putCount = 0;
         getCount = 0;
         frameOpen = 0;
-        m48 = 0;
+        cleared48 = 0;
         zeroRun = 0;
         wr.Clear();
         rd.Clear();
@@ -199,7 +199,7 @@ public:
 struct CLibObject {
     CLibObject() { ios_baseInit_ctor(this); }
     ~CLibObject() { ios_baseInit_dtor(this); }
-    char m0[1024];
+    char p0[1024];
 };
 
 /* @implements 0x043f7c us _ZN2Is8CHuffmanC2Ev
@@ -610,7 +610,7 @@ int CCodec::OpenChannel(int ch, int mode)
     c->putCount = 0;
     c->getCount = 0;
     c->frameOpen = 0;
-    c->m48 = 0;
+    c->cleared48 = 0;
     c->zeroRun = 0;
     c->wr.Clear();
     c->rd.Clear();

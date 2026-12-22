@@ -11,33 +11,33 @@ typedef struct SoundReq {
     unsigned short idx;
     unsigned short bank;
     int key;
-    int m12;
+    int entryWord10;
     float vol;
     short pan;
     short pad22;
     int delay;
     short pitch;
     short bus;
-    int m32;
+    int flagBit2;
 } SoundReq;
 
 /* A sound table entry (0x10daa4). */
 typedef struct SoundEntry {
-    unsigned char m0[2];
-    unsigned char flags;        /* bit 2: m15/pan */
+    unsigned char p0[2];
+    unsigned char flags;        /* bit 2: flagBit2/pan */
     signed char bus;
     unsigned char priority;
     unsigned char chance;       /* percent */
     unsigned char rnd;          /* random modes: pitch bits 0-1, volume 2-3, pan 4-5 */
     unsigned char curve;
     short linkIdx;
-    unsigned short m10;
+    unsigned short word10;
     short linkKind;
-    short m14;
+    short p14;
     unsigned char bus0;
     unsigned char bus1;
     unsigned char send;
-    unsigned char m19;
+    unsigned char p19;
     int delay;
     unsigned short rate;
     unsigned short pitch;
@@ -45,9 +45,9 @@ typedef struct SoundEntry {
     unsigned char vol;
     signed char volRange;
     signed char pan;
-    signed char m33;
+    signed char p33;
     signed char panRange;
-    signed char m35;
+    signed char p35;
     float volBase;
     float minVol;
     float maxVol;
@@ -61,17 +61,17 @@ typedef struct SoundEntry {
 /* A SAS voice's state (0x10d160). */
 typedef struct SasVoice {
     unsigned char on;
-    char m1[3];
+    char p1[3];
     int age;
-    char m8;
+    char p8;
     unsigned char bus;
     unsigned char curve;
     unsigned char bus0;
     unsigned char bus1;
     unsigned char send;
-    char m14;
-    unsigned char m15;
-    char m16[8];
+    char p14;
+    unsigned char flagBit2;
+    char p16[8];
     float volBase;
     unsigned short rate;
     short pad30;
@@ -497,13 +497,13 @@ void FillSoundRequest(SoundReq *r, int ch, int bank, unsigned short idx, float v
     r->idx = idx;
     r->bank = bank;
     r->ch = ch;
-    r->m12 = e->m10;
+    r->entryWord10 = e->word10;
     r->vol = vol;
     r->pan = a;
     r->pitch = b;
     r->delay = e->delay;
     r->bus = e->bus0;
-    r->m32 = (e->flags >> 2) & 1;
+    r->flagBit2 = (e->flags >> 2) & 1;
 }
 
 /* @implements 0x10f6e0 us FillNewSoundRequest
@@ -711,7 +711,7 @@ int StartTone(unsigned short bank, unsigned short idx, short a, short b, SoundRe
                     v->bus0 = e->bus0;
                     v->bus1 = e->bus1;
                     v->send = e->send;
-                    v->m15 = (e->flags >> 2) & 1;
+                    v->flagBit2 = (e->flags >> 2) & 1;
                     v->age = 0;
                     v->curve = e->curve;
                     v->setPan = a;

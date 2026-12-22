@@ -4,14 +4,14 @@
 
 struct DisplayTimingSettings {
     DisplayTimingSettings();
-    int m0[15];
+    int settings[15];
 };
 
 struct CDisplayTiming : DisplayTimingSettings {
     void DisplayTimingSetStub(int a, int b);
     void DisplayTimingEmptyHook();
     void DisplayTimingSecondEmptyHook();
-    int m60;
+    int resetValue60;
 };
 
 /* @implements 0x0992fc us _ZN21DisplayTimingSettingsC2Ev
@@ -20,11 +20,11 @@ struct CDisplayTiming : DisplayTimingSettings {
    WHAT IT DOES: Same as the base object constructor (complete object constructor). */
 DisplayTimingSettings::DisplayTimingSettings()
 {
-    m0[1] = 248;
-    m0[2] = 4;
-    m0[3] = 480;
-    m0[5] = 128;
-    m0[12] = 5;
+    settings[1] = 248;
+    settings[2] = 4;
+    settings[3] = 480;
+    settings[5] = 128;
+    settings[12] = 5;
 }
 
 /* @implements 0x099354 us DisplayTimingSetStub

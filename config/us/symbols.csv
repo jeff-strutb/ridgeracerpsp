@@ -323,7 +323,7 @@ addr,name,evidence
 0x0996b0,StackHeapMark,"returns the position {side, top[side] at offset 16+4*side} of one end of the two ended heap (src/system/StackHeap.c f_0996b0); LoadJob stores it before allocating a package or file buffer"
 0x099684,StackHeapAlloc,"takes size bytes from the low end of the two ended heap, or the high end when fromTop is nonzero (src/system/StackHeap.c f_099684); LoadJob allocates package and file buffers with it"
 0x0996dc,StackHeapRelease,"sets the heap end recorded in the mark {side,pos} back to the marked position (src/system/StackHeap.c f_0996dc); LoadJob releases a package or file buffer with it"
-0x1d7e08,_impure_ptr,loaded as the first argument (the reent) by malloc 0x125e14 / free 0x125e38 / realloc 0x125c4c / puts 0x126f1c before calling their _r forms
+0x1d7e08,_impure_ptr,loaded as the first argument (the reent) by malloc 0x125e14 / free 0x125e38 / memalign 0x125c4c / puts 0x126f1c before calling their _r forms
 0x126090,_malloc_r,called by malloc 0x125e14 with (_impure_ptr, size) and by _realloc_r 0x125c78 when it must grow
 0x1b58e8,__mprec_tens,indexed by dig (stride 8, dig < 24) in the 160 byte routine at 0x12f264 (newlib mprec_log10); first entry 1.0
 0x125c78,_memalign_r,called by memalign 0x125c4c with (_impure_ptr, align, size); calls _malloc_r (0x126090), __malloc_lock/__malloc_unlock and _free_r; 412 bytes = libc.a(malignr.o) _memalign_r size

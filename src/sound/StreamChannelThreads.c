@@ -25,7 +25,7 @@ struct StreamChan {
     int stop;
     int lowFrames;
     int filePos;
-    int m40;
+    int flag40;
     int readSize;
     int hold;
     int thread;
@@ -35,13 +35,13 @@ struct StreamChan {
 };
 
 struct StreamFile {
-    char m0[16];
+    char p0[16];
     unsigned short state;
-    char m18[14];
+    char p18[14];
     int cursor;
-    char m36[8];
+    char p36[8];
     signed char channels;
-    char m45[3];
+    char p45[3];
     int blockSize;
     int length;
     int rate;
@@ -51,8 +51,8 @@ struct StreamFile {
     int send;
     int volUnits;
     unsigned short pan;
-    char m78[2];
-    int m80;
+    char p78[2];
+    int p80;
     int readPos;
     int dataPos;
     int readHalf;
@@ -68,11 +68,11 @@ struct StreamFile {
     int resumePos;
     int ringStarted;
     int discOut;
-    char m144[8];
+    char p144[8];
     int partialRead;
-    char m156[20];
+    char p156[20];
     float volume;
-    char m180[4];
+    char p180[4];
     char *voiceBufL;
     char *voiceBufR;
     char *readBuf;
@@ -80,25 +80,25 @@ struct StreamFile {
 
 struct SasSlot {
     unsigned char state;
-    char m1[3];
+    char p1[3];
     int age;
-    char m8;
+    char p8;
     unsigned char group;
     unsigned char curve;
     unsigned char busA;
     unsigned char busB;
     unsigned char send;
-    char m14;
-    unsigned char m15;
-    char m16[8];
+    char p14;
+    unsigned char flagBit2;
+    char p16[8];
     int volBase;
     short rate;
-    char m30[6];
+    char p30[6];
     float vol;
     short pan;
     short pitch;
     float gain;
-    char m48[4];
+    char p48[4];
     float setVol;
     short setPan;
     short setPitch;
@@ -112,9 +112,9 @@ struct SasSlot {
 };
 
 struct StreamQuery {
-    char m0[20];
+    char p0[20];
     short volume;
-    char m22[26];
+    char p22[26];
 };
 
 extern struct VolState g_streamFade;
@@ -175,22 +175,22 @@ void free(void *p);
 
 /* The disc stream's header (read at offset 0, 2048 bytes). */
 struct StreamHeader {
-    char m0[8];
+    char p0[8];
     int length;
     unsigned char channels;
-    char m13[3];
+    char p13[3];
     int blockSize;
     int loopPoint;
     int rate;
     int volUnits;
     unsigned short busA;
-    char m34[2];
+    char p34[2];
     unsigned short busB;
-    char m38[2];
+    char p38[2];
     int send;
-    char m44[4];
+    char p44[4];
     unsigned short pan;
-    char m50[1998];
+    char p50[1998];
 };
 
 /* @implements 0x11198c us FadeStreamTo
@@ -328,7 +328,7 @@ void StartStreamVoices(int ch)
         v->volBase = 0;
         v->busB = g_discStream.busB;
         v->send = g_discStream.send;
-        v->m15 = 1;
+        v->flagBit2 = 1;
         v->curve = 1;
         v->vol = rate;
         v->panNow = base + pan;
@@ -897,7 +897,7 @@ int InitAtracChannels(int n0, int n1)
         c->stop = 0;
         c->lowFrames = 0;
         c->filePos = 0;
-        c->m40 = 0;
+        c->flag40 = 0;
         c->hold = 0;
         c->thread = 0;
         c->thread2 = 0;
@@ -983,14 +983,14 @@ int FinishStreamChannel(int ch)
 }
 
 /* @implements 0x1134bc us SetStreamChannelFlag40
-   WHAT IT DOES: Stores a value below 2 in channel ch's m40, else 0x80000000. */
+   WHAT IT DOES: Stores a value below 2 in channel ch's flag40, else 0x80000000. */
 int SetStreamChannelFlag40(int ch, unsigned int v)
 {
     struct StreamChan *c = &g_atracChannels[ch];
 
     if (v >= 2)
         return 0x80000000;
-    c->m40 = v;
+    c->flag40 = v;
     return 0;
 }
 

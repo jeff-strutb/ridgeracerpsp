@@ -15,8 +15,8 @@ int SetStreamLoopCallback(void (*callback)(int), int);
 /* The stream library's set up values. */
 struct StreamConfig {
     int bufferSize;
-    int m4;
-    int m8;
+    int unusedSize;
+    int bufferFlag;
 };
 extern const StreamConfig g_streamConfig = { 0x20000, 0, 1 };
 
@@ -47,7 +47,7 @@ CStreamState::CStreamState()
 int CStreamState::Start()
 {
     InitDiscStreams(1);
-    SetStreamBuffers(0, g_streamConfig.bufferSize, g_streamConfig.m4, g_streamConfig.m8);
+    SetStreamBuffers(0, g_streamConfig.bufferSize, g_streamConfig.unusedSize, g_streamConfig.bufferFlag);
     AllocStreamBuffers();
     StreamSetWorkAreaStub(work, 1);
     ResetStreamLoops();

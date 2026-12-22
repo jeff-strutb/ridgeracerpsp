@@ -8,7 +8,7 @@
    or 0x80000000 when no id pointer was given. */
 int LoadBank(void *h, void *src, unsigned short *id);
 int ReleaseLastBank(void);
-void f_10d9dc(unsigned short h, int *id);
+void BankListSetNothing(unsigned short h, int *id);
 void ReleaseAllBanks(void);
 int IsBankSlotFree(unsigned short bank);
 void nuSoundKeyAllOff(void);
@@ -68,6 +68,6 @@ int GetBankIdByHandle(unsigned short h, int *id)
         return 0x8000001f;
     if (!id)
         return 0x80000023;
-    f_10d9dc(h, id);
+    BankListSetNothing(h, id);
     return 0;
 }

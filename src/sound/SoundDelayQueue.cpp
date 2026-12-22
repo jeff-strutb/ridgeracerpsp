@@ -1,6 +1,6 @@
 /* The delayed sound start queue (retail 0x10e788 to 0x10ed74): up to 64 pending sound
    requests, each started through the voice code (0x1104ec) when its delay runs out, plus the
-   immediate start path that copies a request, reads the voice's length and starts it while
+   immediate start path that copies a request, reads the tone's delay and starts it while
    fewer than 16 starts are in progress. One global queue (g_delayQueue) is reached through
    g_openDelayQueue while it is open. Error 0x80000000 means the queue is closed, already open or the
    request is invalid. */
@@ -11,14 +11,14 @@ struct SoundReq {
     unsigned short idx;
     unsigned short bank;
     int key;
-    int m12;
+    int entryWord10;
     float vol;
     short pan;
     short pad22;
     int delay;              /* ticks left */
     short pitch;
     short pad30;
-    int m32;
+    int flagBit2;
 };
 
 /* A queued request and the key it was queued under. */
@@ -36,9 +36,9 @@ struct SoundVoice {
 
 /* What the voice code reports about a sound. */
 struct SoundInfo {
-    int m0;
-    int m4;
-    int length;
+    int id;
+    int kind;
+    int toneDelay;
 };
 
 extern "C" {
@@ -245,7 +245,7 @@ int QueueDelayedSound(SoundReq *r)
 /* @implements 0x10eb28 us StartLinkedSound
    WHAT IT DOES: Starts request q on a voice now: rejects a missing voice or one of the
    wrong kind for the flag, builds a copy of the request for that voice, takes the sound's
-   length off its delay and starts it (0x1104ec) while fewer than 16 starts are in progress,
+   tone's own delay off its delay and starts it (0x1104ec) while fewer than 16 starts are in progress,
    keeping the start's setting at +12. Returns the start's result or 0x80000000. */
 int StartLinkedSound(SoundReq *q, SoundVoice *v, int flag)
 {
@@ -260,16 +260,16 @@ int StartLinkedSound(SoundReq *q, SoundVoice *v, int flag)
             r.vol = q->vol;
             r.pan = q->pan;
             r.pitch = q->pitch;
-            r.m12 = q->m12;
+            r.entryWord10 = q->entryWord10;
             r.key = q->key;
             r.delay = v->delay;
             ReadToneDelay(q->bank, v->id, &r);
             ReadToneLink(q->bank, q->idx, &info);
-            r.delay -= info.length;
+            r.delay -= info.toneDelay;
             g_linkedStartsInProgress++;
             if (g_linkedStartsInProgress < 16) {
                 ret = StartRequestedTone(q->bank, v->id, &r);
-                q->m12 = r.m12;
+                q->entryWord10 = r.entryWord10;
             }
             g_linkedStartsInProgress--;
         }

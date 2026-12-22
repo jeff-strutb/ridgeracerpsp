@@ -13,9 +13,9 @@ struct PackEntry {
 
 struct PackHeader {
     int count;
-    int m4;
+    int headerWord4;
     int names;
-    int m12;
+    int p12;
     PackEntry entries[1];
 };
 
@@ -35,7 +35,7 @@ public:
     const char *names;
     PackEntry *entries;
     int count;
-    int m16;
+    int headerWord4Copy;
 };
 
 /* @implements 0x0299b0 us _ZN8PackFileC2Ev
@@ -72,7 +72,7 @@ void PackFile::ReadHeader()
     PackHeader *h = (PackHeader *)base;
     entries = h->entries;
     count = h->count;
-    m16 = h->m4;
+    headerWord4Copy = h->headerWord4;
     names = base + h->names;
 }
 

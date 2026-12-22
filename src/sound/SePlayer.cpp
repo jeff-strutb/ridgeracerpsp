@@ -20,7 +20,7 @@ extern char g_sound[];
 
 /* One playing channel's sound request (36 bytes). */
 struct SeChannel {
-    char m0[36];
+    char p0[36];
 };
 
 class CSePlayer {
@@ -31,8 +31,8 @@ public:
     int Reset();
     unsigned short LoadBank(const char *name);
     void ReleaseBank();
-    int f_0f6704(int v);
-    int f_0f6710(int v);
+    int SetPlayerWord4(int v);
+    int SetPlayerWord8(int v);
     int PlayByHandle(int bank, int snd, float vol);
     int PlayByName(int bank, int snd, float vol);
     int StopChannel(int i);
@@ -44,11 +44,11 @@ public:
     int CountPlaying();
 
     int loads;
-    int m4;
-    int m8;
-    float m12;
-    int m16;
-    int m20;
+    int word4;
+    int word8;
+    float setToOne12;
+    int cleared16;
+    int cleared20;
     SeChannel ch[16];
     int last;
 };
@@ -86,11 +86,11 @@ extern "C" CSePlayer *GetSePlayer()
 int CSePlayer::Init()
 {
     loads = -1;
-    m4 = 0;
-    m8 = 0;
-    m12 = 1.0f;
-    m16 = 0;
-    m20 = 0;
+    word4 = 0;
+    word8 = 0;
+    setToOne12 = 1.0f;
+    cleared16 = 0;
+    cleared20 = 0;
     for (int i = 0; i < 16; i++)
         SoundClearBankInfo(g_sound, &ch[i]);
     last = 0;
@@ -102,11 +102,11 @@ int CSePlayer::Init()
 int CSePlayer::Reset()
 {
     loads = -1;
-    m4 = 0;
-    m8 = 0;
-    m12 = 1.0f;
-    m16 = 0;
-    m20 = 0;
+    word4 = 0;
+    word8 = 0;
+    setToOne12 = 1.0f;
+    cleared16 = 0;
+    cleared20 = 0;
     return 1;
 }
 
@@ -131,19 +131,19 @@ void CSePlayer::ReleaseBank()
     loads--;
 }
 
-/* @implements 0x0f6704 us _ZN9CSePlayer8f_0f6704Ei
+/* @implements 0x0f6704 us SetPlayerWord4
    WHAT IT DOES: Sets the word at +4. Returns 1. */
-int CSePlayer::f_0f6704(int v)
+int CSePlayer::SetPlayerWord4(int v)
 {
-    m4 = v;
+    word4 = v;
     return 1;
 }
 
-/* @implements 0x0f6710 us _ZN9CSePlayer8f_0f6710Ei
+/* @implements 0x0f6710 us SetPlayerWord8
    WHAT IT DOES: Sets the word at +8. Returns 1. */
-int CSePlayer::f_0f6710(int v)
+int CSePlayer::SetPlayerWord8(int v)
 {
-    m8 = v;
+    word8 = v;
     return 1;
 }
 
@@ -218,9 +218,9 @@ int CSePlayer::IsChannelFree(int i)
     return 0;
 }
 
-/* @implements 0x0f69b8 us f_0f69b8
-   WHAT IT DOES: Returns the first sound system channel whose state is not 3. */
-extern "C" int f_0f69b8()
+/* @implements 0x0f69b8 us FindUnreadySoundBank
+   WHAT IT DOES: Returns the first sound bank whose status is not 3 (not loaded). */
+extern "C" int FindUnreadySoundBank()
 {
     int state = 0;
     for (int i = 0;; i++) {

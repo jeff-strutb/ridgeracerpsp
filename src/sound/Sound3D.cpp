@@ -32,7 +32,7 @@ struct Vec3 {
 
 /* A 3D sound's distance parameters (24 bytes per sound of a bank). */
 struct Sound3DParams {
-    int m0[3];
+    int p0[3];
     float far;
     float nearDist;
     float mid;
@@ -41,20 +41,20 @@ struct Sound3DParams {
 /* A tracked voice (80 bytes). */
 struct Voice3D {
     int active;
-    int m4[3];
+    int p4[3];
     Vec4 pos;
     Vec4 vel;
     Vec3 x;
     Sound3DParams *params;
     SoundReq *req;
-    int m68[3];
+    int p68[3];
 };
 
 /* The part of a SAS voice's state used here (0x10d160). */
 struct SasVoice3 {
-    char m0[44];
+    char p0[44];
     float atten;
-    char m48[8];
+    char p48[8];
     short pan;
 };
 
@@ -83,7 +83,7 @@ public:
     Vec4 lmove;
     Vec4 lup;
     Voice3D v[32];
-    float m2880;
+    float distanceRange;
     float doppler;          /* the Doppler pitch scale's limit */
     float dopplerScale;
 
@@ -106,7 +106,7 @@ int C3DSound::SetUp()
     float *cfg = GetSound3DParams();
     int i;
 
-    m2880 = cfg[0];
+    distanceRange = cfg[0];
     dopplerScale = cfg[2];
     doppler = cfg[3];
     lmove.z = 0;

@@ -4,8 +4,8 @@
    array, apply a swap list to a key array, step a key cursor, and unpack angle triples. */
 
 struct Key {
-    float ax, ay, az;           /* +0 */
-    float tx, ty, tz;           /* +12 */
+    float tx, ty, tz;           /* +0: the translation */
+    float sx, sy, sz;           /* +12: the scale */
     unsigned short r[3];        /* +24 */
     unsigned short pad;         /* +30 */
 };
@@ -38,7 +38,7 @@ struct SwapList {
 
 /* A key cursor: the set descriptor, an index and a fractional position. */
 struct Cursor {
-    struct { int m0; unsigned short count; } *seq;   /* count at +4 */
+    struct { int p0; unsigned short count; } *seq;   /* count at +4 */
     int pad[5];
     unsigned idx;               /* +24 */
     float pos;                  /* +28 */
@@ -79,23 +79,23 @@ void BlendAllKeys(struct Blend *b, struct Key *out)
                     a = o;
                     c = &b->sets[j + 1].keys[i];
                 }
-                x0 = a->ax; x1 = a->ay; x2 = a->az;
-                x3 = a->tx; x4 = a->ty; x5 = a->tz;
+                x0 = a->tx; x1 = a->ty; x2 = a->tz;
+                x3 = a->sx; x4 = a->sy; x5 = a->sz;
                 l.from[0] = a->r[0];
                 l.from[1] = a->r[1];
                 l.from[2] = a->r[2];
-                d0 = c->ax - x0; d1 = c->ay - x1; d2 = c->az - x2;
-                d3 = c->tx - x3; d4 = c->ty - x4; d5 = c->tz - x5;
+                d0 = c->tx - x0; d1 = c->ty - x1; d2 = c->tz - x2;
+                d3 = c->sx - x3; d4 = c->sy - x4; d5 = c->sz - x5;
                 l.to[0] = c->r[0];
                 l.to[1] = c->r[1];
                 l.to[2] = c->r[2];
                 d0 *= t[j]; d1 *= t[j]; d2 *= t[j]; d3 *= t[j]; d4 *= t[j]; d5 *= t[j];
-                o->ax = x0 + d0;
-                o->ay = x1 + d1;
-                o->az = x2 + d2;
-                o->tx = x3 + d3;
-                o->ty = x4 + d4;
-                o->tz = x5 + d5;
+                o->tx = x0 + d0;
+                o->ty = x1 + d1;
+                o->tz = x2 + d2;
+                o->sx = x3 + d3;
+                o->sy = x4 + d4;
+                o->sz = x5 + d5;
                 ChooseShorterAngleTriple(&l);
                 o->r[0] = (int)((float)l.from[0] + t[j] * (float)l.delta[0]);
                 o->r[1] = (int)((float)l.from[1] + t[j] * (float)l.delta[1]);
@@ -139,23 +139,23 @@ void BlendKey(struct Blend *b, struct Key *out, int i)
                 a = o;
                 c = &b->sets[j + 1].keys[i];
             }
-            x0 = a->ax; x1 = a->ay; x2 = a->az;
-            x3 = a->tx; x4 = a->ty; x5 = a->tz;
+            x0 = a->tx; x1 = a->ty; x2 = a->tz;
+            x3 = a->sx; x4 = a->sy; x5 = a->sz;
             l.from[0] = a->r[0];
             l.from[1] = a->r[1];
             l.from[2] = a->r[2];
-            d0 = c->ax - x0; d1 = c->ay - x1; d2 = c->az - x2;
-            d3 = c->tx - x3; d4 = c->ty - x4; d5 = c->tz - x5;
+            d0 = c->tx - x0; d1 = c->ty - x1; d2 = c->tz - x2;
+            d3 = c->sx - x3; d4 = c->sy - x4; d5 = c->sz - x5;
             l.to[0] = c->r[0];
             l.to[1] = c->r[1];
             l.to[2] = c->r[2];
             d0 *= t[j]; d1 *= t[j]; d2 *= t[j]; d3 *= t[j]; d4 *= t[j]; d5 *= t[j];
-            o->ax = x0 + d0;
-            o->ay = x1 + d1;
-            o->az = x2 + d2;
-            o->tx = x3 + d3;
-            o->ty = x4 + d4;
-            o->tz = x5 + d5;
+            o->tx = x0 + d0;
+            o->ty = x1 + d1;
+            o->tz = x2 + d2;
+            o->sx = x3 + d3;
+            o->sy = x4 + d4;
+            o->sz = x5 + d5;
             ChooseShorterAngleTriple(&l);
             o->r[0] = (int)((float)l.from[0] + t[j] * (float)l.delta[0]);
             o->r[1] = (int)((float)l.from[1] + t[j] * (float)l.delta[1]);
@@ -175,12 +175,12 @@ void BlendTwoSets(struct Blend *b, struct Key *out)
         struct Key *o = &out[i];
         struct KeySet *ks = b->sets;
 
-        o->ax = b->sets[0].keys[i].ax + (b->sets[1].keys[i].ax - b->sets[0].keys[i].ax) * ks->w[i];
-        o->ay = b->sets[0].keys[i].ay + (b->sets[1].keys[i].ay - b->sets[0].keys[i].ay) * ks->w[i];
-        o->az = b->sets[0].keys[i].az + (b->sets[1].keys[i].az - b->sets[0].keys[i].az) * ks->w[i];
         o->tx = b->sets[0].keys[i].tx + (b->sets[1].keys[i].tx - b->sets[0].keys[i].tx) * ks->w[i];
         o->ty = b->sets[0].keys[i].ty + (b->sets[1].keys[i].ty - b->sets[0].keys[i].ty) * ks->w[i];
         o->tz = b->sets[0].keys[i].tz + (b->sets[1].keys[i].tz - b->sets[0].keys[i].tz) * ks->w[i];
+        o->sx = b->sets[0].keys[i].sx + (b->sets[1].keys[i].sx - b->sets[0].keys[i].sx) * ks->w[i];
+        o->sy = b->sets[0].keys[i].sy + (b->sets[1].keys[i].sy - b->sets[0].keys[i].sy) * ks->w[i];
+        o->sz = b->sets[0].keys[i].sz + (b->sets[1].keys[i].sz - b->sets[0].keys[i].sz) * ks->w[i];
         l.from[0] = b->sets[0].keys[i].r[0];
         l.from[1] = b->sets[0].keys[i].r[1];
         l.from[2] = b->sets[0].keys[i].r[2];
@@ -236,7 +236,7 @@ void KeyCursorAdvance(struct Cursor *c, float step)
 
 /* Packed-angle formats: the format code is in the top four bits of the word at +12. */
 struct AngSrc {
-    int m0, m4, m8;
+    int p0, p4, p8;
     unsigned fmt;               /* +12 */
 };
 struct AngObj {

@@ -68,8 +68,8 @@ inline Mat44 Inverse(Mat44 m)
 struct Mat43 {
     float m[4][3];
     Mat43(float s);
-    Mat43(float m00, float m10, float m20, float m30, float m01, float m11, float m21, float m31,
-          float m02, float m12, float m22, float m32);
+    Mat43(float xx, float yx, float zx, float tx, float xy, float yy, float zy, float ty,
+          float xz, float yz, float zz, float tz);
     Mat43(const Mat44 &s);
     Mat43(const Euler &e);
     Mat43(const Vec3 &r);
@@ -118,21 +118,21 @@ Mat43::Mat43(float s)
    WHAT IT DOES: Builds the matrix from twelve elements given column by column. */
 /* @implements 0x0a1a2c us _ZN5Mat43C1Effffffffffff
    WHAT IT DOES: The same, as the complete object constructor. */
-Mat43::Mat43(float m00, float m10, float m20, float m30, float m01, float m11, float m21,
-             float m31, float m02, float m12, float m22, float m32)
+Mat43::Mat43(float xx, float yx, float zx, float tx, float xy, float yy, float zy,
+             float ty, float xz, float yz, float zz, float tz)
 {
-    m[0][0] = m00;
-    m[1][0] = m10;
-    m[2][0] = m20;
-    m[3][0] = m30;
-    m[0][1] = m01;
-    m[1][1] = m11;
-    m[2][1] = m21;
-    m[3][1] = m31;
-    m[0][2] = m02;
-    m[1][2] = m12;
-    m[2][2] = m22;
-    m[3][2] = m32;
+    m[0][0] = xx;
+    m[1][0] = yx;
+    m[2][0] = zx;
+    m[3][0] = tx;
+    m[0][1] = xy;
+    m[1][1] = yy;
+    m[2][1] = zy;
+    m[3][1] = ty;
+    m[0][2] = xz;
+    m[1][2] = yz;
+    m[2][2] = zz;
+    m[3][2] = tz;
 }
 
 /* @implements 0x0a1a70 us _ZN5Mat4311TranslationEv

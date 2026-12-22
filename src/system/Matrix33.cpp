@@ -57,8 +57,8 @@ struct Mat33 {
     Mat33();
     Mat33(float s);
     Mat33(const float (*src)[3]);
-    Mat33(float m00, float m10, float m20, float m01, float m11, float m21, float m02, float m12,
-          float m22);
+    Mat33(float xx, float yx, float zx, float xy, float yy, float zy, float xz, float yz,
+          float zz);
     Mat33(const Vec3 &r0, const Vec3 &r1, const Vec3 &r2);
     Mat33(const Mat34 &s);
     Mat33(const Mat44 &s);
@@ -115,18 +115,18 @@ Mat33::Mat33(const float (*src)[3])
    WHAT IT DOES: Builds the matrix from nine elements given column by column. */
 /* @implements 0x09d164 us _ZN5Mat33C1Efffffffff
    WHAT IT DOES: The same, as the complete object constructor. */
-Mat33::Mat33(float m00, float m10, float m20, float m01, float m11, float m21, float m02,
-             float m12, float m22)
+Mat33::Mat33(float xx, float yx, float zx, float xy, float yy, float zy, float xz,
+             float yz, float zz)
 {
-    m[0][0] = m00;
-    m[1][0] = m10;
-    m[2][0] = m20;
-    m[0][1] = m01;
-    m[1][1] = m11;
-    m[2][1] = m21;
-    m[0][2] = m02;
-    m[1][2] = m12;
-    m[2][2] = m22;
+    m[0][0] = xx;
+    m[1][0] = yx;
+    m[2][0] = zx;
+    m[0][1] = xy;
+    m[1][1] = yy;
+    m[2][1] = zy;
+    m[0][2] = xz;
+    m[1][2] = yz;
+    m[2][2] = zz;
 }
 
 /* @implements 0x09d190 us _ZN5Mat33C2ERK4Vec3S2_S2_

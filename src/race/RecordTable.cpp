@@ -3,7 +3,7 @@
    from frame data or spline tracks, and blends keys between frames. */
 
 struct Flags {
-    int m0, m4, m8;
+    int p0, p4, p8;
     unsigned flags;         /* +12 */
 };
 
@@ -38,16 +38,16 @@ struct AnimHdr {
     unsigned short count;   /* +2: record count */
     unsigned short frames;  /* +4: frame count */
     unsigned short frameSize;
-    int m8;
+    int p8;
     unsigned int low : 28;
     unsigned int format : 4; /* the frame divider */
 };
 
 struct AnimRec {
-    short m0;
+    short p0;
     short parent;           /* +2: -1 for a node with its own pose key */
     unsigned char kind;     /* +4 */
-    char m5;
+    char p5;
     unsigned char key;      /* +6: index into the pose key array */
     unsigned char flags;
     int start;
@@ -60,7 +60,7 @@ struct AnimData {
     AnimRec *recs;          /* +8 */
     unsigned char *nodes;   /* +12 */
     int *tab;               /* +16: three key-track offsets per record, then their key counts */
-    int m20;
+    int p20;
     int frame;              /* +24 */
     float time;             /* +28 */
 };
@@ -363,7 +363,7 @@ struct AngLerp {
     unsigned short to[3];       /* +6 */
     short delta[3];             /* +12 */
     float dist;                 /* +20 */
-    int m24;
+    int copied24;
 };
 
 /* The difference of the two triples and its squared length. */

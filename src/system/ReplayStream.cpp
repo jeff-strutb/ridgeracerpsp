@@ -101,8 +101,8 @@ struct OwnerInfo {
 
 /* The object that owns the replayer: its buffer, its info block and its target. */
 struct Owner {
-    int m0;
-    float m4;
+    int p0;
+    float elapsed;
     char *buffer;       /* +8 */
     OwnerInfo *info;    /* +12 */
     int pad[54];
@@ -110,7 +110,7 @@ struct Owner {
     int pad2[2];
     Node *root;         /* +244 */
     int pad3[3];
-    int m260;
+    int frameLength;
 };
 
 /* A node of the tree the commands walk: only its parent link (+20) is read here. */
@@ -470,13 +470,13 @@ extern "C" void ReplayOpSetTargetByName(Replay *self)
 }
 
 /* @implements 0x162870 us ReplayOpGetTime
-   WHAT IT DOES: tells the target (slot 21) the owner's value scaled to 1000 ths:
-   owner->m4 * 1000 / owner->m260, as an integer.
+   WHAT IT DOES: tells the target (slot 21) the owner's time in thousandths of its frame length:
+   owner->elapsed * 1000 / owner->frameLength, as an integer.
    WAITS: no
    entry: a0 = replayer */
 extern "C" void ReplayOpGetTime(Replay *self)
 {
-    self->target->s21((int)(self->owner->m4 * 1000.0f / self->owner->m260));
+    self->target->s21((int)(self->owner->elapsed * 1000.0f / self->owner->frameLength));
 }
 
 /* @implements 0x1628e0 us ReplayOpPush

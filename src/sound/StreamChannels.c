@@ -8,35 +8,35 @@
 struct Chan {
     int length;
     int rate;
-    unsigned char m8;
-    unsigned char m9;
-    char m10[2];
-    int m12;
+    unsigned char copied8;
+    unsigned char bufferFlag;
+    char p10[2];
+    int loop;
     unsigned short state;
-    unsigned short m18;
+    unsigned short bus;
     short volUnits;
     short panBase;
-    int m24;
-    int m28;
+    int copied24;
+    int copied28;
     int cursor;
-    int m36;
-    char m40[12];
+    int copied36;
+    char p40[12];
     int dataLength;
     int dataRate;
-    int m60;
-    char m64[36];
+    int loopPoint;
+    char p64[36];
     int phase;
     int fd;
-    char m108[24];
+    char p108[24];
     int resumePos;
-    char m136[4];
+    char p136[4];
     int discOut;
     int voiceBufSize;
     int readBufSize;
-    char m152[20];
+    char p152[20];
     int pan;
     float volume;
-    char m180[4];
+    char p180[4];
     void *voiceBufL;
     void *voiceBufR;
     void *readBuf;
@@ -45,20 +45,20 @@ struct Chan {
 struct Info {
     int length;
     int rate;
-    unsigned char m8;
-    unsigned char m9;
-    char m10[2];
-    int m12;
+    unsigned char copied8;
+    unsigned char bufferFlag;
+    char p10[2];
+    int loop;
     short state;
-    short m18;
+    short bus;
     short volume;
     short pan;
-    int m24;
-    int m28;
+    int copied24;
+    int copied28;
     int cursor;
-    int m36;
+    int copied36;
     int time;
-    char m44[4];
+    char p44[4];
 };
 
 struct Slot {
@@ -286,7 +286,7 @@ int nuSoundGetParam(int ch, struct Info *info)
     unsigned char kind, flag;
     unsigned short state, bus;
     short pan;
-    int m24, m28, m32, m36;
+    int copied24, copied28, cursor, copied36;
 
     if (badch(ch))
         return 0x8000000a;
@@ -294,30 +294,30 @@ int nuSoundGetParam(int ch, struct Info *info)
     g_discStream[ch].length = len;
     info->length = len;
     rate = g_discStream[0].dataRate;
-    kind = g_discStream[ch].m8;
-    flag = g_discStream[ch].m9;
-    loop = g_discStream[ch].m12;
+    kind = g_discStream[ch].copied8;
+    flag = g_discStream[ch].bufferFlag;
+    loop = g_discStream[ch].loop;
     vol = (int)(g_discStream[ch].volume * kStreamVolumeUnits);
     g_discStream[ch].rate = rate;
-    info->m9 = flag;
-    info->m12 = loop;
+    info->bufferFlag = flag;
+    info->loop = loop;
     info->rate = rate;
-    info->m8 = kind;
+    info->copied8 = kind;
     pan = g_discStream[ch].panBase + g_discStream[ch].pan;
     state = g_discStream[ch].state;
-    bus = g_discStream[ch].m18;
-    m24 = g_discStream[ch].m24;
-    m28 = g_discStream[ch].m28;
-    m32 = g_discStream[ch].cursor;
-    m36 = g_discStream[ch].m36;
+    bus = g_discStream[ch].bus;
+    copied24 = g_discStream[ch].copied24;
+    copied28 = g_discStream[ch].copied28;
+    cursor = g_discStream[ch].cursor;
+    copied36 = g_discStream[ch].copied36;
     g_discStream[ch].volUnits = vol;
     info->state = state;
-    info->m18 = bus;
+    info->bus = bus;
     info->pan = pan;
-    info->m24 = m24;
-    info->m28 = m28;
-    info->cursor = m32;
-    info->m36 = m36;
+    info->copied24 = copied24;
+    info->copied28 = copied28;
+    info->cursor = cursor;
+    info->copied36 = copied36;
     info->volume = vol;
     info->time = StreamCursorToTime(ch, len);
     return g_discStream[ch].phase;
@@ -331,7 +331,7 @@ int SetStreamBuffers(int ch, int a1, int a2, int flag)
     if (!badch(ch)) {
         g_discStream[ch].readBufSize = 0x40000;
         g_discStream[ch].voiceBufSize = 0xc000;
-        g_discStream[ch].m9 = flag;
+        g_discStream[ch].bufferFlag = flag;
         r = 0;
     }
     return r;
@@ -371,24 +371,24 @@ int nuSoundStreamSetPlayCursor(int ch, unsigned int size)
 }
 
 /* @implements 0x111644 us SetStreamBus
-   WHAT IT DOES: Stores a halfword into channel ch's m18. */
+   WHAT IT DOES: Stores a halfword into channel ch's bus. */
 int SetStreamBus(int ch, int v)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {
-        g_discStream[ch].m18 = v;
+        g_discStream[ch].bus = v;
         r = 0;
     }
     return r;
 }
 
 /* @implements 0x111690 us SetStreamLoop
-   WHAT IT DOES: Stores a sign-extended halfword value into channel ch's m12. */
+   WHAT IT DOES: Stores a sign-extended halfword value into channel ch's loop. */
 int SetStreamLoop(int ch, int v)
 {
     int r = 0x8000000a;
     if (!badch(ch)) {
-        g_discStream[ch].m12 = (short)v;
+        g_discStream[ch].loop = (short)v;
         r = 0;
     }
     return r;

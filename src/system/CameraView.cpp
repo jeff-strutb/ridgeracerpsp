@@ -88,20 +88,20 @@ public:
     Matrix view;
     Matrix proj;
     Matrix viewProj;
-    int m480;
+    int p480;
     float aspect;
     float zNear;
     float zFar;
     float scale;
-    int m500;
+    int widthSign;
     int w;
     int h;
     int x;
     int y;
     float halfW;
     float halfH;
-    float m528;
-    float m532;
+    float clipHalfWidth;
+    float clipHalfHeight;
 };
 
 /* @implements 0x0cbfe4 us _ZN5CView7Project
@@ -129,7 +129,7 @@ int CView::Project(short *sx, short *sy, float *sz, const Vec4 *p)
         return 0;
     if (v.y < -1.3f)
         return 0;
-    *sx = (short)(v.x * (halfW * (float)m500) + halfW);
+    *sx = (short)(v.x * (halfW * (float)widthSign) + halfW);
     *sy = (short)(halfH - halfH * v.y);
     *sz = v.z;
     return 1;
@@ -200,7 +200,7 @@ void CView::Update()
     fwd[2] = view.m[10];
     UpdateProj();
     Combine(&viewProj);
-    BuildFrustumPlanes((Vec4 *)&clipA, (Vec4 *)&clipB, scale, aspect, halfH, m528, m532);
+    BuildFrustumPlanes((Vec4 *)&clipA, (Vec4 *)&clipB, scale, aspect, halfH, clipHalfWidth, clipHalfHeight);
     StoreTransform(&save);
     LoadTransform(&view);
     TransposeRotation();

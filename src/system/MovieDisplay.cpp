@@ -20,18 +20,18 @@ void *malloc(unsigned int size);
 void free(void *p);
 }
 
-void *f_125c4c(unsigned int align, unsigned int size);
+void *memalign(unsigned int align, unsigned int size) __asm__("memalign");
 void SwitchPixelFormat(int psm, unsigned int fill);
 void CopyImageToDrawBuffer(int psm, int sx, int sy, int height, int width, int srcw, void *src, int dx, int dy);
 
-extern int D_242ba4;
-extern int D_242ba8;
-extern int D_242bac;
-extern int D_242bb0;
-extern int D_242bb4;
-extern int D_242bb8;
-extern int D_242bbc;
-extern int D_1d47a8;
+extern int g_movieDisplayQuit;
+extern int g_movieDisplayWrite;
+extern int g_movieDisplayRead;
+extern int g_movieDisplayFilled;
+extern int g_movieDisplayCount;
+extern int g_movieVblankCount;
+extern int g_movieFrameCounter;
+extern int g_movieFrameToggle;
 
 /* The display object's data; the display thread works on a copy of it. */
 struct SMovieDisplay {
@@ -45,7 +45,7 @@ struct SMovieDisplay {
     int *filled;
     int *count;
     SceUID sync;
-    int m40;
+    int busy;
 };
 
 class CMovieDisplay : public SMovieDisplay {
@@ -73,16 +73,16 @@ CMovieDisplay::CMovieDisplay(int size, int n, SceUID s)
     bufs = (void **)malloc(n * 4);
     for (int i = 0; i < n; i++) {
         void **slot = (void **)(i * 4 + (int)bufs);
-        *slot = f_125c4c(16, size);
+        *slot = memalign(16, size);
     }
     sync = s;
-    D_242bb4 = n;
-    quit = &D_242ba4;
-    write = &D_242ba8;
-    read = &D_242bac;
-    filled = &D_242bb0;
-    count = &D_242bb4;
-    m40 = 0;
+    g_movieDisplayCount = n;
+    quit = &g_movieDisplayQuit;
+    write = &g_movieDisplayWrite;
+    read = &g_movieDisplayRead;
+    filled = &g_movieDisplayFilled;
+    count = &g_movieDisplayCount;
+    busy = 0;
 }
 
 /* @implements 0x08c66c us _ZN13CMovieDisplayD2Ev
@@ -108,8 +108,8 @@ CMovieDisplay::~CMovieDisplay()
    the start, display wait and sync semaphores. Returns 0. */
 int CMovieDisplay::Reset()
 {
-    D_242bb8 = 0;
-    D_242bbc = 0;
+    g_movieVblankCount = 0;
+    g_movieFrameCounter = 0;
     *quit = 0;
     *write = 0;
     *read = 0;
@@ -155,8 +155,8 @@ int CMovieDisplay::Show()
     BeginCallList();
     CopyImageToDrawBuffer(3, 0, 0, 272, 480, 512, buf, 0, 0);
     EndCallList();
-    D_1d47a8 = !D_1d47a8;
-    if (D_1d47a8) {
+    g_movieFrameToggle = !g_movieFrameToggle;
+    if (g_movieFrameToggle) {
         sceKernelWaitSema(lock, 1, 0);
         if (--*filled < 0)
             *filled = 0;
@@ -166,12 +166,12 @@ int CMovieDisplay::Show()
     return 0;
 }
 
-/* @implements 0x08c9d4 us f_08c9d4
+/* @implements 0x08c9d4 us MovieDisplayThread
    WHAT IT DOES: The display thread. It gets a copy of the display object, waits for the
    start signal, signals the sync semaphore once and waits vertical blanks (counting them)
    until the quit flag is set, then signals again and counts down the filled buffers once
    per lock until fewer than two remain, and exits. */
-int f_08c9d4(SceSize args, void *argp)
+int MovieDisplayThread(SceSize args, void *argp)
 {
     SMovieDisplay *p = (SMovieDisplay *)argp;
     SMovieDisplay d = *p;
@@ -184,14 +184,14 @@ int f_08c9d4(SceSize args, void *argp)
             first = 0;
         }
         sceDisplayWaitVblankStart();
-        D_242bb8++;
+        g_movieVblankCount++;
     }
     sceKernelSignalSema(d.sync, 1);
     while (*p->filled >= 2) {
         sceKernelWaitSema(d.lock, 1, 0);
         (*d.filled)--;
         sceKernelSignalSema(d.lock, 1);
-        D_242bb8++;
+        g_movieVblankCount++;
     }
     sceKernelExitThread(0);
     return 0;

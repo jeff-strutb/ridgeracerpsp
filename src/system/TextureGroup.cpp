@@ -13,8 +13,8 @@ void GuEnable(int n);
 /* One queued draw: the object, two bytes of state and the next record of the bucket. */
 struct DrawRec {
     void *obj;
-    char m4;
-    char m5;
+    char reflect;
+    char mode;
     DrawRec *next;
 };
 
@@ -27,7 +27,7 @@ struct TexBucket {
 
 /* An object to draw: its bucket at +8. */
 struct TexDraw {
-    int m0[2];
+    int texKey[2];
     TexBucket *bucket;
 };
 
@@ -61,7 +61,7 @@ public:
 
 /* A model's texture group data: groups of parts, each part with its draws. */
 struct TexPart {
-    int m0[2];
+    int p0[2];
     int group;          /* texture group number */
     unsigned nDraws;
     TexDraw *draws[1];
@@ -74,7 +74,7 @@ struct TexPartList {
 
 struct TexModel {
     CTexGroupTable *table;
-    short m4;
+    short p4;
     unsigned short nLists;
     TexPartList *lists[1];
 };
@@ -138,8 +138,8 @@ void CTexGroupTable::Reset()
 void CTexGroupTable::Add(TexDraw *d, int a, int b)
 {
     TexBucket *bk = d->bucket;
-    g_nextDrawRecord->m5 = a;
-    g_nextDrawRecord->m4 = b;
+    g_nextDrawRecord->mode = a;
+    g_nextDrawRecord->reflect = b;
     g_nextDrawRecord->next = 0;
     g_nextDrawRecord->obj = d;
     if (bk->tail == 0) {
@@ -209,11 +209,11 @@ void BuildTexGroups(TexModel *m)
                     for (d = 0; d < p->nDraws; d++) {
                         TexDraw *dr = p->draws[d];
                         for (t = 0; t < nTex; t++) {
-                            if (texs[t] == dr->m0[0])
+                            if (texs[t] == dr->texKey[0])
                                 break;
                         }
                         if (t == nTex)
-                            texs[nTex++] = dr->m0[0];
+                            texs[nTex++] = dr->texKey[0];
                     }
                 }
             }
@@ -228,7 +228,7 @@ void BuildTexGroups(TexModel *m)
                         g = table->Open(p, k, nTex);
                     for (d = 0; d < p->nDraws; d++) {
                         TexDraw *dr = p->draws[d];
-                        dr->bucket = table->Get(g, dr->m0);
+                        dr->bucket = table->Get(g, dr->texKey);
                     }
                 }
             }
@@ -259,9 +259,9 @@ struct TexFile {
 
 /* One entry: offsets of its texture records, one of an animation record. */
 struct TexEntry {
-    int m0;
+    int callList;
     int anim;
-    int m8;
+    int p8;
     unsigned n;
     int offs[1];
 };
@@ -283,7 +283,7 @@ union GeCmd {
 
 struct TexRecord {
     void *tex;
-    int m4[29];
+    int p4[29];
     GeCmd cmds[1];
 };
 
@@ -302,15 +302,15 @@ void RelocTexFile(TexFile *f)
 }
 
 /* @implements 0x0cbe30 us _Z13RelocTexEntryP8TexEntry
-   WHAT IT DOES: Relocates an entry: its animation record (scaled to per frame), its first
-   word and every texture record. */
+   WHAT IT DOES: Relocates an entry: its animation record (scaled to per frame), its call
+   list and every texture record. */
 void RelocTexEntry(TexEntry *e)
 {
     if (e->anim) {
         e->anim += (int)e;
         ScaleTexAnim((TexAnim *)e->anim);
     }
-    e->m0 += (int)e;
+    e->callList += (int)e;
     for (unsigned i = 0; i < e->n; i++) {
         e->offs[i] += (int)e;
         RelocTexRecord((TexRecord *)e->offs[i]);

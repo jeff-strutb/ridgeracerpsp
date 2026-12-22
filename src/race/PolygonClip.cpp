@@ -647,7 +647,7 @@ extern "C" Vector4 *Vec3Scale(Vector4 *out, const Vector4 *in, float t);
 
 /* A strip vertex: texture coordinates and colour, then the position. */
 struct StripVertex {
-    int m0[3];
+    int uvColour[3];
     float pos[3];
 };
 
