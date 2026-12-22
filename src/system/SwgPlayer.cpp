@@ -1689,7 +1689,6 @@ namespace swgC {
 
 extern "C" {
 
-extern const char kASTypeNameObject[];
 extern const char kASAddMethod[];
 extern const char kASSubtractMethod[];
 extern const char kASMultiplyMethod[];
@@ -1813,14 +1812,6 @@ int ASVariableGetContext(void *p)
 {
     (void)p;
     return 0;
-}
-
-/* @implements 0x050740 us ASSObjectGetTypeName
-   WHAT IT DOES: Returns the .rodata name "object" (the ActionScript type name). */
-const char *ASSObjectGetTypeName(void *p)
-{
-    (void)p;
-    return kASTypeNameObject;
 }
 
 /* @implements 0x05a3e0 us SwgMemoryGetReplayer
@@ -12022,7 +12013,7 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 4 of 229 words. Two are order: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after, whichever is declared first. The other two point at the switch's table of five places, where only the byte after the table differs. */
+   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after. In the first schedule our clear finds the store unit busy and goes in the free slot; retail has one more cheap instruction there that is gone later. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -12086,6 +12077,17 @@ swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const s
         return swg05Result(new swg05Float(number));
     }
     return swg05Result();
+}
+
+/* the name follows the switch table above in the program's constants */
+extern const char kASTypeNameObject[] = "object";
+
+/* @implements 0x050740 us ASSObjectGetTypeName
+   WHAT IT DOES: Returns the .rodata name "object" (the ActionScript type name). */
+const char *ASSObjectGetTypeName(void *p)
+{
+    (void)p;
+    return kASTypeNameObject;
 }
 
 /* --- ASContextConstruct: constructor of the player core object --- */
@@ -12314,11 +12316,12 @@ extern int **g_swgHeapFreeLists; extern int *g_swgHeapUsedBlocks; extern int *g_
    HOW: a block costs its rounded size plus a 16-byte header; a size word below the number of classes is a class number and stands for 1 << (class + smallest shift + 1) bytes.
    WAITS: no
    entry: none; exit: none
-   Remaining difference: 740 bytes against 744, 152 of 186 words: ours moves one symbol's high half more out of each loop (the format string's in the first, g_swgHeapClassShift's in the others); that takes a saved register and puts the free byte count on the stack. */
+   Remaining difference: 740 bytes against 744, 150 of 186 words: the high half of g_swgHeapClassShift gets s8 (priority 21) ahead of the free byte count (19), which goes on the stack; retail has it the other way. Two more instructions in each of the last two loops when the registers' lives are measured, gone later, would turn them. A bool test for the class adds one but leaves an andi. */
 struct swg04HeapBlock { swg04HeapBlock *next, *prev; unsigned size; int pool; };
 static inline unsigned swg04BlockBytes(unsigned size) {
-    unsigned bytes = (size + 15) & ~15u;
+    unsigned bytes;
     if (size < g_swgHeapClassCount) bytes = 1 << (size + g_swgHeapClassShift + 1);
+    else bytes = (size + 15) & ~15u;
     return bytes;
 }
 void SwgHeapDump(void) {
@@ -12941,7 +12944,7 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
 /* @draft 0x04cb48 us SpriteGroupScaleRotate
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 20 of 185 words: f5 and f6 (left and height) are exchanged, since local allocation takes the height first, and retail adds the start to y only after right and bottom. The order of the statements, and using left again for the smallest x, do not change it.
+   Remaining difference: 18 of 185 words, all f5 against f6 (left and height): local allocation ranks the height just ahead (965 to 963). It turns if the height is loaded one instruction earlier or the block has three more instructions that vanish.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -12950,16 +12953,16 @@ void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float
         quad += index;
         float startX = quad->x[0];
         float startY = quad->y[0];
-        float width = quad->x[1] - startX;
-        float height = quad->y[2] - startY;
         float left = -(cx * sx);
         float top = -(cy * sy);
+        cx = cx + startX;
+        cy = cy + startY;
+        float width = quad->x[1] - startX;
+        float height = quad->y[2] - startY;
         width *= sx;
         height *= sy;
         float right = width + left;
         float bottom = height + top;
-        cx = cx + startX;
-        cy = cy + startY;
         float turn = angle * 0.636619747f;
         float x0 = left * VCos(turn) - top * VSin(turn) + cx;
         quad->vertex[0].x = x0;
@@ -15486,12 +15489,10 @@ void swg08SelectorCtor(swg08Selector *self, void *owner, void *screen, swg08File
    HOW: both vectors are emptied and given the room first; every element is built as a local and appended by copy. The ranges inside the elements are views: copying copies the three pointers, destroying only walks them.
    WAITS: no
    entry: a0 = screen, a1 = owner, a2 = file; exit: none
-   Remaining difference: 1 of 210 words: retail loads the end of the button vector again (20(s3)) for the call that grows it, ours moves the value already loaded. screen->buttons.push_back(button) gives that load, but then s2 and s3 (vector and screen) are exchanged, 29 words: their allocation priorities are 330 and 334, and one instruction less in the vector's range before the combining pass turns them. */
-void SwgMemorySetUpMovie(char *self, int a1, char *src) {
-    swg08Screen *screen = (swg08Screen *)self;
-    swg08File *file = (swg08File *)src;
+   Remaining difference: 1 of 210 words: retail loads the end of the button vector again (20(s3)) for the call that grows it, ours moves the value already loaded. screen->buttons.push_back(button) gives that load, but exchanges s2 and s3 (vector and screen, priorities 330 and 334), 29 words; with it the vector needs a life two instructions shorter, or the screen one three longer. */
+void SwgMemorySetUpMovie(swg08Screen *screen, void *owner, swg08File *file) {
     screen->file = file;
-    screen->owner = (void *)a1;
+    screen->owner = owner;
     const swg08NumberRange &numbers = file->buttons;
     swg08Buttons &buttons = screen->buttons;
     buttons.clear();
@@ -15510,7 +15511,7 @@ void SwgMemorySetUpMovie(char *self, int a1, char *src) {
         swg08SelectorCtor(&selector, screen->owner, screen, screen->file, selectors.size(), r);
         screen->selectors.push_back(selector);
     }
-    ReplayAttach(&screen->player, (void *)a1);
+    ReplayAttach(&screen->player, owner);
 }
 }
 }
@@ -17687,32 +17688,43 @@ void ASContextUnregisterClip(ASContext *vm, Clip *clip) {
     }
 }
 
-/* the counted string as this function uses it: made empty with an allocator of its own, freed by a call that cannot
-   throw; the other ways to make one are functions that return it */
-struct swg05EmptyText {
-    char *p;
-    swg05EmptyText() throw() {
-        char *rep = g_swgEmptyStringRep;
-        unsigned intr = CpuSuspendIntr();
-        volatile int *c = (volatile int *)(rep + 8);
-        int o = *c; (void)o;
-        *c += 1;
-        CpuResumeIntr(intr);
-        p = rep + 12;
-    }
+/* the counted string as this function uses it: made empty from the shared empty text (one use more of it) with an
+   allocator of its own made after that; freed by a call that cannot throw; the other ways to make one are functions
+   that return it */
+static inline int swg05ExchangeAndAdd(volatile int *count, int change) {
+    int state = CpuSuspendIntr();
+    int old = *count;
+    *count += change;
+    CpuResumeIntr(state);
+    return old;
+}
+struct swg05TextRecord {
+    unsigned length, capacity;
+    int refs;
+    char *text() throw() { return (char *)(this + 1); }
+    char *use() throw() { (void)swg05ExchangeAndAdd(&refs, 1); return text(); }
 };
-struct swg05Text : swg05EmptyText {
-    swg05Text(const CharAllocator &a = CharAllocator()) {}
+struct swg05TextPointer {
+    char *p;
+    swg05TextPointer(char *text, const CharAllocator &) : p(text) {}
+};
+/* the release: one use less, and the block goes when it was the last */
+static inline void swg05DisposeText(char *text, const CharAllocator &a) {
+    char *block = text - 12;
+    unsigned intr = CpuSuspendIntr();
+    volatile int *c = (volatile int *)(text - 4);
+    int before = *c;
+    *c += -1;
+    CpuResumeIntr(intr);
+    if (before <= 0) swg06FreeText(block, (void *)&a);
+}
+struct swg05Text {
+    swg05TextPointer data;
+    static swg05TextRecord &none() { return *(swg05TextRecord *)g_swgEmptyStringRep; }
+    swg05Text() : data(none().use(), CharAllocator()) {}
     ~swg05Text() {
         CharAllocator g;
-        char *s0 = p;
-        char *s2 = s0 - 12;
-        unsigned intr = CpuSuspendIntr();
-        volatile int *c = (volatile int *)(s0 - 4);
-        int s1 = *c;
-        *c += -1;
-        CpuResumeIntr(intr);
-        if (s1 <= 0) swg06FreeText(s2, &g);
+        swg05DisposeText(data.p, g);
     }
     void assign(const swg05Text &o) __asm__("SwgStringAssign");
 };
@@ -17723,7 +17735,8 @@ swg05Text swg05Join(const swg05Text &front, const swg05Text &back) __asm__("SwgS
 inline swg05Text swg05ClipNode::name() const {
     if (value.second.key.id != -1) {
         const char *s = MovieGetString(value.second.key.owner->movie, 7, value.second.key.id);
-        return swg05TextFromChars(s, CharAllocator());
+        const CharAllocator &a = CharAllocator();
+        return swg05TextFromChars(s, a);
     }
     return swg05CopyText(*value.second.key.name.key);
 }
@@ -17733,7 +17746,7 @@ inline swg05Text swg05ClipNode::name() const {
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 1560 bytes against 1552, 103 of 390 words: s7 and s8 (the clip's stack place and the iterator's) are exchanged, the result's address is made ahead of the call that builds the name where retail makes it in the slot, and one clean-up path has a jump of its own. The string destructor through a temporary allocator and the push through a named handle change nothing. */
+   Remaining difference: 4 of 388 words: s7 and s8 (the iterator's and the clip's stack place) are exchanged. Both rank equal, so the lower pseudo number wins, and those numbers follow the hash order of the common subexpression pass: 117 buckets here, 119 give retail's order. That is 472 to 479 instructions ahead of that pass, against 466. */
 void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
