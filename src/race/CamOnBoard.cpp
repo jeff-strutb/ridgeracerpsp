@@ -95,7 +95,7 @@ struct OView {
     char p500[72];
     int lapsDone;
     char p576[32];
-    float angleX, angleY, angleZ;
+    float look[3];   /* the look angles */
     char p620[40];
     int cameraMode;
     int cameraCut;
@@ -156,6 +156,12 @@ inline M34 FromQuat(float *q)
     M34 m;
     QuatToMat34(&m, q);
     return m;
+}
+
+/* The full angle of a half angle. */
+inline float FullAngle(const float &half)
+{
+    return half + half;
 }
 
 /* The product of two matrices. */
@@ -242,11 +248,10 @@ void CCamOnBoard::Start(int *arg)
    two tuning speeds, never easing off once reached) and then by the car's orientation. It
    notes the eye, sets the lens setting, the look angles, the car's setting, the eye (and its
    kept copy), the car's distance and twice the lens angle.
-   Remaining difference (35 of 222 words): the car position is a float array (pos): with named Vec4
-   fields the car loads hoist (nonoverlapping_component_refs_p frees them) where retail adds the
-   position to the eye one component at a time through the stack; with the array that part and the
-   mount point's x, y, z load order match retail (52 -> 35 words). What is left: the three reloads of
-   cur use v0 here and v1 in retail, and the view stores at the end are scheduled differently. */
+   HOW: the car position is a float array: with named fields its loads move ahead of the stores to
+   the eye. The lens angle is read through a reference, which holds it behind the look angles.
+   Remaining difference (21 of 222 words): the stores at the end: retail loads the eye's y and z
+   one after the other's store and the car is in a0 (a3 here). */
 void CCamOnBoard::ApplyToView()
 {
     float b = 0.0f;
@@ -288,18 +293,18 @@ void CCamOnBoard::ApplyToView()
     startPos = eye;
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
-    v->angleX = out.x;
-    v->angleY = out.y;
-    v->angleZ = out.z;
+    v->look[0] = out.x;
+    v->look[1] = out.y;
+    v->look[2] = out.z;
     OView *w = View();
     OCar *d = Car();
     w->lapsDone = d->lapsDone;
     w->eye.x = eye.x;
     w->eye.y = eye.y;
     w->eye.z = eye.z;
-    w->eyeKept = w->eye;
     w->coursePos = d->courseDistance;
-    w->fov = w->halfFov + w->halfFov;
+    w->eyeKept = w->eye;
+    w->fov = FullAngle(w->halfFov);
     w->followDistance = d->courseDistance;
 }
 

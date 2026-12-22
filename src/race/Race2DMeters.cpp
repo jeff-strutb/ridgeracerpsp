@@ -574,30 +574,22 @@ int C2DDigitalMeter::Draw()
     return 1;
 }
 
-/* @draft 0x108c54 us C2DDigitalMeter9StepPiece
+/* @implements 0x108c54 us C2DDigitalMeter9StepPiece
    WHAT IT DOES: Updates the digital meter each frame once the start animation runs: fills
    the rev bar by the engine speed over its top speed (clamped to 0..1), picks the lamp cell
    and the bar's strip with it, shows the road speed (km/h, or mph when the game says so) and
    the gear, and blinks the shift lamp at the redline (dim below it).
-   Remaining difference (8 words, register choice in the clamp): retail has the product v in
-   $f12, the MAX result m in $f2 and the MIN's 1.0 in $f0; here v is in $f2, m in $f12 and
-   1.0 in $f2. Diagnosed 2026-11-16 (greg dump, no source change made): global-alloc takes m
-   (pseudo 199, preferences $f2 and $f12, the latter through t's copy into $f12 for FillBar)
-   first and gives it $f12, then v (186, preference $f2) gets $f2. Retail's assignment is the
-   mirror image, so retail's v carries the $f12 preference instead (source shape not yet
-   identified; Pac-Man's `v = MAX(v, 0)` form gives a bc1fl, not retail's two moves).
-   Sharing one variable between the clamp and the blink level is worse (4 bytes short). */
+   HOW: v is clamped in place (v = MAX(v, 0); t = MIN(v, 1)) and is the blink level later. */
 int C2DDigitalMeter::StepPiece()
 {
-    float t;
+    float t, v;
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
     {
-        float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
-        float m = MAX(v, 0.0f);
-
-        t = MIN(m, 1.0f);
+        v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
+        v = MAX(v, 0.0f);
+        t = MIN(v, 1.0f);
     }
     if (g_raceInfo->player->lamp) {
         Cell(0, 34);
@@ -616,16 +608,18 @@ int C2DDigitalMeter::StepPiece()
     ShowDigit(4, g_raceInfo->gear);
     if (g_raceInfo->rpm >= g_raceInfo->redline) {
         int lit = (race->clock / 50 & 8) == 0;
-        float b = lit ? 1.0f : 0.1f;
-        float v = b;
+        float level;
+
+        v = lit ? 1.0f : 0.1f;
+        level = v;
 
         if (!blinkStarted) {
-            if (b == 0.1f)
-                v = 1.0f;
+            if (v == 0.1f)
+                level = 1.0f;
             else
                 blinkStarted = 1;
         }
-        Tint(3, v);
+        Tint(3, level);
     } else {
         Tint(3, 0.1f);
         blinkStarted = 0;
@@ -698,12 +692,9 @@ int C2DPacmanMeter::Draw()
    its two rev markers by the engine speed over its top speed (clamped to 0..1, up to 75
    pixels), shows the road speed (km/h, or mph when the game says so) and the gear, and
    blinks the shift lamp at the redline (dim below it).
-   Remaining difference (6 words, register choice): the first marker call's table row
-   (type * 244 + g_meterLayouts: pseudos 212, 213, 215) is in a2 in retail, a1 here. Diagnosed
-   2026-11-16 (sched1/greg dumps, no source change made): sched1 issues the x load into $f12
-   (insn 118, the row's last use) ahead of `a1 = SpriteHandle result` (insn 117), so the row no
-   longer overlaps a1 and local-alloc gives it a1. In retail a1 was still live over the row
-   at allocation. The second call (x + 82, no direct $f12 load) matches with the row in v1. */
+   Remaining difference (6 words): the first marker call's table row is in a2 in retail, a1 here:
+   the x load that ends the row is scheduled ahead of `move a1,v0`, so a1 is free for it. The
+   sprite handle in a local of its own changes nothing. */
 int C2DPacmanMeter::StepPiece()
 {
     float t;
@@ -782,27 +773,20 @@ int C2DRallyXMeter::Draw()
     return 1;
 }
 
-/* @draft 0x1094f8 us C2DRallyXMeter9StepPiece
+/* @implements 0x1094f8 us C2DRallyXMeter9StepPiece
    WHAT IT DOES: Updates the Rally-X meter each frame once the start animation runs: fills
    its gauge by the engine speed over its top speed (clamped to 0..1) and shows the road
-   speed (km/h, or mph when the game says so).
-   Remaining difference (2026-11-16 cycle): retail keeps v and t in $f14 and m in $f2 (m and
-   t not tied): MIN is `bc1t` over `mov.s $f14,$f0` (t = 1.0) with `mov.s $f14,$f2` in the
-   slot, one word longer. Here m and t share $f14 (v in $f2) and MIN becomes a bc1fl with
-   t = 1.0 in the likely slot. The copy t = m is coalesced here and not in retail; the source
-   shape that blocks that tie is not identified yet; no change made.
-   Writing the MIN as v = m; if (!(m < 1.0f)) v = 1.0f; is worse (58 words, still 4 bytes
-   short). */
+   speed (km/h, or mph when the game says so). */
 int C2DRallyXMeter::StepPiece()
 {
     if (!C2DDecorationBase::StepPiece())
         return 0;
     {
         float v = g_raceInfo->rpm * (1.0f / g_raceInfo->maxRpm);
-        float m = MAX(v, 0.0f);
-        float t = MIN(m, 1.0f);
 
-        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, t);
+        v = MAX(v, 0.0f);
+        v = MIN(v, 1.0f);
+        ShowGauge(g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y, v);
     }
     {
         float k = 0.216f;

@@ -61,9 +61,9 @@ void CCamShake::Reset1()
 /* @draft 0x082984 us _ZN9CCamShake7Update1Ev
    WHAT IT DOES: The rumble: zero at low speed, rising to full strength 38.9 units of speed
    later, times the next two noise samples.
-   REMAINING DIFFERENCE: 20 words, the noise index registers: retail masks the next index into v1
-   and keeps it unmasked in a1 for the second step and the store; here the mask is tied to the
-   index's own register. Post-increments of a byte local graded worse (200 bytes). */
+   REMAINING DIFFERENCE: 22 words: the same instructions, but retail stores the noise index late,
+   between the last products, and takes a0, v1, a1 for the index, its mask and the second step;
+   here the store comes right after the second step. */
 void CCamShake::Update1()
 {
     float t = -27.7777996f - car->speed;
@@ -74,12 +74,11 @@ void CCamShake::Update1()
         if (1.0f < t)
             t = 1.0f;
     }
-    int i = noise;
-    unsigned char j = i + 1;
+    int i = noise++;
+    int j = noise++;
     float a = g_shakeNoise[i] * 0.0608999953f;
     float b = g_shakeNoise[j] * 0.0548099987f;
     rumble = t;
-    noise = j + 1;
     rumbleX = a * t;
     rumbleY = b * t;
 }
@@ -144,18 +143,20 @@ void CCamShake::Reset2()
 }
 
 /* @draft 0x082bfc us _ZN9CCamShake7Update2Ev
-   REMAINING DIFFERENCE: car read once into a local (retail never reloads it after the int clear)
-   took this to the retail size and 25 words. Left: after the kick retail tests the stored 0.5
-   (mov.s $f1,$f4) where ours reloads hitTime, and the 1.111112 constant and the kick fraction
-   share $f12 in retail. Retail rereads the hit as a float after clearing it as an int (so the
-   kick sees zero). WHAT IT DOES: The hit spring: a hit harder than 1.11 starts half a second of
-   shake kicked sideways in proportion to its strength (the car's hit is cleared once read);
-   while it runs the spring is integrated as for landings. */
+   WHAT IT DOES: The hit spring: a hit harder than 1.11 starts half a second of shake kicked
+   sideways in proportion to its strength (the car's hit is cleared once read); while it runs
+   the spring is integrated as for landings.
+   HOW: x is the kick's fraction and then the damping; the kick is written in both arms, so the
+   compiler joins their tails and keeps the 0.5 for the test that follows. The hit is read again
+   as a float after it is cleared as an int, so the kick sees zero.
+   REMAINING DIFFERENCE: 15 words, float registers only: retail has the 1.111112 in f12 with x
+   (f2 here), which moves the hit, the second read and the 0.5 up by one register. */
 void CCamShake::Update2()
 {
     ShakeCar *c = car;
     float v = c->hit.f;
     c->hit.i = 0;
+    float x;
     if (1.111112f < v || v < -1.111112f) {
         float w = c->hit.f;
         if (hitTime <= w) {
@@ -165,15 +166,18 @@ void CCamShake::Update2()
             a = v;
             if (v < w)
                 a = -v;
-            a = (a - 1.111112f) / 5.55556011f;
-            if (1.0f < a)
-                a = 1.0f;
-            a = a * 0.4f + 0.6f;
-            hitVel = a * (w < v ? 50.0f : -50.0f);
+            x = a - 1.111112f;
+            x = x / 5.55556011f;
+            if (1.0f < x)
+                x = 1.0f;
+            x = x * 0.4f + 0.6f;
+            if (w < v)
+                hitVel = x * 50.0f;
+            else
+                hitVel = x * -50.0f;
         }
     }
     if (0 < hitTime) {
-        float x;
         hitTime = hitTime - 1.0f / 60;
         if (hitTime < 0)
             hitTime = 0;

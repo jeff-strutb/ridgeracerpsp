@@ -160,14 +160,11 @@ extern RaceInfo *g_raceInfo;
    course and (for the tour kinds 4 and 5) the tour numbers from the databases, loads the
    panel parts, creates and starts the movie (-1 when that fails) with the panel package when
    there is one, and the subtitle player (by race kind). Returns 1 (0 when the parts fail).
-   Remaining difference: the database copy size, the copy buffer's address and its high half
-   take saved registers s5, s1, s4 here against s1, s4, s5 in retail; the string pool also
-   needs the panel loader's strings (LoadPanelParts) ahead of the course names. After the first
-   lookup retail loads the size (lui v1; lw s1) before `move a1,v0`, so the size pseudo is
-   allocated first by global-alloc (s1, then the address s4, then its high half s5); here
-   `move a1,v0` goes first and the order is address, high half, size. Also `lbu v0` vs v1
-   for TourExtra.
-   Reading the cells through one inline helper is worse by one word (19). */
+   Remaining difference (18 words): the copy size, the copy buffer's address and its high half
+   take s5, s1, s4 here against s1, s4, s5 in retail, and TourExtra's cell is loaded in v1, not v0.
+   A local pointer for each lookup and a separate variable for TourExtra give retail's `lui v1;
+   lw size` ahead of `move a1,v0` and the v0, but not the saved registers, and move two loads at
+   TourNum (20 words). The three are made by gcse; what orders them is not known. */
 int CRace2DNormal::Begin(int a, int b)
 {
     CRace2DBase::Begin(a, b);
@@ -302,15 +299,10 @@ void CRace2DNormal::Draw()
    player car's own package ("<car name>_M"), using the "_MPH" variant of the speedometer
    parts for American English. Each part is registered as a texture (kind 0) or in area 1
    by its id, and its object and id are kept in the overlay's tables. Returns 0.
-   Remaining difference: global-alloc gives s8 to the hoisted constant 21 here, where retail
-   gives it to the g_sceneName buffer address (21 rematerialised as li a1,21); the rest follows
-   from that, plus the loop's closing store order (retail 556, 44, 1068). The type tests are
-   right-nested so fold does not turn them into and-ed set-on-compare values; the 256-byte
-   work array only reproduces retail's frame (the name buffer at sp+256). The lreg/greg dumps
-   show buf (5 refs, 290 insns) and the hoisted 21 (4 refs, 282 insns) competing for the last
-   saved register; 3.3's priority weights refs by block frequency, so the 21's uses sit in
-   hotter blocks here than in retail's source (counts and structure otherwise agree).
-   Filling both id tables by one chained store grades the same. */
+   Remaining difference: s8 holds the constant 21 here and the g_sceneName address in retail, which
+   makes 21 again at each test; the branch offsets follow from that. Writing g_sceneName in place
+   of buf changes nothing. "_MPH" is addressed before "%s%s" in retail: a const char * local for
+   it gives that order, but then the format's address is made in a1 instead of v0. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];

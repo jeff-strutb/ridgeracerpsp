@@ -97,10 +97,20 @@ struct CarState {
         r.w = 1.0f;
         return r;
     }
-    /* This car's position t time units on (the velocity is per 16 units). */
+    /* The velocity over t time units (it is per 16 units). */
+    Vec4 Travel(float t)
+    {
+        Vec4 r;
+        r.x = vel.x * t;
+        r.y = vel.y * t;
+        r.z = vel.z * t;
+        r.w = 1.0f;
+        return r;
+    }
+    /* This car's position t time units on. */
     Vec4 Ahead(float t)
     {
-        return pos + vel * t / 16.0f;
+        return pos + Travel(t) / 16.0f;
     }
     void f_084cf4(CarState *s);
     void f_084ffc(CarState *s);
@@ -113,9 +123,11 @@ struct CarState {
    the offset to it; the velocity, six flags and orientation are copied from the received state.
    Slot layout as retail (d at sp+0, the two Dot copies named a and b at 16 and 32, the operator
    results at 48): a, b declared with d, and assigned from d and the velocity.
-   DRAFT: 776 bytes retail, 772 here. Retail keeps the constant 1.0 (the w of every result) in
-   $f23 across the sqrt check; here it is a high-part base in s2 and reloaded (gcse/cse sharing
-   of the constant-pool load not reproduced), and 'dot' must be computed before 'len' (done). */
+   HOW: the step's quotient is k / l, replaced by lim / l when that is smaller; an if and else
+   there ends the compiler's common path and 1.0 is loaded again at the end.
+   DRAFT: same size, 60 words, all in the last block: the order of the copies (velocity, flags,
+   orientation) among the step and the position's sum, and f1/f2/f3 after it. Retail loads the
+   orientation's first word before the last two sums are stored. */
 void CarState::f_084cf4(CarState *s)
 {
     speed += rate;
@@ -128,6 +140,7 @@ void CarState::f_084cf4(CarState *s)
         k = 7000.0f;
     if (k < 0.1f)
         k = 0.1f;
+    Vec4 &shown = pos;
     Vec4 d, a, b;
     d = Offset(s->pos);
     a = d;
@@ -138,36 +151,30 @@ void CarState::f_084cf4(CarState *s)
     if (l < 0.1f)
         l = 0.1f;
     float lim = l * 0.5f;
-    float f;
+    float f = k / l;
     if (lim < k)
         f = lim / l;
-    else
-        f = k / l;
     if (dot <= 0.0f)
         f = 0.0f;
     vel = s->vel;
+    d = f * d;
     m36 = s->m36;
     m37 = s->m37;
     m38 = s->m38;
     m39 = s->m39;
     m40 = s->m40;
     m41 = s->m41;
+    pos = shown + d;
     rot = s->rot;
-    d = f * d;
-    pos = pos + d;
 }
 
-/* @draft 0x084ffc us _ZN8CarState8f_084ffcEPS_
+/* @implements 0x084ffc us _ZN8CarState8f_084ffcEPS_
    WHAT IT DOES: Works out the spring rate and the lag flag from the state received: the rate is
    twice (distance from the shown position to where the received state will be in 10 time units,
    less the speed times 10) over 100; the flag says the received position is further than 100000
    away; the rate is zeroed when the received velocity points away from the shown position.
-   Slot layout as retail (sp+0 d, 16 d2, 32 target, 48 and 64 the Dot copies a and b, then the
-   operator results): the five are named locals declared together.
-   DRAFT: 804 bytes retail, 808 here, the only difference is one extra 'addiu v1,s0,64' (the
-   address of the received velocity, bound to operator*'s reference parameter); retail loads the
-   velocity directly from s0. Written through operators as in f_084bd8, whose retail does form
-   such pointers; what avoids it here is not found. */
+   HOW: the five vectors are named locals declared together; Travel reads the velocity's fields
+   itself, so no pointer to it is made. */
 void CarState::f_084ffc(CarState *s)
 {
     Vec4 d, d2, target, a, b;
