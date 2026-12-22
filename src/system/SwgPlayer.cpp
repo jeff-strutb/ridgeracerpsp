@@ -12947,7 +12947,7 @@ void SpriteGroupRotate(swg3a::Swg03Player *self, int index, float cx, float cy, 
 /* @draft 0x04cb48 us SpriteGroupScaleRotate
    WHAT IT DOES: scales a sprite of the player by (sx, sy) and turns it by an angle, both about a point given from its first corner; the point stays where it is.
    HOW: the scaled edges are measured from the point, the four corners made of them are turned with the vector unit's sine and cosine, and the 64-pixel columns covered are noted; the smallest and the largest x are taken in one variable; the last column is rounded up with 63.0f.
-   Remaining difference: 4 of 185 words, all registers equal: retail multiplies and negates left before top. With left first in the source the order is retail's, but left (210000/218) then ranks below the height (195000/202) and f5 and f6 change places; three instructions between their first and last use that vanish after register allocation would turn that.
+   Remaining difference: 4 of 185 words, all registers equal: retail multiplies and negates left before top. With left first in the source the order is retail's, but left (210000/218) then ranks below the height (195000/202) and f5 and f6 change places. One more instruction in every cosine call would turn that, but SpriteGroupRotate and SpriteGroupScaleRotateMove show the helper has none.
    WAITS: no
    entry: a0 = player, a1 = sprite, f12, f13 = the point, f14 = angle in radians, f15, f16 = scale; exit: none */
 void SpriteGroupScaleRotate(swg3a::Swg03Player *self, int index, float cx, float cy, float angle, float sx, float sy) {
@@ -14006,10 +14006,8 @@ struct Vc9 { int al; Nd9 *b, *e, *c; };
 /* @draft 0x060f8c us SelectorVectorInsertAux
    WHAT IT DOES: vector<ItemSelector>::_M_insert_aux: inserts a copy of the 56-byte selector *x before pos.
    HOW: the library body, as HandleVectorInsertAux: with room for one more the last selector is copy-constructed one up, the ones from pos move up (copy_backward, whose unused result keeps its frame slot) and a copy of the value is assigned; a full vector gets a block of twice the size (1 when empty), filled by SelectorRangeCopyNewIter. A selector is copied member by member, its item range through that range's own copy functions; its destructor only walks the items.
-   Remaining difference: 46 of 279 words, two places. In `*pos = copy` retail reads the copied range's start and end again; the store to the end (through
-   the range's own address, pos + 12) holds the later read back, the store to the start (straight off pos) does not. With pos a class both stores hold
-   the reads back; with a plain pointer copied into a local iterator neither does and the second reads go. In the loop over the old block retail tests the
-   range's start in one register and steps a copy of it (move v1,v0); ours has one register.
+   Remaining difference: 11 of 279 words, all in the loop over the old block: retail tests the range's start in one register and steps a copy of it (move v1,v0); ours has one register.
+   The same destructor's loops after `*pos = copy` and in the handler have no such copy in retail either and match.
    WAITS: no
    entry: a0 = vector, a1 = position, a2 = value; exit: none */
 struct Selector060f8c {     /* as swgV::swg11Selector, with +36 a pointer */
@@ -14033,7 +14031,7 @@ void SelectorVectorInsertAux(swgV::swg11Vector<Selector060f8c> *v, swgV::swg11It
         ++v->last;
         Selector060f8c copy = x;
         swg11CopyBack(pos, swg11Iter<Selector060f8c>(v->last - 2), swg11Iter<Selector060f8c>(v->last - 1));
-        *pos = copy;
+        try { *pos = copy; } catch (...) { throw; }
     } else {
         const unsigned oldSize = v->size();
         const unsigned size = oldSize != 0 ? 2 * oldSize : 1;
@@ -15401,22 +15399,19 @@ static inline void swg09DestroyButtons(swg09Button *first, swg09Button *last) {
     }
 }
 
-/* @draft 0x05c2b0 us ButtonVectorInsertAux
+/* @implements 0x05c2b0 us ButtonVectorInsertAux
    WHAT IT DOES: puts a button controller into a vector at a position (the library's _M_insert_aux): with room left the elements from there on move up by one, else everything goes into a block of twice the size (one element when there was none) and the old block is destroyed and freed.
    HOW: the library's text, the position a pointer held in an iterator. The value is copied before the elements move, since it may be one of them; a failing copy destroys what was built, frees the new block and is thrown on.
    WAITS: no
-   entry: a0 = vector, a1 = position, a2 = value; exit: none
-   Remaining difference: 29 of 250 words, all in `*where = copy` and the walk over the copy's range after it: retail loads and stores the fields in turn
-   and reads the range's start and end again, as in 0x060f8c; ours loads most fields first and keeps both ends in registers. */
-void swg09InsertButton(swg09ButtonVector *v, swg09Button *place, const swg09Button &x) __asm__("ButtonVectorInsertAux");
-void swg09InsertButton(swg09ButtonVector *v, swg09Button *place, const swg09Button &x) {
-    swg09ButtonIter where = swg09At(place);
+   entry: a0 = vector, a1 = position, a2 = value; exit: none */
+void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09Button &x) __asm__("ButtonVectorInsertAux");
+void swg09InsertButton(swg09ButtonVector *v, swg09ButtonIter where, const swg09Button &x) {
     if (v->last != v->cap) {
         swgV::swg11Construct(v->last, *(v->last - 1));
         ++v->last;
         swg09Button copy(x);
         swgV::swg11CopyBack(swgV::swg11Iter<swg09Button>(where.base()), swgV::swg11Iter<swg09Button>(v->last - 2), swgV::swg11Iter<swg09Button>(v->last - 1));
-        *where = copy;
+        try { *where = copy; } catch (...) { throw; }
     } else {
         unsigned size = v->last - v->first;
         unsigned count = size != 0 ? 2 * size : 1;
