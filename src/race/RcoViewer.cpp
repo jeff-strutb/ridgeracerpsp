@@ -274,13 +274,12 @@ void SetupSpotLight(Light *l, int idx, int cls);
    near and far planes). */
 static inline void SetScreen(RcoViewer *v, float half)
 {
-    v->x = 2048;
-    v->y = 2048;
-
     int h = 272, w = 480;
 
-    v->h = h;
     v->w = v->m500 * w;
+    v->h = h;
+    v->x = 2048;
+    v->y = 2048;
     v->halfW = w * half;
     v->halfH = h * half;
     v->m528 = 1400.0f;
@@ -302,8 +301,8 @@ static inline void SetScreen(RcoViewer *v, float half)
    declared ahead of the planes and stored after them.
    WAITS: no
    entry: a0 this; exit: none
-   REMAINING DIFFERENCE: 11 words: 480, 272 and 2048 in a1, a2, a3 in retail, a2, a3, a1 here, and the
-   centre's second store comes before the height's in retail. */
+   REMAINING DIFFERENCE: 8 words: 272 and 2048 in a2, a3 in retail, a3, a2 here, and the centre's
+   two stores come one and two places later in retail. */
 RcoViewer::RcoViewer()
 {
     float angle = 1.0471967f;
@@ -518,11 +517,12 @@ static inline unsigned int *WriteDither(unsigned int *p)
    three lights up from the course lighting and the viewer's two lights, records the course
    map's display list and the scene's two passes (the second one through the stencil end
    commands) and closes the list.
-   DRAFT: 1724 bytes against 1732. All 48 calls are in retail's order with the same arguments.
-   Retail reads the car's angles through a pointer of their own (car + 64) and stores the light's
-   direction after the colours are loaded; here the direction is stored first and the scene and
-   the colours take other registers. The end of the last list: retail works it out in v1 and
-   copies it to a0, here it is formed in a0. Stepping the pointer at each store is longer. */
+   HOW: the car's angles are read through a pointer of their own (car + 64), and the scene is
+   read again into a second variable after the wheels are turned.
+   DRAFT: 1728 bytes against 1732, 123 of 433 words. All 48 calls are in retail's order with the
+   same arguments. Retail stores the light's direction (z, y, x) after the colours are loaded;
+   here it is stored first (y, z, x) and the scene and the colours take other registers. The end
+   of the last list: retail works it out in v1 and copies it to a0, here it is formed in a0. */
 extern "C" void RcoViewerDraw(RcoViewer *v, float t)
 {
     MapMgr *mm;
@@ -542,6 +542,7 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     float *dir = ls->dir;
     sc = v->scene;
     Vec4 *bp = &v->car.pos;
+    Vec4 *rp = &v->car.rot;
     float *lp = &sc->light.x;
     float x = dir[0], y = dir[1], z = dir[2];
     lp[2] = z;
@@ -551,22 +552,27 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     sc->m1976 = Pack(ls->c3);
     sc->m1984 = Pack(ls->c5);
     sc->pos = *bp;
-    sc->rot = v->car.rot;
+    sc->rot = *rp;
     k1 = sc->m288->m64 * 6.28318f;
     k2 = sc->m288->m52 * 6.28318f;
     Vec3Sub(&tmp, bp, &v->lastCarPos);
     d = Vec3Length(&tmp);
     v->lastCarPos = *bp;
     if (ls->m384 < t) {
-        v->wheelTurn1 = v->wheelTurn1 - d / k1 * 3.14159f * 2.0f;
-        v->wheelTurn0 = v->wheelTurn0 - d / k2 * 3.14159f * 2.0f;
+        float turn1 = d / k1 * 3.14159f * 2.0f;
+        float turn0 = d / k2 * 3.14159f * 2.0f;
+
+        v->wheelTurn0 -= turn0;
+        v->wheelTurn1 -= turn1;
     }
-    sc = v->scene;
-    sc->m224 = v->wheelTurn0;
-    sc->m240 = v->wheelTurn0;
-    sc->m256 = v->wheelTurn1;
-    sc->m272 = v->wheelTurn1;
-    CarModelPlace(sc, v->view);
+
+    Scene *model = v->scene;
+
+    model->m224 = v->wheelTurn0;
+    model->m240 = v->wheelTurn0;
+    model->m256 = v->wheelTurn1;
+    model->m272 = v->wheelTurn1;
+    CarModelPlace(model, v->view);
     v->scene->m2726 = 0;
     v->scene->m1994 = 1;
     if (v->envMap)
@@ -618,8 +624,7 @@ extern "C" void RcoViewerDraw(RcoViewer *v, float t)
     v->scene->m292 = (int)r;
     CarModelStartAnimation(v->scene);
     unsigned int *p = WriteStencilEnd((unsigned int *)v->scene->m292);
-    p = WriteDither(p);
-    CloseCallList(p);
+    CloseCallList(WriteDither(p));
 }
 
 /* @implements 0x0e6124 us RcoViewerResetCamera

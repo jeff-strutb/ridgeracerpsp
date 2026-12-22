@@ -59,9 +59,9 @@ void DrawGlyphNumber(int x, int y, int value, unsigned int color)
 }
 
 /* Whether a message goes on: neither its end mark nor its count is reached. */
-static inline bool HasGlyph(const unsigned char *text, bool done)
+static inline int HasGlyph(const unsigned char *text, int done)
 {
-    return (*text != '>') & !done;
+    return (*text != '>') & (done ^ 1);
 }
 
 /* @draft 0x0e7db0 us DrawGlyphMessage
@@ -71,12 +71,13 @@ static inline bool HasGlyph(const unsigned char *text, bool done)
    devil car when flag is set), 71 to 75 the 12 unit wide glyphs, the rest font glyphs.
    Returns 1 once len glyphs are drawn, 0 when the text ended first.
    HOW: whether the count is used up is a flag, worked out before the loop and at its end and
-   joined to the end mark's test; only the arms that change the count work it out again.
+   joined to the end mark's test; only the arms that change the count work it out again. The loop's
+   test is a value set ahead of the loop and again at its end.
    WAITS: no
    entry: a0 text, a1 len, a2 flag; exit: v0 1 when the count was reached
-   REMAINING DIFFERENCE: 560 against 612 bytes: retail works the loop test out as a value (xori,
-   sltu, and) and repeats it at the loop's end; here it expands to two branches even through the
-   inline, and the loop keeps one test at its top. */
+   REMAINING DIFFERENCE: 616 against 612 bytes: retail joins the end mark's test (xori, sltu) and
+   the flag with and, at both places; here the end mark's test becomes a branch of its own around
+   the flag's, and the flag and the icon number swap s0 and s3. */
 int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 {
     int penX = 0, penY = 0;
@@ -84,7 +85,7 @@ int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 
     AppendTextureEnable(1);
     SetSpriteSize(8, 8);
-    while (HasGlyph(text, done)) {
+    for (int more = HasGlyph(text, done); more; more = HasGlyph(text, done)) {
         if (*text == '<') {
             AppendSpriteColour((text[3] << 16) | (text[2] << 8) | text[1] | 0xff000000u);
             text += 3;

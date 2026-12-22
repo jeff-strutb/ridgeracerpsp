@@ -140,9 +140,10 @@ void BuySmoke(Car *c, int *score)
    for an enemy not a cell another enemy is in, nor a crash cell.
    HOW: the result is cleared at the start of each arm and set in the innermost test, so the
    tests stay branches; the kind is masked into an int, the byte itself tests bit 7.
-   REMAINING DIFFERENCE: 14 words: the last pair of tests. Retail forms both tests as sltiu 1
-   joined by or; here fold turns them into sltu joined by and. Holding the tests in flags keeps
-   the or, but the masking then moves above the enemy test (4 bytes long). */
+   The last pair of tests is a flag of the innermost block, which keeps their or.
+   REMAINING DIFFERENCE: 12 words: retail works out both of those tests ahead of the wall test's
+   branch, here one stays behind it, so the result takes a2 where retail has a3; and the sign
+   extension comes before the enemy test's branch, in retail in its delay slot. */
 int CanEnterCell(Car *c, int x, int y)
 {
     unsigned char k = GetMazeCellRaw(x, y);
@@ -153,7 +154,9 @@ int CanEnterCell(Car *c, int x, int y)
         int kind = k & 0x7f;
         if ((signed char)k >= 0) {
             if (!(kind >= 1 && kind <= 16)) {
-                if (!(kind == 19 || kind == 17))
+                bool closed = kind == 19 || kind == 17;
+
+                if (!closed)
                     r = 1;
             }
         }
@@ -261,12 +264,12 @@ int IsWithinCatchRange(Car *c, int x, int y)
    updates its cell and trail. An enemy marks the cell it is in and spins out on smoke or a
    crash cell.
    HOW: the spin count and the turn left to make are ints read as shorts at each test; the
-   heading is stored in both arms of the turn, so it is read again after them.
+   heading is read once, unsigned, for the turn and stored in both its arms, so it is read again
+   after them.
    WAITS: no
    entry: a0 car; exit: none
-   REMAINING DIFFERENCE: 4 bytes long: the angle read for the turn is copied to a second register
-   (move a1,a0) before it is sign extended; retail extends it straight from a1. The rest is the
-   jump targets this shifts. */
+   REMAINING DIFFERENCE: 4 words: retail shifts the angle before it sign extends the wanted
+   heading and does it in place (a0); here the extension comes first and the shift goes to v1. */
 void MoveCar(Car *c)
 {
     short hit;
@@ -288,14 +291,15 @@ void MoveCar(Car *c)
         }
     }
     short a = c->dir * 3;
-    if (a == c->angle >> 4) {
+    unsigned short angle = c->angle;
+    if (a == (short)angle >> 4) {
         c->angle = a * 16;
     } else {
-        int d = a - (c->angle >> 4);
+        int d = a - ((short)angle >> 4);
         if ((short)d > 0 ? d < 7 : d < -5)
-            c->angle += 3;
+            c->angle = angle + 3;
         else
-            c->angle -= 3;
+            c->angle = angle - 3;
         if (c->angle < 0)
             c->angle += 192;
         if (c->angle > 192)
@@ -568,7 +572,7 @@ void AutopilotDrive(Car *c, Car *e)
     TakeTurn(c);
 }
 
-/* @draft 0x0e98e8 us EnemyJunctionSteer
+/* @implements 0x0e98e8 us EnemyJunctionSteer
    WHAT IT DOES: An enemy's steering at a junction (three or more open ways): towards the
    target cell (b), or the player's own cell (a) when the target is within five cells of a
    T junction, taking the player's side on an axis where the two lie on opposite sides; and
@@ -576,11 +580,10 @@ void AutopilotDrive(Car *c, Car *e)
    turn chosen.
    HOW: the row test falls out of the column's when the car goes up or down and the player is
    more than a cell aside; the target's distances are formed before the player's.
+   The four side tests compare the difference itself (ay - py > 0): with dx or dy in its place
+   both halves of each test are joined into one flag.
    WAITS: no
-   entry: a0 the player's car, a1, a2 its cell, a3, t0 the target, t1 the enemy; exit: none
-   REMAINING DIFFERENCE: 4 bytes long: the four side tests (c->dir with the sign of dx or dy) are
-   branches in retail and flags joined by and here (fold_truthop; the casts do not stop it).
-   Written ay - py > 0 they do become branches, but x and dx then swap registers. */
+   entry: a0 the player's car, a1, a2 its cell, a3, t0 the target, t1 the enemy; exit: none */
 void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
 {
     short ax = ax0;
@@ -650,14 +653,14 @@ void EnemyJunctionSteer(Car *t, int ax0, int ay0, int bx0, int by0, Car *c)
         case 0:
         case 2:
             if (dx >= -1 && dx <= 1) {
-                if ((c->dir == 0 && (int)dy > 0) || (c->dir == 2 && (int)dy < 0))
+                if ((c->dir == 0 && ay - py > 0) || (c->dir == 2 && ay - py < 0))
                     nd = r ? 1 : 3;
                 break;
             }
             /* else its row */
         default:
             if (dy >= -1 && dy <= 1) {
-                if ((c->dir == 3 && (int)dx > 0) || (c->dir == 1 && (int)dx < 0))
+                if ((c->dir == 3 && ax - px > 0) || (c->dir == 1 && ax - px < 0))
                     nd = d ? 2 : 0;
             }
         }

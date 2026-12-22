@@ -540,27 +540,29 @@ static inline bool r2p01IsWireless(Race *race)
    course runs reversed) and offsets it to the map's centre on the sprite.
    HOW: the map's place on the screen (375, 2) is a pair of constants, written ahead of the
    scale (retail's constant order) and used only after the rotation; the offset between the
-   two centres is worked out on its own before the scaled position is added.
+   two centres is worked out on its own before the scaled position is added. The position is
+   scaled in place and the results go through the same two variables (f12, f13).
    WAITS: no
    entry: a0 this, f12 x, f13 z, a1 outX, a2 outY; exit: *outX, *outY
-   REMAINING DIFFERENCE: 40 words: after the cosine retail adds 375 and 2 and forms the sine's
-   products before it loads the cosine; here the cosine is loaded first. Its load order of the
-   four centres comes with the angle worked out after them. Scaling x and z in place gives
-   retail's registers there, but moves outX out of a1 (4 bytes long). */
+   REMAINING DIFFERENCE: 36 words: after the cosine retail adds 375 and 2 and forms the sine's
+   products before it loads the cosine; here the cosine is loaded first, which moves the
+   registers after it. Before that only float registers and one sub.s place differ. */
 void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
 {
     const float left = 375.0f, top = 2.0f;
     const MapInfo *m = &g_courseMaps[course];
     float k = 1.0f / m->scale;
-    float a = m->rot * 0.017453292f * 0.63661975f;
     float cx = m->cx, mx = m->mx;
     float cy = m->cy, my = m->my;
+    float a = m->rot * 0.017453292f * 0.63661975f;
     float dx = cx - mx;
     float dy = cy - my;
     float s, c, u, v, px, py, half;
 
-    x = x * k + dx;
-    z = z * k + dy;
+    x *= k;
+    z *= k;
+    x += dx;
+    z += dy;
     s = VSin(a);
     c = VCos(a);
     u = x * c - z * s;
@@ -570,8 +572,10 @@ void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
     half = 8.0f;
     if (flip)
         u = -u;
-    *outX = px + u - half;
-    *outY = py + v - half;
+    x = px + u - half;
+    z = py + v - half;
+    *outX = x;
+    *outY = z;
 }
 
 /* @draft 0x10207c us _ZN2Fj12C2DCourseMap14PlaceMapSpriteEv
@@ -949,9 +953,9 @@ int C2DNitro::Draw()
    set to state 2 with a random shake offset (0 to 5, minus 2), and a state 2 bar otherwise
    returns to 0; then the bars are placed with their shake offsets and an alpha taken from
    the race (the second value when a boost began, else the first). Returns 0.
-   DRAFT: 4 of 157 words differ: the four loads ahead of the bar loop (retail reads the clock
-   record's +12 first and +16 last, here +16 first and +12 last, and the pool address halves
-   follow). Lead: the order in which lo and hi are read. */
+   HOW: hi is read before lo, so the +12 load uses the clock record last and is issued first.
+   DRAFT: 2 of 157 words differ: ahead of the bar loop retail stores the last zero of b before it
+   copies this for the loop, here after. */
 int C2DNitro::StepPiece()
 {
     int i;
@@ -968,8 +972,8 @@ int C2DNitro::StepPiece()
     float b[3] = { 0.0f, 0.0f, 0.0f };
     int boost = 0;
     RaceClock *clk = &race->clk;
-    float lo = clk->lo;
     float hi = clk->hi;
+    float lo = clk->lo;
 
     for (i = 0; i < 3; i++) {
         if (m60[i] == 0) {
@@ -1195,18 +1199,15 @@ int C2DPositionTour::Draw()
     return 1;
 }
 
-/* @draft 0x103ea4 us C2DPositionTour9StepPiece
+/* @implements 0x103ea4 us C2DPositionTour9StepPiece
    WHAT IT DOES: Once the start animation is over, shows the tour position: while the player's
    position is better than the one needed to qualify, the two ring sprites pulse with the
    clock's low phase and the position blinks; otherwise they are plain white. Returns 0.
-   HOW: the brightness and the half added to it are two variables set to 0.5 before the test
-   (retail loads one and copies it to a second saved register ahead of the branch); the sum is
-   a local of the pulsing arm.
+   HOW: the brightness and the half added to it are two variables set to 0.5 before the test; the
+   brightness is multiplied in place, so the two stay apart, and the sum is a local of the
+   pulsing arm.
    WAITS: no
-   entry: a0 this; exit: v0 = 0
-   REMAINING DIFFERENCE: 12 bytes short: the two 0.5 share f21 here, retail copies the first to f22
-   (it changes that variable in place). Changed in place here, the copy is there but the
-   brightness and the 1.0 swap f20 and f21. */
+   entry: a0 this; exit: v0 = 0 */
 int C2DPositionTour::StepPiece()
 {
     if (!C2DDecorationBase::StepPiece())
@@ -1218,9 +1219,11 @@ int C2DPositionTour::StepPiece()
     float half = 0.5f;
 
     if (g_raceInfo->position < OVERLAY(race)->GetQualifyPosition()) {
-        float grey = race->clk.lo * b + half;
-
         blink = 1;
+        b = race->clk.lo * b;
+
+        float grey = b + half;
+
         GREY(4, grey);
         GREY(5, grey);
     } else {
