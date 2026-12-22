@@ -5,8 +5,8 @@ addr,name,evidence
 0x0031b0,GetSequenceRequestValue1,"returns CSequence +4, the request's first single value; purpose not certain"
 0x0031d4,GetSequenceRequestFlag,returns the flag byte at CSequence +20; purpose not certain
 0x003224,GetSequenceRequestValue3,"returns CSequence +288, the request's third single value; purpose not certain"
-0x0035a4,LeaveRaceSecondEmptyHook,empty function that LeaveRace calls second of two; purpose not certain
-0x003690,LeaveRaceEmptyHook,empty function that LeaveRace calls first of two; purpose not certain
+0x0035a4,RaceLeftSecondEmptyHook,empty function that LeaveRace calls second of two; purpose not certain
+0x003690,RaceLeftFirstEmptyHook,empty function that LeaveRace calls first of two; purpose not certain
 0x003698,SequenceEmptyHook,empty function before ShowPauseMenu; purpose not certain
 0x015ed0,RaceSetupEmptyHook,empty function between MarkSetupFromReplay and StartRaceRules; purpose not certain
 0x017968,PlayerCarsSetupStub,"empty: the set up of the race setup's car slots, nothing to do"

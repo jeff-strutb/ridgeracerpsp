@@ -415,9 +415,9 @@ void LoadPlayerCarTextures()
     LoadCarTextures();
 }
 
-/* @implements 0x0035a4 us f_0035a4
+/* @implements 0x0035a4 us RaceLeftSecondEmptyHook
    WHAT IT DOES: Nothing (an empty hook of the race sequence). */
-void f_0035a4()
+void RaceLeftSecondEmptyHook()
 {
 }
 
@@ -467,15 +467,15 @@ void StartLoadCourse()
     LoadCourse();
 }
 
-/* @implements 0x003690 us f_003690
+/* @implements 0x003690 us RaceLeftFirstEmptyHook
    WHAT IT DOES: Nothing (an empty hook of the race sequence). */
-void f_003690()
+void RaceLeftFirstEmptyHook()
 {
 }
 
-/* @implements 0x003698 us f_003698
-   WHAT IT DOES: Nothing (an empty hook). The function map merges it into f_003690. */
-void f_003698()
+/* @implements 0x003698 us SequenceEmptyHook
+   WHAT IT DOES: Nothing (an empty hook). The function map merges it into RaceLeftFirstEmptyHook. */
+void SequenceEmptyHook()
 {
 }
 
@@ -1294,8 +1294,8 @@ void CSequence::LeaveRace()
     CEnvBankUnload(g_envBank);
     RadioInterfaceFreeBanks(g_radioInterface);
     RaceSoundEnd(g_raceSound);
-    f_003690();
-    f_0035a4();
+    RaceLeftFirstEmptyHook();
+    RaceLeftSecondEmptyHook();
     StopSlot(&slots[12]);
     StopSlot(&slots[10]);
     StopSlot(&slots[9]);

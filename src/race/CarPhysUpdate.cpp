@@ -7,7 +7,7 @@ extern "C" {
 float sqrtf(float);
 float *WrapAngleSplitTurn(float *p); /* returns p (src/system/FastMath.c) */
 float Atan2Poly(float y, float x);
-float f_0fa7f0(float x);             /* x to the power 0.7 (src/sound/Pow07.c) */
+float Pow07(float x);             /* x to the power 0.7 (src/sound/Pow07.c) */
 }
 
 /* An angle, zero by default, wrapped by WrapAngleSplitTurn when made from a value. */
@@ -423,10 +423,10 @@ extern "C" void CarWheelsSetSpringForce(Car *car)
         float level = rate / 0.3f;
         w->susp.force = -(w->susp.springRate * (w->susp.maxTravel - w->susp.travel));
         if (0.0f < rate) {
-            f_0fa7f0(level);
+            Pow07(level);
             w->susp.damping = w->susp.bumpRate * w->susp.travelRate;
         } else {
-            f_0fa7f0(-level);
+            Pow07(-level);
             w->susp.damping = w->susp.reboundRate * w->susp.travelRate;
         }
         int touching = w->hit.touching;
@@ -627,26 +627,26 @@ typedef char check_car[OFS(Car, roadSurface) == 2624 && OFS(Car, phys) == 5792 &
 typedef char check_body[OFS(Body, attitude) == 304 && OFS(Body, mountSpeed) == 496 &&
     OFS(Body, normalLength) == 560 && OFS(Body, work.corner) == 752 && OFS(Body, work.across12) == 832 ? 1 : -1];
 
-/* @implements 0x0be854 us f_0be854
+/* @implements 0x0be854 us CarEventListConstructBase
    WHAT IT DOES: empty stub. */
-extern "C" void f_0be854(void *p)
+extern "C" void CarEventListConstructBase(void *p)
 {
 }
 
-/* @implements 0x0be85c us f_0be85c
+/* @implements 0x0be85c us CarEventListConstruct
    WHAT IT DOES: empty stub. */
-extern "C" void f_0be85c(void *p)
+extern "C" void CarEventListConstruct(void *p)
 {
 }
 
-/* @implements 0x0be864 us f_0be864
+/* @implements 0x0be864 us CarEventListDestructBase
    WHAT IT DOES: empty stub. */
-extern "C" void f_0be864(void *p)
+extern "C" void CarEventListDestructBase(void *p)
 {
 }
 
-/* @implements 0x0be86c us f_0be86c
+/* @implements 0x0be86c us CarEventListDestruct
    WHAT IT DOES: empty stub. */
-extern "C" void f_0be86c(void *p)
+extern "C" void CarEventListDestruct(void *p)
 {
 }
