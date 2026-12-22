@@ -1,4 +1,4 @@
-/* The movie player object file (retail 0x08a3c0 to 0x08c3e4): plays a PMF movie through
+/* The movie player object file (retail 0x08a71c to 0x08c3e4): plays a PMF movie through
    sceMpeg with a display, a read, a movie and (for movies with sound) a sound thread. One
    player exists at a time (g_moviePlayer); the state globals tell the game whether a movie is
    starting, playing or finished. The introduction movies carry hard subtitles, a timing
@@ -13,7 +13,6 @@ void BeginCallList();
 void EndCallList();
 
 extern "C" {
-int strcmp(const char *, const char *);
 int iprintf(const char *, ...);
 void *malloc(unsigned int size);
 void free(void *p);
@@ -81,24 +80,6 @@ extern int g_movieState;   /* 1 while a player exists, -1 just after it ended */
 extern int g_movieFramesPlayed;   /* frames played */
 extern int g_movieNumber;   /* the movie number */
 
-/* A data package: one archive file from the disc, whose entries are looked up by name. */
-class CPackage {
-public:
-    CPackage() { package = -1; }
-    ~CPackage() { Release(); }
-    void Allocate(const char *name, void *heap, int fromTop);
-    void Release();
-    void Load(unsigned char noWait);
-    char *FindFile(const char *name);
-    int package;
-    int pad4[69];
-};
-
-/* A character of the subtitle text, kept as the byte it is. */
-struct TextByte {
-    char c;
-};
-
 /* The hard subtitle table. */
 class CMovieHardSub {
 public:
@@ -126,7 +107,7 @@ public:
 /* The movie stream file (its own object file). */
 class CMovieFile {
 public:
-    int MovieFileOpenStub(const char *name, int mode);
+    int MovieFileOpenStub(const char *name, int mode) __asm__("MovieFileOpenStub");
     int Open(const char *name, int mode) __asm__("_ZN10CMovieFile4OpenEPKc");
     int Close();
     int Read(void *buf, int size);
@@ -284,111 +265,6 @@ extern CMovieVpl *g_movieVpl;
 int ReadMoviePackets(void *data, int packets, void *param);
 int MovieDecodeThread(SceSize args, void *argp);
 
-/* @implements 0x08a3c0 us _ZN13CMovieHardSubC2Ev
-   WHAT IT DOES: Empties the table and sets the subtitle drawing defaults (position 240, 236,
-   width 246, scale 0.8, fade over 10 frames). */
-/* @implements 0x08a41c us _ZN13CMovieHardSubC1Ev
-   WHAT IT DOES: The same constructor (complete object version). */
-CMovieHardSub::CMovieHardSub()
-{
-    x = 240;
-    y = 236;
-    oneLineY = 246;
-    shadowOffset = 1;
-    scale = 0.8f;
-    shadowMode = 1;
-    fadeFrames = 10;
-    alpha = 1.0f;
-    count = 0;
-    alphaStep = alpha / fadeFrames;
-}
-
-/* @implements 0x08a478 us _ZN13CMovieHardSubD2Ev
-   WHAT IT DOES: The empty destructor. */
-/* @implements 0x08a480 us _ZN13CMovieHardSubD1Ev
-   WHAT IT DOES: The same (complete object version). */
-CMovieHardSub::~CMovieHardSub()
-{
-}
-
-/* @implements 0x08a488 us _ZN13CMovieHardSub4LoadEv
-   WHAT IT DOES: Opens the MovieHardSub package and parses its Hardsub text: for each "STR"
-   line it reads the start, end and id numbers into the next table entry; "END" stores the
-   entry count. An unknown word prints an error and returns 1; otherwise returns 0.
-   Remaining difference: retail reads the third number's digits with lbu and keeps the byte
-   in a register (seb at the compare and at the add, as for the word copy loop); every
-   spelling tried gives lb, which shifts the register choice of all three numbers.
-   `while ((ch = *p) != '\n')` compiles identically (lb). Retail's `move a1,v1` is a QImode
-   register copy, so its char lives in an unpromoted temporary, not a promoted local. */
-int CMovieHardSub::Load()
-{
-    char line[128];
-    CPackage pkg;
-    char word[64];
-    int n = 0;
-
-    pkg.Allocate("MovieHardSub", 0, 0);
-    pkg.Load(0);
-    char *p = pkg.FindFile("Hardsub");
-    if (*p) {
-        do {
-            int i;
-            int a, b, c;
-            Clear(word, 64);
-            for (i = 0; *p != ' ' && *p != '\n'; i++) {
-                word[i] = *p;
-                p++;
-            }
-            p++;
-            if (strcmp("END", word) == 0) {
-                count = n;
-                break;
-            }
-            if (strcmp("STR", word) != 0) {
-                iprintf("ERROR : (work)%s\n", word);
-                pkg.Release();
-                return 1;
-            }
-            a = 0;
-            while (*p != ' ') {
-                a = a * 10 + *p - '0';
-                p++;
-            }
-            p++;
-            b = 0;
-            while (*p != ' ') {
-                b = b * 10 + *p - '0';
-                p++;
-            }
-            p++;
-            c = 0;
-            TextByte next = *(TextByte *)p;
-            TextByte digit = next;
-            while (next.c != '\n') {
-                p++;
-                next = *(TextByte *)p;
-                c = c * 10 + digit.c - '0';
-                digit = next;
-            }
-            start[n] = a;
-            end[n] = b;
-            id[n] = c;
-            p++;
-            n++;
-        } while (*p);
-    }
-    pkg.Release();
-    return 0;
-}
-
-/* @implements 0x08a6f8 us _ZN13CMovieHardSub5ClearEPci
-   WHAT IT DOES: Zeroes n bytes of buf. */
-void CMovieHardSub::Clear(char *buf, int n)
-{
-    for (int i = 0; i < n; i++)
-        buf[i] = 0;
-}
-
 /* The movie files by number. */
 const char *g_movieFileNames[] = {
     "Movie/opening.pmf",
@@ -485,21 +361,16 @@ int GetMovieState(void)
     return g_movieState;
 }
 
-/* @draft 0x08a9cc us _ZN12CMoviePlayerC2EPKci
+/* @implements 0x08a9cc us _ZN12CMoviePlayerC2EPKci
    WHAT IT DOES: Sets the movie up: the memory pool, sceMpeg with its ring buffer and the
    video (and sound) streams, the display ring, the stream feeder, the sound queue, the
    subtitles for the introduction movies and the four threads; then opens the file and
    starts playing. A failure records 5 (decoder) or 1 (file) in g_movieError and marks the movie
    finished. */
-/* @draft 0x08ae24 us _ZN12CMoviePlayerC1EPKci
+/* @implements 0x08ae24 us _ZN12CMoviePlayerC1EPKci
    WHAT IT DOES: The same constructor (complete object version).
-   DRAFT (both): 1108 of 1112 bytes, 124 words, nearly all of them moved branches: retail keeps the
-   hard subtitle arm in line, stores through the address of g_movieHardSub and reads it again for
-   Load; ours puts the arm at the end (a block with a call is guessed at 30 percent). Storing through
-   an inline function's reference changes nothing; leaving by goto on the range test is worse.
-   Retail's exception table gives the call of CMovieHardSub's constructor a landing pad, so that
-   class (0x08a3c0 to 0x08a71c) was compiled in a file of its own. With it split off and the store
-   in a one turn loop, the loop stays: 1136 bytes. */
+   HOW: CMovieHardSub's constructor is in another object file, so it may throw: its call ends the block
+   and has a landing pad, the arm stays in line and g_movieHardSub is read again for Load. */
 CMoviePlayer::CMoviePlayer(const char *name, int sound)
 {
     displayThread = 0;

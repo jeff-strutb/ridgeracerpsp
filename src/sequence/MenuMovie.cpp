@@ -1580,15 +1580,23 @@ void _ZN6Select9CMainMenu9StepMovieEv(char *self)
 }
 
 
-/* @draft 0x074240 us ResultMenuAnswerQuery
+/* the owner's rows, as far as the query reads them */
+struct ResultMenuRow {
+    int value;
+    char pad4[24];
+};
+struct ResultMenuOwner {
+    char pad0[1060];
+    ResultMenuRow rows[8];
+};
+
+/* @implements 0x074240 us ResultMenuAnswerQuery
    WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
-   LEFT, 7 of 86 words: registers of cases 12 and 21. Retail has the remainder and the word of case 21 in a0 and forms
-   the row's address index first (index in v1, owner in v0); t, shared by the two cases, takes v1 here. With the
-   sums written out in each case, case 12 is exact, but case 21 then forms its own sum, one word too long. */
+   HOW: cases 12 and 21 leave through one variable, k (the remainder, the row's number), and share only the
+   final step, which the compiler joins. */
 int ResultMenuAnswerQuery(void *self, int a)
 {
-    int r, t, k, off;
-    char *o;
+    int r, k;
     switch (a) {
     case 10: {
         void *o = at<void *>(self, 12);
@@ -1609,19 +1617,16 @@ int ResultMenuAnswerQuery(void *self, int a)
         break;
     }
     case 12: {
-        void *o = at<void *>(self, 12);
-        int v = at<int>(o, 900) - 1;
-        t = v % 12;
-        goto add1;
-    }
-    case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28: {
-        k = a - 21;
-        off = k * 28;
-        t = at<int>(at<char *>(self, 12) + off, 1060);
-    add1:
-        r = t + 1;
+        int v = at<int>(at<void *>(self, 12), 900) - 1;
+        v %= 12;
+        k = v;
+        r = k + 1;
         break;
     }
+    case 21: case 22: case 23: case 24: case 25: case 26: case 27: case 28:
+        k = a - 21;
+        r = at<ResultMenuOwner *>(self, 12)->rows[k].value + 1;
+        break;
     case 45:
         r = at<int>(at<void *>(self, 12), 1024);
         break;

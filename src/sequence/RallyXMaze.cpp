@@ -167,12 +167,14 @@ static inline int Row(int c, int w) { return c / w; }
    before the row, cells are addressed through `cell + c` pointers, and the flag states are set
    through g_rallyXFlags[0], [1] and [k].
    WAITS: no
-   entry: a0 the maze (unused, read through g_rallyMap); exit: none
+   entry: none (the maze is read through g_rallyMap); exit: none
    The search for a free cell goes through a pointer to the cell's entry.
-   REMAINING DIFFERENCE: 87 words, same size: registers. In the flag loop retail holds the row
-   number in a2 and its offset in a3 with the loop count in t0; here they take v1, a2 and t2, and
-   the constants of both loops follow. */
-void PlaceMazeMarks(void *map)
+   REMAINING DIFFERENCE: 87 words, same size: registers, from one cause. Retail reads the free table at
+   used[r] in both tests (address v0, value v1, each local to its block) and still stores the seed ahead
+   of the first test. Plain `used[r]`, in a while, for or do loop or an inline search, gives retail's v0,
+   v1, a2, a3 but lets the seed's store sink into the branch's delay slot (4 bytes short); the pointer
+   u holds the store back, but it is one register over both blocks and shifts all the others. */
+void PlaceMazeMarks(void)
 {
     int used[16];
     for (int i = 0; i < 16; i++) {

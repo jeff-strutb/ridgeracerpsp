@@ -411,11 +411,10 @@ CInfoTimeAttack::~CInfoTimeAttack()
        sector and lap are cleared.
    WAITS: no
    entry: this, the race setup; exit: none
-   Remaining difference (444 of 494 words): the names of two globals. Which of
-   g_cellCopy's and g_raceInfoOwner's upper halves gets s8 turns on which name comes first in the
-   compiler's hash table: in retail it is g_cellCopy's, here g_raceInfoOwner's. With a name that
-   hashes ahead (g_cellData, for one) about a dozen words are left: a3 and t0
-   swapped between the time left and the car controller, and the first read of the sector count. */
+   Remaining difference (14 of 494 words): a3 and t0 swapped between the time left and the car
+   controller, whose priorities are within two per cent (reading s->m24 in place changes nothing), and
+   the information record is loaded after the sector count's cell for the first loop test, before it
+   in retail. */
 void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();

@@ -59,9 +59,10 @@ void DrawGlyphNumber(int x, int y, int value, unsigned int color)
 }
 
 /* Whether a message goes on: neither its end mark nor its count is reached. */
-static inline bool HasGlyph(const unsigned char *text, bool done)
+static inline bool HasGlyph(const unsigned char *text, int len)
 {
     bool open = *text != '>';
+    bool done = len <= 0;
 
     return open & !done;
 }
@@ -72,35 +73,34 @@ static inline bool HasGlyph(const unsigned char *text, bool done)
    len, '>' ends the text; codes 64 to 70 are the 24 x 24 icons (the first one drawn as the
    devil car when flag is set), 71 to 75 the 12 unit wide glyphs, the rest font glyphs.
    Returns 1 once len glyphs are drawn, 0 when the text ended first.
-   HOW: whether the count is used up is a flag, worked out before the loop and again only in the
-   arms that change the count. The loop's test is a value set ahead of the loop and at its end:
-   the end mark's test and the inverted flag joined with and.
+   HOW: the loop's test works out "count used up" itself and joins it, inverted, with the end mark's
+   test by and; the compiler keeps the count's own test over the arms that leave the count alone.
    WAITS: no
    entry: a0 text, a1 len, a2 flag; exit: v0 1 when the count was reached
-   REMAINING DIFFERENCE: 604 against 612 bytes: retail inverts the flag (xori) at each of the two
-   tests; here the inversion is moved to where the flag is set (partial redundancy elimination), so
-   s0 holds the inverted flag. With && or the test in line both tests become branches. */
+   REMAINING DIFFERENCE: the addresses of the two icon tables have each other's saved register (s7,
+   s8). Their priorities are equal (one use each), so the lower number goes first; retail's loop is
+   two instructions shorter when the registers are given out, which puts the second table ahead. */
 int DrawGlyphMessage(const unsigned char *text, int len, int flag)
 {
     int penX = 0, penY = 0;
-    bool done = len <= 0;
 
     AppendTextureEnable(1);
     SetSpriteSize(8, 8);
-    for (bool more = HasGlyph(text, done); more; more = HasGlyph(text, done)) {
-        if (*text == '<') {
+    while (HasGlyph(text, len)) {
+        unsigned char c = *text;
+
+        if (c == '<') {
             AppendSpriteColour((text[3] << 16) | (text[2] << 8) | text[1] | 0xff000000u);
             text += 3;
-        } else if (*text == '=') {
+        } else if (c == '=') {
             penX = text[1];
             penY = text[2];
             text += 2;
-        } else if (*text == '?') {
+        } else if (c == '?') {
             len -= text[1];
             text++;
-            done = len <= 0;
         } else if (*text >= 64 && *text <= 70) {
-            int k = *text - 64;
+            int k = c - 64;
 
             SetSpriteSize(24, 24);
             if (flag && text[0] == 65)
@@ -111,19 +111,17 @@ int DrawGlyphMessage(const unsigned char *text, int len, int flag)
             SetSpriteSize(8, 8);
             continue;
         } else if (*text >= 71 && *text <= 75) {
-            int k = *text - 71;
+            int k = c - 71;
 
             SetSpriteSize(12, 8);
             DrawSprite(penX, penY, k * 12, 248);
             SetSpriteSize(8, 8);
             len--;
             penX += 12;
-            done = len <= 0;
         } else {
-            DrawSprite(penX, penY, (*text & 0x1f) * 8, (*text >> 5) * 8 + 232);
+            DrawSprite(penX, penY, (c & 0x1f) * 8, (c >> 5) * 8 + 232);
             len--;
             penX += 8;
-            done = len <= 0;
         }
         text++;
     }

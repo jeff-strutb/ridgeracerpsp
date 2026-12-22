@@ -539,8 +539,9 @@ static inline int rcm01ManagerKind(const RaceCar *car)
    cars with the car manager (each with its kind: 0 for the player kinds 1 and 0x1001, 2 for
    0x8001, else 1), and clears the blink flags.
    The copy in the try block leaves no code but keeps the instructions in their blocks.
-   REMAINING DIFFERENCE: 7 of 119 words: the test of the kind 0x8001 stands in the block before it in retail, with
-   the car's kind in v1; here it stays in its own block and the kind is in v0. */
+   REMAINING DIFFERENCE: 7 of 119 words: retail lifts the xor of the kind 0x8001 into the block before it, so the
+   scheduler did move between blocks there. Without the try block it does so here too, but then
+   also lifts the arguments after the join, which retail leaves in place. */
 void BeginRaceSequence(CarList *list, int number, void *seq)
 {
     g_raceMirroredCopy = number;

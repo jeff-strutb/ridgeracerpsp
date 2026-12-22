@@ -641,11 +641,11 @@ void C2DCourseMap::WorldToMap(float x, float z, float *outX, float *outY)
    right, bottom, then the texture rectangle), which is the order retail's stores give.
    WAITS: no
    entry: a0 this; exit: none
-   REMAINING DIFFERENCE: 24 words: retail loads 375, 2, 104 in that order; here 104 comes first and
-   the height's arithmetic before the width's, which moves the registers. */
+   REMAINING DIFFERENCE: 10 words, one block's order: retail loads 375 and 2 ahead of 104, here 104 comes
+   first. The corners are sums of their own (px + x0), not stored back into x0. */
 void C2DCourseMap::PlaceMapSprite()
 {
-    const float left = 375.0f, top = 2.0f;
+    float left = 375.0f, top = 2.0f;
     const MapInfo *m = &g_courseMaps[course];
     float mx = m->mx;
     float my = m->my;
@@ -653,24 +653,20 @@ void C2DCourseMap::PlaceMapSprite()
     float px, py, x0, x1, y0, y1;
 
     flip = OVERLAY(race)->IsCourseMirrored();
-    x1 = 104.0f - mx;
     x0 = -mx;
-    y1 = 104.0f - my;
+    x1 = 104.0f - mx;
     y0 = -my;
+    y1 = 104.0f - my;
     px = mx + left;
     py = my + top;
     if (flip) {
         x1 = -x1;
         x0 = mx;
     }
-    x1 = px + x1;
-    y1 = py + y1;
-    x0 = px + x0;
-    y0 = py + y0;
-    c[0].x = c[2].x = x0;
-    c[0].y = c[1].y = y0;
-    c[1].x = c[3].x = x1;
-    c[2].y = c[3].y = y1;
+    c[0].x = c[2].x = px + x0;
+    c[0].y = c[1].y = py + y0;
+    c[1].x = c[3].x = px + x1;
+    c[2].y = c[3].y = py + y1;
     c[0].u = c[2].u = 0.0f;
     c[0].v = c[1].v = 0.0f;
     c[1].u = c[3].u = 104.0f;
@@ -781,7 +777,7 @@ int C2DCourseMapNormal::Draw()
     return 1;
 }
 
-/* @draft 0x102730 us C2DCourseMapNormal9StepPiece
+/* @implements 0x102730 us C2DCourseMapNormal9StepPiece
    WHAT IT DOES: Updates the normal course map: places the player's marker (sprite 1, texture
    rectangle 0) at the car's map position; once the race has started (blink) and with two
    or more cars, places the second car's marker (sprite 8): in a wireless battle it is
@@ -791,11 +787,10 @@ int C2DCourseMapNormal::Draw()
    after a join when common subexpressions are first removed. The arms then form their own
    high part of g_raceInfo's address, which the later passes replace by the entry's (retail
    keeps the entry's in s2 for the whole function; with the kind compared in place the
-   wireless arm re-forms it).
+   wireless arm re-forms it). One variable takes both markers' handles, which ranks it above
+   that high part.
    WAITS: no
-   entry: a0 this; exit: v0 = 0
-   REMAINING DIFFERENCE: 10 words: s1 and s2 swapped (g_raceInfo's high part and the marker's
-   handle): the high part ranks above the handle here, below it in retail. */
+   entry: a0 this; exit: v0 = 0 */
 int C2DCourseMapNormal::StepPiece()
 {
     float mx, my;
@@ -803,7 +798,8 @@ int C2DCourseMapNormal::StepPiece()
     if (!C2DDecorationBase::StepPiece())
         return 0;
     WorldToMap(g_raceInfo->sub->x, g_raceInfo->sub->z, &mx, &my);
-    PlaceMarker(SpriteHandle(1), 0, 1, mx, my);
+    int s = SpriteHandle(1);
+    PlaceMarker(s, 0, 1, mx, my);
     if (!blink && g_raceInfo->sub->m2212 >= 0)
         blink = 1;
     if (!blink)
@@ -812,8 +808,7 @@ int C2DCourseMapNormal::StepPiece()
         return 0;
     WorldToMap(g_raceInfo->car->x, g_raceInfo->car->z, &mx, &my);
 
-    int s = SpriteHandle(8);
-
+    s = SpriteHandle(8);
     if (!r2p01IsWireless(race))
         PlaceMarker(s, 2, 1, mx, my);
     else if (g_raceInfo->car->m76 == 0 || g_raceInfo->showGhost == 0)
@@ -850,20 +845,19 @@ int C2DCourseMapWbattle::Draw()
     return 1;
 }
 
-/* @draft 0x102aa0 us C2DCourseMapWbattle9StepPiece
+/* @implements 0x102aa0 us C2DCourseMapWbattle9StepPiece
    WHAT IT DOES: The wireless battle map's step: hides the nine car markers, then places a
    marker for every car of the race's list: the player's (flag bit 0) with marker 9, the other
    cars that are running with markers 8 downwards, each in its colour rectangle (its index plus 3
    or plus 11). Returns 0.
    HOW: the marker's sprite and rectangle are two variables both arms set, so they live in the
-   argument registers and the reads of the car list use the free result registers.
+   argument registers and the reads of the car list use the free result registers. The map
+   position is two floats, not an array: g_raceInfo is then loaded after the handle has left v0.
    WAITS: no
-   entry: a0 this; exit: v0 = 0
-   REMAINING DIFFERENCE: 17 words: retail loads g_raceInfo into v0 after the handle has left it, here
-   it is loaded before that and takes v1, in both arms. */
+   entry: a0 this; exit: v0 = 0 */
 int C2DCourseMapWbattle::StepPiece()
 {
-    float m[2];
+    float mx, my;
     int i, j, k, n;
     int s, rect;
 
@@ -879,15 +873,15 @@ int C2DCourseMapWbattle::StepPiece()
         if (!c)
             continue;
         if (c->m80 & 1) {
-            WorldToMap(c->x, c->z, &m[0], &m[1]);
+            WorldToMap(c->x, c->z, &mx, &my);
             s = SpriteHandle(9);
             rect = g_raceInfo->list[j]->m100 + 3;
-            PlaceMarker(s, rect, 1, m[0], m[1]);
+            PlaceMarker(s, rect, 1, mx, my);
         } else if (c->m76) {
-            WorldToMap(c->x, c->z, &m[0], &m[1]);
+            WorldToMap(c->x, c->z, &mx, &my);
             s = SpriteHandle(8 - k++);
             rect = g_raceInfo->list[j]->m100 + 11;
-            PlaceMarker(s, rect, 1, m[0], m[1]);
+            PlaceMarker(s, rect, 1, mx, my);
         }
     }
     return 0;
@@ -1615,8 +1609,9 @@ int C2DInfoWin::Draw()
    away and returns to state 0. Every call ends by scrolling the background strip
    (ScrollStrip). Returns 0.
    HOW: the two panels are placed by one inline member, which reads each handle before the place.
-   REMAINING DIFFERENCE: 21 words, same size: the order of li a1 / move a0 at three second panel
-   calls; the order of a few loads of constants and members; the copy of h in state 6. */
+   REMAINING DIFFERENCE: 16 words, same size: move a0 / move a1 at four panel calls (with the handle as
+   a direct argument those four are right and the others turn), the two floats of the second time's
+   place, the race's load for the qualifying place, and the copy of t in state 6 (v0, here t0). */
 int C2DInfoWin::StepPiece()
 {
     float p[2];
@@ -1713,7 +1708,7 @@ int C2DInfoWin::StepPiece()
 
             SpriteGroupSetWindow(gr, SpriteHandle(3), 10, 162, 110, 262);
         }
-        Fade(0, 0.5f);
+        FADE(0, 0.5f);
         SetDiscScale(0.0f);
         OVERLAY(race)->SetRecordsShown(1);
         step = 2;

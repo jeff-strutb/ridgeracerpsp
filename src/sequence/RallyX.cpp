@@ -382,7 +382,8 @@ void RallyXNewGame(void)
    PlaceMazeMarks takes no argument: a0 only holds the maze on its way to g_rallyMap.
    REMAINING DIFFERENCE: 30 of 153 words: the player's pointer and x swap v1 and a0 (x's four step
    sum is served first, 1374 against 1314; the pointer lives two instructions too long), and the
-   cell's column and row are stored after the speed and the moved flag in retail.
+   cell's column and row are stored after the speed and the moved flag in retail (storing the tile before
+   the position does that, but it also swaps the start row and the stage list).
    WAITS: no
    entry: g_rallyXStage and g_rallyXStageList chosen; exit: phase 1 (the count in) */
 void RallyXStartRound(void)
@@ -490,7 +491,8 @@ void RallyXDemoEnter(void)
    The cells are ints and the speeds go through short locals (retail loads them with lh).
    REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
    position in a0, here the other way round (the constant 1 is served before the pointer, 1260
-   against 1232: the pointer lives one instruction too long).
+   against 1232: the pointer lives one instruction too long). The tile is stored before the position, as
+   in the enemies' loop: the stores are then in retail's order.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
@@ -498,10 +500,10 @@ void RallyXResetRound(void)
     short sx = g_rallyMap->startX;
     short sy = g_rallyMap->startY;
     int startCell = sy * 32 + sx;
-    g_rallyXPlayer.x = sx * 384 + 192;
-    g_rallyXPlayer.y = sy * 384 + 192;
     g_rallyXPlayer.cx = sx;
     g_rallyXPlayer.cy = sy;
+    g_rallyXPlayer.x = sx * 384 + 192;
+    g_rallyXPlayer.y = sy * 384 + 192;
     g_rallyXPlayer.trail[0] = startCell;
     g_rallyXPlayer.trail[1] = startCell;
     g_rallyXPlayer.dir = 0;
@@ -1317,7 +1319,8 @@ static inline unsigned int WallTileColour()
    The column's x goes back to the left edge at the end of each row, and a flag's state is
    read again before it is cleared.
    REMAINING DIFFERENCE: 7 of 299 words: the column's step of a drawn cell is moved up in front of
-   the test for a wall; retail has it at the call that sets the colour.
+   the test for a wall; retail has it at the call that sets the colour. Written at that call, 17 words
+   differ: the first scheduling pass prefers it to the white colour's load.
    WAITS: no
    entry: a sprite list is open and the maze loaded; exit: the maze's sprites are appended */
 void RallyXDrawMaze(void)
