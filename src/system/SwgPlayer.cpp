@@ -12013,7 +12013,7 @@ struct swg05NativeHook { const char *name; int kind; int count; unsigned call; }
    HOW: the converted arguments go into a heap block of words as long as the argument list; a letter other than I and F ends the conversion. The block holds longs, apart from the int fields read meanwhile. The answer word is a union of integer and float, also used to pass the float argument.
    WAITS: no
    entry: a0 = result handle, a1 = object, a2 = how it is used (not looked at), a3 = table entry; exit: v0 = a0
-   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after. In the first schedule our clear finds the store unit busy and goes in the free slot; retail has one more cheap instruction there that is gone later. */
+   Remaining difference: 2 of 229 words: retail stores the second word of the first table copy (20(sp)) before it clears the block pointer, ours after. In the first schedule our clear finds the store unit busy and goes in the free slot; retail has one more cheap instruction there that is gone later. An answer set up in its declaration ahead of the pointer gives 4 words. */
 swg05Result AnCASContextSWGHandlerInvoke(swg05NativeCall *self, int how, const swg05NativeHook *hook) {
     unsigned call = hook->call;
     if (call >= 5) return swg05Result();
@@ -14659,7 +14659,7 @@ struct swg08MovieEntry { void *movie; char *owner; };
    HOW: the object is built with a placement new on a block from the inline allocator; its placement delete takes the same argument, so the unwinding path holds a second allocation that runs into the first one's return.
    WAITS: no
    entry: a0 = owner, a1, a2 = the constructor's id and file, a3 = movie header (first word: slot count), t0 = slot or -1, t1 = do not tell the listener; exit: v0 = movie, null without memory
-   STILL DIFFERS: (556 bytes against 572, 135 of 143 words) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack. Ours loses that copy in the global copy propagation (without that pass it stays), so in retail the copy does not reach the unwinding path on every way there. Classes with virtual destructors, a base of the base, a base constructor and an inline maker of the object do not change it. */
+   STILL DIFFERS: (556 bytes against 572, 135 of 143 words) retail keeps a second pointer to the memory object (s5) for the object's base in the unwinding path, and with it the listener flag goes to the stack. Ours loses that copy in the global copy propagation (without that pass it stays), so in retail the copy does not reach the unwinding path on every way there. Classes with virtual destructors, a base of the base, a base constructor, an allocator base with one more allocator in every take() and an inline maker of the object do not change it; the call site table is retail's. */
 void *SwgMemoryNewMovieController(char *s, int a1, int a2, int *n, int k, unsigned char fl) {
     swg08MovieAllocator allocator;
     swg08Movie *movie = new (allocator.allocate(sizeof(swg08Movie))) swg08Movie(new swg08MovieMemory(s, *n), *(void **)(s + 4), a1, a2, n, k);
@@ -17742,7 +17742,8 @@ inline swg05Text swg05ClipNode::name() const {
    HOW: each turn puts the name of one clip, with a dot ahead of it unless it is the outermost, before the path so far. The strings are freed by a call that cannot throw.
    WAITS: no
    entry: a0 = machine; exit: none
-   Remaining difference: 4 of 388 words: s7 and s8 (the iterator's and the clip's stack place) are exchanged. Both rank equal, so the lower pseudo number wins, and those numbers follow the hash order of the common subexpression pass: 117 buckets here, 119 give retail's order. That is 456 to 463 or 472 to 479 instructions ahead of that pass, against 466. */
+   Remaining difference: 4 of 388 words: s7 and s8 (the iterator's and the clip's stack place) are exchanged. Both rank equal, so the lower pseudo number wins, and those numbers follow the hash order of the common subexpression pass: 117 buckets here, 119 give retail's order. That is 456 to 463 or 472 to 479 instructions ahead of that pass, against 466.
+   The id tested through PropertyKey::known gives 469 but moves other registers; the text allocator made inside the release gives 421; the release written out in the destructor or through swg05ExchangeAndAdd stays at 466. */
 void ASContextTargetPath(ASContext *vm) {
     HandleList &stack = vm->stack;
     VarHandle h = stack.back(); stack.pop_back();
