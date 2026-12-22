@@ -612,15 +612,16 @@ void CCamEye3::Start(int *arg)
    HOW: the angles looked along are a local set to zero and then copied over (retail's zero
    rotation and the copy share one stack slot, and the third angle's store is dead).
    REMAINING DIFFERENCE: 5 words: t0 and t1 are swapped between the first and the last word of the
-   angles' copy: the last word ranks just above the first (302 against 293); one more instruction
-   between the loads and the stores would level them. It is not a constant's load: those are moved to
-   their use before registers are given. The 1.0f in a local ahead of the call changes the registers
-   behind it (15 words), the lens halved in place moves a load (8). The lens through half and full locals (as in
-   CCamEye1) or an inline, the view read before the copies: the same words. The view taken in the
-   call or between the copies, the lens set first or stored before the angles, the first angle
-   copied as an angle (as CCamDammyEye3 does): all further off.
-   The store of the angles' last word ties with that of the eye's last word and goes first by source
-   order; one place later would do. It would need angles that do not alias the view's floats. */
+   angles' copy. local-alloc ranks the last word (2 references over 11 instructions) just above the
+   first (3 over 17). One more instruction between the last word's load and its store, leaving no code,
+   would level them, and the first, born first, would win; a store one place later would do too.
+   TRIED, same 5 words: the pose as a struct, or filled by a member through pointers or references,
+   turn and eye put by separate helpers, lens as locals or inline, the lens product written out twice,
+   the zero rotation's fields set in other ways, the view read before the copies.
+   TRIED, further off: the first angle copied as an angle (32), 1.0f in a local (15), lens set first
+   (16), eye copied first (17); longer: brace initialised eye or angles, getters by value or reference, setters.
+   A memberwise operator= of the angles gives the registers but is one instruction too long and
+   breaks 0x0c4df4. */
 void CCamEye3::ApplyToView()
 {
     Vec4 eye;

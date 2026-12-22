@@ -812,16 +812,16 @@ static inline void ctv01_SetBack(Vec4 &v)
    HOW: the look direction is set as a point (straight back, w = 1), turned in place, and the
    carried one is assigned to the member itself.
    REMAINING DIFFERENCE: 4 words: v0 and v1 are swapped in the last test of the shot's kind (retail
-   has the shot in v1 and the 2 in v0). Two arguments of the last call are moved up ahead of the
-   test's first load, retail moves them after it: they rank one above the load here (7 to 6), as the
-   copy of the result follows the call in its block. With an arm after it that block ends in a jump and
-   the load comes first (storing lookBlend in two arms does it, for one word more), so retail had
-   something behind the copy that left no code. The 7 and 6 are priorities, not numbers of dependents;
-   the copy's stores are at known, other offsets of this, so the shot's type cannot tie them to its load.
-   One argument move between the loads of the shot and of its kind is enough. A switch, an early return,
-   a local shot, a named result, the result through a pointer and an int result of RotatePair give the
-   same; lookBlend stored in the arm and cleared in an else is a word longer; the whole function written
-   anew with vectors by value is further off (114 words).
+   has the shot in v1 and the 2 in v0). sched1 lifts two arguments of the last call out of the arm
+   and issues them ahead of the test's first load: priority 7 (call, load, store of the result)
+   against 6. Retail issues at least one between the loads of the shot and of its kind. Anything
+   behind the result's copy in its block would lower the 7, but the listing shows nothing there.
+   TRIED, same 4 words: a switch (also with the other kinds named), early returns, a local shot, a
+   named result, a second reference to the direction, a quaternion operator returning the vector, the
+   look part as a member of its own, an int result of RotatePair.
+   TRIED, further off: result through a pointer (10), both turns in one inline (35), a conditional
+   expression or an inline returning the vector (460 bytes), lookBlend stored in both arms (424
+   bytes, but the load does come first).
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
