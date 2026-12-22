@@ -1582,18 +1582,9 @@ void _ZN6Select9CMainMenu9StepMovieEv(char *self)
 
 /* @draft 0x074240 us f_074240
    WHAT IT DOES: answers a menu state query by code (10..77) from the parent object at self+12: returns and clears a flag, indexed byte tables, a 1..12 cycling index, fields at +1024, +996, +1044 and +1030 and several equality/non-zero tests; 0 for unknown codes.
-   Remaining difference (2026-11-16, diagnosis only, nothing changed): global-alloc gives t
-   (shared by cases 12 and 21-28 through add1) v1 where retail has a0: retail computes the
-   remainder in place in a0 (subu a0,a0,v0) and loads case 21's word into a0; the index
-   arithmetic of case 21 then swaps v0/v1. Folding v and k into t (`t = ...-1; t = t % 12;`,
-   `t = a - 21; off = t * 28;`) gives retail's in-place remainder but ties t to a's a1
-   (14 words): retail's k is not tied to a. Folding only v into t (k separate) gives the in-place
-   remainder but t lands in a1 and o in a0 (13 words): t still conflicts with a's register.
-   A rewrite with a row structure and the two sums written out per case graded 340 bytes, 44
-   words off, so this body was put back.
-   Case 21 as t = a - 21; r = t * 28; t = field; with case 12 as here: 33 words, r and t change places (a0, a1).
-   Both sums written out per case, with a local k: case 12 is then exact, but case 21 forms its own sum, 4 bytes
-   too long, which also spoils the table check of 0x074150 before it. */
+   LEFT, 7 of 86 words: registers of cases 12 and 21. Retail has the remainder and the word of case 21 in a0 and forms
+   the row's address index first (index in v1, owner in v0); t, shared by the two cases, takes v1 here. With the
+   sums written out in each case, case 12 is exact, but case 21 then forms its own sum, one word too long. */
 int f_074240(void *self, int a)
 {
     int r, t, k, off;
@@ -1667,15 +1658,14 @@ int f_074240(void *self, int a)
 }
 
 
-/* @draft 0x06dac0 us f_06dac0
+/* @implements 0x06dac0 us f_06dac0
    WHAT IT DOES: answers a question of the main menu's movie that names one entry of a list: whether a tour, course
    or car is newly open, a tour's progress, points and car level, a car's maker, which prizes are won. Questions
    it does not know give 0.
    HOW: a switch over the question number (34 to 83); each arm reads the menu's own tables at the entry given.
    Questions 40 and 44 answer 0 only for an entry that is open and has been shown as new already.
-   LEFT: 4 bytes too long, 71 words; exact up to question 36. There retail has i in a3, as in 34, and no copy of
-   the car count: with one i for both loops that matched, but then entry moved out of a2 and the answer took its
-   place. In 40 and 44 the branches are retail's; it keeps menu plus entry in a0 for both flags, we in v0.
+   One i serves both loops. Unknown entries break to the shared return 0 at the end: with a return of their own in
+   each arm the answer is set 18 times and is given a register before the entry is, which moves the entry out of a2.
    WAITS: no
    entry: self, the question, the entry; exit: the answer */
 struct Menu01Tables {
@@ -1708,10 +1698,11 @@ struct Menu01Tables {
 #define OWNER at<Menu01Tables *>(self, 12)
 int f_06dac0(void *self, int query, int entry)
 {
+    int i;
     switch (query) {
     case 34: /* no newly opened car of this class has been shown yet */
         if (entry >= 1 && entry <= 7) {
-            for (int i = 1; i < OWNER->carCount; i++)
+            for (i = 1; i < OWNER->carCount; i++)
                 if (OWNER->carUnlocked[i] && OWNER->carUnlockShown[i] && OWNER->carClass[i] == entry)
                     return 0;
             return 1;
@@ -1724,22 +1715,18 @@ int f_06dac0(void *self, int query, int entry)
             return 11;
         return OWNER->tourProgress[entry];
     case 36: /* the game has a car good enough for the tour */
-        for (int i = 1; i < OWNER->carCount; i++)
+        for (i = 1; i < OWNER->carCount; i++)
             if (OWNER->carClass[i] >= OWNER->tourCarLevel[entry])
                 return 1;
-        return 0;
+        break;
     case 40:
-        if (entry < 0)
-            return 0;
-        if (!OWNER->courseUnlocked[entry] || !OWNER->courseUnlockShown[entry])
-            return 1;
-        return 0;
+        if (entry >= 0)
+            return !(OWNER->courseUnlocked[entry] && OWNER->courseUnlockShown[entry]);
+        break;
     case 44:
-        if (entry < 0)
-            return 0;
-        if (!OWNER->carUnlocked[entry] || !OWNER->carUnlockShown[entry])
-            return 1;
-        return 0;
+        if (entry >= 0)
+            return !(OWNER->carUnlocked[entry] && OWNER->carUnlockShown[entry]);
+        break;
     case 64:
         if (entry >= 0)
             return OWNER->carMaker[entry] + 1;
@@ -1754,7 +1741,7 @@ int f_06dac0(void *self, int query, int entry)
         if ((unsigned)entry < 7)
             return OWNER->type3PrizeWon[entry];
         if ((unsigned)(entry - 7) < 3)
-            return at<bool>((char *)OWNER + entry, 2324); /* type4PrizeWon[entry - 6] */
+            return OWNER->type4PrizeWon[entry - 6];
         if (entry == 100)
             return OWNER->gameCompleted;
         break;
@@ -2903,13 +2890,10 @@ struct MenuOwner {
    HOW: a switch over the question number (1 to 250), each arm returning by itself. Asking whether something
    happened clears its flag. Lists are asked for in two steps: one question fills the list and marks its entries as
    shown, the next takes the last entry off it each time. One i serves the loops; the owner pointer is read
-   again at each use, except in questions 7 and 30.
-   LEFT: question 7: retail walks tourProgress with a stepped pointer (owner + 2177, set after the count is
-   copied), we add i to the base each time, one instruction more, which shifts the code up to question 30.
-   Question 30: retail loads the owner into a3, reads the miles, then copies it to s0; we load s0 at once. With
-   OWNER read at each use instead of the local menu the copy appears as in retail, but two places later; the same
-   change in question 7 adds one instruction there, so the two together were 4 bytes too long. Next: OWNER at each
-   use in question 30 only, once question 7 is right.
+   again at each use. The tour progress sits in a record of its own at +2168: counted from the record, the
+   array's address is formed in two steps, and only then does the loop of question 7 walk a stepped pointer.
+   LEFT, 8 of 693 words, in question 30: the order in one block. Retail reads the miles and copies the owner to s0
+   one and three places earlier among the loads of the distance table.
    WAITS: no
    entry: self, the question; exit: the answer */
 struct Menu01List {
@@ -2919,6 +2903,11 @@ struct Menu01List {
 struct Menu01PrizeList {
     int count;
     int item[10];
+};
+struct Menu01Record {
+    void *vtable;
+    int type;
+    unsigned char tourProgress[48];
 };
 struct Menu01State {
     char pad0[453];
@@ -2962,8 +2951,8 @@ struct Menu01State {
     int m1588;
     char pad1592[2164 - 1592];
     bool dataPresent;
-    char pad2165[2176 - 2165];
-    unsigned char tourProgress[48];
+    char pad2165[2168 - 2165];
+    Menu01Record record; /* +2168 */
     char pad2224[2228 - 2224];
     float distanceMiles;
     char pad2232[2236 - 2232];
@@ -3038,17 +3027,13 @@ int f_06cfec(void *self, unsigned int query)
         return OWNER->mode;
     case 4:
         return OWNER->m1537;
-    case 7: { /* every tour is won */
-        Menu01State *menu = OWNER;
-        if (!menu->wonTour)
+    case 7: /* every tour is won */
+        if (!OWNER->wonTour)
             return 0;
-        for (i = 1; i < menu->tourCount; i++) {
-            const unsigned char *progress = menu->tourProgress;
-            if (progress[i] != 10)
+        for (i = 1; i < OWNER->tourCount; i++)
+            if (OWNER->record.tourProgress[i] != 10)
                 return 0;
-        }
         return 1;
-    }
     case 8:
         return 1;
     case 9: /* a custom tour is set up */
@@ -3070,7 +3055,7 @@ int f_06cfec(void *self, unsigned int query)
     case 14: /* the first tour won whose win has not been shown */
         OWNER->wonTour = 0;
         for (i = 1; i < OWNER->tourCount; i++) {
-            if (OWNER->tourProgress[i] == 10 && !OWNER->tourWinShown[i]) {
+            if (OWNER->record.tourProgress[i] == 10 && !OWNER->tourWinShown[i]) {
                 OWNER->tourWinShown[i] = 1;
                 break;
             }
@@ -3083,7 +3068,7 @@ int f_06cfec(void *self, unsigned int query)
         if (!OWNER->wonTour)
             return 0;
         for (i = 1; i < OWNER->tourCount; i++)
-            if (OWNER->tourType[OWNER->wonTour] == OWNER->tourType[i] && OWNER->tourProgress[i] != 10)
+            if (OWNER->tourType[OWNER->wonTour] == OWNER->tourType[i] && OWNER->record.tourProgress[i] != 10)
                 return 0;
         return OWNER->tourType[OWNER->wonTour];
     case 16:
@@ -3176,18 +3161,17 @@ int f_06cfec(void *self, unsigned int query)
     case 30: { /* list the distances reached that have not been shown */
         __builtin_memcpy(distanceStep, D_1a52d4, sizeof distanceStep);
         float miles = OWNER->distanceMiles;
-        Menu01State *menu = OWNER;
         unsigned kilometres = (unsigned)((double)miles * 1.609344);
-        menu->distancePrizes.count = 0;
+        OWNER->distancePrizes.count = 0;
         for (i = 0; i < 10; i++)
-            menu->distancePrizes.item[i] = 0;
+            OWNER->distancePrizes.item[i] = 0;
         for (i = 0; i < 8; i++) {
-            if (!menu->distancePrizeShown[i] && kilometres >= (unsigned)distanceStep[i]) {
-                menu->distancePrizeShown[i] = true;
-                menu->distancePrizes.item[menu->distancePrizes.count++] = i + 1;
+            if (!OWNER->distancePrizeShown[i] && kilometres >= (unsigned)distanceStep[i]) {
+                OWNER->distancePrizeShown[i] = true;
+                OWNER->distancePrizes.item[OWNER->distancePrizes.count++] = i + 1;
             }
         }
-        return menu->distancePrizes.count;
+        return OWNER->distancePrizes.count;
     }
     case 31:
         if (OWNER->distancePrizes.count <= 0)
@@ -3941,11 +3925,11 @@ extern signed char g_rallyXAttract;
    at a leaf of the compare tree, but it counts in the tree's balance, which gives how many there are and
    between which ids. Those whose value is not fixed by that are marked "leaf label". With them GCC's
    balancing gives retail's tree node for node.
-   STILL DIFFERS: mostly one register. Retail keeps the return value in t2, ours in a1, where it merges with the
-   a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: 12 bytes short); 5002019's kind and 6035007's
-   lists take other registers with it. 5001006: the second line's y is in s2 for s0, and a few argument moves are
-   in another order. 6035007: early returns, not one test of three, give retail's plain beqz. 6035018: the name's
-   address is formed before the test, in retail after it, with either form of the test.
+   LEFT, 6648 bytes against 6660: one register. Retail keeps the return value in t2, ours in a1, where it merges with
+   the a1 = 0 of three SwgSetTextRef calls (3003007, 3005009, 6042009: the 12 bytes) and shifts all that follows;
+   5002019's kind and 6035007's lists take other registers with it. Lined up, about 100 of 1665 words differ.
+   In 5001006 retail has y and the second line both in s0, y read again from f21: x and y would have to live over
+   more than one block, which would also keep a1 from the return value. 6035018: number before name, 2 words.
    WAITS: no
    entry: self, the item's name, its place, four text scale and colour values; exit: 0 or 1 */
 struct ItemSlots {
@@ -4521,20 +4505,24 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 6035007:
-        if (OWNER->rowName && OWNER->rowPercent && OWNER->rowPoints) {
-            t = OWNER->rowPoints[OWNER->raceRow];
-            if (t >= 1000)
-                t = 999;
-            sprintf(buf, D_1a5e10, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
-            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
-        }
+        if (OWNER->rowName == 0)
+            return 1;
+        if (OWNER->rowPercent == 0)
+            return 1;
+        if (OWNER->rowPoints == 0)
+            return 1;
+        t = OWNER->rowPoints[OWNER->raceRow];
+        if (t >= 1000)
+            t = 999;
+        sprintf(buf, D_1a5e10, OWNER->rowName[OWNER->raceRow], OWNER->rowPercent[OWNER->raceRow], t);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, mode, buf);
         return 1;
     case 6035018 ... 6035025:
         i = n - 6035018;
-        if (OWNER->playerName[i].c[0]) {
-            sprintf(buf, D_1a5e20, i + 1, OWNER->playerName[i].c);
-            DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, 0, buf);
-        }
+        if (OWNER->playerName[i].c[0] == 0)
+            return 1;
+        sprintf(buf, D_1a5e20, i + 1, OWNER->playerName[i].c);
+        DrawKanaProportionalNoAlign(&w, (int)fx, (int)fy, f2, f3, f4, f5, 0, buf);
         return 1;
     case 6035026 ... 6035033:
         i = n - 6035026;
@@ -4734,9 +4722,9 @@ extern "C" {
    arrays of it: index plus owner is formed once and shared by the tables. The text buffer and the text style are
    records of their own, so no other local takes over their stack slots. The black-out is written in both the
    mode 1 and the mode 5 arm.
-   Remaining difference: 8 of 1169 words when last graded; what shows is the order of independent stores. At +0x184 the store to
-   material.colour0 comes one place before the one to light.x, retail has it after; at +0xbc0 (the underline)
-   the zero of r.v[2] is stored last of four, in retail first. Statement order or field types not found.
+   The material's colours are an array, with the specular colour in the same record.
+   LEFT, 4 of 1169 words, at +0xbc0 (the underline): the order of independent stores. Retail stores the zero of
+   r.v[2] first of four, we store it last. The same order is in 0x0eb440; the statement that gives it is not found.
    WAITS: no
    entry: self the layer, mode 0 to 5; exit: nothing */
 struct Rgba {
@@ -4760,10 +4748,8 @@ struct Direction {
     float x, y, z;
 };
 struct menu03Material {
-    int colour0;
-    int m4;
-    int colour2; /* +8 */
-    int m12;
+    int colour[4]; /* 0 and 2 are used */
+    int specular;  /* +16 */
 };
 struct menu03Model {
     C8 place; /* position, then rotation */
@@ -4773,7 +4759,6 @@ struct menu03Model {
     Direction light; /* +1936 */
     char pad1948[1968 - 1948];
     menu03Material material; /* +1968 */
-    int specular;    /* +1984 */
     char pad1988[2000 - 1988];
     char paint[4]; /* +2000 */
 };
@@ -5031,9 +5016,9 @@ void f_0702cc(menu03Layer *self, int mode)
     modelLight->x = light.x;
     modelLight->y = light.y;
     modelLight->z = light.z;
-    material->colour2 = 0xaaaaaa;
-    model->material.colour0 = 0xaaaaaa;
-    model->specular = 0x8c8c8c;
+    material->colour[2] = 0xaaaaaa;
+    model->material.colour[0] = 0xaaaaaa;
+    model->material.specular = 0x8c8c8c;
     GuEnable(11);
     GuDisable(12);
     GuDisable(13);
@@ -5069,9 +5054,9 @@ void f_0702cc(menu03Layer *self, int mode)
     case 1:
         if (!(self->owner->carWon[self->owner->car] && self->owner->carShown[self->owner->car])) {
             _Z13BeginCallListv();
-            material->colour2 = 0;
-            model->material.colour0 = 0;
-            model->specular = 0;
+            material->colour[2] = 0;
+            model->material.colour[0] = 0;
+            model->material.specular = 0;
             _Z11EndCallListv();
             won = false;
             ColourBlock *colour = &model->colour;
@@ -5089,9 +5074,9 @@ void f_0702cc(menu03Layer *self, int mode)
         if (((self->owner->car - 1) % 9 >= 3 || self->owner->car == 57) &&
             !(self->owner->carWon[self->owner->car] && self->owner->carShown[self->owner->car])) {
             _Z13BeginCallListv();
-            material->colour2 = 0;
-            model->material.colour0 = 0;
-            model->specular = 0;
+            material->colour[2] = 0;
+            model->material.colour[0] = 0;
+            model->material.specular = 0;
             _Z11EndCallListv();
             won = false;
             ColourBlock *colour = &model->colour;
@@ -5284,10 +5269,9 @@ void _ZN6Select9CMainMenu5SetupEPvS1_(void *self, int a, char *p)
     _ZN8CMenuBgm4LoadEv(g_menuBgm);
     _Z14StartMenuMusicPvii(g_menuBgm, 1, -1);
 }
-/* @draft 0x071510 us f_071510
-   Remaining difference (4 of 203 words): the view's constants are literals and its stores follow SetScreen in
-   SequenceBase.cpp (512, 516, 504, 508, 528, 532, 520, 524). Left: retail stores the new view into self+516 before
-   the stores to its +520 and +524 and those to +512, +508 and +528 after them; we store it last. Cause not found.
+/* @implements 0x071510 us f_071510
+   HOW: the view's constants are literals and its stores follow SetScreen in SequenceBase.cpp; the flag at +520 is a
+   bool. As a char its store waits for every store into the new view, and self+516 is then written last.
    WHAT IT DOES: constructs a menu object in place: base menu constructor, vtable, the sub-object at +456, ten member objects (_ZN6Select18CCarGetObjMenuDataC1Ev, _ZN6Select15CCarObjMenuDataC1Ev, _ZN6Select13CMainMenuDataC1Ev, _ZN6Select15COptionMenuDataC1Ev x2, _ZN6Select13CSaveMenuDataC1Ev, _ZN6Select17CMainMenuSetData2C1Ev, _ZN6Select16CMusicPlayerDataC1Ev, _ZN6Select26CWirelessRaceEntryListDataC1Ev, _ZN6Select21CWirelessRaceListDataC1Ev), then allocates a 12-byte record, a 2736-byte object and a 576-byte screen-size record (480x272 scaled by D_1a526c) into fields 508/512/516 and starts them with CarListAllocate and CarListSet. */
 
 extern "C" void _ZN6Select9CBaseMenuC2Ev(void *);
@@ -5402,7 +5386,7 @@ inline XDer::XDer() {
         at<void *>(this, 512) = o27;
         X576 *o57 = new X576;
         at<void *>(this, 516) = o57;
-        at<char>(this, 520) = 0;
+        at<bool>(this, 520) = false;
         CarListAllocate(at<void *>(this, 508), 1);
         CarListSet(at<void *>(this, 508), 0, at<int>(this, 512), 0, 0);
     }
@@ -5467,7 +5451,7 @@ inline YDer::YDer() {
         at<void *>(this, 512) = o27;
         Y576 *o57 = new Y576;
         at<void *>(this, 516) = o57;
-        at<char>(this, 520) = 0;
+        at<bool>(this, 520) = false;
         CarListAllocate(at<void *>(this, 508), 1);
         CarListSet(at<void *>(this, 508), 0, at<int>(this, 512), 0, 0);
     }
@@ -5475,10 +5459,9 @@ inline YDer::YDer() {
 
 void f_071510(void *self) { new (self) XDer; }
 
-/* @draft 0x07183c us f_07183c
-   Remaining difference (4 of 203 words): the view's constants are literals and its stores follow SetScreen in
-   SequenceBase.cpp (512, 516, 504, 508, 528, 532, 520, 524). Left: retail stores the new view into self+516 before
-   the stores to its +520 and +524 and those to +512, +508 and +528 after them; we store it last. Cause not found.
+/* @implements 0x07183c us f_07183c
+   HOW: the view's constants are literals and its stores follow SetScreen in SequenceBase.cpp; the flag at +520 is a
+   bool. As a char its store waits for every store into the new view, and self+516 is then written last.
    WHAT IT DOES: twin of f_071510 using the float constants at D_1a5284..D_1a529c: constructs the menu object in place (base, sub-object, ten members, 12-byte record, 2736-byte object, 576-byte screen record) and starts it with CarListAllocate and CarListSet. */
 void f_07183c(void *self) { new (self) YDer; }
 
@@ -5609,8 +5592,8 @@ extern const float D_1a52a0;
 
 struct X1136 { char b[1136]; X1136() { f_0e55c0(this); } };
 
-/* @draft 0x07251c us f_07251c
-   Remaining difference (7 of 576 words): in case 6 retail sets up _Z14StartMenuMusicPvii's a0/a1 before the two stores (lui a0 first, the stores last) and fills the jump's delay slot with the 7232 store. Here flow2 cross-jumps the call into the shared tail before sched2, which ranks li v0/v1 (4, through the stores' cost 3) above lui a0 (2). Keeping the call in the block does not explain retail: built with -fno-crossjumping the stores rank 5 (cost 3 plus the call's 2), li v0 6 and lui 4, and the order is still li, li, sw, lui. Retail's order needs lui ranked above both li and the stores ranked last.
+/* @implements 0x07251c us f_07251c
+   HOW: the arms of the inner switch return 1 by themselves, the outer ones break to the shared return.
    WHAT IT DOES: loads saved menu state from the record p according to the kind _ZNK6Select9CMenuData4TypeEv(p) reports (4..28): kind 5 copies 292 bytes to self+1216 and, by the mode word at p+280, loads one of the rrm_300/800/500/600 sub-menus and starts the sound state (_Z14StartMenuMusicPvii); kinds 4/11 copy 12 bytes to +2156, 10 copies 324 bytes to +1508 and calls SetSpeedUnitMph, 13 copies 40 bytes to +7468, 16/23/28 copy a byte flag, 19 copies 48 bytes and a float, 20 copies 28 bytes and restarts the menu sound, 25 copies 172 bytes to +7296, 26 copies 328 bytes to +536, creates the 1136-byte sound object if needed, starts it and plays the ATRAC SoundCarGet(Truck/Plane) sound; returns 1 when handled, else 0. */
 int f_07251c(char *self, char *p)
 {
@@ -5624,7 +5607,7 @@ int f_07251c(char *self, char *p)
             SwgMoviePlay(self + 4, "_root", 0);
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 2, -1);
-            break;
+            return 1;
         case 3:
             SwgMovieGotoLabel(self + 4, "_root", "rrm_800", 0);
             SwgMoviePlay(self + 4, "_root", 0);
@@ -5632,7 +5615,7 @@ int f_07251c(char *self, char *p)
             at<int>(self, 1224) = 3;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 5, -1);
-            break;
+            return 1;
         case 4:
             SwgMovieGotoLabel(self + 4, "_root", "rrm_800", 0);
             SwgMoviePlay(self + 4, "_root", 0);
@@ -5640,7 +5623,7 @@ int f_07251c(char *self, char *p)
             at<int>(self, 1224) = 2;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 4, -1);
-            break;
+            return 1;
         case 5:
             SwgMovieGotoLabel(self + 4, "_root", "rrm_500", 0);
             SwgMoviePlay(self + 4, "_root", 0);
@@ -5649,14 +5632,14 @@ int f_07251c(char *self, char *p)
             at<int>(self, 1224) = 1;
             _ZN8CMenuBgm4StopEv(g_menuBgm);
             _Z14StartMenuMusicPvii(g_menuBgm, 3, -1);
-            break;
+            return 1;
         case 6:
             SwgMovieGotoLabel(self + 4, "_root", "rrm_600", 0);
             SwgMoviePlay(self + 4, "_root", 0);
             at<int>(self, 7232) = 6;
             at<int>(self, 1224) = 4;
             _Z14StartMenuMusicPvii(g_menuBgm, 6, -1);
-            break;
+            return 1;
         case 0:
         case 1:
         case 7:
