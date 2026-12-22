@@ -5,3 +5,5 @@ addr,name,evidence
 0x07183c,_Z17MainMenuConstructPv,MainMenuConstruct as the sources that declare it as a C++ function call it
 0x1186c8,_Z9GuTexModeiiii,GuTexMode as the sources that declare it as a C++ function call it
 0x118948,_Z10GuTexImageiiiij,GuTexImage as the sources that declare it as a C++ function call it
+0x118afc,_Z10GuClutLoadij,GuClutLoad as the sources that declare it as a C++ function call it
+0x118ac4,_Z10GuClutModeiiii,GuClutMode as the sources that declare it as a C++ function call it

@@ -45,13 +45,13 @@ public:
 using namespace RRBios::TextureManager;
 
 void GuCallList(void *list);
-void f_1186c8(int format, int levels, int tmode, int swizzle);
-void f_118948(int level, int w, int h, int bw, unsigned int addr);
-void f_118ac4(int fmt, int shift, int mask, int start);
-void f_118afc(int num, unsigned int addr);
+void GuTexMode(int format, int levels, int tmode, int swizzle);
+void GuTexImage(int level, int w, int h, int bw, unsigned int addr);
+void GuClutMode(int fmt, int shift, int mask, int start);
+void GuClutLoad(int num, unsigned int addr);
 
-extern signed char D_1d1a08[];
-extern signed char D_1d1a10[];
+extern signed char g_sendTexelsPer16Bytes[];
+extern signed char g_uploadTexelsPer16Bytes[];
 
 /* @implements 0x024aec us _Z16CallTextureListsPN6RRBios14TextureManager5CInfoE
    WHAT IT DOES: Has the GE run a loaded texture's palette load list and select list. */
@@ -72,15 +72,15 @@ void CallTextureLists(CInfo *info)
 void SendFileTexture(TexHeader *h)
 {
     if (h->clutOfs) {
-        f_118ac4(h->clutFmt, 0, 255, 0);
-        f_118afc(h->clutNum, h->clut);
+        GuClutMode(h->clutFmt, 0, 255, 0);
+        GuClutLoad(h->clutNum, h->clut);
     }
     unsigned int img = h->image;
     if (!img)
         return;
     int levels = h->levels;
-    int n = D_1d1a08[h->format];
-    f_1186c8(h->format, levels, h->tmode, 1);
+    int n = g_sendTexelsPer16Bytes[h->format];
+    GuTexMode(h->format, levels, h->tmode, 1);
     int w = h->width;
     int ht = h->height;
     int bw = (w + n - 1) / n * n;
@@ -96,7 +96,7 @@ void SendFileTexture(TexHeader *h)
             th <<= 1;
             break;
         }
-    f_118948(0, tw, th, bw, img);
+    GuTexImage(0, tw, th, bw, img);
     int lv;
     for (lv = 0; lv < levels;) {
         bw >>= 1;
@@ -107,7 +107,7 @@ void SendFileTexture(TexHeader *h)
         th >>= 1;
         w >>= 1;
         ht >>= 1;
-        f_118948(lv, tw, th, bw, a);
+        GuTexImage(lv, tw, th, bw, a);
     }
 }
 
@@ -155,7 +155,7 @@ int UploadTexture(TexHeader *h, unsigned int *clutPos, unsigned int *pos, unsign
     unsigned int img = h->image;
     if (!img)
         return 0;
-    int n = D_1d1a10[h->format];
+    int n = g_uploadTexelsPer16Bytes[h->format];
     int w = h->width;
     int levels = h->levels;
     int ht = h->height;

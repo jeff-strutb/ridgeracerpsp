@@ -118,12 +118,12 @@ struct CCar {
     int m10140;
 };
 
-/* Per car tuning of a global car group (the 3 floats of the global D_240af4 at +228). */
+/* Per car tuning of a global car group (the 3 floats of the global g_comcarPace at +228). */
 struct CarGroup {
     char m0[228];
     float x, y, z;
 };
-extern CarGroup D_240af4;
+extern CarGroup g_comcarPace;
 
 /* A car's state as exchanged between consoles. */
 struct CarState {
@@ -171,37 +171,37 @@ struct CarState {
     void f_084ffc(CarState *s);
 };
 
-/* The race packet object (D_241804) and the game packet processor (g_gamePacketProc). */
+/* The race packet object (g_netRacePacket) and the game packet processor (g_gamePacketProc). */
 struct CNetRacePacket {
     int f_084048(unsigned int ch, CarState *car, char *b);
 };
-extern CNetRacePacket D_241804;
+extern CNetRacePacket g_netRacePacket;
 extern int g_gamePacketProc;
-extern int D_2466fc;
-extern int D_2466e0[8];
+extern int g_remoteStatesReceived;
+extern int g_carMovedFrames[8];
 
 extern "C" {
-void f_0b9d28(void *car, int a, int b);
-void f_0a78f0(void *);
-void f_0a79a0(void *);
-void f_0a79bc(void *);
-void f_0a7a48(void *);
-void f_0a7a78(void *);
-void f_0a7aa8(void *);
-void f_0a7ae0(void *);
-void f_0a7b18(void *);
-void f_0a7b60(void *);
-void f_0a7e70(void *);
-void f_0a881c(void *);
-void f_0a88ac(void *);
+void RidgeCarSetReplayState(void *car, int a, int b);
+void GroupStepFindPolygon(void *);
+void GroupStepFollowSegments(void *);
+void GroupStepChooseMode(void *);
+void GroupStepLocateWheels(void *);
+void GroupStepProjectWheels(void *);
+void GroupStepWheelHeights(void *);
+void GroupStepWheelGround(void *);
+void GroupStepBody(void *);
+void GroupStepBlendOffRoad(void *);
+void GroupStepFinish(void *);
+void StepOnFlatGround(void *);
+void StepBodyOnly(void *);
 }
 
-/* @implements 0x0c2f24 us f_0c2f24
+/* @implements 0x0c2f24 us StepGroupedCars
    WHAT IT DOES: Steps n cars (an array of car objects) through one frame: the cars that are
    active are split by their flag at +128 into the normal ones and the others; the normal
    ones run steps 156 to 204 and 80, the others step 156, 208 (with fixed arguments), 212 and
    80. */
-void f_0c2f24(int n, CCar *c)
+void StepGroupedCars(int n, CCar *c)
 {
     CCar *a[16];
     CCar *b[16];
@@ -261,7 +261,7 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
     }
 }
 
-/* @draft 0x0c32f0 us f_0c32f0
+/* @draft 0x0c32f0 us LevelGroupedCars
    WHAT IT DOES: Decides which of n cars are in the leveling state: the game database says
    whether the race mode levels cars ("CCar_Each", then "CCar_Level"). A car that is not in
    use is flagged, one that is not a normal car is cleared, and for the others the angle to
@@ -272,7 +272,7 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
    the cell value in s3; here the address lives shorter and takes s2 first.
    WAITS: no
    entry: n, player, c (n cars); exit: none */
-void f_0c32f0(int n, CCar *player, CCar *c)
+void LevelGroupedCars(int n, CCar *player, CCar *c)
 {
     int i;
     const char *row = (const char *)D_240900;
@@ -313,11 +313,11 @@ void f_0c32f0(int n, CCar *player, CCar *c)
     }
 }
 
-/* @implements 0x0c3514 us f_0c3514
-   WHAT IT DOES: Levels the cars (f_0c32f0) and then steps them as f_0c2f24 does, except that
-   the cars that are not normal get the global group vector D_240af4 as step 208's arguments.
+/* @implements 0x0c3514 us StepAndLevelCarGroup
+   WHAT IT DOES: Levels the cars (LevelGroupedCars) and then steps them as StepGroupedCars does, except that
+   the cars that are not normal get the global group vector g_comcarPace as step 208's arguments.
    Returns the number of normal cars. */
-int f_0c3514(int n, CCar *player, CCar *c)
+int StepAndLevelCarGroup(int n, CCar *player, CCar *c)
 {
     CCar *a[16];
     CCar *b[16];
@@ -325,7 +325,7 @@ int f_0c3514(int n, CCar *player, CCar *c)
     int nb = 0;
     int i;
     if (n <= 0) return 0;
-    f_0c32f0(n, player, c);
+    LevelGroupedCars(n, player, c);
     for (i = 0; i < n; i++) {
         if (c[i].m76) {
             if (!c[i].m128)
@@ -349,7 +349,7 @@ int f_0c3514(int n, CCar *player, CCar *c)
     for (i = 0; i < na; i++) a[i]->v204();
     for (i = 0; i < na; i++) a[i]->v80();
     for (i = 0; i < nb; i++) b[i]->v156();
-    for (i = 0; i < nb; i++) b[i]->v208(D_240af4.x, D_240af4.y, D_240af4.z);
+    for (i = 0; i < nb; i++) b[i]->v208(g_comcarPace.x, g_comcarPace.y, g_comcarPace.z);
     for (i = 0; i < nb; i++) b[i]->v212();
     for (i = 0; i < nb; i++) b[i]->v80();
     return na;
@@ -361,7 +361,7 @@ static inline bool cgu01Differ(const Vec4 &a, const Vec4 &b)
     return a.x != b.x || a.y != b.y || a.z != b.z;
 }
 
-/* @implements 0x0c3e34 us f_0c3e34
+/* @implements 0x0c3e34 us StepCarGroupPhysics
    WHAT IT DOES: Steps the physics sub objects (at +2128) of n cars given as an array of
    pointers: the cars that are in use are split into the normal ones and the others (the
    cars of kind 0x2002, or without bit 0 and with the flag at +128), and the normal ones run ten
@@ -370,7 +370,7 @@ static inline bool cgu01Differ(const Vec4 &a, const Vec4 &b)
    up in; each group is filled from two places.
    WAITS: no
    entry: n, cars; exit: none */
-void f_0c3e34(int n, CCar **cars)
+void StepCarGroupPhysics(int n, CCar **cars)
 {
     CCar *a[16];
     CCar *b[16];
@@ -393,35 +393,35 @@ void f_0c3e34(int n, CCar **cars)
                 b[nb++] = p;
         }
     }
-    for (i = 0; i < na; i++) f_0a78f0(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a79a0(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a79bc(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7a48(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7a78(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7aa8(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7ae0(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7b18(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7b60(&a[i]->sub);
-    for (i = 0; i < na; i++) f_0a7e70(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepFindPolygon(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepFollowSegments(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepChooseMode(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepLocateWheels(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepProjectWheels(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepWheelHeights(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepWheelGround(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepBody(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepBlendOffRoad(&a[i]->sub);
+    for (i = 0; i < na; i++) GroupStepFinish(&a[i]->sub);
     for (i = 0; i < nb; i++) {
         if (b[i]->m80 == 0x2002)
-            f_0a88ac(&b[i]->sub);
+            StepBodyOnly(&b[i]->sub);
         else
-            f_0a881c(&b[i]->sub);
+            StepOnFlatGround(&b[i]->sub);
     }
 }
 
-/* @implements 0x0c40b4 us f_0c40b4
+/* @implements 0x0c40b4 us FinishCarGroupStep
    WHAT IT DOES: Runs virtual steps 16 to 44 of the cars in use that are of an odd kind or
    not flagged, over a group of n cars given as an array of pointers, one step after
    another.
-   HOW: the cars are sorted as f_0c3e34 sorts them, without its test for a remote car; the second
+   HOW: the cars are sorted as StepCarGroupPhysics sorts them, without its test for a remote car; the second
    group is filled and not used.
    The "continue" after each of the first two appends decides the order of the blocks and which of
    the count and its test gets s2.
    WAITS: no
    entry: n, cars; exit: none */
-void f_0c40b4(int n, CCar **cars)
+void FinishCarGroupStep(int n, CCar **cars)
 {
     CCar *a[16];
     CCar *b[16];
@@ -453,22 +453,22 @@ void f_0c40b4(int n, CCar **cars)
     for (i = 0; i < na; i++) a[i]->v44();
 }
 
-/* @implements 0x0c42ac us f_0c42ac
+/* @implements 0x0c42ac us SettleCarGroup
    WHAT IT DOES: Runs 20 sub steps of a frame: each starts the cars in use of the array arr2
-   (f_0b9d28 and virtual step 12), runs the group steps (f_0c40b4) on list1, then runs virtual
+   (RidgeCarSetReplayState and virtual step 12), runs the group steps (FinishCarGroupStep) on list1, then runs virtual
    step 48 on the cars in use of arr2 and arr3. At the end it levels arr3 against arr2. */
-void f_0c42ac(int n1, CCar **list1, int n2, CCar *arr2, int n3, CCar *arr3)
+void SettleCarGroup(int n1, CCar **list1, int n2, CCar *arr2, int n3, CCar *arr3)
 {
     for (int k = 0; k < 20; k++) {
         if (arr2) {
             for (int i = 0; i < n2; i++) {
                 if (arr2[i].m76) {
-                    f_0b9d28(&arr2[i], 2, 0);
+                    RidgeCarSetReplayState(&arr2[i], 2, 0);
                     arr2[i].v12();
                 }
             }
         }
-        f_0c40b4(n1, list1);
+        FinishCarGroupStep(n1, list1);
         if (arr2) {
             for (int i = 0; i < n2; i++) {
                 if (arr2[i].m76) arr2[i].v48();
@@ -480,7 +480,7 @@ void f_0c42ac(int n1, CCar **list1, int n2, CCar *arr2, int n3, CCar *arr3)
             }
         }
     }
-    f_0c32f0(n3, arr2, arr3);
+    LevelGroupedCars(n3, arr2, arr3);
 }
 
 /* The length of a vector. */
@@ -494,22 +494,22 @@ struct BufState : CarState {
     BufState() { Init(); }
 };
 
-/* @draft 0x0c38f8 us f_0c38f8
+/* @draft 0x0c38f8 us SyncRemoteCars
    WHAT IT DOES: Keeps the states of the remote cars of a wireless race, for n cars (at most
    8; logs an error otherwise). The three static buffers hold the newest state received for each
    car (newest), the one before it (previous) and the smoothed state the car is driven from
    (current). With flag clear it reads each remote car's (kind 0x2002) newest packet, keeps a
    newer one and brings the state forward by the time since it was sent, and drives the car
    from the smoothed state. With flag set it takes each car's state for sending, and counts
-   down a 60 frame timer (D_2466e0) restarted whenever the car's position changed.
+   down a 60 frame timer (g_carMovedFrames) restarted whenever the car's position changed.
    HOW: the two positions are compared by an inline test that takes them by reference; the two
    speeds are worked out and not used.
    DIFFERS: 10 words: s7 and s8 swapped between the address of the previous states and the high half
    of g_gamePacketProc, whose load comes one instruction late, and one beq that is beql here. Retail sets the high
-   half of D_2466fc last; the arm without a newer packet written first is not the cause (102 words).
+   half of g_remoteStatesReceived last; the arm without a newer packet written first is not the cause (102 words).
    WAITS: no
    entry: n, cars, flag (send); exit: none */
-void f_0c38f8(int n, CCar *cars, int flag)
+void SyncRemoteCars(int n, CCar *cars, int flag)
 {
     if (n >= 9) {
         puts("ERROR : iBufNum>MAX_NET_CAR_NUM");
@@ -524,9 +524,9 @@ void f_0c38f8(int n, CCar *cars, int flag)
             if (car->m80 == 0x2002) {
                 BufState got;
                 int time;
-                int r = D_241804.f_084048(car->m100, &got, (char *)&time);
+                int r = g_netRacePacket.f_084048(car->m100, &got, (char *)&time);
                 if (r != -1 && car->m10136 < time) {
-                    D_2466fc++;
+                    g_remoteStatesReceived++;
                     newest[i] = got;
                     previous[i] = newest[i];
                     car->m10136 = time;
@@ -554,11 +554,11 @@ void f_0c38f8(int n, CCar *cars, int flag)
             if (cgu01Differ(now.pos, current[i].pos)) {
                 Length(current[i].vel);
                 Length(now.vel);
-                D_2466e0[i] = 60;
+                g_carMovedFrames[i] = 60;
             }
-            D_2466e0[i]--;
-            if (D_2466e0[i] < 0)
-                D_2466e0[i] = 0;
+            g_carMovedFrames[i]--;
+            if (g_carMovedFrames[i] < 0)
+                g_carMovedFrames[i] = 0;
             current[i].f_0849a4(&cars[i]);
         }
     }

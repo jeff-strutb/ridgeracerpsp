@@ -30,8 +30,8 @@ addr,name,evidence
 0x240618,g_backfireTexture,"info of texture 0xa000002, loaded from ""BackFireTex""; selected before the backfire flashes"
 0x24061c,g_nitroFlameTexture,"info of texture 0xa000007, loaded from ""NitroTex""; selected before the nitro flames"
 0x0bef6c,PlaceMatrixAlongDirection,"builds the rotation of a direction's turn and pitch with the negated position; its argument is a copy, so no result reaches the caller"
-0x0c2f24,StepCarGroup,"runs virtual steps 156 to 212 over n cars, split by their level flag; StepAndLevelCarGroup is the same after the leveling"
-0x0c32f0,LevelCarGroup,"sets or clears each car's +128 flag from ""CCar_Each""/""CCar_Level"" and its course distance to the player over its speed"
+0x0c2f24,StepGroupedCars,"runs virtual steps 156 to 212 over n cars, split by their level flag; StepAndLevelCarGroup is the same after the leveling"
+0x0c32f0,LevelGroupedCars,"sets or clears each car's +128 flag from ""CCar_Each""/""CCar_Level"" and its course distance to the player over its speed"
 0x0fe064,CarAngleToRoadAhead,angle in the car's axes to the road point k units ahead (behind when it faces back) at the car's own lateral
 0x0fd80c,CarSlideDriveStep,"drive step of a sliding car: CarSteerStep's case 1 of the slide state; yaw and turn correction, slip and boost charge"
 0x23c0c4,g_flareHalfHeight,"half of the view's screen height (+508), set by BeginFlarePass; scales the flares' y"
@@ -65,7 +65,7 @@ addr,name,evidence
 0x0bc240,CarEngineStepTurboPressure,"moves engine +144 like a spring towards the torque in reserve and the gas; published at car +1832, whose fall starts engine sound kind 20; purpose not certain"
 0x0fdee0,CarSteerStep,"moves the travel angle by the stick within its limits, then runs the drive step of a gripping or a sliding car"
 0x0fc4a8,StepLateralMove,comcar slot 33: steps the line or room share towards its target and runs the move and idle times down
-0x240900,g_raceRivals,the name this address has already in symbols.csv; its first word is the row LevelCarGroup looks up in the car table
+0x240900,g_raceRivals,the name this address has already in symbols.csv; its first word is the row LevelGroupedCars looks up in the car table
 0x118948,GuTexImage,"GE commands of a mipmap level's address, buffer width and log2 size: sceGuTexImage's five arguments"
 0x1186c8,GuTexMode,"GE commands 0xc2 (texture mode: levels, swizzle) and 0xc3 (pixel format): sceGuTexMode"
 0x118ac4,GuClutMode,"GE command 0xc5 with format, shift, mask and start packed: sceGuClutMode"
