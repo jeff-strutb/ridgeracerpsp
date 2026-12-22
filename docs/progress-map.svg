@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.0%, M2 99.0%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.1%, M2 99.1%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -4252,7 +4252,7 @@
 <rect x="1018.0" y="522.9" width="29.5" height="26.2" fill="#1f6feb"><title>C2DPosition12ShowPosition  0x103820 src/race/Race2DPieces.cpp  1,100 B  M2  [Race display]</title></rect>
 <rect x="1018.0" y="549.6" width="29.5" height="25.6" fill="#1f6feb"><title>C2DAnalogMeter9StepPiece  0x1084b8 src/race/Race2DMeters.cpp  1,076 B  M2  [Race display]</title></rect>
 <rect x="1048.0" y="414.9" width="30.8" height="23.6" fill="#1f6feb"><title>_ZN2Fj13C2DBeforeRace9StepPieceEv  0x109af8 src/race/Race2DBeforeRace.cpp  1,036 B  M2  [Race display]</title></rect>
-<rect x="1079.3" y="414.9" width="26.9" height="23.6" fill="#e3b341"><title>LoadPanelParts  0x089cd4 src/race/Race2DNormal.cpp  908 B  written  [Race display]</title></rect>
+<rect x="1079.3" y="414.9" width="26.9" height="23.6" fill="#1f6feb"><title>LoadPanelParts  0x089cd4 src/race/Race2DNormal.cpp  908 B  M2  [Race display]</title></rect>
 <rect x="1106.7" y="414.9" width="24.6" height="23.6" fill="#1f6feb"><title>_ZN2Fj11C2DAvPlayer11DrawOverlayEv  0x10a77c src/race/Race2DBeforeRace.cpp  832 B  M2  [Race display]</title></rect>
 <rect x="1131.8" y="414.9" width="22.7" height="23.6" fill="#1f6feb"><title>C2DNitro9ShowStock  0x103138 src/race/Race2DPieces.cpp  768 B  M2  [Race display]</title></rect>
 <rect x="1155.0" y="414.9" width="21.8" height="23.6" fill="#1f6feb"><title>_ZN2Fj13CRace2DNormal5BeginEii  0x0897ec src/race/Race2DNormal.cpp  740 B  M2  [Race display]</title></rect>
