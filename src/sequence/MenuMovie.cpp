@@ -2938,7 +2938,7 @@ struct Menu01State {
     char pad1496[1504 - 1496];
     bool query12Answered;
     bool gameCompleted;
-    bool m1506;
+    bool showGhost;
     char pad1507[1516 - 1507];
     int volume1;
     int volume0;
@@ -3229,7 +3229,7 @@ int f_06cfec(void *self, unsigned int query)
             i -= 24;
         return i;
     case 69:
-        return OWNER->m1506;
+        return OWNER->showGhost;
     case 71: /* list the cars newly open; the music stops while they are shown */
         OWNER->newCars.count = 0;
         OWNER->carShowIndex = 0;
@@ -3367,13 +3367,13 @@ struct Menu01Options {
     int volume1;
     int volume0;
     int volume2;
-    int m20;
-    int m24;
-    bool m28;
-    bool m29;
+    int gamesPlayed;
+    int gamesWon;
+    bool autoSave;
+    bool titleMenuFlag;
     bool m30;
     char playerName[45];
-    int m76;
+    int padLayout;
     int m80;
     int m84[60];
 };
@@ -3403,8 +3403,8 @@ struct Menu01Choices {
     char pad1352[1500 - 1352];
     int bgmMenuNo;
     char pad1504[1506 - 1504];
-    bool m1506;
-    bool m1507;
+    bool showGhost;
+    bool nitroEndless;
     Menu01Options options;
     Menu01Options newOptions;
     char pad2156[2168 - 2156];
@@ -3498,7 +3498,7 @@ void f_06dcb0(void *self, unsigned command, int value)
         }
         break;
     case 9:
-        OWNER->options.m28 = value != 0;
+        OWNER->options.autoSave = value != 0;
         break;
     case 15:
         if (value == 0)
@@ -3754,12 +3754,12 @@ void f_06dcb0(void *self, unsigned command, int value)
         break;
     case 109:
         if (value == 0)
-            OWNER->m1506 = true;
+            OWNER->showGhost = true;
         else
-            OWNER->m1506 = false;
+            OWNER->showGhost = false;
         break;
     case 117:
-        OWNER->options.m76 = value;
+        OWNER->options.padLayout = value;
         break;
     case 119:
         if (value) {
@@ -3768,7 +3768,7 @@ void f_06dcb0(void *self, unsigned command, int value)
         }
         break;
     case 120:
-        OWNER->options.m29 = value != 0;
+        OWNER->options.titleMenuFlag = value != 0;
         break;
     case 121:
         if (value == 1)
@@ -3796,7 +3796,7 @@ void f_06dcb0(void *self, unsigned command, int value)
         break;
     }
     case 126:
-        OWNER->m1507 = value != 0;
+        OWNER->nitroEndless = value != 0;
         break;
     case 127:
         OWNER->m7248 = value;
@@ -3967,7 +3967,7 @@ struct Menu02Owner {
     int carColor;
     int tour;
     char pad1244[1344 - 1244];
-    int m1344;
+    int customCourseCount;
     int customTourMinutes;
     char pad1352[1400 - 1352];
     bool carUnlockShown[60];
@@ -3975,10 +3975,10 @@ struct Menu02Owner {
     char pad1486[1500 - 1486];
     int bgmMenuNo;
     char pad1504[1539 - 1504];
-    char m1539[8];
+    char savedPlayerName[8];
     char m1547[18];
     char m1565[1863 - 1565];
-    char m1863[2228 - 1863];
+    char newPlayerName[2228 - 1863];
     float distanceMiles;
     unsigned points;
     bool carUnlocked[60];
@@ -4181,7 +4181,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         return 1;
     switch (n) {
     case 2007001:
-        f_046910(h, 0, OWNER->newPlayer == 1 ? OWNER->m1863 : OWNER->m1539, 0);
+        f_046910(h, 0, OWNER->newPlayer == 1 ? OWNER->newPlayerName : OWNER->savedPlayerName, 0);
         return 0;
     case 3001007:
         t = OWNER->course;
@@ -4298,10 +4298,10 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         return 0;
     case 5001003:
     case 5002002:
-        f_046910(h, 0, OWNER->m1539, 0);
+        f_046910(h, 0, OWNER->savedPlayerName, 0);
         return 0;
     case 5002001:
-        f_046910(h, 0, OWNER->m1539, 0);
+        f_046910(h, 0, OWNER->savedPlayerName, 0);
         return 0;
     case 5001004:
         SwgSetText(h, 0, OWNER->m1547, 0);
@@ -4490,7 +4490,7 @@ int f_06e8c8(void *self, const char *name, float fx, float fy, float f2, float f
         SwgSetTextRef(h, 0, t);
         return 0;
     case 5006014:
-        t = OWNER->m1344;
+        t = OWNER->customCourseCount;
         sprintf(buf, "%d", t);
         SwgSetText(h, 0, buf, 0);
         return 0;
@@ -4624,7 +4624,8 @@ struct C8 { float v[8]; };
 struct V2 { float x, z; };
 struct I9 { int v[9]; };
 struct S4 { short v[4]; };
-struct S6 { short v[6]; };
+struct Point3 { short x, y, z; };
+struct S6 { Point3 p[2]; };
 
 extern "C" {
 int sprintf(char *, const char *, ...);
@@ -4712,7 +4713,7 @@ static inline void rot2(float x, float z, float a, float *o0, float *o2)
 
 extern "C" {
 
-/* @draft 0x0702cc us f_0702cc
+/* @implements 0x0702cc us f_0702cc
    WHAT IT DOES: draws the 3D part of a main menu layer. Mode 3 plays the unlock movies one after another: it
    steps the movie's frame, draws its fades, picture, underline and texts, and frees the viewer after the last
    one. The other modes set the light and the camera (60 degrees, 45 for mode 4), turn the chosen car, paint it
@@ -4723,8 +4724,9 @@ extern "C" {
    records of their own, so no other local takes over their stack slots. The black-out is written in both the
    mode 1 and the mode 5 arm.
    The material's colours are an array, with the specular colour in the same record.
-   LEFT, 4 of 1169 words, at +0xbc0 (the underline): the order of independent stores. Retail stores the zero of
-   r.v[2] first of four, we store it last. The same order is in 0x0eb440; the statement that gives it is not found.
+   Every rectangle here is one record of two points, so they share a stack slot; the underline's values are given
+   at its declaration, which stores the first point's zero first.
+   LEFT: nothing seen in the compiler's listing; this form has not been graded yet.
    WAITS: no
    entry: self the layer, mode 0 to 5; exit: nothing */
 struct Rgba {
@@ -4889,8 +4891,8 @@ void f_0702cc(menu03Layer *self, int mode)
                     alpha = 255;
                 S6 r;
                 S4 q = D_1a5e54;
-                r.v[0] = 0; r.v[1] = 0; r.v[2] = 0;
-                r.v[4] = 128; r.v[3] = 96; r.v[5] = 0;
+                r.p[0].x = 0; r.p[0].y = 0; r.p[0].z = 0;
+                r.p[1].y = 128; r.p[1].x = 96; r.p[1].z = 0;
                 SendTextureToGe(self->owner->pictures[pictureOfMaker.v[maker]], 0);
                 _Z18DrawTexturedRect2DPK5Pos16PK4UV16j(&r, &q, (alpha << 24) + 0xffffff);
             }
@@ -4898,9 +4900,7 @@ void f_0702cc(menu03Layer *self, int mode)
                 int width = (int)((self->owner->viewerFrame - 360.0f) * 460.0f / 90.0f);
                 if (width > 460)
                     width = 460;
-                S6 r;
-                r.v[0] = 10; r.v[1] = 250; r.v[2] = 0;
-                r.v[3] = width + 10; r.v[4] = 251; r.v[5] = 0;
+                S6 r = { { { 10, 250, 0 }, { width + 10, 251, 0 } } };
                 _Z10DrawRect2DPK5Pos16j(&r, -1);
             }
             GuEnable(9);

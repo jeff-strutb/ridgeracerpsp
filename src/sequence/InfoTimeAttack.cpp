@@ -322,7 +322,7 @@ public:
     virtual int Step();
     virtual void Finish();
     virtual void StepInputProxy();
-    void f_0eefd8(InfoSetup *s);
+    void SetupTimeAttack(InfoSetup *s);
     int TimeAttackCountdownState();
     int TimeAttackRaceState();
     int TimeAttackFinalLapState();
@@ -398,7 +398,7 @@ CInfoTimeAttack::~CInfoTimeAttack()
 /* @implements 0x0eef78 us _ZN7RacePSP15CInfoTimeAttackD0Ev
    WHAT IT DOES: the deleting destructor. */
 
-/* @draft 0x0eefd8 us f_0eefd8
+/* @draft 0x0eefd8 us SetupTimeAttack
    WHAT IT DOES: sets the information up for the race from the sequence's race setup: looks
        up the race sequence and its number, clears the frame count, takes the replay flag and
        frames, the player's and the ghost's inputs, then fills the race information record
@@ -416,7 +416,7 @@ CInfoTimeAttack::~CInfoTimeAttack()
    compiler's hash table: in retail it is g_cellValue's, here g_raceInfoOwner's. With a name that
    hashes ahead (g_cellData, for one) about a dozen words are left: a3 and t0
    swapped between the time left and the car controller, and the first read of the sector count. */
-void CInfoTimeAttack::f_0eefd8(InfoSetup *s)
+void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();
     const char *name = s->m0;
@@ -846,7 +846,7 @@ int CInfoTimeAttack::TimeAttackReplayState()
     return 0;
 }
 
-/* @draft 0x0f013c us _ZN7RacePSP15CInfoTimeAttack23TimeAttackFinalLapsStepEv
+/* @implements 0x0f013c us _ZN7RacePSP15CInfoTimeAttack23TimeAttackFinalLapsStepEv
    WHAT IT DOES: the race step of the final laps: records the car, steps the ranking, then asks
    the car's position tracker how far it is from the line. A car that reaches a new lap is
    noted (kind 1, or 2 when it is the race's last). Kind 1 closes the lap: its time, the
@@ -855,12 +855,9 @@ int CInfoTimeAttack::TimeAttackReplayState()
    the replay, the end schedule, the last sector time and the ranking's finish. Otherwise
    kind 0 times the player's sector ends. Then the best lap, the ranking sort and the player's
    place, every other car's sector and lap times, and the race clock.
-   Remaining difference: two words. Retail keeps the sector end step's tracker result in a3, a
-   register of its own; here it shares t0 with the first tracker result (a separate local
-   gives a1 and moves the laps pointer, seven words).
-   The remainder is written q = c / 3; q = c - q * 3, which keeps the quotient and the
-   remainder in the fifth argument register as retail does (c % 3 gives the quotient its own
-   register). */
+   HOW: the player's sector end and the other cars' lines keep the tracker's answer in one variable.
+   The remainder is written q = c / 3; q = c - q * 3, which keeps the quotient and the remainder
+   in one register. */
 void CInfoTimeAttack::TimeAttackFinalLapsStep()
 {
     CopyCarState(0);
@@ -891,18 +888,19 @@ void CInfoTimeAttack::TimeAttackFinalLapsStep()
     int sec = l->sector;
     int lap = l->lap;
     float end = l->sectorEnd[sec];
+    int past;
     switch (lapKind) {
     case 0: {
         float at2 = end;
         int clk2 = ri->raceTime;
         int ph2 = clk2 / 3;
         ph2 = clk2 - ph2 * 3;
-        r = CrossingStep(car->tracker, &at2, 50, 3, ph2);
-        if (r >= -2 && car->lapsDone == lap) {
+        past = CrossingStep(car->tracker, &at2, 50, 3, ph2);
+        if (past >= -2 && car->lapsDone == lap) {
             RaceInfo *q = g_raceInfoOwner;
             RaceLaps *l2 = q->lapTimes;
             if (sec != l2->sectorCount - 1) {
-                l2->sectorTimes[lap][sec] = q->raceTime + r;
+                l2->sectorTimes[lap][sec] = q->raceTime + past;
                 l2->sector++;
             }
         }
@@ -977,13 +975,13 @@ void CInfoTimeAttack::TimeAttackFinalLapsStep()
         float at3 = g_raceInfoOwner->lapTimes->sectorEnd[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = CrossingStep(c->tracker, &at3, 50, 3, ph3);
-        if (r3 < -2)
+        past = CrossingStep(c->tracker, &at3, 50, 3, ph3);
+        if (past < -2)
             continue;
         RaceLaps *l3 = g_raceInfoOwner->lapTimes;
         if (l3->cars[i]->lapsDone < lp)
             continue;
-        l3->carSectorTimes[i][lp][sec] = g_raceInfoOwner->clock + r3;
+        l3->carSectorTimes[i][lp][sec] = g_raceInfoOwner->clock + past;
         if (++l3->carSector[i] == l3->sectorCount) {
             l3->carSector[i] = 0;
             l3->carLap[i]++;

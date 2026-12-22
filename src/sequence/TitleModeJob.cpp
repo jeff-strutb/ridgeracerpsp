@@ -40,7 +40,7 @@ extern MainLoopJobView *g_mainLoopJob;
    a polymorphic object; its other words are the screen's status. */
 struct LayerSub {
     void *p;
-    void f_04b290();
+    void SwgMovieStep();
 };
 class CLayer {
 public:
@@ -106,7 +106,7 @@ struct GameState {
 extern GameState g_gameSaveData;
 SavedPair g_raceSettingWords = {20000, 2000};
 extern int g_rallyXBonusEarned;
-extern int D_237ccc;
+extern int g_savedOption120;
 
 /* The memory stick state the title polls. */
 struct MemoryStick {
@@ -400,7 +400,7 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
     l->m453 = 1;
     void *q = sub->p;
     if (q)
-        sub->f_04b290();
+        sub->SwgMovieStep();
     g_gameSaveData.m14808 = 1;
     ScreenMsg n;
     n.m8 = Succeeded(&g_memoryStick);
@@ -424,13 +424,13 @@ void Sequence::CTitleModeJob::TitleState5MessageClosed()
         return;
     LayerMsg msg;
     msg.m8 = 0;
-    msg.m12 = D_237ccc != 0;
+    msg.m12 = g_savedOption120 != 0;
     g_screenManager.layer->v2(&msg, 0);
     CLayer *l = g_screenManager.layer;
     LayerSub *sub = &l->m4;
     l->m453 = 1;
     if (sub->p)
-        sub->f_04b290();
+        sub->SwgMovieStep();
     ScreenMsg n;
     n.m8 = Succeeded(&g_memoryStick);
     n.m9 = 1;

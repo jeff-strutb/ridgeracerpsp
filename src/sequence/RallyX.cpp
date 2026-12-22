@@ -1312,9 +1312,10 @@ static inline unsigned int WallTileColour()
    is not cut to 16 bits again. The first and last row and column are named once and used by the
    wall loops and by the flags' test (retail keeps the first row in the lowest spill slot, ahead
    of the view's origin).
-   REMAINING DIFFERENCE: 1192 against 1196 bytes: retail steps the column in two places (empty
-   cells and drawn ones), keeps the left edge in s8 and reads a flag's state again before clearing
-   it.
+   The column's x goes back to the left edge at the end of each row, and a flag's state is
+   read again before it is cleared.
+   REMAINING DIFFERENCE: 7 of 299 words: the column's step of a drawn cell is moved up in front of
+   the test for a wall; retail has it at the call that sets the colour.
    WAITS: no
    entry: a sprite list is open and the maze loaded; exit: the maze's sprites are appended */
 void RallyXDrawMaze(void)
@@ -1343,19 +1344,23 @@ void RallyXDrawMaze(void)
     short y = top + 112;
     AppendTextureEnable(1);
     SetSpriteSize(24, 24);
+    short x = x0;
     for (int r = firstRow; r < lastRow; r++, y += 24) {
-        short x = x0;
-        for (int c = firstCol; c < lastCol; c++, x += 24) {
+        for (int c = firstCol; c < lastCol; x += 24) {
             int kind = GetMazeCellKind(c, r);
             if (kind >= 1 && kind <= 19) {
+                c++;
                 unsigned int color = 0xffffffffu;
                 if (kind >= 1 && kind <= 16)
                     color = WallTileColour();
                 AppendSpriteColour(color);
                 GetHudSlotPosition(kind, &u, &v);
                 DrawSprite(x, y, u, v);
+            } else {
+                c++;
             }
         }
+        x = x0;
     }
     AppendSpriteColour(0xffffffffu);
     for (int i = 0; i < g_rallyXFlagNum; i++) {
@@ -1364,11 +1369,11 @@ void RallyXDrawMaze(void)
             continue;
         Flag *f = &g_rallyXFlags[i];
         if (f->cx < firstCol || lastCol < f->cx || f->cy < firstRow || lastRow < f->cy) {
-            if (f->state >= 4)
-                f->state = 0;
-        } else {
-            DrawFlagIcon(f->cx * 24 - viewX + 12, f->cy * 24 - viewY + 12, state, g_rallyXSpecialTaken);
+            if (g_rallyXFlags[i].state >= 4)
+                g_rallyXFlags[i].state = 0;
+            continue;
         }
+        DrawFlagIcon(f->cx * 24 - viewX + 12, f->cy * 24 - viewY + 12, state, g_rallyXSpecialTaken);
     }
     for (int i = 0; i < g_rallyXStageList[g_rallyXStage].enemies; i++) {
         Car *c = &g_rallyXEnemies[i];

@@ -163,9 +163,9 @@ struct CNetRacePacket {
     void SendTimingRequest(int t);
     int TakeTimingReply(int *a, int *b, int *c);
 };
-extern CNetRacePacket D_241804;
-extern int D_27ece4; /* frames spent waiting for the host's start */
-extern int D_27ece8; /* frames the host has waited for the start time */
+extern CNetRacePacket g_netRacePacket;
+extern int g_raceNetTimingRequestTick; /* frames spent waiting for the host's start */
+extern int g_raceNetHostRepeatTick; /* frames the host has waited for the start time */
 
 
 /* The race information record shared by the sequences. */
@@ -266,7 +266,7 @@ struct CAdhocControl;
 extern CAdhocControl g_adhocControl;
 extern "C" int AdhocGetState(CAdhocControl *);
 extern "C" unsigned int sceKernelGetSystemTimeLow(void);
-extern unsigned int D_27ece0; /* the system time at the last frame */
+extern unsigned int g_raceNetLastFrameTime; /* the system time at the last frame */
 
 /* The game's settings that pause the race. */
 struct GameFlags {
@@ -309,7 +309,7 @@ struct CCarJobCtrlPSP {
 /* The recorder and player of a car's inputs (src/race/PlayerInputProxy.cpp). */
 struct CPlayerInputProxy {
     void Open(int m, int mirrored);
-    void f_0386a8();
+    void ResetChannels();
 };
 
 /* What the race information is made from (the sequence's race setup). */
@@ -428,7 +428,7 @@ public:
 
 using namespace RacePSP;
 
-extern InfoHandler D_1d5ad0[];
+extern InfoHandler g_raceNetInfoStates[];
 
 /* @implements 0x0f088c us CompareInts
    WHAT IT DOES: The sort comparator of two ints (ascending): *a - *b. (Its user, 0x0f178c, is
@@ -557,7 +557,7 @@ void CInfoRaceNet::SetupRace(InfoSetup *s)
         playerInput->Open(1, s->m92);
     } else {
         playerInput->Open(0, s->m92);
-        m84->f_0386a8();
+        m84->ResetChannels();
     }
     RaceInfo *seqInfo = g_raceInfoOwner;
     Name seq = g_raceDataBase.Find((const char *)sequenceRow);
@@ -665,7 +665,7 @@ int CInfoRaceNet::RaceNetStep()
 {
     if (resultPulse == 1)
         resultPulse = 2;
-    int r = (this->*D_1d5ad0[state])();
+    int r = (this->*g_raceNetInfoStates[state])();
     frameCount++;
     if (AdhocGetState(&g_adhocControl) != 5 || !g_netSession.NetSessionIsUp())
         return AdhocGetState(&g_adhocControl) == 10 ? 3 : 2;
@@ -692,13 +692,13 @@ int CInfoRaceNet::RaceNetStep()
         g_gamePacketProc.clock += 50;
         m160 = 0;
     } else {
-        unsigned int d = t - D_27ece0;
+        unsigned int d = t - g_raceNetLastFrameTime;
         unsigned int n = d / 16666;
         if (d % 16666 >= 8334)
             n++;
         g_gamePacketProc.clock += n * 50;
     }
-    D_27ece0 = t;
+    g_raceNetLastFrameTime = t;
     if (endFrame != -1) {
         NetMember *m = g_netSession.Me();
         if (g_netSession.State()->sessionStatus == 8)
@@ -859,12 +859,12 @@ int CInfoRaceNet::RaceNetCountdownState()
         } else if (g_netSession.Me()->state == 7) {
             g_netSession.AnnounceMemberState();
         } else {
-            if ((D_27ece4 & 15) == 0 && g_netSession.State()->sessionStatus == 5)
-                D_241804.SendTimingRequest(g_gamePacketProc.clock);
-            D_27ece4++;
+            if ((g_raceNetTimingRequestTick & 15) == 0 && g_netSession.State()->sessionStatus == 5)
+                g_netRacePacket.SendTimingRequest(g_gamePacketProc.clock);
+            g_raceNetTimingRequestTick++;
             for (;;) {
                 int sent, host, back;
-                if (D_241804.TakeTimingReply(&sent, &host, &back) == -1)
+                if (g_netRacePacket.TakeTimingReply(&sent, &host, &back) == -1)
                     break;
                 if (!host)
                     break;
@@ -883,7 +883,7 @@ int CInfoRaceNet::RaceNetCountdownState()
         int clk = g_gamePacketProc.clock;
         if (clk < g_netSession.State()->startTime) {
             if (g_netSession.mode == 0) {
-                if ((++D_27ece8 & 7) == 0)
+                if ((++g_raceNetHostRepeatTick & 7) == 0)
                     g_netSession.BroadcastSessionRecord();
             }
         } else {
@@ -1066,7 +1066,7 @@ int CInfoRaceNet::RaceNetReplayState()
     return 0;
 }
 
-/* @draft 0x0f1fdc us _ZN7RacePSP12CInfoRaceNet20RaceNetFinalLapsStepEv
+/* @implements 0x0f1fdc us _ZN7RacePSP12CInfoRaceNet20RaceNetFinalLapsStepEv
    WHAT IT DOES: the race step of the final laps: records the car, steps the ranking, then asks
    the car's position tracker how far it is from the line. A car that reaches a new lap is
    noted (kind 1, or 2 when it is the race's last). Kind 1 closes the lap: its time, the
@@ -1076,11 +1076,7 @@ int CInfoRaceNet::RaceNetReplayState()
    player's sector ends. Then the best lap, the ranking sort, the player's place and the
    ranking's shot, every other car's sector and lap times, and the race clock (held at five
    minutes while the ranking says so). As the time attack information's (0x0f013c).
-   Remaining difference: two words, the same as the time attack information's: retail keeps
-   the sector end step's tracker result in a3 (the register of the race time it was computed
-   from); here it shares t0 with the first tracker result. A separate local gives a1 (it is
-   allocated before the laps pointer); reusing the race time's variable for the result makes
-   it one multi-block pseudo that conflicts with a0..a3 and gets t1. */
+   HOW: the player's sector end and the other cars' lines keep the tracker's answer in one variable. */
 void CInfoRaceNet::RaceNetFinalLapsStep()
 {
     CopyCarState(0);
@@ -1111,18 +1107,19 @@ void CInfoRaceNet::RaceNetFinalLapsStep()
     int sec = l->sector;
     int lap = l->lap;
     float end = l->sectorEnd[sec];
+    int past;
     switch (lapKind) {
     case 0: {
         float at2 = end;
         int clk2 = ri->raceTime;
         int ph2 = clk2 / 3;
         ph2 = clk2 - ph2 * 3;
-        r = CrossingStep(car->tracker, &at2, 50, 3, ph2);
-        if (r >= -2 && car->lapsDone == lap) {
+        past = CrossingStep(car->tracker, &at2, 50, 3, ph2);
+        if (past >= -2 && car->lapsDone == lap) {
             RaceInfo *q = g_raceInfoOwner;
             RaceLaps *l2 = q->lapTimes;
             if (sec != l2->sectorCount - 1) {
-                l2->sectorTimes[lap][sec] = q->clock + r;
+                l2->sectorTimes[lap][sec] = q->clock + past;
                 l2->sector++;
             }
         }
@@ -1192,13 +1189,13 @@ void CInfoRaceNet::RaceNetFinalLapsStep()
         float at3 = g_raceInfoOwner->lapTimes->sectorEnd[sec];
         int ph3 = clk3 / 3;
         ph3 = clk3 - ph3 * 3;
-        int r3 = CrossingStep(c->tracker, &at3, 50, 3, ph3);
-        if (r3 < -2)
+        past = CrossingStep(c->tracker, &at3, 50, 3, ph3);
+        if (past < -2)
             continue;
         RaceLaps *l3 = g_raceInfoOwner->lapTimes;
         if (l3->cars[i]->lapsDone < lp)
             continue;
-        l3->carSectorTimes[i][lp][sec] = g_raceInfoOwner->clock + r3;
+        l3->carSectorTimes[i][lp][sec] = g_raceInfoOwner->clock + past;
         if (++l3->carSector[i] == l3->sectorCount) {
             l3->carSector[i] = 0;
             l3->carLap[i]++;

@@ -20,7 +20,7 @@ int _ZN8CEnviron4StopEv(void *);
 float TanRational(float);
 void CCarJobCtrlPSPC1E(void *);
 void CCarJobCtrlPSPD1E(void *);
-void f_0a6fac(void *);
+void CarPhysDestruct(void *);
 
 extern "C" void _ZN7RacePSP26CSequenceRaceNormalCircuitC1Ev(void *);
 extern "C" void _ZN7RacePSP19CSequenceTimeAttackC1Ev(void *);
@@ -91,7 +91,7 @@ struct CamPart496 : CamCtrl::CCamProto {
 /* The eye's motion state (made and destroyed elsewhere). */
 struct CamMotion {
     char m0[1088] __attribute__((aligned(16)));
-    ~CamMotion() { f_0a6fac(this); }
+    ~CamMotion() { CarPhysDestruct(this); }
 };
 
 namespace CamCtrl {
@@ -138,15 +138,15 @@ struct CamTail {
 };
 
 /* The race camera's two eyes. Only their constructor's address is known (0x08206c). */
-struct f_08206c_t {
-    f_08206c_t();
+struct ReplayCameraSet {
+    ReplayCameraSet();
     CamPart64 m0;
     CamCtrl::CCamEye3 m64;
 };
 
 /* The race camera (3376 bytes): the eyes and the camera's state. */
 struct Camera {
-    f_08206c_t eyes;
+    ReplayCameraSet eyes;
     CamTail m3104;
 };
 

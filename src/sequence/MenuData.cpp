@@ -677,9 +677,9 @@ int RaceMusicMenuForCourse(MusicText *t, int n)
     }
 }
 
-/* @implements 0x077dc4 us f_077dc4
+/* @implements 0x077dc4 us MusicMenuTextId
    WHAT IT DOES: Returns the text id of entry n of the 0x01036e10 text block. */
-int f_077dc4(MusicText *t, int n)
+int MusicMenuTextId(MusicText *t, int n)
 {
     return n + 0x01036e10;
 }
