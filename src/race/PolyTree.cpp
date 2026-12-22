@@ -106,70 +106,67 @@ extern "C" void PolyTreeFree(PolyTree *t)
    ids plus the cell value and the node's child offset, times the header's scale.
    One variable holds the block code, then each cell value and the child index (retail keeps
    all of them in t2).
-   HOW: the special codes are the else arms of != tests, which keeps out stepping in the sixteen
-   cells' loop. The rectangle's height is read before the first index is clamped and scaled after.
-   Open (18 of 148 words, same size): the cell pointer is a2 in retail's first id loop and a0 in
-   its second, here the other way round, and the second code's constant is loaded one place early. */
+   HOW: the branch of cells is written first and returns; the other codes follow as one chain. The
+   rectangle's height is read before the first index is clamped and scaled after.
+   Open (5 of 148 words, same size). */
 extern "C" int PolyTreeGatherNode(PolyTree *t, int *out, float x, float z, int root, Rect *r, Node *n, int depth)
 {
     unsigned short h = *(unsigned short *)n;
     short *cell = t->block + (h & 0x3ff) * 16;
     int k = h & 0xfc00;
     int i, j;
-    if (k != 0xf400) {
-        int ret = 0;
-        if (k != 0xfc00) {
-            if (k != 0xf800) {
-                int lv = (short)h >> 10;
-                if (lv > 0) {
-                    for (i = 0; i < lv; i++) {
-                        k = cell[i];
-                        k += n->child;
-                        *out++ = t->ids + k * t->hdr->scale;
-                        ret++;
-                    }
-                }
-                return ret;
-            } else {
-                k = cell[root];
-                if (k < 0)
-                    return 0;
-                k += n->child;
-                return PolyTreeGatherNode(t, out, x, z, root, r, &t->node[k], depth);
-            }
-        } else {
-            for (i = 0; i < 16; i++) {
+    if (k == 0xf400) {
+        Rect c;
+        c.w = r->w * 0.25f;
+        float high = r->h;
+        i = (x - r->x) * (1.0f / c.w);
+        if (i < 0)
+            i = 0;
+        if (i > 3)
+            i = 3;
+        c.h = high * 0.25f;
+        j = (z - r->z) * (1.0f / c.h);
+        if (j < 0)
+            j = 0;
+        if (j > 3)
+            j = 3;
+        k = cell[j * 4 + i];
+        if (k < 0)
+            return 0;
+        c.x = r->x + i * c.w;
+        c.z = r->z + j * c.h;
+        k += n->child;
+        depth++;
+        return PolyTreeGatherNode(t, out, x, z, root, &c, &t->node[k], depth);
+    }
+    int ret = 0;
+    if (k == 0xfc00) {
+        for (i = 0; i < 16; i++) {
+            k = cell[i];
+            k += n->child;
+            *out++ = t->ids + k * t->hdr->scale;
+        }
+        depth++;
+        n++;
+        return PolyTreeGatherNode(t, out, x, z, root, r, n, depth) + 16;
+    } else if (k == 0xf800) {
+        k = cell[root];
+        if (k < 0)
+            return 0;
+        k += n->child;
+        return PolyTreeGatherNode(t, out, x, z, root, r, &t->node[k], depth);
+    } else {
+        int lv = (short)h >> 10;
+        if (lv > 0) {
+            for (i = 0; i < lv; i++) {
                 k = cell[i];
                 k += n->child;
                 *out++ = t->ids + k * t->hdr->scale;
+                ret++;
             }
-            depth++;
-            n++;
-            return PolyTreeGatherNode(t, out, x, z, root, r, n, depth) + 16;
         }
+        return ret;
     }
-    Rect c;
-    c.w = r->w * 0.25f;
-    float high = r->h;
-    i = (x - r->x) * (1.0f / c.w);
-    if (i < 0)
-        i = 0;
-    if (i > 3)
-        i = 3;
-    c.h = high * 0.25f;
-    j = (z - r->z) * (1.0f / c.h);
-    if (j < 0)
-        j = 0;
-    if (j > 3)
-        j = 3;
-    k = cell[j * 4 + i];
-    if (k < 0)
-        return 0;
-    c.x = r->x + i * c.w;
-    c.z = r->z + j * c.h;
-    k += n->child;
-    depth++;
-    return PolyTreeGatherNode(t, out, x, z, root, &c, &t->node[k], depth);
 }
 
 /* @draft 0x0c644c us PolyTreeLeafDepthNode

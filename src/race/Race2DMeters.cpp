@@ -687,17 +687,16 @@ int C2DPacmanMeter::Draw()
     return 1;
 }
 
-/* @draft 0x109134 us C2DPacmanMeter9StepPiece
+/* @implements 0x109134 us C2DPacmanMeter9StepPiece
    WHAT IT DOES: Updates the Pac-Man meter each frame once the start animation runs: raises
    its two rev markers by the engine speed over its top speed (clamped to 0..1, up to 75
    pixels), shows the road speed (km/h, or mph when the game says so) and the gear, and
    blinks the shift lamp at the redline (dim below it).
-   Remaining difference (6 words): the first marker call's table row is in a2 in retail, a1 here:
-   the x load that ends the row is scheduled ahead of `move a1,v0`, so a1 is free for it. The
-   sprite handle in a local of its own changes nothing. */
+   HOW: the 75 pixels are a local set at the top; both marker calls multiply by it. */
 int C2DPacmanMeter::StepPiece()
 {
     float t;
+    float range = 75.0f;
 
     if (!C2DDecorationBase::StepPiece())
         return 0;
@@ -710,13 +709,13 @@ int C2DPacmanMeter::StepPiece()
     {
         Group *g = group;
 
-        SpriteGroupMoveTo(g, SpriteHandle(1), g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y - t * 75.0f);
+        SpriteGroupMoveTo(g, SpriteHandle(1), g_meterLayouts[type].r[11].x, g_meterLayouts[type].r[11].y - t * range);
     }
     {
         Group *g = group;
 
         SpriteGroupMoveTo(g, SpriteHandle(2), g_meterLayouts[type].r[11].x + 82.0f,
-                 g_meterLayouts[type].r[11].y - t * 75.0f);
+                 g_meterLayouts[type].r[11].y - t * range);
     }
     {
         float k = 0.216f;

@@ -117,7 +117,7 @@ struct Records {
 /* The race object (only its clock is read here). */
 struct RaceClock {
     int t;
-    int m4;
+    int clearedByNitro;
     char m8[4];
     float lo, hi;
 };
@@ -970,7 +970,7 @@ int C2DNitro::Draw()
     return 1;
 }
 
-/* @draft 0x102ec4 us C2DNitro9StepPiece
+/* @implements 0x102ec4 us C2DNitro9StepPiece
    WHAT IT DOES: Steps the nitro gauge. During the start animation it places the three bars
    (ShowStock) from the race's nitro levels (scaled by one hundredth) and clears the race's
    word at +140. After it, each bar starts a refill state (stockState[i] = 1) when its level reaches
@@ -979,10 +979,9 @@ int C2DNitro::Draw()
    returns to 0; then the bars are placed with their shake offsets and an alpha taken from
    the race (the second value when a boost began, else the first). Returns 0.
    HOW: hi is read before lo, so the +12 load uses the clock record last and is issued first.
-   REMAINING DIFFERENCE: 2 words: ahead of the bar loop retail stores the last zero of b before it
-   copies this for the loop, here after. The divisor of rand() % 6 is lifted out of the loop
-   after that copy here, before it in retail: the loop holds 54 instructions when the compiler
-   weighs that, one more than its limit. */
+   The race's sub block is read once into a local for the two boost tests: that is one instruction
+   less in the loop, which keeps it within the size at which the compiler still moves the
+   divisor of rand() % 6 out of it. */
 int C2DNitro::StepPiece()
 {
     int i;
@@ -992,7 +991,7 @@ int C2DNitro::StepPiece()
     if (Starting()) {
         for (i = 0; i < 3; i++)
             ShowStock(i, g_raceInfo->nitro[i] * 0.01f, 0.0f, 0.0f);
-        race->clk.m4 = 0;
+        race->clk.clearedByNitro = 0;
         return 0;
     }
     float a[3] = { 0.0f, 0.0f, 0.0f };
@@ -1006,12 +1005,16 @@ int C2DNitro::StepPiece()
         if (stockState[i] == 0) {
             if (g_raceInfo->nitro[i] >= 100.0f)
                 stockState[i] = 1;
-        } else if (g_raceInfo->sub->Boosting() && i == g_raceInfo->sub->boostSlot) {
-            stockState[i] = 2;
-            boost = 1;
-            a[i] = rand() % 6 + -2.0f;
-        } else if (stockState[i] == 2) {
-            stockState[i] = 0;
+        } else {
+            InfoSub *sub = g_raceInfo->sub;
+
+            if (sub->Boosting() && i == sub->boostSlot) {
+                stockState[i] = 2;
+                boost = 1;
+                a[i] = rand() % 6 + -2.0f;
+            } else if (stockState[i] == 2) {
+                stockState[i] = 0;
+            }
         }
     }
     for (i = 0; i < 3; i++) {
