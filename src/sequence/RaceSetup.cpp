@@ -168,7 +168,7 @@ public:
     Name course;
     int m284;
     char m288[4];
-    int m292;
+    int clearedForRace292;
     char m296[24];
     int carLevel;
 
@@ -229,7 +229,7 @@ struct RaceSetup {
     int rivalBodyColour[13];
     int rivalLightColour[13];
     char name[8][20];
-    int m568;
+    int keptSequenceValue;
     int ghostTime;
     int newGhost;
     struct GhostData *playerInput;
@@ -300,7 +300,7 @@ public:
     int m28[3];
     RaceJob *info;
     int m44[4];
-    int m60;
+    int valueKeptAtEnd;
     int endFrame;
     int result;
     int ghostTime;
@@ -579,7 +579,7 @@ LinkCount g_startingGridCount;
    manager emptied. */
 void ClearSecondCarAndGhosts()
 {
-    g_setup.m568 = -1;
+    g_setup.keptSequenceValue = -1;
     g_setup.endFrame = -1;
     g_setup.ghostTime = -1;
     g_setup.newGhost = 0;
@@ -993,7 +993,7 @@ void BuildWirelessRaceSetup()
     g_sequence.SetRace(g_setup.seq, g_setup.carLevel);
     g_sequence.SetSequenceNumber(8);
     g_sequence.SetPlayerCar(0, g_setup.car.e[0]);
-    g_sequence.m292 = 0;
+    g_sequence.clearedForRace292 = 0;
 }
 
 /* @implements 0x015ce4 us WaitLinkPlayers
@@ -1154,7 +1154,7 @@ void EndRaceKeepResults()
     g_raceSequence->End();
     CRaceRule *r = g_raceSequence;
     g_setup.endFrame = r->endFrame;
-    g_setup.m568 = r->m60;
+    g_setup.keptSequenceValue = r->valueKeptAtEnd;
     if (g_setup.replay == 0) {
         g_setup.ghostTime = r->ghostTime;
         g_setup.newGhost = r->newGhost;
@@ -1584,7 +1584,7 @@ void BuildWirelessSequenceView()
     g_sequence.SetSequenceNumber(8);
     g_sequence.SetPlayerCar(0, g_setup.car.e[0]);
     g_sequence.SetPlayerCar(1, g_setup.car.e[1]);
-    g_sequence.m292 = 0;
+    g_sequence.clearedForRace292 = 0;
 }
 
 /* @implements 0x01730c us LoadReplayIntoSecondPlayer

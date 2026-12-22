@@ -54,7 +54,7 @@ public:
     unsigned char timer[24];
     unsigned char delay;
     unsigned char rate;
-    int m100;
+    int setOnOpen100;
 };
 }
 
@@ -82,7 +82,7 @@ void CController::Open(int p, unsigned char d, unsigned char r)
     }
     mode = 3;
     g_controllerOpenValue = -1;
-    m100 = 1;
+    setOnOpen100 = 1;
 }
 
 /* @implements 0x041dc4 us _ZN10Controller11CController17ResetRepeatTimersEv

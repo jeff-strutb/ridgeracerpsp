@@ -138,19 +138,19 @@ struct CGhostSaveMenuData : CMenuData {
     CGhostSaveMenuData();
     ~CGhostSaveMenuData();
     void Init();
-    bool m8;
-    bool m9;
-    int m12;
+    bool unusedFlag8;
+    bool unusedFlag9;
+    int unusedWord12;
 };
 struct CSoundMenuData : CMenuData {
     CSoundMenuData();
     ~CSoundMenuData();
     void Init();
-    bool m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
+    bool unusedFlag8;
+    int unusedWord12;
+    int unusedWord16;
+    int unusedWord20;
+    int unusedWord24;
 };
 struct CBestTimeData : CMenuData {
     CBestTimeData();
@@ -215,10 +215,10 @@ struct CWirelessRaceOpenOpponentData : CMenuData {
     CWirelessRaceOpenOpponentData();
     ~CWirelessRaceOpenOpponentData();
     void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
+    int unusedWord8;
+    int unusedWord12;
+    int unusedWord16;
+    int unusedWord20;
 };
 struct CWirelessRaceEntryListData : CMenuData {
     CWirelessRaceEntryListData();
@@ -263,12 +263,12 @@ struct CWirelessOpponentListData : CMenuData {
     CWirelessOpponentListData();
     ~CWirelessOpponentListData();
     void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    int m28;
+    int unusedWord8;
+    int unusedWord12;
+    int unusedWord16;
+    int unusedWord20;
+    int unusedWord24;
+    int unusedWord28;
 };
 /* One wireless race result row (RankLine in the wireless battle job): the place, then the six words
    of the car, the gap to the winner, a flag and the name. */
@@ -304,35 +304,35 @@ struct CMainMenuData : CMenuData {
     int bgmMenuNo;
     bool query12Answered;
     bool gameCompleted;
-    bool m290;
-    bool m291;
+    bool showGhost;
+    bool nitroEndless;
 };
 struct COptionMenuData : CMenuData {
     COptionMenuData();
     ~COptionMenuData();
     void Init();
-    int m8;
-    int m12;
-    int m16;
-    int m20;
-    int m24;
-    bool m28;
-    bool m29;
-    bool m30;
-    bool m31;
-    bool m32;
-    bool m33;
-    bool m34;
-    bool m35;
-    bool m36;
-    bool m37;
-    bool m38;
-    char m39[18];
-    char m57[18];
-    bool m75;
-    int m76;
-    int m80;
-    int m84[60];
+    int soundVolumeCh1;
+    int soundVolumeCh0;
+    int soundVolumeCh2;
+    int gamesPlayed;
+    int gamesWon;
+    bool autoSave;
+    bool titleMenuFlag;
+    bool saved15712;
+    bool playerName0;
+    bool playerName1;
+    bool playerName2;
+    bool playerName3;
+    bool playerName4;
+    bool playerName5;
+    bool playerName6;
+    bool playerName7;
+    char playerText1[18];
+    char playerText2[18];
+    bool useMiles;
+    int padLayout;
+    int query11Answer;
+    int bodyColour[60];
 };
 struct CMusicPlayerData : CMenuData {
     CMusicPlayerData();
@@ -345,10 +345,10 @@ struct CPauseMenuData : CMenuData {
     CPauseMenuData();
     ~CPauseMenuData();
     void Init();
-    int m8;
-    int m12;
-    bool m16;
-    int m20;
+    int answer;
+    int passedWord12;
+    bool unusedFlag16;
+    int role;
 };
 struct CResultMenuData : CMenuData {
     CResultMenuData();
@@ -364,8 +364,8 @@ struct CStartMenuData : CMenuData {
     CStartMenuData();
     ~CStartMenuData();
     void Init();
-    int m8;
-    bool m12;
+    int notice;
+    bool titleMenuFlag;
 };
 }
 
@@ -993,9 +993,9 @@ CGhostSaveMenuData::~CGhostSaveMenuData()
 void CGhostSaveMenuData::Init()
 {
     type = 12;
-    m8 = 0;
-    m9 = 0;
-    m12 = 1;
+    unusedFlag8 = 0;
+    unusedFlag9 = 0;
+    unusedWord12 = 1;
 }
 
 /* @implements 0x0788f4 us _ZN6Select14CSoundMenuDataC2Ev
@@ -1022,12 +1022,12 @@ CSoundMenuData::~CSoundMenuData()
    WHAT IT DOES: Sets the menu id (2), clears the flag, sets the word at +12 to 1 and clears the three after it. */
 void CSoundMenuData::Init()
 {
-    m12 = 1;
+    unusedWord12 = 1;
     type = 2;
-    m20 = 0;
-    m24 = 0;
-    m8 = 0;
-    m16 = 0;
+    unusedWord20 = 0;
+    unusedWord24 = 0;
+    unusedFlag8 = 0;
+    unusedWord16 = 0;
 }
 
 /* @implements 0x078a48 us _ZN6Select13CBestTimeDataC2Ev
@@ -1387,10 +1387,10 @@ CWirelessRaceOpenOpponentData::~CWirelessRaceOpenOpponentData()
 void CWirelessRaceOpenOpponentData::Init()
 {
     type = 22;
-    m8 = 0;
-    m12 = 0;
-    m16 = 0;
-    m20 = 0;
+    unusedWord8 = 0;
+    unusedWord12 = 0;
+    unusedWord16 = 0;
+    unusedWord20 = 0;
 }
 
 /* @implements 0x079800 us _ZN6Select26CWirelessRaceEntryListDataC2Ev
@@ -1589,12 +1589,12 @@ CWirelessOpponentListData::~CWirelessOpponentListData()
 void CWirelessOpponentListData::Init()
 {
     type = 14;
-    m8 = 0;
-    m12 = 0;
-    m16 = 0;
-    m20 = 0;
-    m24 = 0;
-    m28 = 0;
+    unusedWord8 = 0;
+    unusedWord12 = 0;
+    unusedWord16 = 0;
+    unusedWord20 = 0;
+    unusedWord24 = 0;
+    unusedWord28 = 0;
 }
 
 /* @implements 0x07a038 us _ZN6Select23CWirelessRaceResultDataC2Ev
@@ -1679,8 +1679,8 @@ void CMainMenuData::Init()
     bgmMenuNo = 0;
     gameCompleted = 0;
     query12Answered = 0;
-    m290 = 0;
-    m291 = 0;
+    showGhost = 0;
+    nitroEndless = 0;
     customCourse[0] = 0;
     customCourse[1] = 0;
     customCourse[2] = 0;
@@ -1738,28 +1738,28 @@ COptionMenuData::~COptionMenuData()
 void COptionMenuData::Init()
 {
     type = 10;
-    m29 = 1;
-    m30 = 1;
-    m8 = 100;
-    m12 = 100;
-    m16 = 100;
-    m28 = 0;
-    m76 = 1;
-    m20 = 0;
-    m24 = 0;
-    m31 = 0;
-    m32 = 0;
-    m33 = 0;
-    m34 = 0;
-    m35 = 0;
-    m36 = 0;
-    m37 = 0;
-    m38 = 0;
-    memset(m39, 0, sizeof m39);
-    memset(m57, 0, sizeof m57);
-    m75 = 1;
+    titleMenuFlag = 1;
+    saved15712 = 1;
+    soundVolumeCh1 = 100;
+    soundVolumeCh0 = 100;
+    soundVolumeCh2 = 100;
+    autoSave = 0;
+    padLayout = 1;
+    gamesPlayed = 0;
+    gamesWon = 0;
+    playerName0 = 0;
+    playerName1 = 0;
+    playerName2 = 0;
+    playerName3 = 0;
+    playerName4 = 0;
+    playerName5 = 0;
+    playerName6 = 0;
+    playerName7 = 0;
+    memset(playerText1, 0, sizeof playerText1);
+    memset(playerText2, 0, sizeof playerText2);
+    useMiles = 1;
     for (int i = 0; i < 60; i++)
-        m84[i] = 0;
+        bodyColour[i] = 0;
 }
 
 /* @implements 0x07a6f0 us _ZN6Select16CMusicPlayerDataC2Ev
@@ -1816,10 +1816,10 @@ CPauseMenuData::~CPauseMenuData()
 void CPauseMenuData::Init()
 {
     type = 1;
-    m8 = 0;
-    m12 = 0;
-    m16 = 0;
-    m20 = 0;
+    answer = 0;
+    passedWord12 = 0;
+    unusedFlag16 = 0;
+    role = 0;
 }
 
 /* @implements 0x07a984 us _ZN6Select15CResultMenuDataC2Ev

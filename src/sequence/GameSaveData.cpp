@@ -186,7 +186,7 @@ public:
     int courseRecord[336];
     int lapRecord[336];
     Tri courseRecordSectors[3][336];
-    int m14808;
+    int setOnNewGame14808;
     int selectedMode;
     int tourCar;
     int tourCarColor;
@@ -223,11 +223,11 @@ public:
     int gamesWon;
     int autoSave;
     int titleMenuFlag;
-    int m15712;
+    int setOnNewGame15712;
     unsigned char name[8];
     int padLayout;
     int useMiles;
-    int m15732;
+    int query11Answer;
     int disc;
     int demo;
     int createdTickHigh;
@@ -535,7 +535,7 @@ void Sequence::CGameSaveData::InitNewGame()
             courseRecordSectors[i][j].v[2] = 0x7fffffff;
         }
     }
-    m14808 = 1;
+    setOnNewGame14808 = 1;
     selectedMode = 1;
     tourCar = 1;
     tourCarColor = 1;
@@ -577,7 +577,7 @@ void Sequence::CGameSaveData::InitNewGame()
     gamesWon = 0;
     autoSave = 0;
     titleMenuFlag = 1;
-    m15712 = 1;
+    setOnNewGame15712 = 1;
     int idx = g_gameModeJob.Rand() % 10;
     SetName(g_defaultPlayerNames[idx]);
     if (GetLanguage() == 6)
@@ -585,7 +585,7 @@ void Sequence::CGameSaveData::InitNewGame()
     else
         useMiles = 0;
     padLayout = 1;
-    m15732 = 0;
+    query11Answer = 0;
     disc = 1;
     demo = 1;
     courseUnlockShown[1] = 1;
@@ -635,7 +635,7 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
             s->Put32(courseRecordSectors[i][j].v[2]);
         }
     }
-    s->Put8(m14808);
+    s->Put8(setOnNewGame14808);
     s->Put8(selectedMode);
     s->Put8(tourCar);
     s->Put8(tourCarColor);
@@ -677,12 +677,12 @@ int Sequence::CGameSaveData::Save(CSaveStream *s)
     s->Put32(gamesWon);
     s->Put8(autoSave);
     s->Put8(titleMenuFlag);
-    s->Put8(m15712);
+    s->Put8(setOnNewGame15712);
     for (int i = 0; i < 8; i++)
         *s->cur++ = name[i];
     s->Put8(useMiles);
     s->Put8(padLayout);
-    s->Put8(m15732);
+    s->Put8(query11Answer);
     s->Put8(disc);
     s->Put8(demo);
     s->Put32(createdTickHigh);
@@ -718,7 +718,7 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
             s->Get32(courseRecordSectors[i][j].v[2]);
         }
     }
-    m14808 = *s->cur++;
+    setOnNewGame14808 = *s->cur++;
     selectedMode = *s->cur++;
     tourCar = *s->cur++;
     tourCarColor = *s->cur++;
@@ -760,12 +760,12 @@ int Sequence::CGameSaveData::Load(CSaveStream *s)
     s->Get32(gamesWon);
     autoSave = *s->cur++;
     titleMenuFlag = *s->cur++;
-    m15712 = *s->cur++;
+    setOnNewGame15712 = *s->cur++;
     for (int i = 0; i < 8; i++)
         name[i] = *s->cur++;
     useMiles = *s->cur++;
     padLayout = *s->cur++;
-    m15732 = *s->cur++;
+    query11Answer = *s->cur++;
     disc = *s->cur++;
     demo = *s->cur++;
     s->Get32(createdTickHigh);

@@ -40,8 +40,8 @@ public:
     int offset;
     int colName;
     int rowName;
-    int m28;
-    int m32;
+    int fifthList;
+    int sixthList;
     int table;             /* the loaded table */
 };
 
@@ -63,8 +63,8 @@ int CDataBase::Set(void *data)
         offset = (int)h + h[3];
         colName = (int)h + h[4];
         rowName = (int)h + h[5];
-        m28 = (int)h + h[6];
-        m32 = (int)h + h[7];
+        fifthList = (int)h + h[6];
+        sixthList = (int)h + h[7];
     }
     return ok;
 }
@@ -79,8 +79,8 @@ void CDataBase::Clear()
     offset = 0;
     colName = 0;
     rowName = 0;
-    m28 = 0;
-    m32 = 0;
+    fifthList = 0;
+    sixthList = 0;
     table = 0;
 }
 

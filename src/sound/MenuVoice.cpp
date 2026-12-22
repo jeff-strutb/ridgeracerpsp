@@ -24,7 +24,7 @@ public:
     void StopVoices();
     int PickSound(int ev);
 
-    int m0;
+    int clearedOnPlay;
     int set;
 };
 
@@ -89,7 +89,7 @@ static inline int PlayFull(int player, int set, int sound)
 int CMenuVoice::PlayEvent(int ev)
 {
     set = 632;
-    m0 = 0;
+    clearedOnPlay = 0;
     int r = -1;
     if (PickSound(ev) != 18) {
         int v = PickSound(ev);

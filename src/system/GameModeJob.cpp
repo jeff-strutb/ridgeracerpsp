@@ -136,7 +136,7 @@ public:
     Sequence::CModeJob *job;
     unsigned int seed;
     int frames;
-    unsigned char m24;
+    unsigned char clearedAtStart24;
 };
 }
 
@@ -159,7 +159,7 @@ System::CGameModeJob::CGameModeJob()
 
     seed = 0;
     job = 0;
-    m24 = 0;
+    clearedAtStart24 = 0;
     t = sceKernelGetSystemTimeLow();
     seed = t;
 }
@@ -172,7 +172,7 @@ System::CGameModeJob::CGameModeJob()
    entry: this; exit: frames = 0, job = title mode job, begun */
 void System::CGameModeJob::Begin()
 {
-    m24 = 0;
+    clearedAtStart24 = 0;
     frames = 0;
     g_gameSaveData.ResetToNewGame();
     g_gameSaveData.ApplySettings();

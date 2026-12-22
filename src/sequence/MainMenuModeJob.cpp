@@ -158,11 +158,11 @@ struct GameState {
     int gamesWon;
     int autoSave;
     int titleMenuFlag;
-    int m15712;
+    int setOnNewGame15712;
     unsigned char name[8];
     int padLayout;
     int useMiles;
-    int m15732;
+    int query11Answer;
     int disc;
     int demo;
 };
@@ -270,7 +270,7 @@ struct Options {
     int gamesWon;
     unsigned char autoSave;
     unsigned char titleMenuFlag;
-    unsigned char m30;
+    unsigned char saved15712;
     unsigned char name[8];
     char p39[75 - 39];
     unsigned char useMiles;
@@ -499,7 +499,7 @@ void Sequence::CMainMenuModeJob::FillScreenSettings()
     o.gamesWon = g_gameSaveData.gamesWon;
     o.autoSave = g_gameSaveData.autoSave != 0;
     o.titleMenuFlag = g_gameSaveData.titleMenuFlag != 0;
-    o.m30 = g_gameSaveData.m15712 != 0;
+    o.saved15712 = g_gameSaveData.setOnNewGame15712 != 0;
     for (int i = 0; i < 8; i++)
         o.name[i] = g_gameSaveData.name[i];
     o.useMiles = g_gameSaveData.useMiles;
@@ -537,7 +537,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
         int c = g_gameSaveData.soundVolumeCh2;
         int d = g_gameSaveData.autoSave;
         int e = g_gameSaveData.titleMenuFlag;
-        int f = g_gameSaveData.m15712;
+        int f = g_gameSaveData.setOnNewGame15712;
         int g = g_gameSaveData.useMiles;
         int h = g_gameSaveData.padLayout;
         GameSaveDataInitNewGame(&g_gameSaveData);
@@ -546,7 +546,7 @@ void Sequence::CMainMenuModeJob::StateMenu()
         g_gameSaveData.soundVolumeCh2 = c;
         g_gameSaveData.autoSave = d;
         g_gameSaveData.titleMenuFlag = e;
-        g_gameSaveData.m15712 = f;
+        g_gameSaveData.setOnNewGame15712 = f;
         g_gameSaveData.useMiles = g;
         g_gameSaveData.padLayout = h;
         GameSaveDataApplySettings(&g_gameSaveData);

@@ -63,9 +63,9 @@ public:
     virtual void v16();
     virtual void v17();
     virtual void v18();
-    LayerSub m4;
+    LayerSub movie;
     char m8[453 - 8];
-    unsigned char m453;
+    unsigned char restartRequested;
 };
 struct Screen {
     CLayer *layer;
@@ -95,13 +95,13 @@ struct GameState {
     int rallyXScore1;
     int rallyXBonus;
     char p24[14808 - 24];
-    int m14808;
+    int setOnNewGame14808;
     char p14812[15476 - 14812];
     int gameCompleted;
     char p15480[15676 - 15480];
     int bonusUnlocked;
     char p15680[15708 - 15680];
-    int m15708;
+    int titleMenuFlag;
 };
 extern GameState g_gameSaveData;
 SavedPair g_raceSettingWords = {20000, 2000};
@@ -139,8 +139,8 @@ struct LayerMsg {
     ~LayerMsg() { _ZN6Select14CStartMenuDataD1Ev(this); }
     void *vt;
     int m4;
-    int m8;
-    bool m12;
+    int notice;
+    bool titleMenuFlag;
 };
 
 /* A notice sent to the screen object. */
@@ -149,8 +149,8 @@ struct ScreenMsg {
     ~ScreenMsg() { _ZN6Select13CSaveMenuDataD1Ev(this); }
     void *vt;
     int m4;
-    unsigned char m8;
-    unsigned char m9;
+    unsigned char dataPresent;
+    unsigned char stickInserted;
 };
 
 namespace System {
@@ -324,8 +324,8 @@ void Sequence::CTitleModeJob::TitleState0OpenLayer()
     g_raceSettingWords.a = g_gameSaveData.rallyXScore0;
     g_raceSettingWords.b = g_gameSaveData.rallyXScore1;
     LayerMsg msg;
-    msg.m12 = 1;
-    msg.m8 = 0;
+    msg.titleMenuFlag = 1;
+    msg.notice = 0;
     f_017e1c(&g_screenManager, &msg);
     f_018abc(&g_screenManager, 9);
 }
@@ -378,9 +378,9 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
     LayerMsg msg;
     if (Succeeded(&g_memoryStick)) {
         queue.Push(3);
-        msg.m8 = 0;
+        msg.notice = 0;
     } else if (freeSpaceError) {
-        msg.m8 = 1;
+        msg.notice = 1;
         ClearStickInserted();
         queue.Push(3);
     } else if (!g_memoryStick.inserted) {
@@ -388,23 +388,23 @@ void Sequence::CTitleModeJob::TitleState3StickResult()
         return;
     } else if (freeKB < 700) {
         queue.Push(3);
-        msg.m8 = 2;
+        msg.notice = 2;
     } else {
         queue.Push(3);
-        msg.m8 = 0;
+        msg.notice = 0;
     }
-    msg.m12 = g_gameSaveData.m15708 != 0;
+    msg.titleMenuFlag = g_gameSaveData.titleMenuFlag != 0;
     g_screenManager.layer->v2(&msg, 0);
     CLayer *l = g_screenManager.layer;
-    LayerSub *sub = &l->m4;
-    l->m453 = 1;
+    LayerSub *sub = &l->movie;
+    l->restartRequested = 1;
     void *q = sub->p;
     if (q)
         sub->SwgMovieStep();
-    g_gameSaveData.m14808 = 1;
+    g_gameSaveData.setOnNewGame14808 = 1;
     ScreenMsg n;
-    n.m8 = Succeeded(&g_memoryStick);
-    n.m9 = 1;
+    n.dataPresent = Succeeded(&g_memoryStick);
+    n.stickInserted = 1;
     f_0182e4(&g_screenManager, &n);
 }
 
@@ -423,17 +423,17 @@ void Sequence::CTitleModeJob::TitleState5MessageClosed()
     if (!StepDialog(g_msgDialog))
         return;
     LayerMsg msg;
-    msg.m8 = 0;
-    msg.m12 = g_savedOption120 != 0;
+    msg.notice = 0;
+    msg.titleMenuFlag = g_savedOption120 != 0;
     g_screenManager.layer->v2(&msg, 0);
     CLayer *l = g_screenManager.layer;
-    LayerSub *sub = &l->m4;
-    l->m453 = 1;
+    LayerSub *sub = &l->movie;
+    l->restartRequested = 1;
     if (sub->p)
         sub->SwgMovieStep();
     ScreenMsg n;
-    n.m8 = Succeeded(&g_memoryStick);
-    n.m9 = 1;
+    n.dataPresent = Succeeded(&g_memoryStick);
+    n.stickInserted = 1;
     f_0182e4(&g_screenManager, &n);
     queue.Push(2);
 }

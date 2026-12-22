@@ -21,15 +21,15 @@ struct Pair {
    record the sequence is started from. */
 struct CSequence {
     int m0;
-    int m4;
+    int requestValue1;
     int sequenceNumber;
     Pair course;
-    unsigned char m20;
+    unsigned char requestFlag;
     Pair rivals[16];
     int m152;
     Pair rememberedRivals[16];
     int m284;
-    int m288;
+    int requestValue3;
     int m292;
     Pair playerCars[16];
 
@@ -79,7 +79,7 @@ void Lz::DecodeStep(unsigned char **dst, unsigned char **src)
    WHAT IT DOES: Sets the first single value (kept as it was: nothing reads it by name). */
 void CSequence::SetSequenceRequestValue1(int v)
 {
-    m4 = v;
+    requestValue1 = v;
 }
 
 /* @implements 0x0030c8 us _ZN9CSequence17SetSequenceNumberEi
@@ -100,7 +100,7 @@ void CSequence::SetCourse(Pair p)
    WHAT IT DOES: Sets the flag. */
 void CSequence::SetSequenceRequestFlag(unsigned char v)
 {
-    m20 = v;
+    requestFlag = v;
 }
 
 /* @implements 0x0030f4 us _ZN9CSequence11ClearRivalsEv
@@ -138,14 +138,14 @@ void CSequence::SetPlayerCar(int i, Pair p)
    WHAT IT DOES: Sets the third single value. */
 void CSequence::SetSequenceRequestValue3(int v)
 {
-    m288 = v;
+    requestValue3 = v;
 }
 
 /* @implements 0x0031b0 us GetSequenceRequestValue1
    WHAT IT DOES: Returns the first single value. */
 int CSequence::GetSequenceRequestValue1()
 {
-    return m4;
+    return requestValue1;
 }
 
 /* @implements 0x0031b8 us _ZN9CSequence17GetSequenceNumberEv
@@ -166,7 +166,7 @@ Pair CSequence::GetCourse()
    WHAT IT DOES: Returns the flag. */
 unsigned char CSequence::GetSequenceRequestFlag()
 {
-    return m20;
+    return requestFlag;
 }
 
 /* @implements 0x0031dc us _ZN9CSequence8GetRivalEi
@@ -187,5 +187,5 @@ Pair CSequence::GetPlayerCar(int i)
    WHAT IT DOES: Returns the third single value. */
 int CSequence::GetSequenceRequestValue3()
 {
-    return m288;
+    return requestValue3;
 }

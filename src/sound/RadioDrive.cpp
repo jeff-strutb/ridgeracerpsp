@@ -49,7 +49,7 @@ struct RadioCorner {
     int startPos;   /* where the corner section starts (Rzp, position along the course) */
     int endPos;     /* where it ends */
     int limitTime;  /* its time limit (the cornering judge shows it as "Limit time") */
-    int m12;
+    int value4;
 };
 
 void SoundDebugPrint(const char *fmt, ...);
@@ -380,7 +380,7 @@ int RadioDrive::GetCourseCornerValue4(int course, int point, int cls)
 {
     RadioCorner *c = GetCornerEntry(course, point, cls);
     if (c)
-        return c->m12;
+        return c->value4;
     return -1;
 }
 

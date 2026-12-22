@@ -119,13 +119,13 @@ public:
     int soundVolumeCh2;
     int autoSave;
     int titleMenuFlag;
-    bool m460;
+    bool saved15712;
     int useMiles;
     int padLayout;
     int m472;
     int gamesWon;
     unsigned char name[8];
-    int m488;
+    int query11Answer;
     int disc;
     int demo;
     bool bonusUnlocked;
@@ -210,11 +210,11 @@ struct GameState {
     int gamesWon;
     int autoSave;
     int titleMenuFlag;
-    int m15712;
+    int setOnNewGame15712;
     unsigned char name[8];
     int padLayout;
     int useMiles;
-    int m15732;
+    int query11Answer;
     int disc;
     int demo;
     char p15744[15756 - 15744];
@@ -358,12 +358,12 @@ struct Options {
     int gamesWon;
     bool autoSave;
     bool titleMenuFlag;
-    bool m30;
+    bool saved15712;
     unsigned char name[8];
     char p39[75 - 39];
     signed char useMiles;
     int padLayout;
-    int m80;
+    int query11Answer;
     char p84[336 - 84];
 };
 
@@ -462,12 +462,12 @@ void Sequence::COptionModeJob::Begin()
     gamesWon = g_gameSaveData.gamesWon;
     autoSave = g_gameSaveData.autoSave;
     titleMenuFlag = g_gameSaveData.titleMenuFlag;
-    m460 = g_gameSaveData.m15712 != 0;
+    saved15712 = g_gameSaveData.setOnNewGame15712 != 0;
     for (int i = 0; i < 8; i++)
         name[i] = g_gameSaveData.name[i];
     useMiles = g_gameSaveData.useMiles;
     padLayout = g_gameSaveData.padLayout;
-    m488 = g_gameSaveData.m15732;
+    query11Answer = g_gameSaveData.query11Answer;
     disc = g_gameSaveData.disc;
     demo = g_gameSaveData.demo;
     rallyXScore0 = g_gameSaveData.rallyXScore0;
@@ -539,12 +539,12 @@ void Sequence::COptionModeJob::StoreSettings()
     g_gameSaveData.gamesWon = gamesWon;
     g_gameSaveData.autoSave = autoSave;
     g_gameSaveData.titleMenuFlag = titleMenuFlag;
-    g_gameSaveData.m15712 = m460;
+    g_gameSaveData.setOnNewGame15712 = saved15712;
     for (int i = 0; i < 8; i++)
         g_gameSaveData.name[i] = name[i];
     g_gameSaveData.useMiles = useMiles;
     g_gameSaveData.padLayout = padLayout;
-    g_gameSaveData.m15732 = m488;
+    g_gameSaveData.query11Answer = query11Answer;
     g_gameSaveData.disc = disc;
     g_gameSaveData.demo = demo;
     g_gameSaveData.rallyXScore0 = rallyXScore0;
@@ -623,12 +623,12 @@ void Sequence::COptionModeJob::StateMenu()
     gamesWon = o.gamesWon;
     autoSave = o.autoSave;
     titleMenuFlag = o.titleMenuFlag;
-    m460 = o.m30;
+    saved15712 = o.saved15712;
     for (int i = 0; i < 8; i++)
         name[i] = o.name[i];
     useMiles = o.useMiles;
     padLayout = o.padLayout;
-    m488 = o.m80;
+    query11Answer = o.query11Answer;
     PairMsg p;
     g_screenManager.layer->v3(&p, 0);
     disc = p.disc;

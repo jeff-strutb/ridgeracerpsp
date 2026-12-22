@@ -281,7 +281,7 @@ public:
     char *djEvent;
     Camera *camera;
     int m56;
-    int m60;
+    int valueKeptAtEnd;
     int finishFrame;
     int result;
     int ghostTime;
@@ -300,7 +300,7 @@ CSequenceBase::CSequenceBase()
     views = 0;
     info = 0;
     camera = 0;
-    m60 = 0;
+    valueKeptAtEnd = 0;
     result = 0;
     djEvent = 0;
 }

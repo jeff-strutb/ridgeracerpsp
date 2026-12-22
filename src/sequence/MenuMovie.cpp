@@ -2481,9 +2481,9 @@ void SelectFirstGlyphSet(void *, int);
 /* one row of a wireless race's table */
 struct Menu04Result {
     int player;
-    int m4;
+    int car;
     int time;
-    int m12;
+    int movieAnswer;
     char name[12];
 };
 struct Menu04ResultMenu {
@@ -2851,33 +2851,33 @@ struct IndexStack {
 };
 struct MenuOwner {
     char pad0[868];
-    int m868;
-    IndexStack m872; /* newly met +2296 entries */
-    IndexStack m900; /* +3704 thresholds passed */
-    IndexStack m928; /* newly met +2236 entries */
+    int wonTour;
+    IndexStack newCourses; /* newly met +2296 entries */
+    IndexStack newTours; /* +3704 thresholds passed */
+    IndexStack newCars; /* newly met +2236 entries */
     char pad956[1352 - 956];
-    unsigned char m1352[48];
-    bool m1400[60]; /* +2236 entry already shown */
-    bool m1460[26]; /* +2296 entry already shown */
-    bool m1486[8];  /* distance prize already shown */
+    unsigned char tourWinShown[48];
+    bool carUnlockShown[60]; /* +2236 entry already shown */
+    bool courseUnlockShown[26]; /* +2296 entry already shown */
+    bool distancePrizeShown[8];  /* distance prize already shown */
     char pad1494[2176 - 1494];
-    unsigned char m2176[60];
-    unsigned char m2236[60];
-    unsigned char m2296[40];
-    int m2336;
+    unsigned char tourProgress[60];
+    unsigned char carUnlocked[60];
+    unsigned char courseUnlocked[40];
+    int cp;
     char pad2340[3656 - 2340];
-    unsigned char m3656[48];
-    unsigned char m3704[48];
-    unsigned char m3752[48];
-    SlotRow m3800[48];
-    unsigned char m4280[48];
-    unsigned char m4328[48];
-    unsigned char m4376;
-    unsigned char m4377[5660 - 4377];
-    unsigned char m5660;
+    unsigned char tourRaces[48];
+    unsigned char tourQualifyCP[48];
+    unsigned char tourCarLevel[48];
+    SlotRow tourCourse[48];
+    unsigned char tourPrize[48];
+    unsigned char tourPrizeType[48];
+    unsigned char tourCount;
+    unsigned char tourType[5660 - 4377];
+    unsigned char courseCount;
     char pad5661[7252 - 5661];
-    int m7252;
-    int m7256[10];
+    int distancePrizeCount;
+    int distancePrizeItem[10];
 };
 #undef OWNER
 #define OWNER at<MenuOwner *>(self, 12)
@@ -2944,11 +2944,11 @@ struct Menu01State {
     int volume0;
     int volume2;
     char pad1528[1536 - 1528];
-    bool m1536;
-    bool m1537;
+    bool autoSave;
+    bool titleMenuFlag;
     char pad1538[1584 - 1538];
-    int m1584;
-    int m1588;
+    int padLayout;
+    int query11Answer;
     char pad1592[2164 - 1592];
     bool dataPresent;
     char pad2165[2168 - 2165];
@@ -3026,7 +3026,7 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
     case 3:
         return OWNER->mode;
     case 4:
-        return OWNER->m1537;
+        return OWNER->titleMenuFlag;
     case 7: /* every tour is won */
         if (!OWNER->wonTour)
             return 0;
@@ -3041,7 +3041,7 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
             return 1;
         return 0;
     case 11:
-        return OWNER->m1588;
+        return OWNER->query11Answer;
     case 12:
         if (OWNER->query12Answered)
             return 1;
@@ -3210,9 +3210,9 @@ int MainMenuAnswerQuery(void *self, unsigned int query)
     case 50:
         return OWNER->tourType[OWNER->tour];
     case 52:
-        return OWNER->m1536;
+        return OWNER->autoSave;
     case 58:
-        return OWNER->m1584;
+        return OWNER->padLayout;
     case 59:
         return OWNER->track;
     case 61:
@@ -3371,19 +3371,19 @@ struct Menu01Options {
     int gamesWon;
     bool autoSave;
     bool titleMenuFlag;
-    bool m30;
+    bool saved15712;
     char playerName[45];
     int padLayout;
-    int m80;
-    int m84[60];
+    int query11Answer;
+    int bodyColour[60];
 };
 struct Menu01Choices {
     char pad0[4];
     char movie[32];
     bool moviePlaying;
     char pad37[504 - 37];
-    bool m504;
-    bool m505;
+    bool screen525Entered;
+    bool choiceTextsHidden;
     char pad506[512 - 506];
     int carModel;
     char pad516[1204 - 516];
@@ -3421,7 +3421,7 @@ struct Menu01Choices {
     char pad2380[2384 - 2380];
     int isHost;
     char pad2388[2389 - 2388];
-    bool m2389;
+    bool musicChanged;
     char pad2390[2392 - 2390];
     int wirelessState;
     char pad2396[3640 - 2396];
@@ -3440,7 +3440,7 @@ struct Menu01Choices {
     int musicMode;
     char pad7240[7244 - 7240];
     int musicTrack;
-    int m7248;
+    int trackOnDisc;
     char pad7252[7496 - 7252];
     int *rowCar;
     int *rowCarLevel;
@@ -3575,7 +3575,7 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
         Menu01Choices *menu = OWNER;
         MODEL_ANGLE = 1.570796f;
         int selected = menu->carSelected;
-        menu->m505 = false;
+        menu->choiceTextsHidden = false;
         menu->carWanted = value;
         if (selected == value && value != 0) {
             if (selected != 0 && menu->carModelReady)
@@ -3635,20 +3635,20 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
             menu->result3 = 8;
             break;
         case 521:
-            if (menu->m504)
+            if (menu->screen525Entered)
                 menu->result1 = 7;
             menu->carRequested = -1;
             menu->carSelected = 0;
-            menu->m504 = false;
+            menu->screen525Entered = false;
             break;
         case 524:
         case 527:
             menu->musicPart = 1;
-            menu->m2389 = false;
+            menu->musicChanged = false;
             break;
         case 525:
             menu->result1 = 6;
-            menu->m504 = true;
+            menu->screen525Entered = true;
             break;
         case 550:
         case 653:
@@ -3656,12 +3656,12 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
             break;
         case 560:
             if (menu->musicMode != 3)
-                menu->m505 = false;
+                menu->choiceTextsHidden = false;
             break;
         case 555:
             if (menu->musicMode != 3)
-                menu->m505 = false;
-            menu->m2389 = false;
+                menu->choiceTextsHidden = false;
+            menu->musicChanged = false;
             /* and the music as in 662 */
         case 662:
             menu->musicPart = 3;
@@ -3784,7 +3784,7 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
         Menu01Choices *menu = OWNER;
         int mode = menu->musicMode;
         if (mode != 3 && mode != 8)
-            menu->m505 = true;
+            menu->choiceTextsHidden = true;
         break;
     }
     case 124:
@@ -3799,7 +3799,7 @@ void MainMenuHandleEvent(void *self, unsigned command, int value)
         OWNER->nitroEndless = value != 0;
         break;
     case 127:
-        OWNER->m7248 = value;
+        OWNER->trackOnDisc = value;
         break;
     case 201:
         OWNER->raceRank = value;
@@ -3954,7 +3954,7 @@ struct Menu02Owner {
     int scrollWait;
     bool scrollLineShown;
     char pad453[505 - 453];
-    bool m505;
+    bool choiceTextsHidden;
     char pad506[868 - 506];
     int wonTour;
     Menu02List newCourses;
@@ -3976,8 +3976,8 @@ struct Menu02Owner {
     int bgmMenuNo;
     char pad1504[1539 - 1504];
     char savedPlayerName[8];
-    char m1547[18];
-    char m1565[1863 - 1565];
+    char playerText1[18];
+    char playerText2[1863 - 1565];
     char newPlayerName[2228 - 1863];
     float distanceMiles;
     unsigned points;
@@ -3992,7 +3992,7 @@ struct Menu02Owner {
     char pad2368[2376 - 2368];
     int raceRow;
     char pad2380[2389 - 2380];
-    bool m2389;
+    bool musicChanged;
     char pad2390[3652 - 2390];
     int newPlayer;
     unsigned char tourRaces[48];
@@ -4022,7 +4022,7 @@ struct Menu02Owner {
     int screenGroup;
     char pad7240[7244 - 7240];
     int musicTrack;
-    int m7248;
+    int trackOnDisc;
     Menu02PrizeList distancePrizes;
     char pad7296[7308 - 7296];
     PlayerName playerName[8];
@@ -4106,7 +4106,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             SELECT_LINE_TEXT
             break;
         case 103004008:
-            t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 2);
+            t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->trackOnDisc, 2);
             SELECT_LINE_TEXT
             break;
         case 104010011:
@@ -4154,7 +4154,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgDrawTextScrollingLine(h, (int)fx, (int)fy, f2, f3, f4, f5, n, 0, 480, 150, OWNER->textures, &OWNER->scrollX);
         return 1;
     }
-    if (OWNER->m505) {
+    if (OWNER->choiceTextsHidden) {
         switch (n) {
         case 3001007 ... 3001008:
         case 3002010 ... 3002016:
@@ -4166,7 +4166,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
             return 1;
         }
     }
-    if (OWNER->m2389) {
+    if (OWNER->musicChanged) {
         switch (n) {
         case 5005005 ... 5005006:
         case 5005009:
@@ -4239,7 +4239,7 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
     case 6024001:
         return 0;
     case 3004005:
-        t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->m7248, 1);
+        t = MusicTrackTextId(OWNER->music, OWNER->musicTrack, OWNER->trackOnDisc, 1);
         if (t == 0)
             return 1;
         SwgSetTextRef(h, 0, t);
@@ -4304,10 +4304,10 @@ int MainMenuDrawItem(void *self, const char *name, float fx, float fy, float f2,
         SwgSetTextSjis(h, 0, OWNER->savedPlayerName, 0);
         return 0;
     case 5001004:
-        SwgSetText(h, 0, OWNER->m1547, 0);
+        SwgSetText(h, 0, OWNER->playerText1, 0);
         return 0;
     case 5001005:
-        SwgSetText(h, 0, OWNER->m1565, 0);
+        SwgSetText(h, 0, OWNER->playerText2, 0);
         return 0;
     case 5001006: {
         int won[7] = {0, 0, 0, 0, 0, 0, 0};
@@ -4739,7 +4739,7 @@ struct ModelPalette {
 };
 struct ColourBlock {
     ModelPalette *palette;
-    int m4;
+    int unusedWord4;
     int variant; /* +8 */
     int lit;     /* +12 */
     char pad16[1612 - 16];
@@ -4783,17 +4783,17 @@ struct menu03View {
     float centreY;    /* +524 */
 };
 struct menu03CarPlace {
-    int m0;
+    int unusedWord0;
     V2 position; /* +4 */
 };
 struct menu03Menu {
-    int m0;
+    int vtable;
     char movie[40];          /* +4 */
     char textures[508 - 44]; /* +44 */
     int carList;             /* +508 */
     menu03Model *model;      /* +512 */
     menu03View *view;        /* +516 */
-    int m520;
+    int reflectionLoaded;
     void *viewer;      /* +524, the running unlock movie */
     float viewerFrame; /* +528 */
     int viewerIndex;   /* +532 */
@@ -4828,7 +4828,7 @@ struct menu03Menu {
     int carSpeed[60]; /* +6144 */
     char pad6384[7228 - 6384];
     int screen; /* +7228 */
-    int m7232;
+    int screenGroup;
     int tune; /* +7236 */
     char pad7240[7513 - 7240];
     unsigned char sceneShown; /* +7513 */
@@ -5357,25 +5357,25 @@ inline X576::X576() {
     }
 struct XDer : XBase {
     XSub sub;
-    XM1 m1;
+    XM1 carGetObjData;
     char p1[1172 - 536 - 636];
-    XM2 m2;
+    XM2 carObjData;
     char p2[1216 - 1172 - 44];
-    XM3 m3;
+    XM3 mainMenuData;
     char p3[1508 - 1216 - 292];
-    XM4 m4;
+    XM4 options;
     char p4[1832 - 1508 - 324];
-    XM5 m5;
+    XM5 newOptions;
     char p5[2156 - 1832 - 324];
-    XM6 m6;
+    XM6 saveData;
     char p6[2168 - 2156 - 12];
-    XM7 m7;
+    XM7 setData;
     char p7[2340 - 2168 - 172];
-    XM8 m8;
+    XM8 musicPlayerData;
     char p8[7296 - 2340 - 4956];
-    XM9 m9;
+    XM9 entryListData;
     char p9[7468 - 7296 - 172];
-    XM10 m10;
+    XM10 raceListData;
     void *operator new(unsigned int, void *p) { return p; }
     XDer() __attribute__((always_inline));
 };
@@ -5422,25 +5422,25 @@ inline Y576::Y576() {
     }
 struct YDer : XBase {
     XSub sub;
-    XM1 m1;
+    XM1 carGetObjData;
     char p1[1172 - 536 - 636];
-    XM2 m2;
+    XM2 carObjData;
     char p2[1216 - 1172 - 44];
-    XM3 m3;
+    XM3 mainMenuData;
     char p3[1508 - 1216 - 292];
-    XM4 m4;
+    XM4 options;
     char p4[1832 - 1508 - 324];
-    XM5 m5;
+    XM5 newOptions;
     char p5[2156 - 1832 - 324];
-    XM6 m6;
+    XM6 saveData;
     char p6[2168 - 2156 - 12];
-    XM7 m7;
+    XM7 setData;
     char p7[2340 - 2168 - 172];
-    XM8 m8;
+    XM8 musicPlayerData;
     char p8[7296 - 2340 - 4956];
-    XM9 m9;
+    XM9 entryListData;
     char p9[7468 - 7296 - 172];
-    XM10 m10;
+    XM10 raceListData;
     void *operator new(unsigned int, void *p) { return p; }
     YDer() __attribute__((always_inline));
 };

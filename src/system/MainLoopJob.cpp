@@ -147,12 +147,12 @@ public:
     void SwitchJob(Ng::CJob *next);
 
     int frame;
-    bool m8;
-    bool m9;
-    bool m10;
+    bool setAtStart8;
+    bool setAtStart9;
+    bool setAtStart10;
     bool pauseMenuOpen;
     bool paused;
-    bool m13;
+    bool clearedAtStart13;
     bool catchUp;
     Ng::CJob *job;
     int m20;
@@ -238,12 +238,12 @@ void System::CMainLoopJob::Begin()
 {
     frame = 0;
     g_startupStage = 1;
-    m8 = true;
-    m9 = true;
-    m10 = true;
+    setAtStart8 = true;
+    setAtStart9 = true;
+    setAtStart10 = true;
     pauseMenuOpen = false;
     paused = false;
-    m13 = false;
+    clearedAtStart13 = false;
     catchUp = false;
     g_pad[0].f_0425b0(0, 10, 5);
     g_debugText = -1;

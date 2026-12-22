@@ -227,7 +227,7 @@ public:
     void StepHold(int f);
     bool Busy() { return g_mainLoopJob->a || g_mainLoopJob->b; }
 
-    int m0;
+    int sequenceRow;
     int count;
     int m8[2];
     short hold;
@@ -245,7 +245,7 @@ public:
     int busRoom[4];
     int busRoomTotal;
     int m540;
-    int m544;
+    int startArgument;
     float fade;
     CIdling *idling[6];
 };
@@ -403,12 +403,12 @@ void CRaceSound::Start(int a, int b, int *samples, CCamera *cam, int c)
 {
     int i;
 
-    m0 = a;
+    sequenceRow = a;
     if (cam)
         camera = cam;
     else
         Printf(g_logBuffer, 128, "No Camera!!!!! Fatal Error\n");
-    m544 = c;
+    startArgument = c;
     frames = 0;
     fade = 1.0f;
     CEngineSound *e = g_engineSounds;

@@ -290,7 +290,7 @@ struct Movie {
     int selectorId;
     int frameLength;
     float frameClock;
-    unsigned char m268;
+    unsigned char follow;
     char pad269[3];
     int selectorClip;
     int selectorFrame;
@@ -720,7 +720,7 @@ void Movie::SetFrameLength(int v)
    entry: a0 this, a1 value; exit: none */
 void Movie::SetMovieByte268(unsigned char v)
 {
-    m268 = v;
+    follow = v;
 }
 
 /* @implements 0x15bfe4 us _ZN3swg5Movie14FindControllerEi

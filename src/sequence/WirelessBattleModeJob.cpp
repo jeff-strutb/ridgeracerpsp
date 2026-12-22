@@ -99,7 +99,7 @@ struct ScreenMgr {
     int m4[3];
     int phase;
     int m20;
-    int m24;
+    int result;
     bool Ready() { return phase == 4; }
 };
 extern ScreenMgr g_screenManager;
@@ -487,7 +487,7 @@ struct RankLine {
     int rank;
     int car;
     int gap;
-    int m12;
+    int movieAnswer;
     char name[12];
 };
 struct RankMsg {
@@ -789,7 +789,7 @@ public:
     unsigned int m3208;
     signed char cancelHeldFrames;
     bool clientLinkReported;
-    int m3216;
+    int clearedOnReset3216;
 };
 }
 
@@ -1006,7 +1006,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState3Reset()
 void Sequence::CWirelessBattleModeJob::ResetSessionAndRaceData()
 {
     EndNetSession((void *)&g_netSession);
-    m3216 = 0;
+    clearedOnReset3216 = 0;
     g_sessionStarted = 0;
     ClearSession();
     strncpy(g_localRacer.name, playerName, 9);
@@ -1394,7 +1394,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
         queue.Push(6);
         return;
     }
-    if (!g_screenManager.m24)
+    if (!g_screenManager.result)
         return;
     LobbyReply r;
     g_screenManager.screen->v3(&r, 0);
@@ -1714,7 +1714,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState17Result()
             r.line[i].gap = 0;
         else
             r.line[i].gap = (e[list[i]].gap - e[list[0]].gap) / 3;
-        r.line[i].m12 = 1;
+        r.line[i].movieAnswer = 1;
         sprintf(r.line[i].name, "%s", e[list[i]].name);
     }
     for (; i < 8; i++)
@@ -1786,7 +1786,7 @@ void Sequence::CWirelessBattleModeJob::WirelessState20Lobby()
             return;
         }
     }
-    if (!g_screenManager.m24)
+    if (!g_screenManager.result)
         return;
     ScreenReq req;
     g_screenManager.screen->v3(&req, 0);

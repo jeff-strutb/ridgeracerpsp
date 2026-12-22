@@ -166,7 +166,7 @@ struct LightSetup {
 /* The map manager, as far as the race view draw uses it. */
 struct MapMgr {
     char p0[12248];
-    int m12248;
+    int length;
     char p12252[260];
     LightSetup light;
 };
@@ -469,7 +469,7 @@ void StepViews(int a, View *v, View *v2, int n)
     MapMgr *mm = &g_mapManager;
     Camera(v, &m);
     g_carManager.f_0caab4(v);
-    f_0da098(&mm->light, v->coursePos, mm->m12248);
+    f_0da098(&mm->light, v->coursePos, mm->length);
     MapManager6Update(mm, 0, v);
     g_fadeSequence.Step();
     g_raceEffects.StepFrame();
@@ -599,7 +599,7 @@ struct rcm01Colour {
 struct rcm01LightColours {
     char hasShadow;
     char hasLight;
-    char m2[2];
+    char pad2[2];
     rcm01Colour c0[2];
     rcm01Colour c1[2];
     rcm01Colour c2[2];

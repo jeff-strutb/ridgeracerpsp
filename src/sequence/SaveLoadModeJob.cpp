@@ -158,7 +158,7 @@ struct GameState {
     int gamesWon;
     int autoSave;
     int titleMenuFlag;
-    int m15712;
+    int setOnNewGame15712;
     unsigned char name[8];
     int padLayout;
     int useMiles;
@@ -207,7 +207,7 @@ struct Options {
     int gamesWon;
     unsigned char autoSave;
     unsigned char titleMenuFlag;
-    unsigned char m30;
+    unsigned char saved15712;
     unsigned char name[8];
     char p39[75 - 39];
     unsigned char useMiles;
@@ -484,7 +484,7 @@ void Sequence::CSaveLoadModeJob::StateLoadDone()
         o.gamesWon = g_gameSaveData.gamesWon;
         o.autoSave = g_gameSaveData.autoSave != 0;
         o.titleMenuFlag = g_gameSaveData.titleMenuFlag != 0;
-        o.m30 = g_gameSaveData.m15712 != 0;
+        o.saved15712 = g_gameSaveData.setOnNewGame15712 != 0;
         for (int i = 0; i < 8; i++)
             o.name[i] = g_gameSaveData.name[i];
         o.useMiles = g_gameSaveData.useMiles;

@@ -28,8 +28,8 @@ struct InfoCar {
     char m0[192];
     float speed;
     char m196[1612];
-    float m1808;
-    float m1812;
+    float clearedOnReset1808;
+    float clearedOnReset1812;
     int meterGear;
     float meterRpm;
     int m1824;
@@ -52,8 +52,8 @@ struct InfoCarState {
     float rpm;
     int m60[2];
     int gear;
-    float m72;
-    float m76;
+    float copyOf1808;
+    float copyOf1812;
     float boostPressure;
     float boostGauge0;
     float boostGauge1;
@@ -328,8 +328,8 @@ void RacePSP::CInfoBase::CopyCarState()
     s->courseSide = c->courseSide;
     s->wrongWay = c->wrongWay;
     s->rpm = c->meterRpm;
-    s->m72 = c->m1808;
-    s->m76 = c->m1812;
+    s->copyOf1808 = c->clearedOnReset1808;
+    s->copyOf1812 = c->clearedOnReset1812;
     s->boostPressure = c->boostPressure;
     s->boostGauge0 = c->boostGauge0;
     s->boostGauge1 = c->boostGauge1;

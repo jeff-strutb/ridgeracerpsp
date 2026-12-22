@@ -64,8 +64,8 @@ struct CCar {
     char pad196[12];
     int rot[4];             /* its orientation, a quaternion */
     char pad224[1520];
-    float m1744;
-    float m1748;
+    float brake;
+    float throttle;
     char pad1752[40];
     float boostStrength;    /* 0 to 1, above 0 while it boosts */
     int jumpState;          /* 1 in the air over a jump */
@@ -113,11 +113,11 @@ struct CRaceInfo {
     float speed;
     float lapPosition;      /* the player's distance along the lap */
     char pad148[44];
-    int m192;
+    int wrongWay;
     CCar *player;
     int pad200;
     CCar **cars;
-    CCar **m208;
+    CCar **allCars;
     CCar **standing;        /* the cars by place */
     int count;
     CCar *marked;
@@ -638,7 +638,7 @@ CCar *CDjDetect::NearestCar()
         return 0;
     int i;
     for (i = 0; i < g_raceInfo->count; i++)
-        if (g_raceInfo->m208[i] == PlayerCar())
+        if (g_raceInfo->allCars[i] == PlayerCar())
             break;
     if (i >= CountCars() - 1)
         return g_raceInfo->standing[i - 1];
@@ -1015,7 +1015,7 @@ void CDjDetect::CheckTimes()
 {
     CRaceInfo *ri = g_raceInfo;
     if ((ri->phase == 5) | (ri->phase == 1)) {
-        if (ri->m192 == 0)
+        if (ri->wrongWay == 0)
             flagFrames = 0;
         else if (++flagFrames == 300) {
             RaiseEvent(78);
@@ -1023,7 +1023,7 @@ void CDjDetect::CheckTimes()
         }
         int wait = 300;
         CCar *p = PlayerCar();
-        if (p->m1744 == 0 && p->m1748 == 0) {
+        if (p->brake == 0 && p->throttle == 0) {
             if (++idleFrames > wait) {
                 RaiseEvent(79);
                 idleFrames = 0;

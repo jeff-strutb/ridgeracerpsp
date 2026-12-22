@@ -232,7 +232,7 @@ struct EngCar {
     float coursePos;
     float courseSide;
     char m2152[8];
-    CarAngle m2160;             /* where the car points */
+    CarAngle roadHeading;         /* the road's heading at the car */
     char m2164[468];
     int surface[2];
 };
@@ -290,7 +290,7 @@ public:
     int started;
     short idling;
     short m158;
-    int m160;
+    int clearedOnSetup160;
     short hold;             /* 0 running, 1 held, 2 just released */
     short mute;
     int m168;
@@ -894,7 +894,7 @@ void CEngineSound::Setup(int c)
     distance = 0;
     idling = SoundRandom() % 6;
     lastView = 1;
-    m160 = 0;
+    clearedOnSetup160 = 0;
     wallPan = 0;
     wallSide = 0;
     surface[0] = surface[1] = 0;
@@ -1119,7 +1119,7 @@ void CEngineSound::StepWall()
 {
     Pos3 *pp = &car->wallOffset;
     Angle a;
-    CarAngle h = car->m2160;
+    CarAngle h = car->roadHeading;
     Pos3 v = *pp;
     a.f = h.f - g_raceSound.cam->yaw;
     float *r = WrapAngleSplitTurn(&a.f);
