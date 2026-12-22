@@ -128,12 +128,12 @@ struct RaceInfo {
     int cars;    /* cars racing */
     int timeTrial;
     int qualifyPlace;
-    int m72;
+    int rubberBandLevel;
     int courseRecord;    /* the course record */
     int newRecord;    /* a new record was set */
     int showGhost;
-    int m88;
-    int m92;
+    int customTourMinutes;
+    int customTourRace;
     Name car;   /* the player's car (its row in the car table) */
     int playerFinishKind;
     int lap;   /* the player's laps */
@@ -230,11 +230,11 @@ struct InfoCar {
 /* The car job controller (src/race/CarJobCtrl.cpp). */
 struct CCarJobCtrlPSP {
     char m0[12];
-    int m12;  /* the player's cars */
-    int m16;  /* the other cars */
+    int myCarCount;  /* the player's cars */
+    int otherCarCount;  /* the other cars */
     char m20[8];
-    InfoCar **m28; /* all the cars */
-    InfoCar **m32; /* the cars in order */
+    InfoCar **allCars; /* all the cars */
+    InfoCar **sortedCars; /* the cars in order */
     InfoCar *GetMyCar(int i);
 };
 
@@ -242,28 +242,28 @@ struct CCarJobCtrlPSP {
 struct CPlayerInputProxy {
     void Open(int m, int mirrored);
     char m0[2104];
-    int m2104;
+    int frameCount;
 };
 
 /* What the race information is made from (the sequence's race setup). */
 struct InfoSetup {
-    const char *m0;   /* the race sequence's name */
+    const char *sequence;   /* the race sequence's name */
     int m4;
-    int m8;
-    int m12;          /* laps of the race */
-    int m16;          /* a replay */
-    int m20;          /* the frame the replay ends on */
-    CCarJobCtrlPSP *m24; /* the cars */
-    CPlayerInputProxy *m28; /* the player's inputs */
-    CPlayerInputProxy *m32; /* the ghost's inputs */
+    int seed;
+    int laps;          /* laps of the race */
+    int replay;          /* a replay */
+    int endFrame;          /* the frame the replay ends on */
+    CCarJobCtrlPSP *cars; /* the cars */
+    CPlayerInputProxy *playerInput; /* the player's inputs */
+    CPlayerInputProxy *ghostInput; /* the ghost's inputs */
     int m36;
-    int m40;
-    int m44;
-    int m48;
-    int m52;          /* seconds of countdown */
-    int m56[3][3];    /* the target sector times (0x7fffffff: the defaults) */
-    int m92;          /* the course is mirrored */
-    int m96;
+    int ghostTime;
+    int recordTime;
+    int recordLapTime;
+    int replayLength;          /* seconds of countdown */
+    int targetTimes[3][3];    /* the target sector times (0x7fffffff: the defaults) */
+    int mirrored;          /* the course is mirrored */
+    int showGhost;
 };
 
 /* The race display flags object (made elsewhere). */
@@ -414,7 +414,7 @@ CInfoTimeAttack::~CInfoTimeAttack()
 void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 {
     ClearLapOffset();
-    const char *name = s->m0;
+    const char *name = s->sequence;
     if (name)
         sequenceRow = (int)g_raceDataBase.Lookup(name, 0, g_raceDataBase.rowNames, g_raceDataBase.nRows);
     else
@@ -424,23 +424,23 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
         memcpy(g_cellCopy, rec, s_cellSize[1]);
         sequenceNumber = g_cellCopy[0];
     }
-    seed = s->m8;
+    seed = s->seed;
     frameCount = 0;
     state = 0;
-    replay = s->m16;
+    replay = s->replay;
     if (replay) {
-        endFrame = s->m20;
-        finishFrame = s->m20;
+        endFrame = s->endFrame;
+        finishFrame = s->endFrame;
         fadeOut = 0;
-        fadeOutFrame = s->m20 - 60;
+        fadeOutFrame = s->endFrame - 60;
     } else {
         endFrame = -1;
         finishFrame = -1;
         fadeOut = 0;
         fadeOutFrame = -1;
     }
-    playerInput = s->m28;
-    ghostInput = s->m32;
+    playerInput = s->playerInput;
+    ghostInput = s->ghostInput;
     startEventFrame = -1;
     raceRunning = 0;
     startEvent = 0;
@@ -450,10 +450,10 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
     recording = 0;
     ghostPlaying = 0;
     if (replay) {
-        playerInput->Open(1, s->m92);
-        ghostInput->Open(1, s->m92);
+        playerInput->Open(1, s->mirrored);
+        ghostInput->Open(1, s->mirrored);
     } else {
-        playerInput->Open(0, s->m92);
+        playerInput->Open(0, s->mirrored);
         ghostInput->Open(1, 0);
     }
     RaceInfo *seqInfo = g_raceInfoOwner;
@@ -466,33 +466,33 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
 
     ghostEndFrame = 0;
     g_raceInfoOwner->sequenceNumber = sequenceNumber;
-    g_raceInfoOwner->replay = s->m16;
-    g_raceInfoOwner->recordTime = s->m44;
-    g_raceInfoOwner->recordLapTime = s->m48;
+    g_raceInfoOwner->replay = s->replay;
+    g_raceInfoOwner->recordTime = s->recordTime;
+    g_raceInfoOwner->recordLapTime = s->recordLapTime;
     g_raceInfoOwner->timeLeft = 10800000;
-    g_raceInfoOwner->laps = s->m12;
+    g_raceInfoOwner->laps = s->laps;
     g_raceInfoOwner->clockBase = -9000;
-    g_raceInfoOwner->clock = g_raceInfoOwner->clockBase - s->m52 * 50 - 3000;
-    g_raceInfoOwner->cars = s->m24->m12 + s->m24->m16;
+    g_raceInfoOwner->clock = g_raceInfoOwner->clockBase - s->replayLength * 50 - 3000;
+    g_raceInfoOwner->cars = s->cars->myCarCount + s->cars->otherCarCount;
     g_raceInfoOwner->qualifyPlace = 0;
-    g_raceInfoOwner->m72 = 0;
-    ghost = (s->m24->m12 == 2) - 1;
-    g_raceInfoOwner->courseRecord = s->m40;
+    g_raceInfoOwner->rubberBandLevel = 0;
+    ghost = (s->cars->myCarCount == 2) - 1;
+    g_raceInfoOwner->courseRecord = s->ghostTime;
     g_raceInfoOwner->newRecord = 0;
-    g_raceInfoOwner->showGhost = s->m96;
-    g_raceInfoOwner->m88 = 0;
-    g_raceInfoOwner->m92 = 0;
-    g_raceInfoOwner->playerCar = s->m24->GetMyCar(0);
-    InfoCar *c = s->m24->GetMyCar(0);
+    g_raceInfoOwner->showGhost = s->showGhost;
+    g_raceInfoOwner->customTourMinutes = 0;
+    g_raceInfoOwner->customTourRace = 0;
+    g_raceInfoOwner->playerCar = s->cars->GetMyCar(0);
+    InfoCar *c = s->cars->GetMyCar(0);
     c->finishKind = 2;
     car = c;
     c->m10116 = playerInput;
     if (ghost >= 0) {
-        InfoCar *g = s->m24->GetMyCar(1);
+        InfoCar *g = s->cars->GetMyCar(1);
         g->finishKind = 2;
         g->m10116 = ghostInput;
         view = (InfoView *)g;
-        ghostEndFrame = ghostInput->m2104;
+        ghostEndFrame = ghostInput->frameCount;
         view->hidden = 1;
     }
     InfoCar *player = car;
@@ -535,10 +535,10 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
             g_raceInfoOwner->lapTimes->sectorTimes[k][j] = -1;
     }
     if (g_raceInfoOwner->replay == 0) {
-        if (s->m56[0][0] != 0x7fffffff) {
+        if (s->targetTimes[0][0] != 0x7fffffff) {
             for (int i = 0; i < 3; i++)
                 for (int j = 0; j < g_raceInfoOwner->lapTimes->sectorCount; j++)
-                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->m56[i][j];
+                    g_raceInfoOwner->lapTimes->targetTimes[i][j] = s->targetTimes[i][j];
         } else {
             RaceLaps *l3 = g_raceInfoOwner->lapTimes;
             int t = 0;
@@ -566,18 +566,18 @@ void CInfoTimeAttack::SetupTimeAttack(InfoSetup *s)
     if (ghost >= 0)
         ghostPlaying = 1;
     progressLimit = car->raceProgress * 0.009765f - 10.0f;
-    CCarJobCtrlPSP *cars = s->m24;
+    CCarJobCtrlPSP *cars = s->cars;
     RaceInfo *raceInfo = g_raceInfoOwner;
-    raceInfo->carCount = cars->m12 + cars->m16;
+    raceInfo->carCount = cars->myCarCount + cars->otherCarCount;
     raceInfo->phase = 0;
-    raceInfo->sortedCars = cars->m32;
-    raceInfo->allCars = cars->m28;
+    raceInfo->sortedCars = cars->sortedCars;
+    raceInfo->allCars = cars->allCars;
     g_racePhase = 0;
     InitCheckRanking(&director, cars, raceInfo->course, ghost >= 0, g_courseAreas.ringLength);
     RaceInfo *rankInfo = g_raceInfoOwner;
     rankInfo->standing = director.Standing();
-    rankInfo->cameraShot = ghost >= 0 ? (CCar *)s->m24->GetMyCar(1) : 0;
-    g_raceInfoOwner->lapTimes->cars[0] = ghost >= 0 ? s->m24->GetMyCar(1) : 0;
+    rankInfo->cameraShot = ghost >= 0 ? (CCar *)s->cars->GetMyCar(1) : 0;
+    g_raceInfoOwner->lapTimes->cars[0] = ghost >= 0 ? s->cars->GetMyCar(1) : 0;
 }
 
 /* @implements 0x0ef790 us _ZN7RacePSP15CInfoTimeAttack4StepEv
