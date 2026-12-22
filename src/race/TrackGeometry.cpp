@@ -930,10 +930,10 @@ static inline void TurnEdge(Vec2 *end, const Vec2 &from, float ang)
    so two turns by an angle were dropped there; and the loop in stage 3 read the number of walls. What
    they went over is our reading (points added at the walls' corners, placed after the walls) and
    cannot be proven from the binary: other bodies with the same turns and reads give the same words.
-   The order of the parameters (each angle after its position) is read from the order in which the
-   entry saves them; the list is const as `this` is in a method, which shows in one branch that skips
-   the reload of it. */
-extern "C" int PushOutlineFromWalls(PlaneList *const o, const Vec4 *to, float toAngle, const Vec4 *from,
+   The order of the parameters (both angles after both positions) is read from the caller at
+   0x0be874, whose registers need it; the entry is the same with each angle after its position. The
+   list is const as `this` is in a method, which shows in one branch that skips the reload of it. */
+extern "C" int PushOutlineFromWalls(PlaneList *const o, const Vec4 *to, const Vec4 *from, float toAngle,
                                     float fromAngle, Vec4 *push, Vec4 *slide, float *contactAngle,
                                     float *speed, Vec4 *edgeDir, Vec4 *end0, Vec4 *end1)
 {
@@ -1764,7 +1764,7 @@ extern "C" int PushFromWallsNoEdge(PlaneList *o, const Vec4 *to, const Vec4 *fro
 {
     Vec4 end0, end1;
 
-    return PushOutlineFromWalls(o, to, toAngle, from, fromAngle, push, slide, contactAngle, speed, edgeDir,
+    return PushOutlineFromWalls(o, to, from, toAngle, fromAngle, push, slide, contactAngle, speed, edgeDir,
                                 &end0, &end1);
 }
 

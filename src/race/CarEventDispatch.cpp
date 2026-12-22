@@ -33,14 +33,11 @@ struct Vec4 {
     }
 } __attribute__((aligned(16)));
 
-/* The same vector as whole words. */
-struct VecWords {
-    int w[4];
-};
-
-/* An angle as a member: one float in a class of its own. */
+/* An angle as a member: one float in a class of its own, made from a plain float. */
 struct CarAngle {
     float a;
+    CarAngle() {}
+    CarAngle(float r) : a(r) {}
 };
 
 union Angle;
@@ -88,12 +85,12 @@ struct MapManager {
 struct CarPhys {
     Vec4 pos;       /* 0 */
     float pitch;    /* 16 */
-    float heading;  /* 20 */
+    CarAngle heading;  /* 20 */
     float roll;
     float p28;
     Vec4 lastPos;   /* 32 */
     float lastPitch;    /* 48 */
-    float lastHeading;  /* 52 */
+    CarAngle lastHeading;  /* 52 */
     char p56[136];
     Vec4 velocity;  /* 192 */
     char p208[220];
@@ -174,7 +171,7 @@ Vec4 Vec3TransformM100(const Mat34 &m, const Vec4 &v);
 /* The planes of a course area near a point, and the outline test against them
    (src/race/TrackGeometry.cpp). */
 int CollectPlanes(PlaneList *list, int area, float x, float z);
-extern "C" int PushOutlineFromWalls(PlaneList *const list, const Vec4 *to, float toAngle, const Vec4 *from,
+extern "C" int PushOutlineFromWalls(PlaneList *const list, const Vec4 *to, const Vec4 *from, float toAngle,
                                     float fromAngle, Vec4 *push, Vec4 *slide, float *contactAngle,
                                     float *speed, Vec4 *edgeDir, Vec4 *end0, Vec4 *end1);
 
@@ -207,7 +204,7 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
     place.SetPos(back);
 }
 
-/* @draft 0x0be874 us CarBuildFrameBlock
+/* @implements 0x0be874 us CarBuildFrameBlock
    WHAT IT DOES: Tests the car's last movement against the walls of its course area. The start
    and the end of the movement go to the test in units of a thousandth, with y and z turned
    round. Without a contact the car's contact values are cleared. With one they are kept in the
@@ -216,24 +213,14 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    frame, damped along the wall, made to leave it, turned back, and the correction is added to
    the car's position.
    HOW: vectors are arrays of four on a 16-byte boundary; y and z are turned by SetYZ1 at the call
-   site; the position and the placement go to PlaceMatrixAlongDirection as copies.
+   site; the position and the placement go to PlaceMatrixAlongDirection as copies. Each vector
+   cleared in the car is a zero vector of its own, made in the statement; they share one stack slot,
+   so z and w are written again for the last one and read back. Both arms set the
+   contact's fields in the same order: kind, corrections, angle, speed, direction. The angles are
+   objects of CarAngle: their copies do not conflict with the copies of the vectors, which decides the order of
+   the stores ahead of the first call and in the arm with a contact.
    WAITS: no
-   entry: the event list, the car; exit: none
-   Each vector cleared in the car is a zero vector of its own, made in the statement. They share one
-   stack slot (retail's 144, later taken by the raised normal), so z and w are written again for the
-   last one and read back, as in retail, and the words are in t3, t0 and a3 as there.
-   Remaining difference (1788 of 1784 bytes): retail stores the cleared angle ahead of the vectors and
-   has the second word in t1, here t2; and with a contact it holds the 1 for hitWall in v1 across the
-   copies, so the last word of dir needs s0. Here the 1 is set next to its store, and the address of
-   slide takes s8, which retail gives to the raised normal.
-   Cause of the last two: sched1 forces a barrier at the first store with more than 32 memory accesses
-   pending in the block. At the store of dir's third word it would make that word last to get a register
-   (s0), and the fourth word (v0) and the 1 (v1) first, as in retail. Here only 25 come before it in the
-   arm; retail needs 33 or 34, of which 8 or 9 are gone in the end.
-   Tried: the zero vectors as locals in blocks of their own, hitWall set after hitKind (both the same
-   size); one inline that stores a contact, for both arms (1800); one zero vector for all three (1772:
-   the second pair of clears is lost), also cleared as whole words (1776, 1760), with memset (1764,
-   1780), as doubles, or with a test between the copies (1788). */
+   entry: the event list, the car; exit: none */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;
@@ -250,33 +237,32 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
 
     Vec4 to = ph->pos;
     to.SetYZ1(-to.v[VY], -to.v[VZ]);
-    Vec4 from;
-    *(VecWords *)&from = *(VecWords *)&ph->lastPos;
-    float toAngle = car->phys.heading;
-    float fromAngle = car->phys.lastHeading;
+    Vec4 from = ph->lastPos;
+    CarAngle toAngle = car->phys.heading;
+    CarAngle fromAngle = car->phys.lastHeading;
     Vec4 push, slide, dir, endA, endB, up;
     CarAngle angle;
     float speed;
     Vec3ScaleSelf(&to, 1000.0f);
     from.SetYZ1(-from.v[VY], -from.v[VZ]);
     Vec3ScaleSelf(&from, 1000.0f);
-    int kind = PushOutlineFromWalls(walls, &to, toAngle, &from, fromAngle, &push, &slide, &angle.a, &speed,
+    int kind = PushOutlineFromWalls(walls, &to, &from, toAngle.a, fromAngle.a, &push, &slide, &angle.a, &speed,
                                     &dir, &endA, &endB);
 
-    car->wallHitAngle.a = 0.0f;
+    car->hitKind = 0;
     car->contactPush = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
     car->wallPush = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
+    car->wallHitAngle = CarAngle(0.0f);
     car->wallHitDamage = 0.0f;
     car->wallDirection = Vec4(0.0f, 0.0f, 0.0f, 0.0f);
-    car->hitKind = 0;
     if (kind != 0) {
-        car->wallHitAngle = angle;
-        car->contactPush = push;
-        car->wallPush = slide;
-        car->wallHitDamage = speed;
-        car->wallDirection = dir;
         ph->hitWall = 1;
         car->hitKind = kind;
+        car->contactPush = push;
+        car->wallPush = slide;
+        car->wallHitAngle = angle;
+        car->wallHitDamage = speed;
+        car->wallDirection = dir;
         endB.v[VY] = endA.v[VY] =
             g_mapManager.Areas()->GetGroundHeightAndNormal(endA.v[VX], endA.v[VZ], &up);
         push.SetYZ1(-push.v[VY], -push.v[VZ]);
