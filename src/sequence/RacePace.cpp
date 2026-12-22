@@ -64,13 +64,13 @@ extern CSequence g_sequence;
 /* A wireless link name (its own object file; passed by reference as it has a destructor). */
 struct NetName {
     char m0[17];
-    signed char m17[11];
+    signed char nameIndexById[11];
     ~NetName();
 };
 
 /* One player entry of the wireless link. */
 struct LinkEntry {
-    char m0[10];
+    char name[10];
     signed char state;
     signed char id;
     char m12[6];
@@ -433,8 +433,8 @@ void RaceCars::MakeFromLink(NetName n)
     LinkEntry *host = &g_netSession.entry[0];
     int hostId = host->id;
     hostLinkId = hostId;
-    hostNameIndex = n.m17[hostId] + 13;
-    strcpy(names[0], host->m0);
+    hostNameIndex = n.nameIndexById[hostId] + 13;
+    strcpy(names[0], host->name);
     int j = 0;
     for (int i = 1; i < 8; i++) {
         LinkEntry *e = host + i;
@@ -445,8 +445,8 @@ void RaceCars::MakeFromLink(NetName n)
         colour555[j] = rpc01Colour555(e->colours);
         int id = e->id;
         linkId[j] = id;
-        nameIndex[j] = n.m17[id] + 13;
-        strcpy(names[j], e->m0);
+        nameIndex[j] = n.nameIndexById[id] + 13;
+        strcpy(names[j], e->name);
         j++;
     }
     for (int k = rivalCount; k < 13; k++) {
