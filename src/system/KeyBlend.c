@@ -243,26 +243,36 @@ struct AngObj {
     struct AngSrc *src;
 };
 
-/* @draft 0x0e1e34 us UnpackAngles
+/* A 16-bit angle read from two unaligned bytes, as in RecordTable.cpp. */
+union Bytes2 {
+    unsigned short v;
+    unsigned char b[2];
+};
+
+/* Two unaligned bytes at p into the union u. */
+#define LOAD2(u, p) ((u).b[0] = (p)[0], (u).b[1] = (p)[1])
+
+/* @implements 0x0e1e34 us UnpackAngles
    WHAT IT DOES: Unpacks three 16-bit angles from a byte stream: formats below 6 hold three plain little-endian halfwords; the others pack them in four bytes of 14, 5 and 5 bit fields.
-   Remaining difference: size right, 18 words, registers: retail keeps the source in t1 and the
-   outputs x and y in t2 and t3, here the source is in a0. In retail the second halfword's high
-   byte is in a0, which keeps the source out of it. A reader that steps a cursor before it reads
-   its copy puts all three right, but the copy then stays as a move, one word too many; one that
-   steps after it reads (its value whole or put together in one variable), and a packed halfword, give
-   what is here or worse. Reading a byte at a time through the cursor's address, as Lz::DecodeStep does,
-   puts the source and the outputs in t1 to t3, but its single steps stay: two words too many.
-   In the second halfword the low byte must be placed before the high one, in the first after it; here
-   the two tie (four uses, four steps each) and the high one is born first. One more step between
-   the two loads, or a copy of the low byte that takes no code, would settle it. */
+   HOW: the three plain halfwords go through one union and one angle variable, as the angles of
+   WriteKeyFromRecord do. */
 void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
 {
     if ((o->src->fmt >> 28) < 6) {
-        *x = p[0] | (p[1] << 8);
+        union Bytes2 u;
+        unsigned short angle;
+
+        LOAD2(u, p);
+        angle = u.v;
+        *x = angle;
         p += 2;
-        *y = p[0] | (p[1] << 8);
+        LOAD2(u, p);
+        angle = u.v;
+        *y = angle;
         p += 2;
-        *z = p[0] | (p[1] << 8);
+        LOAD2(u, p);
+        angle = u.v;
+        *z = angle;
         return;
     }
     {

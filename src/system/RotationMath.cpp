@@ -1506,24 +1506,16 @@ Mat44 *Mat43pInverse(Mat44 *d)
 struct Quat2 { float v[4]; Quat2() {} Quat2(float x, float y, float z, float w) { v[0] = x; v[1] = y; v[2] = z; v[3] = w; } };
 struct Vec3b { float v[3]; };
 extern const float kQuatRotateVectorW, kQuatLerpOne, kQuatLerpLongArcOne;
-Quat2 *c_qmul(Quat2 *d, const Quat2 *a, Quat2 b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
 
-/* @draft 0x09c720 us QuatRotateVector
+/* @implements 0x09c720 us QuatRotateVector
    WHAT IT DOES: Rotates the vector b by the quaternion q: multiplies q by (b, 1), then by the
    inverse of q, and returns the vector part with w = 1.
    HOW: the point is a whole quaternion copied before the first product and after the second;
    the last copy's w is never read, so only three words of it are left.
    WAITS: no
-   entry: q the rotation, b the vector; exit: the rotated vector
-   Remaining: 9 words: retail loads the last copy's three words in turn before the first store;
-   here z is loaded before y, and y only after x is stored. The first scheduling pass copies the
-   result's address to v0 right after the first store of that copy, in retail one step later, which
-   gives the loads v0, v1 and a0 and leaves them free to go first. A three-float copy,
-   separate named products and the point made by an inline function give the same words; a named
-   result is built in place, without the last copy. That pass has two idle steps between the first two
-   stores; the address fills the first, and two others would have to fill both. */
-Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
+   entry: q the rotation, b the vector; exit: the rotated vector */
+void QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 
 /* a * b. */
 inline Quat2 operator*(const Quat2 &a, const Quat2 &b)
