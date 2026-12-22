@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="812" viewBox="0 0 1200 812" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
 <rect width="1200" height="812" fill="#ffffff"/>
-<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 98.9%, M2 98.9%, every routine, sized by its code bytes</text>
+<text x="8" y="22" font-size="16" fill="#24292f" font-weight="600">Ridge Racer: M1 99.0%, M2 99.0%, every routine, sized by its code bytes</text>
 <rect x="8" y="32" width="12" height="12" fill="#1f6feb"/>
 <text x="24" y="42" font-size="12" fill="#57606a">M2 (counts in M1 too)</text>
 <rect x="185" y="32" width="12" height="12" fill="#8cb4f5"/>
@@ -4683,7 +4683,7 @@
 <rect x="1062.7" y="592.8" width="17.5" height="20.0" fill="#1f6feb"><title>_Z6FlamesP7RaceCari  0x10177c src/race/CarWheelEffects.cpp  540 B  M2  [Race effects]</title></rect>
 <rect x="1080.7" y="592.8" width="17.1" height="20.0" fill="#1f6feb"><title>_Z9SkidMarksP7RaceCarii  0x10156c src/race/CarWheelEffects.cpp  528 B  M2  [Race effects]</title></rect>
 <rect x="1098.3" y="592.8" width="16.1" height="20.0" fill="#1f6feb"><title>_ZN10CParticles12DrawParticleEP8ParticlePj  0x032c20 src/race/ExhaustParticles.cpp  500 B  M2  [Race effects]</title></rect>
-<rect x="1022.6" y="613.3" width="17.2" height="17.7" fill="#e3b341"><title>MakeCurveTables  0x0e4a9c src/race/Fireworks.cpp  472 B  written  [Race effects]</title></rect>
+<rect x="1022.6" y="613.3" width="17.2" height="17.7" fill="#1f6feb"><title>MakeCurveTables  0x0e4a9c src/race/Fireworks.cpp  472 B  M2  [Race effects]</title></rect>
 <rect x="1022.6" y="631.4" width="17.2" height="17.5" fill="#1f6feb"><title>SkidTrackDraw  0x035d1c src/race/SkidMarks.cpp  468 B  M2  [Race effects]</title></rect>
 <rect x="1022.6" y="649.5" width="17.2" height="16.9" fill="#1f6feb"><title>_ZN7CLeaves5ThrowEPK4Vec4S2_Phf  0x036600 src/race/Leaves.cpp  452 B  M2  [Race effects]</title></rect>
 <rect x="1022.6" y="666.9" width="17.2" height="16.4" fill="#1f6feb"><title>BuildLooks  0x032918 src/race/ExhaustParticles.cpp  440 B  M2  [Race effects]</title></rect>
