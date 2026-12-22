@@ -239,17 +239,6 @@ struct Vec4 {
     float x, y, z, w;
 };
 
-/* Reads a float's bits. */
-static inline int FloatBits(float f)
-{
-    union {
-        float f;
-        int i;
-    } u;
-    u.f = f;
-    return u.i;
-}
-
 /* Writes a GE base and call pair for the display list at address a. */
 #define GE_CALL(p, a)                                              \
     do {                                                           \
@@ -291,14 +280,12 @@ static inline int FloatBits(float f)
    ring list is called when enabled and the render state restored.
    HOW: the list's end is copied from the argument into a local ahead of the frame's vertex
    buffer; f_02b854 moves both on, so both live in the frame, the buffer first. The two matrix
-   uploads are written out in full, each naming its matrix at every word. A piece's texture is an
+   uploads are written out in full; the second reads its matrix through a reference, which gives
+   its first word the shared address and keeps the two uploads apart. A piece's texture is an
    address kept as a number: it is read again after the select command is stored.
    The texture matrix is written as plain floats: as a union it moves the first five commands.
-   DIFFERS: 210 words, 256 bytes short: retail keeps both matrix uploads whole (list pointer in a0
-   for the second matrix, a1 for the first). Here the second matrix's address takes a0 (v0 in
-   retail), so both lists are in a1 and the tails are merged. The first textureScale load is also early.
-   WAITS: no
-   entry: the course part, the view, the list's end; exit: the new end */
+   DIFFERS: 24 words, the right size, order only: retail loads each textureScale one store later
+   than here, and stores the list's end one place later in two blocks. */
 extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned int *list)
 {
     Vec4 pos;
@@ -355,7 +342,10 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                 *p++ = 0xe7000000;
                 *p++ = 0x1f000000;
                 *p++ = 0x23000001;
-                TEX_MATRIX(p, g_reflectFixedWorldMatrix);
+                {
+                    const TexMtx &fixed = g_reflectFixedWorldMatrix;
+                    TEX_MATRIX(p, fixed);
+                }
                 reflect = 0;
                 break;
             }
@@ -368,8 +358,9 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                 Scroll *s = m->scroll;
                 GE_CALL(p, m->list);
                 if (s == 0) {
-                    *p++ = 0x4a000000;
-                    *p++ = 0x4b000000;
+                    p[0] = 0x4a000000;
+                    p[1] = 0x4b000000;
+                    p += 2;
                 } else if (s->kind == 1) {
                     int frame = g_mapManager.frame;
                     float us = (float)(frame / (int)s->uFrames);
@@ -382,10 +373,8 @@ extern "C" unsigned int *DrawReflectedCourse(char *part, Vec4 *view, unsigned in
                         u += 1.0f;
                     if (v < 0)
                         v += 1.0f;
-                    int uBits = FloatBits(u);
-                    *p++ = (uBits >> 8) | 0x4a000000;
-                    int vBits = FloatBits(v);
-                    *p++ = (vBits >> 8) | 0x4b000000;
+                    *p++ = 0x4a000000 | (*(int *)&u >> 8);
+                    *p++ = 0x4b000000 | (*(int *)&v >> 8);
                 }
                 if (g->flags & 1)
                     *p++ = g_mapManager.ColourCommand();

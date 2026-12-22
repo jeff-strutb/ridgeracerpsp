@@ -189,8 +189,9 @@ static inline int CommandWord(const unsigned short *p)
    again at every use, which is that pointer without a register.
    DRAFT: 3756 bytes against 3724. Retail keeps the view in s8 and the draw mode at sp+72; here
    the mode has the register (s7) and the view is loaded from the stack at each use, which moves
-   the stack places by one word and the scratch registers with them. The two priorities are
-   close. Also open: in the near and the far draw retail works out the two projection words in
+   the stack places by one word and the scratch registers with them. The priorities are 75 for
+   the view and 123 for the mode; one more use of the view in the innermost loop would turn them.
+   Also open: in the near and the far draw retail works out the two projection words in
    another order. */
 extern "C" u32 *DrawClipList(Clip *self, unsigned short *cmd, u32 *dl, DView *v, int cullA, int resume)
 {
@@ -581,8 +582,9 @@ void DrawQueuedObject(SubObj *obj, DView *view, int b, int mode, u32 **dl, u32 *
    for each bucket the texture select (the texture info's own call list, then a 0x1e command)
    and hands every queued draw to 0x0d7568 with the view and the three output cursors. The
    cursors are copied in and written back at the end.
-   DRAFT: 22 of 220 words: loop.c hoists the map manager's address out of the bucket loop (a2),
-   retail forms it in place (v0); that turns the reload registers of the closing stores with it. */
+   DRAFT: 22 of 220 words: loop.c hoists the map manager's address out of the bucket loop, it gets no
+   register and reload forms it again (a2); retail never hoists it (v0). The extra reload also
+   turns the reload registers of the closing stores by one. */
 extern "C" void DrawTextureGroups(DrawGroups *tg, DView *view, u32 **pdl, u32 **pcyl, char **pscis)
 {
     u32 *dl = *pdl;

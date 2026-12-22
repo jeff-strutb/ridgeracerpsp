@@ -294,9 +294,9 @@ void MakeCurveTables(Fireworks *m)
 /* @draft 0x0e428c us FireworksSetup
    WHAT IT DOES: Sets the fireworks up: the spark texture of the event's object, the settings,
    the quad, all sixteen shells ready to burst, the curve tables and the quad again.
-   DIFFERS: 6 of 88 words, one store: useTable comes first of its group here, between bigChance and
-   fadeRate in retail. The 33rd pending memory insn is a barrier in sched1; the source order that
-   moves the store behind it also loads the 1 late (39 words). */
+   DIFFERS: 2 of 88 words, one store: bigChance is stored before lowest here, after it in retail.
+   The 33rd pending memory insn is a barrier in sched1; with lowest first the barrier moves and the
+   1 is loaded late. */
 void FireworksSetup(Fireworks *m, Data *data)
 {
     m->cfg.m80 = 1001.0f;
@@ -314,12 +314,13 @@ void FireworksSetup(Fireworks *m, Data *data)
     m->cfg.m48 = 0.9f;
     m->cfg.m44 = 4.0f;
     m->cfg.m84 = 0;
-    m->cfg.useTable = m->cfg.visible = 1;
+    m->cfg.visible = 1;
     m->cfg.frozen = 0;
-    m->cfg.lowest = -0.2f;
-    m->cfg.infoIndex = 0;
-    m->cfg.fadeRate = 0.2f;
     m->cfg.bigChance = 0;
+    m->cfg.lowest = -0.2f;
+    m->cfg.useTable = 1;
+    m->cfg.fadeRate = 0.2f;
+    m->cfg.infoIndex = 0;
     SetSparkQuadCorners(m, m->cfg.lowest);
     for (int i = 0; i < 16; i++)
         ReadyShell(m, &m->shell[i].body);

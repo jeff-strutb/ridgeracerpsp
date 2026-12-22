@@ -72,10 +72,10 @@ template <class T> struct Ring {
     }
     int Next(int i)
     {
-        i++;
-        if (i >= size)
-            return i - size;
-        return i;
+        int n = i + 1;
+        if (n >= size)
+            return n - size;
+        return n;
     }
     int Count()
     {
@@ -221,21 +221,14 @@ Particle *CParticles::EmitExhaust(int type, const Vec4 *pos, const Vec4 *vel)
     return e;
 }
 
-/* @draft 0x0321ec us _ZN10CParticles9EmitSmokeEPK4Vec4i
-   WHAT IT DOES: Emits a still smoke puff of the given colour at a position.
-   Remaining difference (9 of 40 words, worked from the sched/sched2 dumps): the registers of
-   the position copy and of the 0xff. sched1 here moves both constants (type 1, scale 0xff)
-   from the store block up into the first block (region of 7 blocks, interblock motion); they
-   then cross blocks, get no register and reload rebuilds each at its store, the 0xff in v0
-   after z's store (the copy alternates v0/v1). Retail holds the 0xff in v0 from before z's
-   load and copies w through a0, so its 0xff was a local of the store block and w's
-   temporary overlapped z's. What keeps retail's constant in its block is not found. */
+/* @implements 0x0321ec us _ZN10CParticles9EmitSmokeEPK4Vec4i
+   WHAT IT DOES: Emits a still smoke puff of the given colour at a position. */
 void CParticles::EmitSmoke(const Vec4 *pos, int color)
 {
     Particle *e = smoke.Push();
     e->type = 1;
-    e->color = color;
     e->pos = *pos;
+    e->color = color;
     e->age = 0;
     e->vel.x = 0;
     e->vel.y = 0;
@@ -250,14 +243,10 @@ void CParticles::EnableStep()
     step = 1;
 }
 
-/* @draft 0x032298 us _ZN10CParticles8DrawViewEP4ViewPj
+/* @implements 0x032298 us _ZN10CParticles8DrawViewEP4ViewPj
    WHAT IT DOES: Draws the particles of one view: sets up the sprite render state, moves and
    ages every live particle (retiring the expired ones), sorts them by depth and draws them
-   back to front.
-   Remaining difference: in both Pop()s retail has head+1 in v0 and the slt in v1; here the
-   other way. lreg: Next's i (head+1) lives into the `return i` arm, so global-alloc takes it
-   after local-alloc has given the block-local slt result v0. Retail's i must be block-local
-   (born first) or the slt global; the Next/Pop spelling that does this is not yet found. */
+   back to front. */
 unsigned int *CParticles::DrawView(View *view, unsigned int *p)
 {
     if (smoke.Count() == 0 && fire.Count() == 0)

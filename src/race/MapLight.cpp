@@ -23,6 +23,11 @@ struct Vec4 {
     float x, y, z, w;
 } __attribute__((aligned(16)));
 
+/* A position of three floats. */
+struct Pos3 {
+    float x, y, z;
+};
+
 extern "C" Vec4 *Vec3Scale(Vec4 *d, const Vec4 *a, float s);
 
 /* The camera position (x, y, z) and, in w, the reflection's horizontal turn. */
@@ -206,10 +211,10 @@ static inline void EnvCopy(EnvVert *d, SrcVert *s)
    vector unit registers are saved around it.
    HOW: the vector unit code does each step for the whole batch; the two pointers are stepped in
    place after each vertex copy, so the arms end alike and the compiler joins them.
-   DIFFERS: 1300 bytes against 1344, 91 of 336 words. The last copy of each arm loads f0, f1, f0
-   in retail and f1, f0, f1 here, so the arms of two and one vertices share more of the first arm's
-   tail. The strip's base, vertex address and count are in a3, a2, a1 in retail (t0, a2, a3 here),
-   and the address is read before the first command is made here, after it in retail. */
+   DIFFERS: 1300 bytes against 1344, 75 of 336 words. The first copy of each arm loads f0, f1, f0 in retail and
+   f1, f0, f1 here (the count is taken down between the load and the store of x, which makes x's
+   life the longer one), so the arms of two and one vertices share more of the first arm's tail.
+   The strip's count and vertex address are in a1 and a2 in retail, the other way round here. */
 extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int *src, EnvVert **outEnd,
                          unsigned int **dlEnd)
 {
@@ -226,7 +231,7 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
     *dl++ = 0x1200019f;
     base = *src;
     do {
-        unsigned int vaddr, vbase;
+        unsigned int vaddr;
         int n;
         SrcVert *v;
 
@@ -235,15 +240,13 @@ extern "C" void WriteReflectedMesh(EnvVert *out, unsigned int *dl, unsigned int 
             base = *src;
         }
         src++;
-        vbase = (((int)out >> 24) & 0xf) << 16 | 0x10000000;
         vaddr = *src++;
-        n = *src;
-        *dl++ = vbase;
+        n = *src++;
+        v = (SrcVert *)(((base & 0xff0000) << 8) | (vaddr & 0xffffff));
+        *dl++ = (((int)out >> 24) & 0xf) << 16 | 0x10000000;
         *dl++ = ((int)out & 0xffffff) | 0x01000000;
         n &= 0xff;
         *dl++ = n | 0x04040000;
-        v = (SrcVert *)(((base & 0xff0000) << 8) | (vaddr & 0xffffff));
-        src++;
         do {
             if (n >= 4) {
                 __asm__ volatile(VFPU_BEGIN ENV_EACH3(ENV_POS) ENV_EACH3(ENV_TO_EYE)
@@ -487,39 +490,39 @@ extern "C" unsigned int PackColour4(Vec4 *c)
    text.
    HOW: the two copies into the light go through a pointer to the member (retail: 48(t9) for x,
    then 4, 8 and 12 off the member's address).
-   DIFFERS: 97 of 386 words, same size. Retail finishes the position's copy and works on p.y before
-   it copies the colours, and reads the shadow colour after the first three; here all the loads come
-   first. The light setup's address is in t9 in retail (t2 here). */
+   The point looked up is a three float position filled in ahead of the colour copies, and the
+   direction is copied after the colours are tinted.
+   DIFFERS: 19 of 386 words, same size, order only: a few stores of the first block, the shadow
+   alpha loaded one place late, and one stacked argument stored a place early. */
 extern "C" void LightCar(MapLight *l, Vec4 *pos, int max, float dir)
 {
     MapMgr *mgr = &g_mapManager;
     LightSetup *ls = &mgr->light;
     Vec4 p = *pos;
-    const Vec4 &ambient = mgr->light.ambient;
-    Vec4 amb = ambient;
-    const Vec4 &diffuse = mgr->light.diffuse;
-    Vec4 dif = diffuse;
-    const Vec4 &specular = mgr->light.specular;
-    Vec4 spc = specular;
-    const Vec4 &shade = mgr->light.shadow;
-    Vec4 shd = shade;
-    Vec4 r, q, d, t0, t1, t2, t3, t4, t5;
+    Vec4 amb, dif, spc, shd, r;
     float k, lit, spec, shadow, rate, rest;
 
-    q.x = p.x;
-    q.y = p.y - 3000.0f;
-    q.z = p.z;
-    LightAtPoint(l, &r, &q, max);
-    const Vec4 &lightDir = mgr->light.dir;
-    d = lightDir;
+    Pos3 q = { p.x, p.y - 3000.0f, p.z };
+    Vec4 d, t0, t1, t2, t3, t4, t5;
+    const Vec4 &ambient = mgr->light.ambient;
+    amb = ambient;
+    const Vec4 &diffuse = mgr->light.diffuse;
+    dif = diffuse;
+    const Vec4 &specular = mgr->light.specular;
+    spc = specular;
+    const Vec4 &shade = mgr->light.shadow;
+    shd = shade;
+    LightAtPoint(l, &r, (Vec4 *)&q, max);
     k = ls->floor;
-    lit = r.x * d.x + r.y * d.y + r.z * d.z;
     amb.x = amb.x * r.x;
     amb.y = amb.y * r.y;
     amb.z = amb.z * r.z;
     dif.x = dif.x * (r.x * (1.0f - k) + k);
     dif.y = dif.y * (r.y * (1.0f - k) + k);
     dif.z = dif.z * (r.z * (1.0f - k) + k);
+    const Vec4 &lightDir = mgr->light.dir;
+    d = lightDir;
+    lit = r.x * d.x + r.y * d.y + r.z * d.z;
     spec = Smooth(lit, ls->specLo, ls->specHi);
     shadow = Smooth(lit, ls->shadowLo, ls->shadowHi);
     const Vec4 &first = ls->m48;

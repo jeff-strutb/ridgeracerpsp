@@ -216,7 +216,8 @@ void CLeaves::Step()
    leaf above the ground loads a transform (spun, stretched to 190 by 532, placed at the leaf)
    and draws the leaf quad in the leaf's colour.
    Open (4 of 214 words): the high halves of the 190 and the 532 swap s7 and s8. Both have
-   priority 14, so the lower pseudo (190) takes s7; retail has the 532 first. */
+   priority 14 (live over 244 and 242 insns), so the lower pseudo (190) takes s7; with the loop two
+   insns shorter in the allocator the 532 would reach 15 and go first, as in retail. */
 unsigned int *CLeaves::Draw(unsigned int *p)
 {
     p = WriteTextureSelect(g_leafTexture, p);
