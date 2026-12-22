@@ -607,26 +607,14 @@ extern "C" float CarAngleToRoadAhead(void *car, int k)
     return Atan2Poly(z, x);
 }
 
-/* @draft 0x0fe674 us CarWheelSpinStep
+/* @implements 0x0fe674 us CarWheelSpinStep
    WHAT IT DOES: The car's wheel spin at the start: when the drive is let go (the last replay
    state 2, the state 0) with high revs, the wheels spin and the grip is lost for a while; the
    grip then comes back over that time.
    HOW: revs within 1000 of the top give the spin its length, 3 ms for each rev. In gear 0, revs
    within 2000 of the top also launch the car: at a half to all of 0.32 of the wheel speed, with
-   the spin shortened by the same share. The second mark is worked out before the gear test and
-   the revs over it after; its 2000 is a variable that both the mark and the range test use.
-   Remaining difference (2 of 140 words): retail works out the revs over the mark before the
-   gear test's branch, here that is in the arm. Written before the test, the order is retail's but
-   the revs rank above the 1000 (422 against 398) and the two swap registers (11 words). They rank
-   below it once they live 26 insns instead of 24: a limit written as a choice does that (390), but
-   then the revs over the mark have too few uses and lose their register (12). A constant set next
-   to the 2000 and used once in the arm does it too, as its two instructions move to the use after
-   the first schedule: with 0.32 so, all up to the arm is retail's, but it then shares the arm's
-   registers wrongly with the 0.5 (11). Retail's constant pool also has 0.32 after 1.0 and 0.5,
-   which speaks against it. The 1000 and the 1.0 share their address halves with other uses in
-   retail, so their loads would not move back, and the 0.5 is used twice. The 0.001 set ahead of
-   the first test lengthens the 1000's life, not the revs' (331 against 422): 11 words. The limit as
-   a choice on the same variable: 12; the revs read through a const pointer: the same priority.
+   the spin shortened by the same share. One variable holds the three limits in turn: the 1000 of
+   the spin, the 2000 of the launch and the 1 of the launch's share.
    WAITS: no
    entry: the car; exit: nothing */
 extern "C" void CarWheelSpinStep(void *cp)
@@ -638,29 +626,28 @@ extern "C" void CarWheelSpinStep(void *cp)
     if (car->lastReplayState == 2 && car->replayState == 0) {
         cds01_Engine *engine = drive->engine;
         float revs = drive->revs;
-        float mark = engine->topRevs - 1000.0f;
+        float limit = 1000.0f;
+        float mark = engine->topRevs - limit;
         if (mark < revs) {
             float over = revs - mark;
-            if (!(over < 1000.0f))
-                over = 1000.0f;
+            if (!(over < limit))
+                over = limit;
             float time = over * 0.0010000000475f;
             time = time * 3.0f;
             drive->spinTime = time;
             drive->spinLeft = time;
         }
 
-        float range = 2000.0f;
-        float launchMark = drive->engine->topRevs - range;
         float share = 0.0f;
+        limit = 2000.0f;
+        float launch = revs - (drive->engine->topRevs - limit);
         if (drive->gear == 0) {
-            float launch = revs - launchMark;
-            if (0.0f <= launch && launch <= range) {
+            if (0.0f <= launch && launch <= limit) {
                 share = launch / 1000.0f;
-                float part = 1.0f;
-                if (share < part)
-                    part = share;
-                part = part * 0.5f;
-                share = part + 0.5f;
+                limit = 1.0f;
+                if (share < limit)
+                    limit = share;
+                share = limit * 0.5f + 0.5f;
                 body->localVel.z = body->speed = drive->wheelSpeed * 0.3199999928f * share;
                 cds01_Vec4 world;
                 Vec3TransformBankE100(&world, body->toWorld, &body->localVel);
