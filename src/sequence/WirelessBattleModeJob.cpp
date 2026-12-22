@@ -1051,7 +1051,9 @@ void EndSession(void)
    a join is written first; each empty racer place is passed over with `continue`.
    Remaining difference: 2 of 1613 words, the size agrees: retail loads the course record (+6b4)
    before the lap record (+6b8), here the other way round. Both loads have the same priority, but
-   the lap record's register is written again by the event queue's address, so it goes first. */
+   the lap record's register is written again by the event queue's address (12 insns wait for it,
+   11 for the course record), so it goes first. Another type for the record time (long) moves its
+   store, and storing both through one inline call swaps the registers. */
 void Sequence::CWirelessBattleModeJob::WirelessState4Lobby()
 {
     m3204 = g_gameModeJob.Rand();

@@ -307,17 +307,15 @@ void Sequence::CTitleModeJob::End()
     g_gameSaveData.rallyXScore1 = g_raceSettingWords.v[1];
 }
 
-/* @draft 0x0070ec us TitleState0OpenLayer
+/* @implements 0x0070ec us TitleState0OpenLayer
    WHAT IT DOES: State 0: saves two game state words, then opens the title screen layer.
-   Remaining difference: 2 of 35 words: the two loads from g_gameSaveData come out second word
-   first. The second store goes through the pair's address in a register and waits for the call
-   after it, the first goes to the symbol itself and does not, so the scheduler puts the second
-   pair's load first. Set takes an index, which puts the two stores in retail's order; statement
-   order, temporaries and a struct copy (wrong base: g_gameSaveData+12) do not move the loads. */
+   HOW: both scores are read first, the second one ahead of the first, then stored in order. */
 void Sequence::CTitleModeJob::TitleState0OpenLayer()
 {
-    g_raceSettingWords.Set(0, g_gameSaveData.rallyXScore0);
-    g_raceSettingWords.Set(1, g_gameSaveData.rallyXScore1);
+    int score1 = g_gameSaveData.rallyXScore1;
+    int score0 = g_gameSaveData.rallyXScore0;
+    g_raceSettingWords.Set(0, score0);
+    g_raceSettingWords.Set(1, score1);
     LayerMsg msg;
     msg.titleMenuFlag = 1;
     msg.notice = 0;

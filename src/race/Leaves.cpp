@@ -211,15 +211,12 @@ void CLeaves::Step()
     step = 0;
 }
 
-/* @draft 0x0362a8 us _ZN7CLeaves4DrawEPj
+/* @implements 0x0362a8 us _ZN7CLeaves4DrawEPj
    WHAT IT DOES: Draws the leaves: sets the render state for the leaf texture, then for every
    leaf above the ground loads a transform (spun, stretched to 190 by 532, placed at the leaf)
    and draws the leaf quad in the leaf's colour.
-   Open (4 of 214 words): the high halves of the 190 and the 532 swap s7 and s8. Both have
-   priority 14 (live over 244 and 242 insns), so the lower pseudo (190) takes s7; with the loop two
-   insns shorter in the allocator the 532 would reach 15 and go first, as in retail. The final
-   loops are equally long, so retail has a constant hoisted that reload puts back in the loop.
-   Next without the step of its own parameter does not change the lengths. */
+   HOW: the world matrix command is set once ahead of the loop; no saved register is left for it,
+   so it is built again at its use. */
 unsigned int *CLeaves::Draw(unsigned int *p)
 {
     p = WriteTextureSelect(g_leafTexture, p);
@@ -233,6 +230,7 @@ unsigned int *CLeaves::Draw(unsigned int *p)
     *p++ = 0x12000081;
     *p++ = (((unsigned int)g_leafQuad >> 24) & 0xf) << 16 | 0x10000000;
     *p++ = 0x580000ff;
+    unsigned int world = 0x3a000000; /* the command that opens the world matrix */
     for (int i = head; i != tail; i = Next(i)) {
         Leaf *e = &buf[i];
         if (e->pos.y <= e->ground + 1.0f)
@@ -245,7 +243,7 @@ unsigned int *CLeaves::Draw(unsigned int *p)
             Scale(190.0f, 1.0f, 532.0f);
             SetTranslation(e->pos.x, e->pos.y, e->pos.z);
             StoreTransform(&m);
-            *p++ = 0x3a000000;
+            *p++ = world;
             *p++ = ((m.m[0] >> 8) & 0xffffff) | 0x3b000000;
             *p++ = ((m.m[1] >> 8) & 0xffffff) | 0x3b000000;
             *p++ = ((m.m[2] >> 8) & 0xffffff) | 0x3b000000;

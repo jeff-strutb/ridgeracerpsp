@@ -219,10 +219,12 @@ struct MovieData {
     }
     const char *StringOf(int k, int i)
     {
-        const char *s = "";
+        const char *s;
         if (i >= 0 && i < lists[k].size()) {
             int offset = lists[k][i];
             s = base + offset;
+        } else {
+            s = "";
         }
         return s;
     }
@@ -590,14 +592,12 @@ int Movie::GetMovieNameId(int i)
     return data.Word92(i);
 }
 
-/* @draft 0x15c098 us _ZN3swg5Movie9GetStringEii
+/* @implements 0x15c098 us _ZN3swg5Movie9GetStringEii
    WHAT IT DOES: Returns the string at index i of list k in the file data, or "" when the index is out of range.
    HOW: list k is one of the eight lists at data +116; the entry is an offset from the file base.
    WAITS: no
    entry: a0 this, a1 list, a2 index; exit: v0 string
-   Not exact (17 of 22 words): the same instructions, registers differ. Retail has data in v0, k * 12
-   in v1 and the upper half of the "" address in a0; here that half is allocated first and takes v0,
-   data v1, k * 12 a0, because the first scheduling pass issues it before this + 8. Taking the list's address ahead of the range test is further off. */
+   The empty string is chosen in the other arm of the range test. */
 const char *Movie::GetString(int k, int i)
 {
     return data.StringOf(k, i);

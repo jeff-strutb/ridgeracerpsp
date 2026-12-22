@@ -44,6 +44,8 @@ public:
     float frame;
 };
 
+class CMovie;
+
 class CRace2DBase {
 public:
     CRace2DBase()
@@ -73,8 +75,8 @@ public:
     int p32[2];
     int clearedAtStart40;
     int panelTables[3][128];
-    int panelFile;
-    int movie;
+    void *panelFile;
+    CMovie *movie;
     CFadeMask *fade;
     void *pieceList;
 };
@@ -221,11 +223,10 @@ void CFadeMask::Draw()
     }
 }
 
-/* @draft 0x089644 us __static_initialization_and_destruction_0
+/* @implements 0x089644 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs (or destroys) the two overlays and the fade mask.
-   Remaining difference (12 words): the zero stores of +1580 and +1584 come after the other
-   overlay's +4 to +40 in retail, and the normal overlay's own pair after the mask's +28; here
-   each pair follows its object's +40. No source found that ranks the two pairs lower. */
+   HOW: the panel's file and its movie are pointers, so clearing them does not hold back the
+   integers cleared around them. */
 
 /* @implements 0x08973c us _GLOBAL__I_
    WHAT IT DOES: Static construction of the file's objects. */
