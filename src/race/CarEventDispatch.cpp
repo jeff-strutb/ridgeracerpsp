@@ -233,7 +233,10 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    Tried: a loop that never runs, on either side of wallHitDamage (three instructions back, other
    order of the first stores); the pair, or all of out, cleared as doubles (worse); speed as a struct
    like the angle; hitWall set first, before wallDirection or last (same registers for the copies);
-   the two stores in both arms of a test; all four words cleared again; 0.95 in a local. */
+   the two stores in both arms of a test; all four words cleared again; 0.95 in a local; wallPush
+   copied onto itself under a test of kind (the arm goes after reload: 1788 bytes); out cleared as
+   whole words (1776, 1760) or with memset (1764); the pair cleared with memset: it then stays behind
+   the copies as in retail, but the words read back are known to be 0 and are not loaded (1780). */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;

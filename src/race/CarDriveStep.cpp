@@ -357,7 +357,10 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    and the grip in one variable, 1.5708 in the push's (41, 42); one variable for the limits, here or
    in the whole function (41 to 57); the product in the limit's variable (4 bytes longer); a ratio
    helper with a test for a zero divisor, a division in each arm of the limit, the whole tail in both
-   arms (all longer). */
+   arms (all longer). The tail after the division written alike in both arms of a second test on the
+   drive state gives a boundary there that flow2 removes, at retail's size, but 63 words differ, with
+   the turn's share read ahead of the test or not; with only the grip in both arms 52. So a boundary
+   alone is not enough. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
