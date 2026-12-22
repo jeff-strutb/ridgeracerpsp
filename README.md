@@ -6,7 +6,7 @@ back to the original bytes.
 ## Progress
 
 <!-- progress:start -->
-Measured 2026-12-21 by `python3 tools/progress.py` at `edeb7cc`.
+Measured 2026-12-21 by `python3 tools/progress.py` at `ab0ff1b`.
 
 | | Routines | Bytes | Share |
 |---|---|---|---|
