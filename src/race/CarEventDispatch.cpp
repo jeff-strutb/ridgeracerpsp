@@ -229,7 +229,8 @@ extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placem
    body's address (s6 + 1120) as retail does: the first pass saw through the boundary. A test
    without an else around a second, equal copy to wallPush does all of that and gives the stores
    retail's order, one word too long; what the source had there is open. The registers follow: retail has the edge pointer in s2 and the sum in s7, here the address of
-   slide is kept in s8. */
+   slide is kept in s8. All four words of out cleared again, or the 0.95 set in a local ahead of the
+   test: the two stores are still dropped (1772 bytes). */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
     BodyRecord *body = g_bodyRecord;

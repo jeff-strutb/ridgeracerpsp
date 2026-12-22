@@ -346,7 +346,12 @@ static inline float cds01_Length(const cds01_Vec4 &v)
    No order of the arm as one block gives retail's registers; a block boundary ahead of the
    division, gone after the register allocation, does. No natural source for it was found: a
    ratio helper with a test for a zero divisor, one with a division in each arm of the limit, and
-   the whole tail in both arms are all longer (347 to 363 of 345) and are not joined again. */
+   the whole tail in both arms are all longer (347 to 363 of 345) and are not joined again.
+   From the dumps: 1.5708 is local to the arm's last block here, so it is served first and takes
+   f0; for f1 it must be a value of the whole function, served after the limited push. A local set
+   ahead of the push does not do it: the later test against 1.5708 shares the address half, so the
+   load is not moved back to the division (4 bytes longer). 1 / 60 set there: 4 bytes longer too;
+   1.5708 put in the push's variable: 41 words. */
 extern "C" void CarSlideDriveStep(void *cp, void *bits)
 {
     cds01_Car *car = (cds01_Car *)cp;
@@ -617,7 +622,11 @@ extern "C" float CarAngleToRoadAhead(void *car, int k)
    then the revs over the mark have too few uses and lose their register (12). A constant set next
    to the 2000 and used once in the arm does it too, as its two instructions move to the use after
    the first schedule: with 0.32 so, all up to the arm is retail's, but it then shares the arm's
-   registers wrongly with the 0.5 (11). Which value retail sets there is open.
+   registers wrongly with the 0.5 (11). Retail's constant pool also has 0.32 after 1.0 and 0.5,
+   which speaks against it. The 1000 and the 1.0 share their address halves with other uses in
+   retail, so their loads would not move back, and the 0.5 is used twice. The 0.001 set ahead of
+   the first test lengthens the 1000's life, not the revs' (331 against 422): 11 words. The limit as
+   a choice on the same variable: 12; the revs read through a const pointer: the same priority.
    WAITS: no
    entry: the car; exit: nothing */
 extern "C" void CarWheelSpinStep(void *cp)

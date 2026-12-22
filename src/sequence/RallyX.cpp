@@ -492,7 +492,10 @@ void RallyXDemoEnter(void)
    tile is stored before the position, as in the enemies' loop: the stores are then in retail's order.
    A while loop, the counter cleared at the top, rlx01Face for the player, the position set first, the
    stage's numbers through inline accessors: the same words; the stage through a local pointer or an
-   inline reference: 4 bytes short; one inline placing both the player and the enemies: worse.
+   inline reference: 4 bytes short; one inline placing both the player and the enemies: worse; the player
+   through a local pointer: the same words. The pointer's life is 23 steps and 22 would do. In the
+   first schedule the pointer and the stage index's first shift tie on priority, and the pointer
+   goes first by its dependents; one step more in the index's chain would turn that round.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
@@ -563,7 +566,9 @@ void RallyXResetRound(void)
    the first schedule and have more instructions waiting on them; in retail they join it later. A
    third instruction on that edge (the flag cleared in both arms) does not hold them back, and the
    flag set in each arm or the globals read each time give the same words; the points worked out in
-   an inline helper, or the empty gauge tested first: worse. */
+   an inline helper, or the empty gauge tested first: worse. All three steps have priority 0 there,
+   so the number of dependents decides: 9 and 6 for the halves, 4 for the flag. A bool flag and
+   result: the same words. */
 int RallyXCountFuel(int start)
 {
     int counting = 0;
