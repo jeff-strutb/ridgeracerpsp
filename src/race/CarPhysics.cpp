@@ -403,6 +403,13 @@ extern "C" void CarPhysDestruct(CarPhys *p)
 {
 }
 
+/* Sets the lap and the step over the lap line. */
+static inline void SetLap(CarPhys *p, int lap, int lapStep)
+{
+    p->lap = lap;
+    p->lapStep = lapStep;
+}
+
 /* @implements 0x0a6fb4 us CarPhysClear
    WHAT IT DOES: Clears the car physics state: zeroes the position, motion and mode fields, sets the two rotations to the identity, and for each of the four wheels zeroes its per wheel values and sets its scale pair to one. */
 extern "C" void CarPhysClear(CarPhys *p)
@@ -423,8 +430,7 @@ extern "C" void CarPhysClear(CarPhys *p)
     p->outerLo = 0.0f;
     p->normal.Set(0.0f, 0.0f, 0.0f, 1.0f);
     p->bank = 0.0f;
-    p->lap = 0;
-    p->lapStep = 0;
+    SetLap(p, 0, 0);
     p->polyId = 0;
     p->edgeKind = 0;
     p->segment = 0;
@@ -813,80 +819,23 @@ extern "C" void SetOneWheelPolyHeight(CarPhys *p, int i)
 }
 
 
-struct Sub64 {
-    float x, y, z, w;
-    void Set(float a, float b, float c)
-    {
-        y = a;
-        z = b;
-        w = c;
-    }
-};
-
-/* A normal that is read as members or as an array. */
-union NormalUnion {
-    struct {
-        float x, y, z, w;
-    } s;
-    float f[4];
-    void Set(float a, float b, float c, float d)
-    {
-        f[0] = a;
-        f[1] = b;
-        f[2] = c;
-        f[3] = d;
-    }
-};
-
-/* @draft 0x0a737c us CarPhysSetPoint
-   WHAT IT DOES: Sets up the car physics state from four float arguments: the position and height, with the mode and index fields reset and the stored copies cleared.
-   HOW: the normal is set through a vector that is a union (NormalUnion), so its stores wait for every
-   store before them, the lap's too.
-   Remaining difference: 10 words. The two constants now share v0 as in retail, and the lap, position,
-   heading and normal come out in retail's order. Left: the lap's store goes ahead of the normal's
-   address (four steps wait for it, three for the address), and the two flags come after the course
-   values, with ra's reload among the stores. With the flag set ahead of the normal it moves in front
-   of the heading (19 words), since the union's stores wait for it as well.
-   With the normal's stores as plain floats (Sub64::Set) 18 words are left, all from one distance. The allocator sets each constant right
-   before its store and keeps a value's register one step longer on both sides, so -1 and 1 only
-   share v0 when some step stands between the lap's store and the flag's in the first schedule.
-   Ours puts them side by side: x, y and z go first (the normal's three stores wait for them),
-   then the lap and the flag, then the stores that end no value.
-   Any one of these would do it, and none was found in ordinary source:
-   - a store or other step between the two that ends a value, has no dependents and is gone
-     after allocation;
-   - a block that ends between the two and is joined again before the second schedule;
-   - the lap's store ending two values, not one;
-   - y and z waiting for the store of x in the first schedule only;
-   - the normal's stores waiting for the lap. This one is ruled out: with the lap in a union 2
-     words are left, because in the second schedule the lap then has more dependents than the
-     normal's address and goes ahead of it. In retail nothing waits for the lap.
-   - the flag's store not ending the life of its 1 in the first schedule: it would then come after the
-     heading's and the normal's first store, as in retail.
-   One variable for both constants gives retail's order, but the address then takes v0 (8 words): a
-   variable that dies twice is left to the global pass, after the address has its register.
-   Same 18 words too: heading, course positions, lap and flags as objects of one member classes with
-   constructors, with the normal set by Vec4::Set.
-   Same 18 words: setters for every part, one inline for the whole placing with lap and heading as
-   parameters, the lap as a class of one int, the flag first, int, enum and long. A normal built
-   with braces takes 16 bytes of stack that retail does not have. Only 18 memory accesses are
-   pending, so the scheduler's limit of 32 plays no part.
-   Also the same 18 words: setters that take const references, an assignment operator for the lap, the
-   flag worked out from the lap, the flags set again after the normal. Worse: x stored twice (21), the
-   normal assigned from a braced value (7 words too long).
-   Only the normal's w waiting for the lap (w stored through a union, y and z as plain floats, the flag set
-   after them) gives 7 words: all of retail's order up to the flag, which then waits for w as well. What fits
-   everything is a w that waits for the lap but not for the flag; no ordinary type of w does that. */
+/* @implements 0x0a737c us CarPhysSetPoint
+   WHAT IT DOES: Puts a car's physics state on a point: clears it, stores the position with heading 0 and a level normal, sets the lap to -1, turns the height check on, and sets the course position, its last values and the lateral position.
+   HOW: the lap goes in through SetLap, as in CarPhysClear, with the lap step the car already has.
+   The pass after reload finds that this stores back what was just read and drops the store, and the
+   dead load goes next, so no word shows it. In the first schedule the store still stands between the lap's and the flag's, which
+   lets local-alloc give -1 and 1 the same v0, as retail has. The setter is inferred from that alone:
+   retail does not show the kept field. Setting the bank instead does not match (17 words or more). */
 extern "C" void CarPhysSetPoint(CarPhys *p, float x, float y, float z, float w)
 {
     float zero = 0.0f;
     CarPhysClear(p);
-    p->lap = -1;
+    SetLap(p, -1, p->lapStep);
     p->posX = x;
     p->posY = y;
     p->posZ = z;
     p->heading = zero;
-    ((NormalUnion *)&p->normal)->Set(zero, 1.0f, zero, 1.0f);
+    p->normal.Set(zero, 1.0f, zero, 1.0f);
     p->checkHeight = true;
     p->smoothNormal = false;
     p->courseT = p->roadCourse = p->prevCourse = w;
