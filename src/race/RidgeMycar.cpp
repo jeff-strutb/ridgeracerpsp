@@ -176,7 +176,7 @@ public:
     void BuildDirectionVector();
     int MapInputTo127(int v, int lo, int hi);
     void RidgeMycarReadInput();
-    void f_0bff90();
+    void RidgeMycarNothing();
     void BoostGaugeStep();
     void StepBoostAndTimeScale();
     void UpdateBodyRecord();
@@ -396,9 +396,9 @@ void CRidgeMycar::RidgeMycarReadInput()
         controls.b16 = 0;
 }
 
-/* @implements 0x0bff90 us f_0bff90
+/* @implements 0x0bff90 us RidgeMycarNothing
    WHAT IT DOES: Nothing. */
-void CRidgeMycar::f_0bff90()
+void CRidgeMycar::RidgeMycarNothing()
 {
 }
 

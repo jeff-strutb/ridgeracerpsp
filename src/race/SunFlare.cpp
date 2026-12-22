@@ -24,7 +24,7 @@ struct CInfo {
 unsigned char *AllocFrameData(unsigned int size);
 void *GetDrawBufferAddress();
 unsigned int GetDrawBufferOffset();
-CInfo *f_023158(int id);
+CInfo *SelectTexture(int id);
 CInfo *TextureInfoFind(unsigned int id);
 extern "C" unsigned int *WriteTextureSelect(CInfo *info, unsigned int *p);
 
@@ -126,7 +126,7 @@ void SunFlareStart(void)
     LightSetup *l;
 
     BeginCallList();
-    g_sunTextureVram = f_023158(0x0a000005)->vram;
+    g_sunTextureVram = SelectTexture(0x0a000005)->vram;
     g_sunTextureOffset = g_sunTextureVram - (int)sceGeEdramGetAddr();
     EndCallList();
     mm = &g_mapManager;

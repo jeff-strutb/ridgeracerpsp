@@ -134,8 +134,8 @@ struct TVCar {
 };
 struct TVOwner {
     char p0[144];
-    Vec4 m144;
-    Vec4 *Pos() { return &m144; }
+    Vec4 pos;
+    Vec4 *Pos() { return &pos; }
     char p160[48];
     struct {
         int v[4];
@@ -228,18 +228,18 @@ struct TVShot {
     float sway[3];
     float shake[4];
     float ang[3];
-    float m240;
-    float m244;
-    /* Where the look point comes from: the shot position, the followed object or m252. */
+    float lookHeight;
+    float fixedCoursePos;
+    /* Where the look point comes from: the shot position, the followed object or lookPoint. */
     int lookFrom;
-    Vec3 m252;
-    float m264;
-    int m268;
-    float m272;
+    Vec3 lookPoint;
+    float fovOffset;
+    int keepLevel;
+    float lensParam;
     int m276;
     char p280[4];
     int m284;
-    float m288;
+    float followDistance;
     char p292[12];
     int m304;
     char p308[4];
@@ -247,9 +247,9 @@ struct TVShot {
 
 typedef ::CourseAreas CourseAreas;
 struct MapMgr {
-    CourseAreas *Areas() { return &m12240; }
+    CourseAreas *Areas() { return &areas; }
     char m0[12240];
-    CourseAreas m12240;
+    CourseAreas areas;
 };
 
 /* The course's TV camera data: per lap, a list of shots and their start times. */
@@ -304,8 +304,8 @@ struct TVView {
     char p700[4];
     float coursePos;
     float fov;
-    float m712;
-    int m716;
+    float lensParam;
+    int keepLevel;
     char p720[16];
     float m736;
     int m740;
@@ -341,8 +341,8 @@ public:
     void AimChange();
     void ResetLookAngle();
     void DebugDisplay();
-    void f_0817d0();
-    void f_0817d8();
+    void EndStepNothing1();
+    void EndStepNothing2();
     void InitTurn();
     Vec4 LookAheadOffset();
     Vec4 &ShotPos() { return shotPos; }
@@ -365,7 +365,7 @@ public:
     Vec4 aim;
     float fieldOfView;
     float coursePos;
-    float m520;
+    float lensParam;
     float m524;
     float fullFov;
     float shotCoursePos;
@@ -374,7 +374,7 @@ public:
     int lapsWrapped;
     int cut;
     char p552[4];
-    int m556;
+    int keepLevel;
     int m560;
     char p564[12];
     Vec4 lookDir;
@@ -405,7 +405,7 @@ public:
     float shakeFromAim;
     int moveFrame;
     float lookAngle;
-    float m732;
+    float savedLensParam;
     float period;
     int timedMode;
     int shotChanged;
@@ -478,12 +478,12 @@ void CCamTV::Set(const CamParam *cp)
     Aim();
     aimTarget = aimDir;
     m524 = 1.0f;
-    m520 = 0;
+    lensParam = 0;
     pos = (int)car->pos;
     shot = 0;
     m540 = 0;
     m536 = 0;
-    m556 = 0;
+    keepLevel = 0;
     m560 = 0;
     timedMode = 0;
     shotIndex = 0;
@@ -819,13 +819,14 @@ static inline void ctv01_SetBack(Vec4 &v)
    carried one is assigned to the member itself.
    REMAINING DIFFERENCE: 9 words, same size: the look mode is loaded 2 instructions late and into
    v0 (retail v1), and v0 and v1 are swapped in the last test of the shot's kind. Retail's order
-   needs the stores of z and w not to conflict with the load of the look's angle.
+   needs the stores of z and w not to conflict with the load of the look's angle; the angles read
+   as a Vec4 cost the look's address (424 bytes), as a Vec3 the store of w still conflicts.
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
 {
     aimDir = *((TVOwner *)param.v[2])->Pos();
-    aimDir.y = (aimDir.y + (g_cameraHeight + car->m12 + shot->m240)) * 0.5f;
+    aimDir.y = (aimDir.y + (g_cameraHeight + car->m12 + shot->lookHeight)) * 0.5f;
     ctv01_Less(aimDir, shotPos.x, shotPos.y, shotPos.z);
     rampValue = Vec3LengthInl(&aimDir);
     TVLook *lk = &shot->look;
@@ -948,7 +949,8 @@ void CCamTV::StepLookBlend()
    HOW: the target's coordinates are passed by value to the sum and the difference, so they are
    read straight from this while the aim is read through its address.
    REMAINING DIFFERENCE: 8 words, all order: retail loads the 1.0 last, the share before the first
-   target coordinate, and subtracts in the other order; the 1.0 would need a single use. */
+   target coordinate, and subtracts in the other order; the 1.0 would need a single use.
+   Coordinates passed by reference put the 1.0 last, but the target ahead of the aim (13 words). */
 void CCamTV::StepZoom()
 {
     TVZoom *z = &shot->zoom;
@@ -1177,15 +1179,15 @@ void CCamTV::StepTurn()
     shotPos += dir;
 }
 
-/* @implements 0x0817d0 us _ZN7CamCtrl6CCamTV8f_0817d0Ev
+/* @implements 0x0817d0 us _ZN7CamCtrl6CCamTV15EndStepNothing1Ev
    WHAT IT DOES: Debug display (compiled out). */
-void CCamTV::f_0817d0()
+void CCamTV::EndStepNothing1()
 {
 }
 
-/* @implements 0x0817d8 us _ZN7CamCtrl6CCamTV8f_0817d8Ev
+/* @implements 0x0817d8 us _ZN7CamCtrl6CCamTV15EndStepNothing2Ev
    WHAT IT DOES: Debug display (compiled out). */
-void CCamTV::f_0817d8()
+void CCamTV::EndStepNothing2()
 {
 }
 
@@ -1254,11 +1256,11 @@ void CCamTV::ApplyToView()
     u->keptY = look.y;
     u->keptZ = look.z;
     u->lapsDone = lapsWrapped;
-    u->m716 = m556;
+    u->keepLevel = keepLevel;
     u->fov = fullFov;
     u->m740 = shot->m276;
-    u->m712 = m520;
-    u->followDistance = shot->m288 < 0.0f ? ((TVOwner *)param.v[2])->car.pos : shotCoursePos;
+    u->lensParam = lensParam;
+    u->followDistance = shot->followDistance < 0.0f ? ((TVOwner *)param.v[2])->car.pos : shotCoursePos;
     u->m736 = m524;
     u->cameraCut = cut;
     if (g_tvLap != 0) {
@@ -1334,7 +1336,7 @@ void CCamTV::Step()
             g_mapManager.Areas()->GetRoadPosition(g->tgt.x, g->tgt.z, &g->tgt.x, &tmp, &g->tgt.z);
             g->retarget = 0;
         }
-        m520 = shot->m272;
+        lensParam = shot->lensParam;
         m524 = 0;
         m540 = shot->m284;
         m560 = shot->m304;
@@ -1358,10 +1360,10 @@ void CCamTV::Step()
         shotPos.z = shot->pos.z;
     }
     float prev = coursePos;
-    if (shot->m244 == 0.0f)
+    if (shot->fixedCoursePos == 0.0f)
         coursePos = ((TVOwner *)param.v[2])->car.pos;
     else
-        coursePos = shot->m244;
+        coursePos = shot->fixedCoursePos;
     float d = coursePos - prev;
     int n;
     if (d < -g_halfTurn)
@@ -1388,7 +1390,7 @@ void CCamTV::Step()
     StepGlide();
     StepTurn();
     aimDir = *((TVOwner *)param.v[2])->Pos();
-    aimDir.y = g_cameraHeight + car->m12 + shot->m240 * (1.0f - progress);
+    aimDir.y = g_cameraHeight + car->m12 + shot->lookHeight * (1.0f - progress);
     ctv01_Less(aimDir, shotPos.x, shotPos.y, shotPos.z);
     Vec4 v = LookAheadOffset();
     aimDir += v;
@@ -1431,7 +1433,7 @@ void CCamTV::Step()
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
     aim = out;
-    fullFov = fieldOfView + shot->m264;
+    fullFov = fieldOfView + shot->fovOffset;
     switch (shot->lookFrom) {
     case 0:
         look = shotPos;
@@ -1440,16 +1442,16 @@ void CCamTV::Step()
         look = *((TVOwner *)param.v[2])->Pos();
         break;
     case 2:
-        look.x = shot->m252.x;
-        look.y = shot->m252.y;
-        look.z = shot->m252.z;
+        look.x = shot->lookPoint.x;
+        look.y = shot->lookPoint.y;
+        look.z = shot->lookPoint.z;
         break;
     }
-    m556 = shot->m268;
-    if (m556 != 0)
+    keepLevel = shot->keepLevel;
+    if (keepLevel != 0)
         *(Angle *)&aim.z = Rad(0.0f).a;
-    f_0817d0();
-    f_0817d8();
+    EndStepNothing1();
+    EndStepNothing2();
 }
 
 /* @implements 0x07f834 us _ZN7CamCtrl6CCamTV5StartEPi
@@ -1464,7 +1466,7 @@ void CCamTV::Start(int *arg)
     v->firstPerson = 0;
     SetLensSetting(4, v);
     TVView *w = (TVView *)param.v[0];
-    m732 = w->m712;
+    savedLensParam = w->lensParam;
     if (g_tvLap == 0)
         w->nearDistance = 300.0f;
     else
@@ -1497,7 +1499,7 @@ void CCamTV::PlaceFixedShot()
             pos = 0.0f;
         areas->GetRoadPosition(side, pos, &g_tvFixedShots[0].pos.x, &g_tvFixedShots[0].pos.y,
                                &g_tvFixedShots[0].pos.z);
-        g_tvFixedShots[0].pos.y = ((TVOwner *)param.v[2])->m144.y;
+        g_tvFixedShots[0].pos.y = ((TVOwner *)param.v[2])->pos.y;
         g_tvFixedShots[0].fixed = 3;
     } else if (fixedMode == 2) {
         CourseAreas *areas = g_mapManager.Areas();

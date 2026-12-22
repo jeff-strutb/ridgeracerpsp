@@ -155,7 +155,7 @@ struct BodyRecord {
     BodyContact contact;    /* 1056 */
 };
 
-extern BodyRecord *D_2456d0;
+extern BodyRecord *g_bodyRecord;
 extern MapManager g_mapManager;
 
 extern "C" {
@@ -184,7 +184,7 @@ static inline float AsinPoly(float s)
     return Atan2Poly(s, sqrtf(1.0f - s * s));
 }
 
-/* @implements 0x0bef6c us f_0bef6c
+/* @implements 0x0bef6c us PlaceMatrixAlongDirection
    WHAT IT DOES: Places a matrix along a direction: works out the turn and the pitch of dir,
    builds the rotation from them and stores it, with the opposite of pos as the position row,
    in place. All three are by-value copies, so nothing reaches the caller (the function is a
@@ -193,7 +193,7 @@ static inline float AsinPoly(float s)
    expression takes the stack slot between the two.
    WAITS: no
    entry: list, dir, pos, place (by value); exit: none */
-extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
+extern "C" void PlaceMatrixAlongDirection(void *list, Vec4 dir, Vec4 pos, Placement place)
 {
     float yaw = -Atan2Poly(dir.v[VX], dir.v[VZ]);
     float pitch = Atan2Poly(dir.v[VY], sqrtf(dir.v[VX] * dir.v[VX] + dir.v[VZ] * dir.v[VZ]));
@@ -216,7 +216,7 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
    frame, damped along the wall, made to leave it, turned back, and the correction is added to
    the car's position.
    HOW: vectors are arrays of four on a 16-byte boundary; y and z are turned by SetYZ1 at the call
-   site; the position and the placement go to f_0bef6c as copies.
+   site; the position and the placement go to PlaceMatrixAlongDirection as copies.
    WAITS: no
    entry: the event list, the car; exit: none
    Remaining difference (1772 of 1784 bytes): retail writes the zero z and w of out again before
@@ -226,7 +226,7 @@ extern "C" void f_0bef6c(void *list, Vec4 dir, Vec4 pos, Placement place)
    the sum in s7, here the address of slide is kept in s8. */
 extern "C" void CarBuildFrameBlock(void *list, Car *car)
 {
-    BodyRecord *body = D_2456d0;
+    BodyRecord *body = g_bodyRecord;
     BodyContact *c = &body->contact;
     CarPhys *ph = &car->phys;
     CarMotion *mo = &car->motion;
@@ -294,7 +294,7 @@ extern "C" void CarBuildFrameBlock(void *list, Car *car)
         c->side1 = Vec3SubInl(c->edge1Up, c->edge0);
         out = Vec3CrossInl(c->side0, c->side1);
         Vec3NormalizeSelf(&out);
-        f_0bef6c(list, out, c->Pos(), c->Place());
+        PlaceMatrixAlongDirection(list, out, c->Pos(), c->Place());
 
         c->turn.v[VX] = AsinPoly(out.v[VY]);
         c->turn.v[VY] = Atan2Poly(-out.v[VX], out.v[VZ]);

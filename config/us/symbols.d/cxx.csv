@@ -19,3 +19,4 @@ addr,name,evidence
 0x096334,_Z7BgmInitPv,BgmInit as the sources that declare it as a C++ function call it
 0x02c870,_Z23SelectReflectionSceneryv,SelectReflectionScenery as the sources that declare it as a C++ function call it
 0x0451b4,_Z11SwgHeapIniti,SwgHeapInit as the sources that declare it as a C++ function call it
+0x0a737c,_ZN7CamCtrl7CMotion15CarPhysSetPointEffff,CarPhysSetPoint as the sources that declare it as a C++ function call it

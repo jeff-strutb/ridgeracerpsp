@@ -78,7 +78,7 @@ extern "C" {
 CamCtrl::Angle *WrapAngleSplitTurn(CamCtrl::Angle *);
 float Atan2Poly(float, float);
 float TanRational(float a);
-void f_0a6fac(void *m);
+void CarPhysDestruct(void *m);
 void QuatToEulerDup(void *d, const void *q, int order);
 float Vec3LengthInl(const CamCtrl::Vec4 *a);
 void Rotate2D(CamCtrl::Angle a, float *x, float *y);
@@ -86,7 +86,7 @@ void Vec3TransformBankE100(CamCtrl::Vec4 *d, const void *m, const CamCtrl::Vec4 
 float SinPolyHalfTurn(float a);
 void Vec3ScaleInl(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *a, float s);
 float FastAsinTable(float x);
-void f_0a88ac(void *p);
+void StepBodyOnly(void *p);
 int _Z13CollectPlanesP9PlaneListiff(void *hit, int area, float x, float z);
 int PushOffPlanes(void *hit, CamCtrl::Vec4 *pos, CamCtrl::Vec4 *last, CamCtrl::Vec4 *out, float r);
 void Vec3AddSelf(CamCtrl::Vec4 *d, const CamCtrl::Vec4 *b);
@@ -130,22 +130,23 @@ struct Ang4 {
     float v[4];
 };
 
-/* The same, the three angles first set to a zero the caller keeps. */
+/* An angle that is zero until it is set. The zero goes through Put's parameter, so it is one
+   value for the loop over an array of them and for a later comparison with 0. */
+struct ce301_Angle {
+    Angle a;
+    ce301_Angle() { Put(0.0f); }
+    void Put(float x) { a.f = x; }
+};
+
+/* The same rotation, its three angles made of these. */
 struct ce301_Turn {
-    Angle r[3];
+    ce301_Angle r[3];
     AxisOrder order;
-    ce301_Turn(float zero)
+    ce301_Turn()
     {
-        Angle *a = r;
-        int left = 2;
-        do {
-            a->f = zero;
-            a++;
-            left--;
-        } while (left != -1);
-        r[0] = Rad(0).a;
-        r[1] = Rad(0).a;
-        r[2] = Rad(0).a;
+        r[0].a = Rad(0).a;
+        r[1].a = Rad(0).a;
+        r[2].a = Rad(0).a;
         order = AxisOrderNone;
     }
 };
@@ -247,8 +248,8 @@ struct E3View {
 
 /* The car's motion state (made and destroyed elsewhere). */
 struct CMotion {
-    void f_0a737c(float a, float b, float c, float d);
-    void Set(const E3Car::Orient &o) { f_0a737c(o.m0, o.m12, o.m4, o.m16); }
+    void CarPhysSetPoint(float a, float b, float c, float d);
+    void Set(const E3Car::Orient &o) { CarPhysSetPoint(o.m0, o.m12, o.m4, o.m16); }
     float m0;
     float m4;
     int m8;
@@ -256,7 +257,7 @@ struct CMotion {
     char p16[96];
     int m112;
     char p116[508];
-    ~CMotion() { f_0a6fac(this); }
+    ~CMotion() { CarPhysDestruct(this); }
 };
 
 class CCamEye3 : public CCamProto {
@@ -403,17 +404,17 @@ static inline const Vec4 &ce301_Scaled(Vec4 *out, const Vec4 *a, float s)
    has no negative constant for it); the turn added to the heading starts as the cleared
    offset's x, read before the first clamp. The wheel loop keeps the last wheel only, as retail
    does.
-   REMAINING DIFFERENCE: same size. The angles' clearing loop stores an integer zero (retail the
-   float zero it holds from entry; no source found); the roll's variable is in f2 (retail f4);
-   two adds of the turn are in another order, and one address load is ahead of the roll's test
-   (retail has it in the arm), which shifts everything after it by a word.
+   REMAINING DIFFERENCE: 444 words, same size, one cause: the add of m732 to the turn comes ahead of
+   the load of the roll, retail after it (it fills the delay slot of the roll's test). The roll
+   then takes f2 (retail f4) and everything after is a word off. At sched1 the add is ready three
+   cycles before the load here; retail had something that parts the two, not found.
    WAITS: no
    entry: this; exit: look, eyePos, lastEye, push and the eased terms updated */
 void CCamEye3::Step()
 {
-    float low = 0.0f;
+    float low;
     float step, want;
-    ce301_Turn r(low);
+    ce301_Turn r;
     Vec4 d;
     Vec4 q;
     E3Car *c = Car();
@@ -427,7 +428,7 @@ void CCamEye3::Step()
     d.w = 1.0f;
     m720 -= 0.008f;
     float turn = d.x;
-    if (m720 < low)
+    if (m720 < 0.0f)
         m720 = 0;
     float k = Vec3LengthInl(&c->body.m864) - 1.944446f;
     if (k < 0)
@@ -474,9 +475,9 @@ void CCamEye3::Step()
     want = step + m744;
     m744 = want;
     turn += want * 0.25f;
-    r.r[1].f += turn;
-    WrapAngleSplitTurn(&r.r[1]);
-    Rotate2D(r.r[1], &d.z, &d.x);
+    r.r[1].a.f += turn;
+    WrapAngleSplitTurn(&r.r[1].a);
+    Rotate2D(r.r[1].a, &d.z, &d.x);
 
     E3Car *c2 = Car();
     for (int i = 0; i < 4; i++)
@@ -507,7 +508,7 @@ void CCamEye3::Step()
     else {
         const ce301_Road *road = (const ce301_Road *)&Car()->m2128;
         q = road->up;
-        Rotate2D(Rad(-r.r[1].f).a, &q.z, &q.x);
+        Rotate2D(Rad(-r.r[1].a.f).a, &q.z, &q.x);
         want = Atan2Poly(q.z, q.y);
         float f;
         if (want > 0)
@@ -545,7 +546,7 @@ void CCamEye3::Step()
     eyePos = ofs;
     Rotate2D(Rad(eyePitch).a, &eyePos.y, &eyePos.z);
     float y = eyePos.y;
-    Rotate2D(r.r[1], &eyePos.z, &eyePos.x);
+    Rotate2D(r.r[1].a, &eyePos.z, &eyePos.x);
     eyePos.Add(carPos.x, carPos.y, carPos.z);
     float lim = motion.m12 + 300.0f;
     want = eyePos.y;
@@ -559,12 +560,12 @@ void CCamEye3::Step()
         eyePitch = -step;
         eyePos = ofs;
         Rotate2D(Rad(eyePitch).a, &eyePos.y, &eyePos.z);
-        Rotate2D(r.r[1], &eyePos.z, &eyePos.x);
+        Rotate2D(r.r[1].a, &eyePos.z, &eyePos.x);
         eyePos.Add(carPos.x, carPos.y, carPos.z);
     }
     motion.m0 = eyePos.x;
     motion.m4 = eyePos.z;
-    f_0a88ac(&motion);
+    StepBodyOnly(&motion);
     eyePos.Add(push.x, push.y, push.z);
     _Z13CollectPlanesP9PlaneListiff(m848, motion.m112, eyePos.x, eyePos.z);
     if (PushOffPlanes(m848, &eyePos, &lastEye, &t, 5.0f)) {
@@ -573,8 +574,8 @@ void CCamEye3::Step()
     } else
         Vec3ScaleSelf(&push, 0.95f);
     lastEye = eyePos;
-    r.r[1].f += ((E3Tune *)tune)->m20 * 1.5f * 9.5873e-05f;
-    WrapAngleSplitTurn(&r.r[1]);
+    r.r[1].a.f += ((E3Tune *)tune)->m20 * 1.5f * 9.5873e-05f;
+    WrapAngleSplitTurn(&r.r[1].a);
     look = *(Rot4 *)&r;
     step = eyePitch + -0.017453292f;
     want = -0.7853982f;

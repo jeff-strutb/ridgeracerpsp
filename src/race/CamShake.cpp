@@ -20,6 +20,11 @@ struct ShakeCar {
 /* Signed noise samples. */
 extern const signed char g_shakeNoise[256];
 
+/* A place in the noise table; it wraps at 256. */
+struct NoisePlace {
+    unsigned char at;
+};
+
 class CCamShake {
 public:
     void Reset1();
@@ -34,7 +39,7 @@ public:
     void Reset();
     void Update();
 
-    unsigned char noise;
+    NoisePlace noise;
     float rumble;
     float rumbleX;
     float rumbleY;
@@ -52,7 +57,7 @@ public:
    WHAT IT DOES: Stops the rumble. */
 void CCamShake::Reset1()
 {
-    noise = 0;
+    noise.at = 0;
     rumble = 0;
     rumbleX = 0;
     rumbleY = 0;
@@ -61,11 +66,10 @@ void CCamShake::Reset1()
 /* @draft 0x082984 us _ZN9CCamShake7Update1Ev
    WHAT IT DOES: The rumble: zero at low speed, rising to full strength 38.9 units of speed
    later, times the next two noise samples.
-   REMAINING DIFFERENCE: 22 words: the same instructions, but retail stores the noise index late,
-   between the last products, and takes a0, v1, a1 for the index, its mask and the second step;
-   here the store comes right after the second step. The store is a byte's and so conflicts with
-   the table's loads; stepping a local copy and storing it last puts it late, but folds the two
-   steps into one (int, 22 words) or keeps a copy of the masked index (unsigned char, 200 bytes). */
+   HOW: the place in the table is stepped in a copy of its own type (inferred from the code) and put
+   back last; a plain unsigned char copy keeps an extra move, one passed by reference a stack slot.
+   REMAINING DIFFERENCE: 8 words, all order: retail moves the first sample to the FPU before it loads
+   the second, and stores the strength before the noise index. */
 void CCamShake::Update1()
 {
     float t = -27.7777996f - car->speed;
@@ -76,13 +80,15 @@ void CCamShake::Update1()
         if (1.0f < t)
             t = 1.0f;
     }
-    int i = noise++;
-    int j = noise++;
+    NoisePlace n = noise;
+    int i = n.at++;
+    int j = n.at++;
     float a = g_shakeNoise[i] * 0.0608999953f;
     float b = g_shakeNoise[j] * 0.0548099987f;
     rumble = t;
     rumbleX = a * t;
     rumbleY = b * t;
+    noise = n;
 }
 
 /* @implements 0x082a48 us _ZN9CCamShake6Clear3Ev

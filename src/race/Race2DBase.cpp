@@ -28,8 +28,8 @@ public:
         color = 0xff000000;
         frames = 0;
         rate = 0;
-        frame = 0;
         alpha = 0xff000000;
+        frame = 0;
     }
     virtual ~CFadeMask() {}
     int Step();
@@ -223,11 +223,9 @@ void CFadeMask::Draw()
 
 /* @draft 0x089644 us __static_initialization_and_destruction_0
    WHAT IT DOES: Constructs (or destroys) the two overlays and the fade mask.
-   Remaining difference: only the order of the constructors' zero stores. Retail interleaves
-   them: the two overlays' +4..+40 words, then the movie player overlay's +1580/+1584, the
-   vtables, the normal overlay's +1588, the mask's +28, then the rest; here each object's
-   stores stay together. The order is set by sched1's interblock region pass (-fsched-verbose:
-   all 24 zero stores ready at t=0 with equal priority, taken in LUID order), not by sched2. */
+   Remaining difference (12 words): the zero stores of +1580 and +1584 come after the other
+   overlay's +4 to +40 in retail, and the normal overlay's own pair after the mask's +28; here
+   each pair follows its object's +40. No source found that ranks the two pairs lower. */
 
 /* @implements 0x08973c us _GLOBAL__I_
    WHAT IT DOES: Static construction of the file's objects. */

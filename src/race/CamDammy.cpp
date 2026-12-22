@@ -5,8 +5,15 @@
 
 namespace CamCtrl {
 
+struct DView;
+struct DCar;
+
+/* The parameter block of a camera: its view, the previous camera's view and the followed car. */
 struct CamParam {
-    int v[6];
+    DView *view;
+    DView *prev;
+    DCar *car;
+    int v[3];
 };
 
 class CCamProto {
@@ -163,7 +170,7 @@ struct DView {
 
 }
 
-extern CamCtrl::DScreen D_23fefc;
+extern CamCtrl::DScreen g_mapReflect;
 
 namespace CamCtrl {
 
@@ -183,9 +190,9 @@ public:
     virtual void Start(int *arg);
     virtual void ApplyToView();
 
-    DView *View() { return (DView *)param.v[0]; }
-    DView *Prev() { return (DView *)param.v[1]; }
-    DCar *Car() { return (DCar *)param.v[2]; }
+    DView *View() { return param.view; }
+    DView *Prev() { return param.prev; }
+    DCar *Car() { return param.car; }
 };
 
 class CCamDammyEye3 : public CCamProto {
@@ -194,8 +201,8 @@ public:
     virtual void Start(int *arg);
     virtual void ApplyToView();
 
-    DView *View() { return (DView *)param.v[0]; }
-    DCar *Car() { return (DCar *)param.v[2]; }
+    DView *View() { return param.view; }
+    DCar *Car() { return param.car; }
 };
 
 /* @implements 0x0f35c0 us _ZN7CamCtrl9CCamDammy3SetEPKNS_8CamParamE
@@ -235,8 +242,8 @@ void CCamDammy::Stop()
    previous camera's view's setting, and sets the view's last two flags to 0 and 1. */
 void CCamDammyEye1::Start(int *arg)
 {
-    DView *o = (DView *)param.v[1];
-    DView *v = (DView *)param.v[0];
+    DView *o = param.prev;
+    DView *v = param.view;
     v->cameraMode = 0;
     v->lens = 0;
     o->cameraMode = 0;
@@ -244,44 +251,63 @@ void CCamDammyEye1::Start(int *arg)
     v->cameraCut = 1;
 }
 
-/* @draft 0x0f3634 us _ZN7CamCtrl13CCamDammyEye111ApplyToViewEv
+/* The order of the axes angles are taken about. */
+enum cdm01_Order { cdm01_OrderNone };
+
+/* Rotation angles with their axis order, as the matrix gives them back. */
+struct cdm01_Euler {
+    Rad r[3];
+    cdm01_Order order;
+    cdm01_Euler(float x, float y, float z)
+    {
+        r[0] = Rad(x);
+        r[1] = Rad(y);
+        r[2] = Rad(z);
+        order = cdm01_OrderNone;
+    }
+};
+
+/* The point at a moved by x, y, z. */
+static inline Vec4 cdm01_Moved(const Vec4 &a, float x, float y, float z)
+{
+    Vec4 r;
+    r.x = a.x + x;
+    r.y = a.y + y;
+    r.z = a.z + z;
+    r.w = 1.0f;
+    return r;
+}
+
+/* @implements 0x0f3634 us _ZN7CamCtrl13CCamDammyEye111ApplyToViewEv
    WHAT IT DOES: Puts the camera on its view: the eye is a point 0.9 of the car's height up
    and 100 back (turned with the car's orientation) and the look angles come from the car's
    orientation turned a fixed angle about one axis; a 55 degree lens halved and its scale,
    and the car's setting, speed and the eye position are copied. If a previous view exists,
    it is set up as the mirror of this one (turned half a turn, eye raised by the screen's
    offset) with the screen's lens, aspect, far distance and clip rectangle.
-   REMAINING DIFFERENCE: 35 words, all order. Two causes: the offset's copy, the zero angles and the
-   output's copy need the forms of CCamDammyEye3::ApplyToView below, and the previous view must be
-   a load that does not wait for the store of the car's laps. With those forms and pointer
-   members in CamParam the instructions agree, but the test of a pointer is taken as likely and
-   the mirror's arm comes in line (1360 bytes); retail has it after the return, as here. */
+   HOW: as in CCamDammyEye3::ApplyToView below; the camera's parameter block holds typed pointers,
+   so the previous view is read without waiting for the store of the car's laps. It is kept as a
+   number for the test: a pointer's test is taken as likely, and the mirror's arm comes in line. */
 void CCamDammyEye1::ApplyToView()
 {
     Vec4 eye;
     Vec4 ofs(0.0f, Car()->body->height * 0.9f, -100.0f, 1.0f);
-    Vec4 p(ofs.x, ofs.y + 0.0f, ofs.z, ofs.w);
+    Vec4 p = cdm01_Moved(ofs, 0.0f, 0.0f, 0.0f);
     Vec4 t;
     QuatRotateVector(&t, &Car()->q, &p);
     eye = t;
     eye.x += Car()->pos.x;
     eye.y += Car()->pos.y;
     eye.z += Car()->pos.z;
-    Rot rot(0, 0, 0);
+    cdm01_Euler rot(0, 0, 0);
     M34 m;
     _ZN5Mat3411SetIdentityEv(&m);
-    Angle a1;
-    a1.f = 0.017444444f;
-    WrapAngleSplitTurn(&a1);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, a1, 1, 2);
-    Angle a2;
-    a2.f = 0;
-    WrapAngleSplitTurn(&a2);
-    _ZN5Mat3411RotatePlaneE5Angleii(&m, a2, 2, 0);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.017444444f).a, 1, 2);
+    _ZN5Mat3411RotatePlaneE5Angleii(&m, Rad(0.0f).a, 2, 0);
     m = Mul(FromQuat(Car()->q), m);
     Vec4 out;
     Mat34ToEulerDup(&out, &m, 4);
-    *(Vec4 *)&rot = out;
+    rot = *(cdm01_Euler *)&out;
     DView *v = View();
     v->angleX = rot.r[0].a;
     v->angleY = rot.r[1].a.f;
@@ -296,7 +322,7 @@ void CCamDammyEye1::ApplyToView()
     v->lensScale = 1.0f / TanRational(l);
     DCar *c = Car();
     DView *w = View();
-    int prev = param.v[1];
+    unsigned int prev = (unsigned int)param.prev;
     w->lapsDone = c->lapsDone;
     w->coursePos = c->courseDistance;
     w->eyeKept.x = eye.x;
@@ -306,7 +332,7 @@ void CCamDammyEye1::ApplyToView()
     w->followDistance = c->courseDistance;
     if (prev) {
         DView *q = (DView *)prev;
-        DScreen *g = &D_23fefc;
+        DScreen *g = &g_mapReflect;
         q->angleX.f = w->angleX.f + g->m24 / 180.0f * 3.14159f;
         q->angleY = w->angleY + 3.14159f;
         q->angleZ = -w->angleZ;
@@ -354,40 +380,13 @@ void CCamDammyEye1::ApplyToView()
    marks the previous camera's view. */
 void CCamDammyEye3::Start(int *arg)
 {
-    DView *o = (DView *)param.v[1];
-    DView *v = (DView *)param.v[0];
+    DView *o = param.prev;
+    DView *v = param.view;
     v->cameraMode = 1;
     v->firstPerson = 1;
     o->cameraMode = -1;
     v->cameraCut = 1;
     v->lens = 1;
-}
-
-/* The order of the axes angles are taken about. */
-enum cdm01_Order { cdm01_OrderNone };
-
-/* Rotation angles with their axis order, as the matrix gives them back. */
-struct cdm01_Euler {
-    Rad r[3];
-    cdm01_Order order;
-    cdm01_Euler(float x, float y, float z)
-    {
-        r[0] = Rad(x);
-        r[1] = Rad(y);
-        r[2] = Rad(z);
-        order = cdm01_OrderNone;
-    }
-};
-
-/* The point at a moved by x, y, z. */
-static inline Vec4 cdm01_Moved(const Vec4 &a, float x, float y, float z)
-{
-    Vec4 r;
-    r.x = a.x + x;
-    r.y = a.y + y;
-    r.z = a.z + z;
-    r.w = 1.0f;
-    return r;
 }
 
 /* @implements 0x0f3bb0 us _ZN7CamCtrl13CCamDammyEye311ApplyToViewEv

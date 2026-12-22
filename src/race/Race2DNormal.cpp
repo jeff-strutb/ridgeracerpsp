@@ -155,16 +155,13 @@ struct RaceInfo {
 };
 extern RaceInfo *g_raceInfo;
 
-/* @draft 0x0897ec us _ZN2Fj13CRace2DNormal5BeginEii
+/* @implements 0x0897ec us _ZN2Fj13CRace2DNormal5BeginEii
    WHAT IT DOES: Starts the overlay: clears the tables, reads the race's kind, panel type,
    course and (for the tour kinds 4 and 5) the tour numbers from the databases, loads the
    panel parts, creates and starts the movie (-1 when that fails) with the panel package when
    there is one, and the subtitle player (by race kind). Returns 1 (0 when the parts fail).
-   Remaining difference (18 words): the copy size, the copy buffer's address and its high half
-   take s5, s1, s4 here against s1, s4, s5 in retail, and TourExtra's cell is loaded in v1, not v0.
-   A local pointer for each lookup and a separate variable for TourExtra give retail's `lui v1;
-   lw size` ahead of `move a1,v0` and the v0, but not the saved registers, and move two loads at
-   TourNum (20 words). The three are made by gcse; what orders them is not known. */
+   HOW: the size of a byte cell is read once, before the first copy; the car's cell and the tour's
+   cells have a pointer each, and TourExtra has a value of its own. */
 int CRace2DNormal::Begin(int a, int b)
 {
     CRace2DBase::Begin(a, b);
@@ -183,23 +180,24 @@ int CRace2DNormal::Begin(int a, int b)
     tourSubNum = 0;
     if (g_raceInfo) {
         raceKind = g_raceInfo->kind;
-        char *f = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
-        memcpy(g_cellValue, f, s_cellSizeByte);
+        char *cell = ((DB::CDataBase *)&g_carDataBase)->Get("PanelType", g_raceInfo->car, 0, 0);
+        int size = s_cellSizeByte;
+        memcpy(g_cellValue, cell, size);
         type = g_cellValue[0];
         char *c = g_raceInfo->course;
         if (c)
             courseIndex = FindCourseIndex(c);
         if (raceKind == 4 || raceKind == 5) {
-            f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, s_cellSizeByte);
+            char *f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourNum", g_raceInfo->raceKey, 0, 0);
+            memcpy(g_cellValue, f, size);
             int n = g_cellValue[0];
             tourNum = n;
             f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourExtra", g_raceInfo->raceKey, 0, 0);
-            memcpy(g_cellValue, f, s_cellSizeByte);
-            n = g_cellValue[0];
-            if (n < 2) {
+            memcpy(g_cellValue, f, size);
+            int extra = g_cellValue[0];
+            if (extra < 2) {
                 f = ((DB::CDataBase *)&g_raceDataBase)->Get("TourSubNum", g_raceInfo->raceKey, 0, 0);
-                memcpy(g_cellValue, f, s_cellSizeByte);
+                memcpy(g_cellValue, f, size);
                 n = g_cellValue[0];
             } else
                 n = 0;
@@ -299,10 +297,10 @@ void CRace2DNormal::Draw()
    player car's own package ("<car name>_M"), using the "_MPH" variant of the speedometer
    parts for American English. Each part is registered as a texture (kind 0) or in area 1
    by its id, and its object and id are kept in the overlay's tables. Returns 0.
-   Remaining difference: s8 holds the constant 21 here and the g_sceneName address in retail, which
-   makes 21 again at each test; the branch offsets follow from that. Writing g_sceneName in place
-   of buf changes nothing. "_MPH" is addressed before "%s%s" in retail: a const char * local for
-   it gives that order, but then the format's address is made in a1 instead of v0. */
+   Remaining difference (141 words, mostly shifted branches): s8 holds the constant 21 here and the
+   g_sceneName address in retail. It is not a contest of names: 21 (4 uses) ranks above buf (5 uses)
+   here; retail had one use less of 21 or three more of buf. "_MPH" is addressed before "%s%s" in
+   retail. */
 int CRace2DNormal::LoadPanelParts(int arg)
 {
     char work[256];
