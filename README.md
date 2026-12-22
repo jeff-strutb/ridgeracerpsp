@@ -6,12 +6,12 @@ back to the original bytes.
 ## Progress
 
 <!-- progress:start -->
-Measured 2026-12-21 by `python3 tools/progress.py` at `1872e9a`.
+Measured 2026-12-21 by `python3 tools/progress.py` at `ed2a4ad`.
 
 | | Routines | Bytes | Share |
 |---|---|---|---|
 | Game code (the official count) | 3,369 | 897,740 | |
-| **M1** byte exact | 3,345 | 875,796 | **97.6%** |
+| **M1** byte exact | 3,346 | 876,780 | **97.7%** |
 | **M2** byte exact and fully symbolic | 3,345 | 875,796 | **97.6%** |
 
 Unknown code (decompiled and tracked, not counted until identified): M1 97.1%, M2 97.1% of
