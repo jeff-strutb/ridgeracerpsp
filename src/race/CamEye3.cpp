@@ -619,7 +619,7 @@ void CCamEye3::Start(int *arg)
    turn and eye put by separate helpers, lens as locals or inline, the lens product written out twice,
    the zero rotation's fields set in other ways, the view read before the copies.
    TRIED, further off: the first angle copied as an angle (32), 1.0f in a local (15), lens set first
-   (16), eye copied first (17); longer: brace initialised eye or angles, getters by value or reference, setters.
+   (16), the lens or its half declared at the top (16 to 27), eye copied first (17); longer: brace initialised eye or angles, getters by value or reference, setters.
    A memberwise operator= of the angles gives the registers but is one instruction too long and
    breaks 0x0c4df4. */
 void CCamEye3::ApplyToView()

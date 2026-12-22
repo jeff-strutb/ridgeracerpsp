@@ -816,12 +816,16 @@ static inline void ctv01_SetBack(Vec4 &v)
    and issues them ahead of the test's first load: priority 7 (call, load, store of the result)
    against 6. Retail issues at least one between the loads of the shot and of its kind. Anything
    behind the result's copy in its block would lower the 7, but the listing shows nothing there.
-   TRIED, same 4 words: a switch (also with the other kinds named), early returns, a local shot, a
+   MEASURED: with `lookBlend = 0` in an else arm of the look test every word is retail's but that one
+   extra store: the arm of the call then ends in a jump. So retail has a block between the call and
+   the exit when sched1 runs, which leaves no code.
+   TRIED, same 4 words: a local or the look's pointer cleared in an else arm of either test,
+   a switch (also with the other kinds named), early returns, a local shot, a
    named result, a second reference to the direction, a quaternion operator returning the vector, the
    look part as a member of its own, an int result of RotatePair.
    TRIED, further off: result through a pointer (10), both turns in one inline (35), a conditional
    expression or an inline returning the vector (460 bytes), lookBlend stored in both arms (424
-   bytes, but the load does come first).
+   bytes), an int result with a return in the else arm (436 bytes, two callers lost).
    WAITS: no
    entry: this; exit: aimDir, rampValue, lookBlend and, with a look, lookHold and lookDir set */
 void CCamTV::Aim()
