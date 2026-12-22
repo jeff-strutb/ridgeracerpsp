@@ -488,8 +488,10 @@ void RallyXDemoEnter(void)
    REMAINING DIFFERENCE: 23 words, all one swap: retail has the player's pointer in v1 and the x
    position in a0, here the other way round (the constant 1 is served before the pointer, 1260
    against 1232: the loop counter's clear falls inside the pointer's life; a test around the loop
-   takes it out and gives retail's registers, but the clear then misses the branch's delay slot). The tile is stored before the position, as
-   in the enemies' loop: the stores are then in retail's order.
+   takes it out and gives retail's registers, but the clear then misses the branch's delay slot). The
+   tile is stored before the position, as in the enemies' loop: the stores are then in retail's order.
+   A while loop, rlx01Face for the player, the position set first: the same words; the stage through a
+   local pointer: 4 bytes short.
    WAITS: no
    entry: the stage's maze loaded; exit: phase 1 (the count in) */
 void RallyXResetRound(void)
@@ -557,7 +559,9 @@ void RallyXResetRound(void)
    remembered gauge and the final score.
    REMAINING DIFFERENCE: 3 words: the counting flag's clear comes after the two address halves
    around the first branch; retail does it first. The halves are joined to the first block before
-   the first schedule and have more instructions waiting on them; in retail they join it later. */
+   the first schedule and have more instructions waiting on them; in retail they join it later, as if
+   the edge around the first block then held a third instruction. The globals read each time: the same
+   words; the points worked out in an inline helper, or the empty gauge tested first: worse. */
 int RallyXCountFuel(int start)
 {
     int counting = 0;
