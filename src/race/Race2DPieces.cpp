@@ -445,6 +445,17 @@ public:
 
     void ScrollStrip(float x, float y);
     void PlacePanel(float x, float y, int sprite, int n);
+    void PlacePanels()
+    {
+        int s = SpriteHandle(2);
+        float x = panel0X, y = panel0Y;
+
+        PlacePanel(x, y, s, 5);
+        s = SpriteHandle(3);
+        x = panel1X;
+        y = panel1Y;
+        PlacePanel(x, y, s, 4);
+    }
     void ShowNameTag(float x, float y, int a, int b);
     void ShowTime(int slot, int value, float *p, int flag);
 
@@ -478,7 +489,7 @@ public:
     int sprite[54];
     int bestTimeStart;
     int lastLap;
-    unsigned char bestTimeShown;
+    bool bestTimeShown;
     int bestTime;
     int bestRow;
     int lapTime[3];
@@ -630,23 +641,16 @@ void C2DCourseMap::PlaceMapSprite()
 /* The map markers' texture rectangles. */
 extern Corner g_markerRects[];
 
-/* @draft 0x102190 us C2DCourseMap11PlaceMarker
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x102190 us C2DCourseMap11PlaceMarker
    WHAT IT DOES: Places a car marker sprite at a map position with one of the marker texture
    rectangles, and shows or hides it.
-   2026-11-16 (27 -> 4 words): the corners written as 0x104620's chained pairs, in its statement
-   order (x, y, x+u, y+v, u0, v0, u1, v1), give retail's loads and store order exactly: sched1
-   issues the stores whose value dies first, then the rest by luid. Remaining difference (4
-   words): retail keeps this in s2 and the sprite s in s1 (ours swapped).
-   2026-11-16 second cycle, diagnosed (no change made): global-alloc priority. lreg: this
-   (pseudo 181) 3 refs over 25 insns, s (182) 2 refs over 18 insns, so this is allocated first
-   and gets s1. s has only 2 refs because the first SpriteGroupSetCorners call reads the incoming a1
-   directly. Retail needs s ahead of this: a 3rd ref of s or a shorter/longer life; no source
-   shape for that found yet. */
+   HOW: the corners are written in pairs (x, y, x+u, y+v, then the texture rectangle). The sprite
+   group is read into a local first, which puts this in s2 and the sprite in s1. */
 void C2DCourseMap::PlaceMarker(int s, int rect, unsigned char show, float x, float y)
 {
     const Corner *r = &g_markerRects[rect];
     Corner c[4];
+    Group *g = group;
 
     c[0].x = c[2].x = x;
     c[0].y = c[1].y = y;
@@ -656,7 +660,7 @@ void C2DCourseMap::PlaceMarker(int s, int rect, unsigned char show, float x, flo
     c[0].v = c[1].v = r->y;
     c[1].u = c[3].u = r->x + r->u;
     c[2].v = c[3].v = r->y + r->v;
-    SpriteGroupSetCorners(group, s, c);
+    SpriteGroupSetCorners(g, s, c);
     SpriteGroupShow(group, s, show);
 }
 
@@ -914,21 +918,16 @@ void C2DLapTime::SlideIn(float t)
     Fade(0, t);
 }
 
-/* @draft 0x102e34 us C2DNitro9BindPiece
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x102e34 us C2DNitro9BindPiece
    WHAT IT DOES: Sets the nitro gauge up: its three bars empty, nothing counted.
-   Remaining difference (4 words): for the first bar retail sets the three float arguments
-   before this; here this comes first.
-   2026-11-16 cycle (no source change): the order is fixed at expand, not by a scheduler tie:
-   sched1 gives each f12/f13/f14 move an output dependence on the a0 move (insns 24 -> 26..28),
-   so the arg moves keep emission order (this, a1, floats). Retail emitted the floats before
-   this for the first call only; the 2nd/3rd calls match, so the first call's source form
-   differs (not found; z declared before the base call as here). */
+   HOW: the zero is declared after the base call; between the two calls it lets the first bar's
+   floats be set before this. */
 int C2DNitro::BindPiece(Group *g, Race *r)
 {
+    C2DDecorationBase::BindPiece(g, r);
+
     float z = 0;
 
-    C2DDecorationBase::BindPiece(g, r);
     ShowStock(0, z, z, z);
     ShowStock(1, z, z, z);
     ShowStock(2, z, z, z);
@@ -954,7 +953,7 @@ int C2DNitro::Draw()
    returns to 0; then the bars are placed with their shake offsets and an alpha taken from
    the race (the second value when a boost began, else the first). Returns 0.
    HOW: hi is read before lo, so the +12 load uses the clock record last and is issued first.
-   DRAFT: 2 of 157 words differ: ahead of the bar loop retail stores the last zero of b before it
+   REMAINING DIFFERENCE: 2 words: ahead of the bar loop retail stores the last zero of b before it
    copies this for the loop, here after. */
 int C2DNitro::StepPiece()
 {
@@ -1366,18 +1365,10 @@ int C2DRaceInfo::StepPiece()
 /* @draft 0x104620 us _ZN2Fj11C2DRaceInfo11ShowCommentEi
    WHAT IT DOES: Places comment kind's sprite centred on the screen (240, 136): its size from
    the table row, its texture rectangle the strip row kind (28 pixels a row, 200 wide).
-   Remaining difference (8 words, the head only): retail loads the 0.5 constant (its HI in
-   v1) ahead of the two table reads, so the table row goes to a2; ours reads the table first
-   with the row in v1. Store order solved 2026-11-16 (24 -> 8 words): sched1 ranks a store
-   whose value dies first (INSN_REG_WEIGHT), the rest by luid, and `a = b = v` stores b first;
-   retail's order gives the statements x, y, x+w, y+h, u 0, v0, u 200, v1 with x and y written
-   c[0].x = c[2].x and c[0].y = c[1].y.
-   2026-11-16 second cycle (8 -> 6 words): the head registers came from lreg after sched1 put
-   the 0.5 constant's lui after the table-row sll/addu (its luid was later), so the row took v1.
-   `float half = 0.5f;` declared before the table reads expands the constant load first: the row
-   is now a2 and the HI v1, as in retail. Remaining (6 words): sched2 still issues the two table
-   loads before the 0.5 load (retail: 0.5, +12, +8) and the 240/136 HI lui ahead of the sll.
-   Reading h before w with the halves in variables is worse (21 words). */
+   HOW: the corners are written x, y, x+w, y+h, then the texture rectangle, x and y each into two
+   corners at once; the half is a variable set before the table is read.
+   REMAINING DIFFERENCE: 6 words: retail loads the half (0.5) ahead of the two table reads and
+   the high part of 240 and 136 after the row's shift; here the reads and the high part go first. */
 void C2DRaceInfo::ShowComment(int kind)
 {
     Corner c[4];
@@ -1568,7 +1559,6 @@ int C2DInfoWin::Draw()
 }
 
 /* @draft 0x10522c us C2DInfoWin9StepPiece
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
    WHAT IT DOES: Steps the info window (the lap record list, two panels that slide in over the
    race) after the start animation. It flags the record selection that changed in changed (bit 0
    for the best, bit 1 for the second table) and remembers which in firstChanged; then, by state
@@ -1581,10 +1571,9 @@ int C2DInfoWin::Draw()
    records; 5 slides the panels back until one is above 128 (state 6); 6 shrinks the frame
    away and returns to state 0. Every call ends by scrolling the background strip
    (ScrollStrip). Returns 0.
-   Remaining difference: 28 of 863 words, same size. (1) At the five sprite lookups that feed
-   PlacePanel sched1 puts li a1,N before move a0,this; retail has the reverse (RTL difference
-   not yet found). (2) Small register choices (the copy of h in state 6; the second record
-   line's y). */
+   HOW: the two panels are placed by one inline member, which reads each handle before the place.
+   REMAINING DIFFERENCE: 21 words, same size: the order of li a1 / move a0 at three second panel
+   calls; the order of a few loads of constants and members; the copy of h in state 6. */
 int C2DInfoWin::StepPiece()
 {
     float p[2];
@@ -1613,8 +1602,7 @@ int C2DInfoWin::StepPiece()
             panel0Y = 287.0f;
             panel1X = 120.0f;
             panel1Y = 272.0f;
-            PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
-            PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+            PlacePanels();
             split = g_raceInfo->rec->m2376;
             layout = 1;
             if (split == 0)
@@ -1634,8 +1622,7 @@ int C2DInfoWin::StepPiece()
                 panel0Y = 302.0f;
                 panel1X = 58.0f;
                 panel1Y = 272.0f;
-                PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
-                PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+                PlacePanels();
                 split = g_raceInfo->rec->m2376;
                 layout = 1;
             } else {
@@ -1645,8 +1632,7 @@ int C2DInfoWin::StepPiece()
                 panel0Y = 272.0f;
                 panel1X = 40.0f;
                 panel1Y = 302.0f;
-                PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
-                PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+                PlacePanels();
                 split = g_raceInfo->rec->m2380;
                 layout = 0;
             }
@@ -1664,8 +1650,7 @@ int C2DInfoWin::StepPiece()
             panel0Y = 287.0f;
             panel1X = 120.0f;
             panel1Y = 272.0f;
-            PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
-            PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+            PlacePanels();
             placeShown = 1;
             step = 1;
         }
@@ -1740,8 +1725,7 @@ int C2DInfoWin::StepPiece()
                 break;
             }
         }
-        PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
-        PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+        PlacePanels();
         break;
     case 4:
         {
@@ -1816,8 +1800,7 @@ int C2DInfoWin::StepPiece()
                 break;
             }
         }
-        PlacePanel(panel0X, panel0Y, SpriteHandle(2), 5);
-        PlacePanel(panel1X, panel1Y, SpriteHandle(3), 4);
+        PlacePanels();
         break;
     case 6: {
         int t;
@@ -2101,26 +2084,15 @@ int C2DAllTime::Draw()
 
 /* The pieces' inline methods, emitted with their vtables. */
 
-/* @draft 0x106bdc us C2DAllTime9StepPiece
-   DRAFT: complete transcription, not byte-exact (see the remaining difference).
+/* @implements 0x106bdc us C2DAllTime9StepPiece
    WHAT IT DOES: Updates the all-time records table once the start animation is over: shows the
    record time of the race clock in row 1; tracks when the lap count changes (blinking row 0,
    the lap time, for 120 time units after a lap, from the lap's start clock); shows the lap
    time in row 0 and the time left in row 2 (zero when out of time, hidden past six
    minutes); notes the best lap times by lap and which is the current best; and shows the
    three best times in rows 3 to 5, the best one in the highlight colour. Returns 0.
-   2026-11-16 cycle: retail loads g_raceInfo (a1) and race (a0) once ahead of the bestTime test and
-   reuses both through the blink test (no reload after the bestTimeShown/bestTimeStart stores): held in locals
-   ri and r, 138 -> 4 words.
-   Remaining difference (4 words): (1) the first ShowRow call sets a1 before a0 (this); the
-   later calls set this first, as here (same open question as C2DNitro 0x102e34). (2) reorg:
-   retail's `beqz bestTime` to the shared `sw bestLapTime,252(s0)` keeps a nop slot; here it becomes beqzl
-   with that store stolen from the target (branch-likely choice, cause not found).
-   2026-11-16 second cycle, diagnosed (no change made): (2) is reorg's fill_eager_delay_slots.
-   The `if (bestTime)` jump (insn 113) has REG_BR_PROB 5000 (no heuristic applies to a compare
-   with 0), so mostly_true_jump returns 1 and the target thread is filled with annulling.
-   Retail must have had that jump at < 50% (or no note); no source shape giving that found.
-   (1): sched2 ties a0<-s0 and a1<-1 (same priority, no deps) and takes a0 by luid. */
+   HOW: g_raceInfo and race are read where they are used, not held in locals; bestTimeShown is a
+   bool and the blink is the negated test of bit 3. */
 int C2DAllTime::StepPiece()
 {
     int min, sec, ms;
@@ -2132,22 +2104,17 @@ int C2DAllTime::StepPiece()
         return 0;
     SplitTime(g_raceInfo->raceTime, &min, &sec, &ms);
     ShowRow(1, min, sec, ms, 0, 1);
-    {
-        RaceInfo *ri = g_raceInfo;
-        Race *r = race;
-
-        if (bestTime != ri->bestLapTime) {
-            if (bestTime) {
-                bestTimeShown = 1;
-                bestTimeStart = r->clk.t;
-            }
-            bestTime = ri->bestLapTime;
-        }
-        if ((bestTimeStart > 0) & ((r->clk.t - bestTimeStart) / 50 < 120))
-            bestTimeShown = ((unsigned)(r->clk.t / 50) >> 3 ^ 1) & 1;
-        else
+    if (bestTime != g_raceInfo->bestLapTime) {
+        if (bestTime) {
             bestTimeShown = 1;
+            bestTimeStart = race->clk.t;
+        }
+        bestTime = g_raceInfo->bestLapTime;
     }
+    if ((bestTimeStart > 0) & ((race->clk.t - bestTimeStart) / 50 < 120))
+        bestTimeShown = !(race->clk.t / 50 & 8);
+    else
+        bestTimeShown = 1;
     SplitTime(bestTime, &min, &sec, &ms);
     ShowRow(0, min, sec, ms, 0, bestTimeShown);
     SplitTime(g_raceInfo->timeLeft, &min, &sec, &ms);
@@ -2175,15 +2142,13 @@ int C2DAllTime::StepPiece()
     return 0;
 }
 
-/* @draft 0x106e8c us C2DAllTime7ShowRow
+/* @implements 0x106e8c us C2DAllTime7ShowRow
    WHAT IT DOES: Shows one row of the all-time records table (row 0 to 5, nine sprites each from
    row * 9): its two background sprites, then a time as sprites: the minutes in two digits
    (the tens hidden when zero), the seconds in two digits and the milliseconds in three, each
    with its texture rectangle and the colour of the given row of the colour table. Rows other
    than the third show blank glyphs (11) in place of the digits of a time that is all zero.
-   DRAFT: 18 of 438 words differ, all in the three divisions that split the milliseconds: the
-   order of the constants' loads and one register (v0 against a0). Everything before +0x504
-   agrees. */
+   HOW: the first digit's sprite number is worked out after the milliseconds are split. */
 void C2DAllTime::ShowRow(int row, int mn, int sc, int ms, int color, unsigned char show)
 {
     int d[3];
@@ -2228,10 +2193,10 @@ void C2DAllTime::ShowRow(int row, int mn, int sc, int ms, int color, unsigned ch
         Show(s + i, show);
         TCOLOR(s + i, color);
     }
-    s = base + 6;
     d[0] = ms / 100;
     d[1] = ms % 100 / 10;
     d[2] = ms % 10;
+    s = base + 6;
     if (row != 2 && mn == 0) {
         if ((sc | ms) == 0)
             d[0] = d[1] = d[2] = 11;

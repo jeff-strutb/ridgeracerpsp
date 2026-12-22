@@ -51,6 +51,8 @@ struct Package {
     int extra;
     int bufSize;
     char wanted;
+    int First() const { return first; }
+    int Last() const { return last; }
 };
 
 /* One file inside a package (24 bytes). */
@@ -799,16 +801,15 @@ extern "C" {
    WHAT IT DOES: Queues the read of a package from RRP.DAT unless all its files are already
    placed. A compressed package is read to the end of its buffer, to be unpacked to the start.
    Unless asked not to, it waits for the loading to finish.
-   Remaining difference: register allocation only. The file count is computed into v1
-   (retail a0, with the pointer in v1), and the request fields are loaded with lhu and
-   stored in a different order than retail's lh loads. `last - first` compiles identically to
-   the current spelling. Int accessors for first and last give retail's lh loads, but as many
-   words differ. Also tried: a Request filled by an inline member with int parameters, and int
-   locals for the packed request: both lose one of retail's two copies of the request (784 bytes
-   against 832), not kept. */
+   HOW: the package's first and last file are read through int accessors (retail's lh loads).
+   Remaining difference: 26 words, in the two request fills: the registers of the package's pointer
+   and base (a0 against v1) and the order in which the packed request's fields are loaded. Also
+   tried: a Request filled by an inline member with int parameters, and int locals for the packed
+   request: both lose one of retail's two copies of the request, not kept. */
 void f_002734(CPackage *l, unsigned char nowait)
 {
-    int n = -(g_packageTable[l->package].first - g_packageTable[l->package].last);
+    int first = g_packageTable[l->package].first;
+    int n = g_packageTable[l->package].last - first;
     int i;
 
     for (i = 0; i < n; i++)
@@ -819,11 +820,11 @@ void f_002734(CPackage *l, unsigned char nowait)
     if (g_loadMode == 2) {
         Package *p = &g_packageTable[l->package];
         if (p->packed == 0) {
-            Request r = { g_loadMode, l, l->buf, 0, 0, 0, p->sector, p->sectors, p->first, p->last };
+            Request r = { g_loadMode, l, l->buf, 0, 0, 0, p->sector, p->sectors, p->First(), p->Last() };
             g_loadJob.Add(r);
         } else {
             unsigned char *at = (unsigned char *)(((int)(l->buf + p->size + p->extra - (p->sectors << 11)) + 127) & -128);
-            Request r = { g_loadMode, l, at, 0, 0, 0, p->sector, p->sectors, p->first, p->last,
+            Request r = { g_loadMode, l, at, 0, 0, 0, p->sector, p->sectors, p->First(), p->Last(),
                           p->packedSize, at + (p->sectors << 11) - p->packedSize, l->buf };
             g_loadJob.Add(r);
         }
@@ -939,10 +940,8 @@ void *FileLoaderData(FileLoader *l)
    Remaining difference: the seven stores are scheduled in another order (retail: ring tail,
    queue flag, queue head, queue tail, vptr, busy, ring head; here the vptr comes first).
    Constructor spellings, member init lists and declaration orders were tried.
-   2026-11-16: sched1 (interblock) hoists the vtable address HIGH/LO (insns 96/97) above the
-   guard's branch, so the vptr store is ready at t=0 in the store block and goes first; reload
-   then rematerialises the address next to the store. Retail's order is what the store block
-   gives when the vtable address is computed inside it (zero stores fill its two cycles). */
+   Cause (5 words): the vtable's address is worked out above the guard's branch here, so the vptr
+   store is ready first; retail works it out in the block of the stores. */
 
 /* @implements 0x002ebc us _GLOBAL__I
    WHAT IT DOES: Runs the constructors of this object file's globals at startup. */

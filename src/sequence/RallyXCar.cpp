@@ -257,7 +257,7 @@ int IsWithinCatchRange(Car *c, int x, int y)
     return dx < 12 && dy < 12;
 }
 
-/* @draft 0x0e8db0 us MoveCar
+/* @implements 0x0e8db0 us MoveCar
    WHAT IT DOES: Moves a car one frame: a spun out car turns on the spot for 70 frames;
    otherwise its drawn heading turns towards its direction, it drives (7/8 speed across),
    drifts with the steering held, centres itself and turns away from a blocked cell, and
@@ -265,11 +265,9 @@ int IsWithinCatchRange(Car *c, int x, int y)
    crash cell.
    HOW: the spin count and the turn left to make are ints read as shorts at each test; the
    heading is read once, unsigned, for the turn and stored in both its arms, so it is read again
-   after them.
+   after them. In the drive the angle's heading is worked out before the wanted one.
    WAITS: no
-   entry: a0 car; exit: none
-   REMAINING DIFFERENCE: 4 words: retail shifts the angle before it sign extends the wanted
-   heading and does it in place (a0); here the extension comes first and the shift goes to v1. */
+   entry: a0 car; exit: none */
 void MoveCar(Car *c)
 {
     short hit;
@@ -290,12 +288,13 @@ void MoveCar(Car *c)
             return;
         }
     }
-    short a = c->dir * 3;
     unsigned short angle = c->angle;
-    if (a == (short)angle >> 4) {
+    int heading = (short)angle >> 4;
+    short a = c->dir * 3;
+    if (a == heading) {
         c->angle = a * 16;
     } else {
-        int d = a - ((short)angle >> 4);
+        int d = a - heading;
         if ((short)d > 0 ? d < 7 : d < -5)
             c->angle = angle + 3;
         else

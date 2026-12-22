@@ -244,7 +244,7 @@ public:
     virtual int Load(CSaveStream *s);
     virtual const char *Text1();
     virtual const char *Text2();
-    unsigned char *data;
+    void *data;
     int size;
     int m20;
 };
@@ -802,20 +802,18 @@ int Sequence::CReplaySaveData::Size()
     return size + 5;
 }
 
-/* @draft 0x01a7c4 us _ZN8Sequence15CReplaySaveData4Save
+/* @implements 0x01a7c4 us _ZN8Sequence15CReplaySaveData4Save
    WHAT IT DOES: Writes the replay into the stream: its version byte, its size and its
    bytes.
-   Remaining difference (2 words): retail reloads the size before storing the stream position
-   after the size is written; here the two are in the other order. sched1 sees the two as
-   independent with equal priority (4) and keeps insn order, where the cur store (from the
-   last Put8) comes first; retail needs the size load earlier in the insn stream. */
+   HOW: the data is held as a void pointer; as a byte pointer it shares its type with the stream's
+   position and the size would be read after that is stored. */
 int Sequence::CReplaySaveData::Save(CSaveStream *s)
 {
     start = s->cur;
     s->Put8(104);
     s->Put32(size);
     int n = size;
-    unsigned char *d = data;
+    unsigned char *d = (unsigned char *)data;
     for (int i = 0; i < n; i++)
         *s->cur++ = *d++;
     return 0;
@@ -832,7 +830,7 @@ int Sequence::CReplaySaveData::Load(CSaveStream *s)
         return -1;
     s->Get32(size);
     int n = size;
-    unsigned char *d = data;
+    unsigned char *d = (unsigned char *)data;
     for (int i = 0; i < n; i++)
         *d++ = *s->cur++;
     return 0;

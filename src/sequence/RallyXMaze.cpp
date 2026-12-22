@@ -40,22 +40,21 @@ extern int g_rallyXRandomSeed;
 
 extern "C" {
 
-/* @draft 0x0e821c us GetHudSlotPosition
+/* @implements 0x0e821c us GetHudSlotPosition
    WHAT IT DOES: Gives the slot position of a number n on the 19-slot HUD row: slot 19 is the
    current stage's marker (its start column, row 120); any other slot is laid out as a 10-wide
    grid of 24-unit cells from row 72.
    HOW: the remainder is written before the quotient, so the % expansion's quotient pseudo is
-   copied for q and its register reused for r.
-   REMAINING DIFFERENCE: 6 words: retail sets the y pointer copy after the sign word of the
-   division; here first. */
+   copied for q and its register reused for r. The zero based slot is worked out after the test for
+   slot 19, not before it. */
 void GetHudSlotPosition(int n, int *px, int *py)
 {
-    int v = n - 1;
     if (n == 19) {
         *px = 24 * g_rallyXStageList[g_rallyXStage].edgeColumn;
         *py = 120;
         return;
     }
+    int v = n - 1;
     int r = v % 10;
     int q = v / 10;
     *px = 24 * r;
@@ -106,7 +105,9 @@ void GetEnemyCarSpriteCell(int n, int *px, int *py, int flag)
 
 /* @draft 0x0e842c us GetMazeCellKind
    WHAT IT DOES: The maze cell kind at (x, y) with bit 7 masked off (the car-occupied mark);
-   a point off the 32 x 56 grid is the maze edge, kind 19. */
+   a point off the 32 x 56 grid is the maze edge, kind 19.
+   REMAINING DIFFERENCE: 2 words: retail sets the 19 before the first bound's test, here after;
+   the scheduler ranks the test first, as two tests hang on it. */
 unsigned char GetMazeCellKind(int x, int y)
 {
     unsigned char r;
@@ -125,7 +126,8 @@ unsigned char GetMazeCellKind(int x, int y)
 
 /* @draft 0x0e8470 us GetMazeCellRaw
    WHAT IT DOES: The maze cell byte at (x, y) as stored, with its car-occupied bit; a point off
-   the grid is the maze edge, kind 19. */
+   the grid is the maze edge, kind 19.
+   REMAINING DIFFERENCE: 2 words, the same as in GetMazeCellKind. */
 unsigned char GetMazeCellRaw(int x, int y) throw()
 {
     unsigned char r = 19;
@@ -174,9 +176,10 @@ static inline int Row(int c, int w) { return c / w; }
    through g_rallyXFlags[0], [1] and [k].
    WAITS: no
    entry: a0 the maze (unused, read through g_rallyMap); exit: none
-   REMAINING DIFFERENCE: 4 bytes short, in the flag loop only: retail stores the random seed before
-   the first used[r] test, here the store lands in that branch's delay slot (cause not known);
-   the registers of k, the seed and the row follow. */
+   The search for a free cell goes through a pointer to the cell's entry.
+   REMAINING DIFFERENCE: 87 words, same size: registers. In the flag loop retail holds the row
+   number in a2 and its offset in a3 with the loop count in t0; here they take v1, a2 and t2, and
+   the constants of both loops follow. */
 void PlaceMazeMarks(void *map)
 {
     int used[16];
@@ -195,8 +198,11 @@ void PlaceMazeMarks(void *map)
             g_rallyXFlags[k].state = 1;
         }
         int r = Random() % 16;
-        while (used[r] == 0)
+        int *u = &used[r];
+        while (*u == 0) {
             r = (r + 1) % 16;
+            u = &used[r];
+        }
         short c = g_rallyMap->markCells[r];
         g_rallyXFlags[k].cell = c;
         g_rallyXFlags[k].cx = Col(c, 32);
@@ -213,8 +219,11 @@ void PlaceMazeMarks(void *map)
     }
     for (int k = 0; k < g_rallyXStageList[g_rallyXStage].rocks; k++) {
         int r = Random() % 12;
-        while (used[r] == 0)
+        int *u = &used[r];
+        while (*u == 0) {
             r = (r + 1) % 12;
+            u = &used[r];
+        }
         short c = g_rallyMap->markCells[16 + r];
         int cx = Col(c, 32);
         int cy = Row(c, 32);

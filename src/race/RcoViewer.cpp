@@ -278,12 +278,12 @@ static inline void SetScreen(RcoViewer *v, float half)
 
     v->w = v->m500 * w;
     v->h = h;
+    v->m528 = 1400.0f;
+    v->m532 = 1400.0f;
     v->x = 2048;
     v->y = 2048;
     v->halfW = w * half;
     v->halfH = h * half;
-    v->m528 = 1400.0f;
-    v->m532 = 1400.0f;
 }
 
 /* @draft 0x0e5460 us _ZN9RcoViewerC2Ev
@@ -301,8 +301,8 @@ static inline void SetScreen(RcoViewer *v, float half)
    declared ahead of the planes and stored after them.
    WAITS: no
    entry: a0 this; exit: none
-   REMAINING DIFFERENCE: 8 words: 272 and 2048 in a2, a3 in retail, a3, a2 here, and the centre's
-   two stores come one and two places later in retail. */
+   REMAINING DIFFERENCE: 6 words: 272 and 2048 in a2, a3 in retail, a3, a2 here: both have three
+   uses, and 2048 lives shorter here (36 insns against 54), so it is given its register first. */
 RcoViewer::RcoViewer()
 {
     float angle = 1.0471967f;

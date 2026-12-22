@@ -518,10 +518,10 @@ int C2DReplay::StepPiece()
 /* @draft 0x10a504 us _ZN2Fj9C2DReplay11DrawOverlayEv
    WHAT IT DOES: Draws the replay overlay: moves its last three texts for the language, then
    draws its three bars and its four texts.
-   DRAFT: one instruction's position: retail loads the group (lw a0,8(s4)) right after the
-   first add.s of the bar loop; here sched2 ranks it below every colour load and issues it
-   last. Same residue in 0x10a77c.
-   Reading the group into a local first grades the same. */
+   DRAFT: 17 words, one instruction's position: retail loads the group (lw a0,8(s4)) right after
+   the first add.s of the bar loop; here it goes last. Loaded as a class member it is known not to
+   overlap the stack arguments, so nothing waits for it in the second scheduling; retail's load has
+   to come from a plain pointer. A local or an inline taking the group by reference changes nothing. */
 void C2DReplay::DrawOverlay()
 {
     if (GetLanguage() == 2) {
@@ -585,7 +585,7 @@ int C2DAvPlayer::StepPiece()
    WHAT IT DOES: Draws the movie overlay: its five bars, then its 16 texts in the system
    language, filling in the movie's title, disc and track first and stepping the two flag
    texts back when their flags are set.
-   DRAFT: only the bar loop's group load position differs (as in 0x10a504). */
+   DRAFT: 17 words: only the bar loop's group load position differs (as in 0x10a504). */
 void Fj::C2DAvPlayer::DrawOverlay()
 {
     const Item *it = g_avPlayerTextsEnglish;
