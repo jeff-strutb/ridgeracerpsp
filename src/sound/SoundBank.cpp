@@ -10,7 +10,7 @@ extern "C" {
 void *memalign(unsigned int align, unsigned int size); /* memalign */
 void free(void *p) throw();
 void *memcpy(void *d, const void *s, unsigned int n) throw();
-void f_1105b4(const char *msg);
+void BankDebugPrint(const char *msg);
 }
 
 /* A tone of a bank (80 bytes). */
@@ -111,7 +111,7 @@ int CBankList::AddBank(BankHeader *bank, void *src, unsigned short *id)
         }
     }
     if (i == 64) {
-        f_1105b4("NU Sound:bank error BANK FULL.\n");
+        BankDebugPrint("NU Sound:bank error BANK FULL.\n");
         return 0x8000001c;
     }
     if (bank->kind == '3')
