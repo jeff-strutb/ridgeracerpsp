@@ -31,7 +31,7 @@ struct CTable {
 extern CTable g_raceDataBase;
 extern unsigned char g_cellCopy[];
 extern const int s_cellSize[]; /* the database's field sizes by type; [1] is a byte's */
-extern int D_240900;
+extern int g_raceRivals; /* the rivals record; its first word is the database row */
 
 /* A position or velocity vector. */
 struct Vec4 {
@@ -275,12 +275,12 @@ static inline void cgu01Level(CCar *car, float d, float speed, float on, float o
 void LevelGroupedCars(int n, CCar *player, CCar *c)
 {
     int i;
-    const char *row = (const char *)D_240900;
+    const char *row = (const char *)g_raceRivals;
     void *each = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Each", row, 0, 0);
     int size = s_cellSize[1];
     memcpy(g_cellCopy, each, size);
     if (g_cellCopy[0]) {
-        const char *mode = (const char *)D_240900;
+        const char *mode = (const char *)g_raceRivals;
         void *level = ((DB::CDataBase *)&g_raceDataBase)->Get("CCar_Level", mode, 0, 0);
         memcpy(g_cellCopy, level, size);
         if (!g_cellCopy[0]) {

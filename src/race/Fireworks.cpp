@@ -103,7 +103,7 @@ struct Glow {
 struct Setup {
     float tableLen;     /* +0: how many entries a curve table has */
     float speed;        /* +4: the sparks' speed (and the shell's size) before the 1000 scale */
-    float m8;
+    float sphereScale;  /* +8: the scale the quad is sent with first */
     int maxDelay;       /* +12: frames before a shell bursts, at most */
     int cols;           /* +16: sparks per ring */
     int rings;          /* +20 */
@@ -304,7 +304,7 @@ void FireworksSetup(Fireworks *m, Data *data)
     m->cfg.m80 = 1001.0f;
     m->cfg.m88 = 1250.0f;
     m->shell[0].info = data->m8->m4->m16->info;
-    m->cfg.m8 = 1200.0f;
+    m->cfg.sphereScale = 1200.0f;
     m->cfg.tableLen = 130.0f;
     m->cfg.speed = 270.0f;
     m->cfg.maxDelay = 740;
@@ -425,7 +425,7 @@ unsigned int *FireworksDraw(Fireworks *m, unsigned int *p, View *view, float x, 
 
     if (!c->visible)
         return p;
-    scale = (unsigned int *)&m->cfg.m8;
+    scale = (unsigned int *)&m->cfg.sphereScale;
     *p++ = 0x3a000000;
     *p++ = FLOAT_COMMAND(0x3b000000, *scale);
     *p++ = 0x3b000000;
