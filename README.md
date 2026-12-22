@@ -6,7 +6,7 @@ back to the original bytes.
 ## Progress
 
 <!-- progress:start -->
-Measured 2026-12-21 by `python3 tools/progress.py` at `b2dd78c`.
+Measured 2026-12-21 by `python3 tools/progress.py` at `5005b6f`.
 
 | | Routines | Bytes | Share |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Measured 2026-12-21 by `python3 tools/progress.py` at `b2dd78c`.
 | **M1** byte exact | 3,166 | 667,448 | **74.3%** |
 | **M2** byte exact and fully symbolic | 2,880 | 527,056 | **58.7%** |
 
-Unknown code (decompiled and tracked, not counted until identified): M1 77.8%, M2 70.7% of
+Unknown code (decompiled and tracked, not counted until identified): M1 77.8%, M2 71.0% of
 240,576 B. Library code is its own project. The image rebuilds with 0 differing bytes.
 <!-- progress:end -->
 
