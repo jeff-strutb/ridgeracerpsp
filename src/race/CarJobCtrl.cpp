@@ -919,7 +919,8 @@ static inline int CarEach(int mode)
    store ahead of it. With the high half of the key's or of g_playerCar's address still in the loop
    the address would come after it, but PRE takes both out, as they are certain on every round.
    The key as a direct argument, the database as a reference, g_playerCar set before the two list
-   values and a bool result give the same words. */
+   values and a bool result give the same words; the car in a local and the pace set by a choice of
+   two values are worse. */
 void CCarJobCtrlPSP::BuildCircuitCars(CarList *l)
 {
     float rz, rx;

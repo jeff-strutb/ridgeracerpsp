@@ -1519,8 +1519,9 @@ Quat2 c_qinv(const Quat2 *q) __asm__("_ZNK4Quat7InverseEv");
    Remaining: 9 words: retail loads the last copy's three words in turn before the first store;
    here z is loaded before y, and y only after x is stored. The first scheduling pass copies the
    result's address to v0 right after the first store of that copy, in retail one step later, which
-   gives the loads v0, v1 and a0 and leaves them free to go first. A three-float copy and
-   separate named products give the same words. */
+   gives the loads v0, v1 and a0 and leaves them free to go first. A three-float copy,
+   separate named products and the point made by an inline function give the same words; a named
+   result is built in place, without the last copy. */
 Quat2 *QuatSetProduct(Quat2 *d, const Quat2 *a, const Quat2 &b) __asm__("_ZN4Quat10SetProductERKS_S1_");
 
 /* a * b. */

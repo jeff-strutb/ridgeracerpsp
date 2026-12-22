@@ -249,7 +249,8 @@ struct AngObj {
    outputs x and y in t2 and t3, here the source is in a0. In retail the second halfword's high
    byte is in a0, which keeps the source out of it. A reader that steps a cursor before it reads
    its copy puts all three right, but the copy then stays as a move, one word too many; one that
-   steps after it reads, and a packed halfword, give what is here or worse. */
+   steps after it reads, and a packed halfword, give what is here or worse. In the second halfword the
+   low byte must be placed before the high one, in the first after it; here the two tie. */
 void UnpackAngles(struct AngObj *o, const unsigned char *p, short *x, short *y, short *z)
 {
     if ((o->src->fmt >> 28) < 6) {

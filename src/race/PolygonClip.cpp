@@ -55,8 +55,9 @@ struct TexVertex {
    the buffer's address in a2, here a0 and a1. The loop counter (a3, here a2), the edge's vertices (a0 and
    a2, here a2 and a1) and the plane (a2, here a3) follow from those two. Both live in that block only, so
    a third value of the block held a0 beside them, one that left no instruction. References to the vertices
-   give the same words; one count shared with the fan, the other clippers' order and an inline function
-   for the edge are worse.
+   give the same words; so does the polygon's address in a local; one count shared with the fan, the
+   other clippers' order and an inline function for the edge are worse. The two distances as an array of
+   two need no volatile, but take 8 bytes more of the frame.
    WAITS: no
    entry: the plane bits, the output, the strip and its vertex count, the display list, the two ends to
    write, whether to take quads; exit: none */
@@ -378,6 +379,7 @@ void ClipLitStrip(unsigned int planes, LitVertex *out, const LitVertex *in, unsi
    vertex, in retail before it. Reading the distance after the division puts it there (a load waits for
    a trap ahead of it) but swaps v0 and v1: with four uses each, the distance's address then lives four
    steps and the vertex's three; retail has the distance's first, so one more step stood in the vertex's.
+   The count local to the edge, or j stepped and then reduced, does not add it.
    WAITS: no
    entry: the plane bits, the output, the strip, the display list, the strip's vertex count, the two ends
    to write; exit: none */
