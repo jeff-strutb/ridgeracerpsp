@@ -111,7 +111,7 @@ void NetSession_SetCar(int car, int colour, int manual);    /* takes back that t
 void NetSession_SetReady(int ready);
 /* The host's: what is raced. A player whose car is not of the class gets another. */
 void NetSession_SetRace(int course, int carClass, int catchUp);
-int  NetSession_CanStart(void);         /* two or more, and all but the host ready */
+int  NetSession_CanStart(void);         /* two or more, and all of them ready, the host too */
 void NetSession_Start(uint32_t seed);
 void NetSession_SetLoaded(void);        /* this machine is ready for the race's first tick */
 void NetSession_SetDone(void);          /* and has seen its end */

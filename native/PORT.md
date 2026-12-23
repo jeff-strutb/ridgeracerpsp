@@ -265,6 +265,8 @@ the host.
 - A pause menu does not stop the race: the player's hands are off the controls meanwhile. A player who leaves or is silent for
   five seconds is out; when the host leaves, the session ends.
 - Only the same version with the same data can join. All cars and courses are open in this mode.
+- A race starts when all players are ready, the host too (`NetSession_CanStart`). Another class takes everybody's Ready back,
+  another car the player's own.
 - The lobby is the host's: a guest sends wishes, the host sends the whole lobby again and again. The class is part of it, and
   a car of another class is changed for one that fits.
 - The screens are drawn by `NetScreens.c` from the window's own edges, not by a movie; `lay_out` has their one arrangement for

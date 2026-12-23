@@ -111,9 +111,10 @@ On a phone it is played with the thumbs, held either way:
   other need no network: they also play by direct Wi-Fi, Apple's with each other and Android with each other, and by
   Bluetooth in any mix, without being paired. The game takes the fastest way there is by itself, and when the Wi-Fi
   drops in a race it goes on over Bluetooth. Host a race or search for one, and meet in a lobby where each player picks
-  a car by its maker's emblem, and the host the course, the class allowed and a handicap. After the race everybody is
-  back in the lobby. Every machine drives the whole race itself and goes back to correct it when another player's
-  controls arrive late, so your own car answers as it does alone.
+  a car by its maker's emblem, and the host the course, the class allowed and a handicap. The race can start once every
+  player, the host too, has chosen Ready. After the race everybody is back in the lobby. Every machine drives the whole
+  race itself and goes back to correct it when another player's controls arrive late, so your own car answers as it does
+  alone.
 - **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**
   from one source.
 

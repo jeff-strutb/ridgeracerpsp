@@ -72,6 +72,7 @@ typedef struct Row {
     Act act;
     bool value;                 /* takes left and right */
     bool off;                   /* cannot be chosen now */
+    bool box, ticked;           /* is on or off, which a box at its end shows */
     const char *help;
     char text[48];
 } Row;
@@ -233,6 +234,35 @@ static void arrow(float x, float y, float size, int way, GfxColor c)
     v[2] = (GfxVtx){ .x = x - tip, .y = y + size * 0.6f, .color = c };
     gfx_disable(l, GFX_TEXTURE);
     gfx_draw_2d(l, GFX_TRIANGLES, GFX_V_COLOR, v, 3);
+}
+
+/* A line from one point to another, w wide. */
+static void stroke(float x0, float y0, float x1, float y1, float w, GfxColor c)
+{
+    GfxList *l = gfx_frame();
+    GfxVtx *v = gfx_vtx(4);
+    float dx = x1 - x0, dy = y1 - y0, k = w * 0.5f / sqrtf(dx * dx + dy * dy);
+
+    dx *= k;
+    dy *= k;
+    v[0] = (GfxVtx){ .x = x0 - dx - dy, .y = y0 - dy + dx, .color = c };
+    v[1] = (GfxVtx){ .x = x0 - dx + dy, .y = y0 - dy - dx, .color = c };
+    v[2] = (GfxVtx){ .x = x1 + dx - dy, .y = y1 + dy + dx, .color = c };
+    v[3] = (GfxVtx){ .x = x1 + dx + dy, .y = y1 + dy - dx, .color = c };
+    gfx_disable(l, GFX_TEXTURE);
+    gfx_draw_2d(l, GFX_TRIANGLE_STRIP, GFX_V_COLOR, v, 4);
+}
+
+/* A box, with a tick in it or empty. */
+static void tick_box(Box b, bool ticked, GfxColor c)
+{
+    float s = width(b);
+
+    frame(b, rr_maxf(s * 0.09f, 1.0f), c);
+    if (!ticked)
+        return;
+    stroke(b.x0 + s * 0.24f, b.y0 + s * 0.52f, b.x0 + s * 0.43f, b.y0 + s * 0.72f, s * 0.14f, c);
+    stroke(b.x0 + s * 0.43f, b.y0 + s * 0.72f, b.x0 + s * 0.78f, b.y0 + s * 0.28f, s * 0.14f, c);
 }
 
 /* A part of one of the menu's pictures; uv in its own pixels. */
@@ -445,6 +475,13 @@ static void draw_rows(void)
 
         b.x0 = s_at.safe.x0 + (s_at.tall ? 16.0f : 7.0f);
         b.x1 = r->value ? value_arrow(-1) - s_at.rowHeight * 0.3f : p.x1 - 5.0f;
+        if (r->box) {
+            float side = s_at.rowHeight * 0.56f, x = value_arrow(1), y0 = (b.y0 + b.y1 - side) * 0.5f;
+            Box at = { x - side * 0.5f, y0, x + side * 0.5f, y0 + side };
+
+            tick_box(at, r->ticked, c);
+            b.x1 = at.x0 - s_at.rowHeight * 0.3f;
+        }
         text_in(b, s_at.rowText, -1, c, r->text);
         if (r->value) {
             GfxColor a = here ? WHITE : 0xff585858;
@@ -761,7 +798,7 @@ static void draw_lobby(void)
     draw_race(race_box(), l->course, l->carClass, NetTexts_Message(s_handicap[l->catchUp % CATCH_UPS]), true);
     for (int i = 0; i < NET_PLAYERS; i++) {
         const NetPlayer *p = &l->player[i];
-        const char *state = NetTexts_Get(i == 0 ? NT_HOST : p->ready ? NT_READY : NT_NOT_READY);
+        const char *state = NetTexts_Get(p->ready ? NT_READY : NT_NOT_READY);
         char low[32] = "";
 
         if (!p->present) {
@@ -771,9 +808,9 @@ static void draw_lobby(void)
         if (i)
             snprintf(low, sizeof low, "%s   %d ms", NetTexts_Message(p->manual ? MSG_MANUAL : MSG_AUTOMATIC), p->ping);
         else
-            snprintf(low, sizeof low, "%s", NetTexts_Message(p->manual ? MSG_MANUAL : MSG_AUTOMATIC));
+            snprintf(low, sizeof low, "%s   %s", NetTexts_Message(p->manual ? MSG_MANUAL : MSG_AUTOMATIC), NetTexts_Get(NT_HOST));
         draw_place(place_box(i), i + 1, s_playerColour[i], p->name, p->car, p->colour, i == g_net.me, state,
-                   i == 0 || p->ready ? 0xff60f060 : 0xffa0a0a0, low);
+                   p->ready ? 0xff60f060 : 0xffa0a0a0, low);
     }
 }
 
@@ -946,17 +983,16 @@ static Row *add_value(Act act, const char *text, const char *help)
 static void lobby_rows(void)
 {
     const NetLobby *l = &g_net.lobby;
+    bool ready = NetSession_Me()->ready != 0, can = NetSession_CanStart() != 0;
+    /* what the host waits for */
+    NetText start = can ? NT_HELP_START : NetSession_Players() < 2 ? NT_HELP_ALONE : NT_HELP_NOT_READY;
+    Row *r = add_row(ACT_READY, NetTexts_Get(NT_READY),
+                     NetTexts_Get(g_net.host ? ready ? start : NT_HELP_READY_HOST : ready ? NT_HELP_IS_READY : NT_HELP_READY));
 
-    if (g_net.host) {
-        bool can = NetSession_CanStart() != 0;
-
-        add_row(ACT_START, NetTexts_Get(NT_START),
-                NetTexts_Get(can ? NT_HELP_START : NetSession_Players() < 2 ? NT_HELP_ALONE : NT_HELP_NOT_READY))->off = !can;
-    } else {
-        bool ready = NetSession_Me()->ready != 0;
-
-        add_row(ACT_READY, NetTexts_Get(ready ? NT_NOT_READY : NT_READY), NetTexts_Get(ready ? NT_HELP_IS_READY : NT_HELP_READY));
-    }
+    r->box = true;
+    r->ticked = ready;
+    if (g_net.host)
+        add_row(ACT_START, NetTexts_Get(NT_START), NetTexts_Get(start))->off = !can;
     add_row(ACT_CAR, NetTexts_Message(MSG_MACHINE), NetTexts_Get(NT_HELP_MACHINE));
     if (g_net.host) {
         add_row(ACT_COURSE, NetTexts_Message(MSG_COURSE), NetTexts_Get(NT_HELP_COURSE));
@@ -1220,6 +1256,17 @@ static void drop_tap(void)
         os_touch_take();
 }
 
+/* As if the row that does it were chosen. */
+static void choose(Act act)
+{
+    for (int i = 0; i < s_ui.rows; i++)
+        if (s_ui.row[i].act == act) {
+            s_ui.cursor = i;
+            act_on(&s_ui.row[i]);
+            return;
+        }
+}
+
 /* Takes a tap on something of the page's contents. */
 static bool tap_contents(void)
 {
@@ -1228,13 +1275,11 @@ static bool tap_contents(void)
     switch (s_ui.page) {
     case PAGE_LOBBY:
         if (tapped(place_box(g_net.me))) {
-            s_ui.cursor = 1;
-            act_on(&s_ui.row[1]);               /* the player's own place: the car */
+            choose(ACT_CAR);                    /* the player's own place */
             return true;
         }
         if (g_net.host && tapped(race_box())) {
-            s_ui.cursor = 2;
-            act_on(&s_ui.row[2]);
+            choose(ACT_COURSE);
             return true;
         }
         break;

@@ -316,7 +316,7 @@ int NetSession_CanStart(void)
 
     if (g_net.state != NET_IN_GAME || !g_net.host || l->phase != NET_PHASE_LOBBY || NetSession_Players() < 2)
         return 0;
-    for (int i = 1; i < NET_PLAYERS; i++)
+    for (int i = 0; i < NET_PLAYERS; i++)
         if (l->player[i].present && !l->player[i].ready)
             return 0;
     return 1;
