@@ -306,6 +306,12 @@ void os_net_playing(int on);
 /* A guest's: 1: it has the way to its host that it will use. Nothing more is searched for nearby, which would take the
    radio's time from the race. */
 void os_net_settled(int on);
+/* Android phones that are linked by Bluetooth can go over to a network that the host's phone makes, for which they need
+   its name and password. A guest's: 1: it could come into one. The host's: what a guest needs, its size, 0 while there
+   is none; the first question makes it. A guest's again: go in. Elsewhere there is no such thing. */
+int  os_net_direct_wanted(void);
+int  os_net_direct_invite(void *p, int cap);
+void os_net_direct_join(const void *p, int n);
 
 /* The ticks of machines that play together have to stay in step. on: a tick lasts a sixtieth of a second to the
    microsecond, whatever the display's refresh rate is, and lasts part of a tick longer (part above 0) or shorter,

@@ -416,3 +416,8 @@ void near_sys_drop(int link)
         return;
     dispatch_async(dispatch_get_main_queue(), ^{ [s_near drop:link]; });
 }
+
+/* (only Android makes a network for it) */
+int  host_direct_wanted(void) { return 0; }
+int  host_direct_invite(void *p, int cap) { (void)p; (void)cap; return 0; }
+void host_direct_join(const void *p, int n) { (void)p; (void)n; }

@@ -229,6 +229,10 @@ enum {
 /* The first time, the system asks the player for permission. Without it there is never a link. */
 void       host_near_set(int mode);
 /* to a link or to all: n, or -1 when there is none, or no room for a large one now */
+/* Android's network from phone to phone: rr_os.h, os_net_direct_... */
+int        host_direct_wanted(void);
+int        host_direct_invite(void *p, int cap);
+void       host_direct_join(const void *p, int n);
 int        host_near_send(uint32_t to, const void *p, int n);
 int        host_near_recv(uint32_t *from, void *p, int cap);    /* its size, or -1: none waits */
 #endif

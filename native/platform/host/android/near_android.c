@@ -1,4 +1,5 @@
-/* near_android.c: what lies between near.c and Near.java, which has the radio. */
+/* near_android.c: what lies between near.c and Near.java, which has the radio, and between net.c and Direct.java, which
+ * has Wi-Fi Direct. */
 #include <jni.h>
 
 #include "host/near/near.h"
@@ -6,6 +7,8 @@
 
 static jclass s_java;                   /* Near, and its static methods */
 static struct { jmethodID set, drop; } s_call;
+static jclass s_direct;                 /* Direct */
+static struct { jmethodID possible, invite, invited; } s_wifi;
 
 void near_android_init(JNIEnv *env)
 {
@@ -17,6 +20,15 @@ void near_android_init(JNIEnv *env)
     s_java = (*env)->NewGlobalRef(env, c);
     s_call.set = (*env)->GetStaticMethodID(env, c, "set", "(IZ)V");
     s_call.drop = (*env)->GetStaticMethodID(env, c, "drop", "(I)V");
+    (*env)->DeleteLocalRef(env, c);
+    if ((c = (*env)->FindClass(env, "com/strutb/ridgeracer/Direct")) == NULL) {
+        (*env)->ExceptionClear(env);
+        return;
+    }
+    s_direct = (*env)->NewGlobalRef(env, c);
+    s_wifi.possible = (*env)->GetStaticMethodID(env, c, "possible", "()Z");
+    s_wifi.invite = (*env)->GetStaticMethodID(env, c, "invite", "()[B");
+    s_wifi.invited = (*env)->GetStaticMethodID(env, c, "invited", "([B)V");
     (*env)->DeleteLocalRef(env, c);
 }
 
@@ -34,6 +46,39 @@ void near_sys_drop(int link)
     JNIEnv *env = host_android_env();
     if (env && s_java)
         (*env)->CallStaticVoidMethod(env, s_java, s_call.drop, (jint)link);
+}
+
+/* ---- Wi-Fi Direct ---- */
+int host_direct_wanted(void)
+{
+    JNIEnv *env = host_android_env();
+    return env && s_direct && (*env)->CallStaticBooleanMethod(env, s_direct, s_wifi.possible);
+}
+
+int host_direct_invite(void *p, int cap)
+{
+    JNIEnv *env = host_android_env();
+    jbyteArray b;
+    int n = 0;
+    if (!env || !s_direct || !(b = (jbyteArray)(*env)->CallStaticObjectMethod(env, s_direct, s_wifi.invite)))
+        return 0;
+    if ((*env)->GetArrayLength(env, b) <= cap) {
+        n = (*env)->GetArrayLength(env, b);
+        (*env)->GetByteArrayRegion(env, b, 0, n, p);
+    }
+    (*env)->DeleteLocalRef(env, b);
+    return n;
+}
+
+void host_direct_join(const void *p, int n)
+{
+    JNIEnv *env = host_android_env();
+    jbyteArray b;
+    if (!env || !s_direct || !(b = (*env)->NewByteArray(env, n)))
+        return;
+    (*env)->SetByteArrayRegion(env, b, 0, n, p);
+    (*env)->CallStaticVoidMethod(env, s_direct, s_wifi.invited, b);
+    (*env)->DeleteLocalRef(env, b);
 }
 
 /* ---- called by Near.java ---- */

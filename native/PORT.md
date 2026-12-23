@@ -240,14 +240,23 @@ the host.
 - **Phones without a network** play by direct Wi-Fi within one family, and by Bluetooth LE across: that is the one link
   that iPhones and Android phones open to each other by themselves. Bluetooth also serves where Wi-Fi is turned off.
 - Between Apple's devices the direct Wi-Fi is the system's own link, which AirDrop uses, through the Network framework. On
-  Android it is Wi-Fi Direct: the host makes a network with a fixed name and password, the others come into it, and the
-  ordinary sockets do the rest. Of two such hosts close by a phone comes to one; the other it finds by Bluetooth.
+  Android it is Wi-Fi Direct: the host makes a network, the others come into it, and the ordinary sockets do the rest. A
+  guest that is in the lobby by Bluetooth asks for it (`PK_WANT`), and the host makes one with a name and a password of its
+  own and tells both by Bluetooth (`PK_INVITE`), so several hosts close by do not get in each other's way. Phones that
+  cannot use Bluetooth, because it is off or not allowed, use one name that is the same everywhere; they meet only each
+  other, and of two such hosts a phone finds one.
 - By Bluetooth the host advertises a service in which the number of its L2CAP channel can be read; each phone that searches links to every host
   in reach. The phones are not paired. A link is one more address for `os_net_send`, so everything above is the same.
 - All ways are tried at once, and the best is taken (`os_net_rank`): a network, direct Wi-Fi, Bluetooth. Direct Wi-Fi needs
   some seconds, so a guest may be in the lobby by Bluetooth already. There it goes on looking; when it hears its host by a
-  better way it asks there for its place again, and the host moves it over with its car and all. In a race nothing changes
-  and nothing is searched for, which would take the radio's time.
+  better way it asks there for its place again, and the host moves it over with its car and all. In a race nothing is
+  searched for, which would take the radio's time.
+- **Bluetooth stays as the spare way** (`Peer.spare`). Once a second a guest and its host say by it that it is there
+  (`PK_SPARE`), and whether they hear the other by Wi-Fi. When one has heard nothing by Wi-Fi for a quarter of a second,
+  both send by both ways until it is back, so a race goes on when the Wi-Fi drops; the others guess for about 20 ticks. In
+  the lobby a way that stays silent for three seconds is left for Bluetooth, and a better one is looked for again. This also
+  serves phones that share a router, when they are near enough. Builder 0.91's game passes over these packets: it plays
+  with this one, without a spare way.
 - `RR_NEAR=only` sends nothing over the network, to try the links between phones.
 - Bluetooth loses nothing, so what is held up would hold up all that follows: `near.c` lets no more than six packets wait
   and drops the oldest. A race's whole state (42 KB) goes in pieces with room between them for the controls, and takes

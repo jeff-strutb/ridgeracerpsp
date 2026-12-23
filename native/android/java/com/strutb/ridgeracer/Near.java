@@ -74,6 +74,7 @@ final class Near {
     private static BluetoothAdapter adapter;
     private static int mode, turn;                      /* turn goes up with each mode */
     private static boolean alone, asked, askedToTurnOn;
+    private static boolean asking;                      /* the player is looking at the question */
 
     private static final Map<Integer, Link> links = new HashMap<>();
 
@@ -118,7 +119,7 @@ final class Near {
             stopHost();
         if (to == HOST || to == SEARCH)
             begin(true);
-        Direct.set(app, to, isAlone);
+        Direct.set(app, to);
         if (to == OFF)
             main.postDelayed(() -> {
                 if (turn == now)
@@ -189,6 +190,11 @@ final class Near {
         return Build.VERSION.SDK_INT >= 33 ? new String[] { Manifest.permission.NEARBY_WIFI_DEVICES } : PLACE;
     }
 
+    /* whether Bluetooth can be used, as far as is known: while the player is being asked, it may be */
+    static boolean works() {
+        return asking || adapter != null && has(forBluetooth()) && adapter.isEnabled();
+    }
+
     static boolean has(String[] permissions) {
         for (String p : permissions)
             if (app.checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED)
@@ -206,7 +212,7 @@ final class Near {
             missing.addAll(Arrays.asList(forDirect()));
         if (missing.isEmpty() || asked || a == null)
             return;
-        asked = true;
+        asked = asking = true;
         a.requestPermissions(missing.toArray(new String[0]), ASK);
     }
 
@@ -214,6 +220,7 @@ final class Near {
     static void answered(int request) {
         if (request != ASK)
             return;
+        asking = false;
         begin(true);
         Direct.lookNow();
     }

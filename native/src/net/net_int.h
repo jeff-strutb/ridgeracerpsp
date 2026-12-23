@@ -60,15 +60,25 @@ enum {
     PK_LEAVE,
     PK_INPUT,                   /* a guest's controls */
     PK_INPUTS,                  /* everybody's, as they count */
-    PK_STATE                    /* a piece of the host's cars */
+    PK_STATE,                   /* a piece of the host's cars */
+    /* later than the rest: Builder 0.91's game does not know them and passes over them */
+    PK_SPARE,                   /* by Bluetooth, while another way is used: this one is there too */
+    PK_WANT,                    /* a guest's, by Bluetooth: is there a direct network to come into? */
+    PK_INVITE                   /* the host's answer: what it takes to come in */
 };
 
 /* The machine at the other end. The host has one for every guest, a guest only number 0. */
 enum { NET_SAMPLES = 32 };
 typedef struct Peer {
     OsNetAddr at;
+    OsNetAddr spare;            /* Bluetooth, while at is a better way (ip 0: there is none) */
     uint64_t id;
     double heard;               /* when something came last */
+    double came, spareCame;     /* and by which way (0: nothing yet) */
+    double since;               /* when at was taken */
+    double spareSince, spareTold;
+    double deaf;                /* until then the other side is taken not to hear what goes to at */
+    int wasQuiet;
     uint32_t theirTime;         /* what its clock said then */
     float rtt[NET_SAMPLES];     /* there and back, the last ones measured */
     int rtts;

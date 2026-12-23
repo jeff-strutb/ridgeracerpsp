@@ -6,8 +6,9 @@
  * machine also find each other over the loopback, for which their own sockets take one of a few known
  * ports: that needs no network at all.
  *
- * Phones also reach each other with no network at all, by Bluetooth or directly by Wi-Fi (host/near). Such a link has an address like any
- * other machine: its number, which as an IPv4 address would be in 0.0.0.0/8, where no machine is, and port 0.
+ * Phones also reach each other with no network at all, by Bluetooth or directly by Wi-Fi (host/near). Such a link has
+ * an address like any other machine: its number, which as an IPv4 address would be in 0.0.0.0/8, where no machine is,
+ * and port 0.
  *
  * Datagrams may be lost, come twice or in another order. Everything above that, who plays with whom and
  * what they tell each other, is in src/net.
@@ -59,10 +60,16 @@ double os_net_ms(void) { return (double)host_ticks_ns() / 1e6; }
 _Static_assert((int)HOST_NEAR_MAX >= (int)OS_NET_MAX_DATA, "a packet fits a link");
 int os_net_has_near(void) { return 1; }
 static void near_set(int mode) { host_near_set(mode); }
+int  os_net_direct_wanted(void) { return host_direct_wanted(); }
+int  os_net_direct_invite(void *p, int cap) { return host_direct_invite(p, cap); }
+void os_net_direct_join(const void *p, int n) { host_direct_join(p, n); }
 #else
 enum { HOST_NEAR_OFF, HOST_NEAR_HOST, HOST_NEAR_SEARCH, HOST_NEAR_KEEP };
 int os_net_has_near(void) { return 0; }
 static void near_set(int mode) { (void)mode; }
+int  os_net_direct_wanted(void) { return 0; }
+int  os_net_direct_invite(void *p, int cap) { (void)p; (void)cap; return 0; }
+void os_net_direct_join(const void *p, int n) { (void)p; (void)n; }
 #endif
 
 void os_net_playing(int on) { s_playing = on; }
