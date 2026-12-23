@@ -267,6 +267,10 @@ typedef struct OsFont {
     float (*width)(void *user, const char *text, float size);
     void  (*draw)(void *user, GfxList *l, float x, float y, float size, GfxColor color, const char *text);
     void *user;
+    /* one line in the wide letters of the race's display, leaning by so much of its height; NULL: there are none */
+    float (*wide_width)(void *user, const char *text, float size);
+    void  (*wide_draw)(void *user, GfxList *l, float x, float y, float size, float lean, GfxColor color,
+                       const char *text);
 } OsFont;
 void os_overlay_font(const OsFont *f);      /* NULL: the built-in one */
 /* A text of the game's own in that font, for when nothing else can draw one yet: y is its top. */

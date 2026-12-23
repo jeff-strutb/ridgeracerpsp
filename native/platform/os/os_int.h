@@ -136,6 +136,7 @@ void  os_ui_begin(GfxList *l);          /* the state everything here is drawn wi
 /* os_ui_width and os_ui_text are in rr_os.h */
 void  os_ui_center(GfxList *l, float x, float y, float size, GfxColor c, const char *text);
 /* one line centred on x as the race's display writes: wide, leaning, pale and thick, in a glow */
+float os_ui_neon_width(const char *text, float size);
 void  os_ui_neon(GfxList *l, float x, float y, float size, GfxColor core, GfxColor glow, const char *text);
 /* the text in lines no wider than width; returns their number (out: \n between them) */
 int   os_ui_wrap(const char *text, float width, float size, char *out, size_t cap);

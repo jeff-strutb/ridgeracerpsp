@@ -181,9 +181,11 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
   menu's names. The way there is walked by the game's own presses, so no menu needed a second logic. The movie runs
   through it within the tick of the tap, unseen and unheard, so a tapped entry is chosen at once.
 - In a race the finger on the wheel holds the gas. There is no pad for it; the brake is stronger.
-- The controls are drawn as the race's display is, not from pictures: tubes of light like the map's, the nitrous bottle
-  with what the fullest one holds (`os_touch_nitrous`), the rev counter's line and lit panels, and leaning letters in a
-  glow (`os_ui_neon`). The way back in the menus is their red band.
+- The controls are drawn as the race's display is, not from pictures: the wheel is the map's line of light with its blue
+  and red points, the boost a nitrous bottle with what the fullest one holds (`os_touch_nitrous`), the brake a plate with
+  the rev counter's line, the gears its lit panels. Their words are in the disc's wide letters, leaning, in a glow
+  (`os_ui_neon`). The way back in the menus is their red band.
+- What is drawn of the pedals is small, to leave the road free; the left 30% of the screen is still all theirs.
 - The wheel's radius is the way to full lock: a thumb on its rim is the PSP's stick at its end.
 - The game starts without Rally-X: from the logo the title follows at once (query 4 in `src/sequence/MenuStart.c`, the
   way that the original goes with its mini game set to off). The options still have the game, and their switch for it

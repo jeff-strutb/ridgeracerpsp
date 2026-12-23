@@ -212,6 +212,7 @@ static int font_ready(void)
 /* ---- text ---- */
 /* a line of text is LINE dots high, its capitals seven */
 #define LINE 12.0f
+#define OWN_WIDE 1.42f                  /* the race's display has wide letters */
 
 static float own_width(const char *text, float size)
 {
@@ -322,23 +323,38 @@ static void own_lean(GfxList *l, float x, float y, float size, float wide, GfxCo
     gfx_draw_2d(l, GFX_TRIANGLES, GFX_V_COLOR | GFX_V_UV, v, i);
 }
 
+static float neon_width(const char *text, float size)
+{
+    return s_font.wide_width ? s_font.wide_width(s_font.user, text, size) : own_width(text, size) * OWN_WIDE;
+}
+
+static void neon_draw(GfxList *l, float x, float y, float size, GfxColor color, const char *text)
+{
+    if (s_font.wide_draw)
+        s_font.wide_draw(s_font.user, l, x, y, size, 0.26f, color, text);
+    else
+        own_lean(l, x, y, size, OWN_WIDE, color, text);
+}
+
+float os_ui_neon_width(const char *text, float size) { return s_font.wide_width || font_ready() ? neon_width(text, size) : 0; }
+
 void os_ui_neon(GfxList *l, float x, float y, float size, GfxColor core, GfxColor glow, const char *text)
 {
     static const struct { float r, a; } ring[3] = { { 0.17f, 0.07f }, { 0.11f, 0.12f }, { 0.06f, 0.3f } };
-    const float wide = 1.42f;
+    static const float heavy[5][2] = { { -0.02f, 0 }, { 0.02f, 0 }, { 0, -0.012f }, { 0, 0.012f }, { 0, 0 } };
     float a = (float)(glow >> 24);
     int i, k;
-    if (!font_ready())
+    if (!s_font.wide_draw && !font_ready())
         return;
-    x -= own_width(text, size) * wide / 2;
+    x -= neon_width(text, size) / 2;
     for (k = 0; k < 3; k++)
         for (i = 0; i < 12; i++) {
             float t = (float)i * 0.5235988f;
-            own_lean(l, x + ring[k].r * size * cosf(t), y + ring[k].r * size * sinf(t), size, wide,
-                     (glow & 0xFFFFFF) | (GfxColor)(a * ring[k].a) << 24, text);
+            neon_draw(l, x + ring[k].r * size * cosf(t), y + ring[k].r * size * sinf(t), size,
+                      (glow & 0xFFFFFF) | (GfxColor)(a * ring[k].a) << 24, text);
         }
-    for (i = -1; i <= 1; i++)
-        own_lean(l, x + (float)i * size * 0.022f, y, size, wide, core, text);
+    for (i = 0; i < 5; i++)
+        neon_draw(l, x + heavy[i][0] * size, y + heavy[i][1] * size, size, core, text);
 }
 
 /* every line centred on x */

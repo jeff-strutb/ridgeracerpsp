@@ -123,6 +123,51 @@ static void dialog_draw(void *user, GfxList *l, float x, float y, float size, Gf
     draw_text(l, x, y, MENU_FONT, size, color, text);
 }
 
+static float wide_width(void *user, const char *text, float size)
+{
+    (void)user;
+    return text_width(text, WIDE_FONT, size);
+}
+
+static void wide_draw(void *user, GfxList *l, float x, float y, float size, float lean, GfxColor color, const char *text)
+{
+    static const uint8_t corner[6] = { 0, 1, 2, 1, 3, 2 };
+    GfxVtx *v = NULL;
+    int now = -1, n = 0, font;
+    uint32_t c;
+
+    (void)user;
+    gfx_enable(l, GFX_TEXTURE);
+    gfx_tex_func(l, GFX_TF_MODULATE, 1);
+    gfx_tex_filter(l, GFX_LINEAR_MIP_LINEAR, GFX_LINEAR);
+    gfx_tex_wrap(l, 1, 1);
+    while ((c = next_char(&text)) != 0 && c != '\n') {
+        const DiscMsgGlyph *g = find_glyph(c, WIDE_FONT, &font);
+        float k, top;
+
+        if (!g)
+            continue;
+        if (font != now) {
+            if (n)
+                gfx_draw_2d(l, GFX_TRIANGLES, GFX_V_COLOR | GFX_V_UV, v, n);
+            gfx_texture(l, s_dialog.page[now = font]);
+            v = gfx_vtx(((int)strlen(text) + 1) * 6);
+            n = 0;
+        }
+        k = scale_of(font, size);
+        top = y + size * (2.0f / 12.0f) - CAPITAL_TOP * k;
+        for (int i = 0; i < 6; i++) {
+            float right = (float)((corner[i] & 1) * (g->x1 - g->x0)), down = (float)((corner[i] >> 1) * (g->y1 - g->y0));
+            float at = top + down * k;
+            v[n++] = (GfxVtx){ .x = x + right * k - lean * (at - y - size * (5.5f / 12.0f)), .y = at,
+                               .u = (float)g->x0 + right, .v = (float)g->y0 + down, .color = color };
+        }
+        x += (float)(g->x1 - g->x0) * k;
+    }
+    if (n)
+        gfx_draw_2d(l, GFX_TRIANGLES, GFX_V_COLOR | GFX_V_UV, v, n);
+}
+
 /* ---- the title's words ---- */
 static struct {
     const TexFile *picture;
@@ -247,7 +292,7 @@ int DrawNetworkWords(GfxList *l, const void *picture, float x0, float y0, float 
 
 void SetDialogFont(const DiscMessageFile *text, const TexPack *textures)
 {
-    static const OsFont font = { dialog_width, dialog_draw, NULL };
+    static const OsFont font = { dialog_width, dialog_draw, NULL, wide_width, wide_draw };
 
     s_dialog.text = text;
     s_dialog.page[MENU_FONT] = s_dialog.page[WIDE_FONT] = NULL;
