@@ -146,6 +146,17 @@ public final class GameActivity extends Activity
             nativeClose();                      /* (not when the system only takes the screen down to make it again) */
     }
 
+    /* The one there is now, or null. On the main thread. */
+    static GameActivity current() {
+        return now;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(request, permissions, results);
+        Near.answered(request);
+    }
+
     @Override
     public void onWindowFocusChanged(boolean on) {
         super.onWindowFocusChanged(on);

@@ -252,6 +252,22 @@ const char *host_user_name(void)
 /* ---- network ---- */
 struct host_sock { int fd; };
 
+#if HOST_MOBILE
+int host_udp_neighbours(void)
+{
+    struct ifaddrs *list, *i;
+    int found = 0;
+    if (getifaddrs(&list) != 0)
+        return 0;
+    for (i = list; i && !found; i = i->ifa_next)
+        found = i->ifa_addr && i->ifa_addr->sa_family == AF_INET && i->ifa_flags & IFF_UP &&
+                i->ifa_flags & IFF_BROADCAST && !(i->ifa_flags & (IFF_LOOPBACK | IFF_POINTOPOINT)) &&
+                strncmp(i->ifa_name, "p2p", 3) != 0;    /* (Android's direct Wi-Fi, of the last game) */
+    freeifaddrs(list);
+    return found;
+}
+#endif
+
 #ifdef __ANDROID__
 void host_android_multicast(int on);    /* host_android.c: Wi-Fi hands on what is sent to everybody, or not */
 static int s_group_fd = -1;             /* the socket that wants it */

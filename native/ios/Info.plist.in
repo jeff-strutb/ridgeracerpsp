@@ -41,6 +41,8 @@
     </array>
     <key>CADisableMinimumFrameDurationOnPhone</key><true/>
     <key>NSLocalNetworkUsageDescription</key><string>Finds other players of Ridge Racer nearby.</string>
+    <key>NSBonjourServices</key><array><string>_ridgeracer._udp</string></array>
+    <key>NSBluetoothAlwaysUsageDescription</key><string>Races against players nearby when there is no Wi-Fi.</string>
     <key>GCSupportsControllerUserInteraction</key><true/>
     <key>GCSupportedGameControllers</key>
     <array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>

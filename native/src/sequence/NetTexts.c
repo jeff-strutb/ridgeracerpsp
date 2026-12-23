@@ -90,6 +90,16 @@ static const char *const s_text[NET_TEXTS][LANGUAGES] = {
     [NT_HELP_LOBBY] = { "Return to the lobby.", "Revenir au salon.", "Vuelve a la sala.", "Zurück zur Lobby.",
                         "Torna alla sala." },
 
+    /* (on a phone) */
+    [NT_HELP_HOST_NEAR] = { "Host a race over Wi-Fi or Bluetooth.", "Héberger une course en Wi-Fi ou Bluetooth.",
+                            "Crea una carrera por Wi-Fi o Bluetooth.", "Ein Rennen über WLAN oder Bluetooth ausrichten.",
+                            "Ospita una gara via Wi-Fi o Bluetooth." },
+    [NT_HELP_SEARCH_NEAR] = { "Search for a race over Wi-Fi and Bluetooth.",
+                              "Rechercher une course en Wi-Fi et Bluetooth.",
+                              "Busca una carrera por Wi-Fi y Bluetooth.",
+                              "Über WLAN und Bluetooth nach einem Rennen suchen.",
+                              "Cerca una gara via Wi-Fi e Bluetooth." },
+
     [NT_NO_NETWORK] = { "There is no network to play on.\nPlease check the connection.",
                         "Aucun réseau disponible.\nVérifiez la connexion.",
                         "No hay ninguna red disponible.\nComprueba la conexión.",

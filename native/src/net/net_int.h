@@ -78,7 +78,7 @@ extern Peer g_netPeer[NET_PLAYERS];
 
 /* Starts a packet for a peer (NULL: for everybody), and sends it. */
 Wire net_begin(int type, const Peer *to);
-void net_end(Wire *w, const Peer *to);
+int net_end(Wire *w, const Peer *to);   /* 0, or -1: it did not go out */
 
 float net_rtt_least(const Peer *p);     /* -1: none measured yet */
 float net_rtt_jitter(const Peer *p);    /* how much longer some take */

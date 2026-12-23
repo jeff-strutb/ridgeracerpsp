@@ -107,10 +107,12 @@ On a phone it is played with the thumbs, held either way:
   is a nitrous bottle that shows what is in it. Portrait and landscape both work, each with menus and a race
   display arranged for it, and the phone can be turned at any time.
 - **Network races.** NETWORK BATTLE takes the place of the PSP's wireless battle: two to four players on one local
-  network, any of the five systems together, each with the whole screen. Host a race or search for one, and meet in a lobby
-  where each player picks a car by its maker's emblem, and the host the course, the class allowed and a handicap. After the race
-  everybody is back in the lobby. Every machine drives the whole race itself and goes back to correct it when another
-  player's controls arrive late, so your own car answers as it does alone.
+  network, any of the five systems together, each with the whole screen. iPhones, iPads and Android phones near each other
+  need no network: they also play by direct Wi-Fi, Apple's with each other and Android with each other, and by Bluetooth
+  in any mix, without being paired. The game takes the fastest way there is by itself. Host a race or search for one,
+  and meet in a lobby where each player picks a car by its maker's emblem, and the host the course, the class allowed and a
+  handicap. After the race everybody is back in the lobby. Every machine drives the whole race itself and goes back to
+  correct it when another player's controls arrive late, so your own car answers as it does alone.
 - **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**
   from one source.
 
@@ -123,6 +125,10 @@ On a phone it is played with the thumbs, held either way:
 - **Sound** has not yet been listened to through speakers.
 - **Network races** have run between copies of the game on one Mac only, with a slow and lossy network imitated: not yet
   between two machines, nor over real Wi-Fi.
+- **Races without a network,** by direct Wi-Fi and by Bluetooth, are written for iPhone and Android but have not been tried
+  between two real phones. Four programs on one Mac have raced through them, over an imitated link as slow as Bluetooth and
+  over Apple's direct Wi-Fi part, though not over the air. The Android part has only been built. Computers do not take
+  part: they need the network.
 - **Saves from a PSP** have not been tried.
 - **Linux.** The game has run on a Linux machine without a window only (Vulkan, on a Radeon RX 6950 XT in a virtual
   machine); its window, sound and controllers there are untried.

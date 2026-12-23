@@ -37,7 +37,7 @@ instruction set, no GE command words, no kernel calls, no memory map, no Sony co
 | `platform/render/{metal,vulkan,d3d,null}/` | renderers behind `rdr.h` |
 | `platform/audio/`, `platform/movie/` | voice mixer, streamed music, video playback |
 | `platform/os/` | threads, time, input, saves, dialogs, text entry, network, start-up |
-| `platform/host/` | one small interface per OS (window, input, audio out, files, UDP) |
+| `platform/host/` | one small interface per OS (window, input, audio out, files, UDP; on phones play without a network) |
 | `ios/`, `android/` | the two phone builds: packaging, signing |
 | `icon/` | the icon's picture and every system's icon, made from it by `tools/appicon.sh` |
 | `convert/` | the disc converter, run by the build |
@@ -213,11 +213,13 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 ## Network races
 
 The mode for several players is the port's own; it has the place of the original's wireless battle, whose functions are listed in
-`dropped/netplay.csv`. Up to four machines on one local network, and one of them is the host.
+`dropped/netplay.csv`. Up to four machines on one local network, or phones near each other without one, and one of them is
+the host.
 
 | | |
 |---|---|
 | `platform/os/net.c` | datagrams over UDP, to one address or to everybody; delay and loss can be imitated: `RR_NETLAG="60 10 2"` (ms, ms of jitter, % lost) |
+| `platform/host/near/near.c` | the same between phones without a network. Bluetooth: `host/ios/near_ios.m`, `android/.../Near.java`; direct Wi-Fi: `host/ios/direct_ios.m`, `android/.../Direct.java` |
 | `src/net/NetSession.c` | finding games, the lobby, who is there, start and end |
 | `src/net/NetInput.c` | the controls of every player for every tick, and the race's common clock |
 | `src/race/NetSim.c` | the race itself: prediction, going back, smoothing, comparing |
@@ -235,6 +237,21 @@ The mode for several players is the port's own; it has the place of the original
 - **The state is compared** at regular ticks by a hash. If a guest's differs, it asks for the host's whole state.
 - What a rollback drives again must be in `State` of `NetSim.c`. Sounds, sparks and the race's display are made once, from
   the tick that is shown.
+- **Phones without a network** play by direct Wi-Fi within one family, and by Bluetooth LE across: that is the one link
+  that iPhones and Android phones open to each other by themselves. Bluetooth also serves where Wi-Fi is turned off.
+- Between Apple's devices the direct Wi-Fi is the system's own link, which AirDrop uses, through the Network framework. On
+  Android it is Wi-Fi Direct: the host makes a network with a fixed name and password, the others come into it, and the
+  ordinary sockets do the rest. Of two such hosts close by a phone comes to one; the other it finds by Bluetooth.
+- By Bluetooth the host advertises a service in which the number of its L2CAP channel can be read; each phone that searches links to every host
+  in reach. The phones are not paired. A link is one more address for `os_net_send`, so everything above is the same.
+- All ways are tried at once, and the best is taken (`os_net_rank`): a network, direct Wi-Fi, Bluetooth. Direct Wi-Fi needs
+  some seconds, so a guest may be in the lobby by Bluetooth already. There it goes on looking; when it hears its host by a
+  better way it asks there for its place again, and the host moves it over with its car and all. In a race nothing changes
+  and nothing is searched for, which would take the radio's time.
+- `RR_NEAR=only` sends nothing over the network, to try the links between phones.
+- Bluetooth loses nothing, so what is held up would hold up all that follows: `near.c` lets no more than six packets wait
+  and drops the oldest. A race's whole state (42 KB) goes in pieces with room between them for the controls, and takes
+  two to three seconds; the host makes no new one meanwhile.
 - A pause menu does not stop the race: the player's hands are off the controls meanwhile. A player who leaves or is silent for
   five seconds is out; when the host leaves, the session ends.
 - Only the same version with the same data can join. All cars and courses are open in this mode.

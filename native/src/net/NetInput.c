@@ -13,6 +13,7 @@ enum {
     INPUT_BYTES = 3,
     PIECE = 1200, MOST_PIECES = 128,
     PIECES_A_TICK = 4,
+    STATE_MS = 6000,            /* the longest one is on its way: a guest takes none that is 8 seconds old */
     HASHES = 16
 };
 
@@ -36,8 +37,9 @@ static Hash s_hash[HASHES], s_newest;
 
 /* The state on its way. The host's: the one it gives; a guest's: the one that is coming in. */
 static uint8_t *s_state;
-static int s_stateRoom, s_stateSize, s_stateTick, s_stateNext, s_stateReady;
-static double s_stateSince;
+static int s_stateRoom, s_stateSize, s_stateTick, s_stateReady;
+static int s_stateNext[NET_PLAYERS];            /* the host's: how many pieces each guest was sent */
+static double s_stateSince, s_stateBegan;
 static uint8_t s_piece[MOST_PIECES];
 static int s_ask;                               /* a guest's */
 static int s_takenTick;                         /* of the state it took last */
@@ -186,7 +188,7 @@ int NetRace_StateAsked(void)
 
     for (int i = 1; i < NET_PLAYERS; i++)
         asked |= g_net.lobby.player[i].present && s_asked[i];
-    /* One that is on its way has a second to arrive. */
+    /* Once all of it has gone out it has a second to arrive. */
     return g_net.host && asked && os_net_ms() - s_stateSince > 1000.0;
 }
 
@@ -197,8 +199,8 @@ void NetRace_GiveState(int tick, const void *state, int size)
     memcpy(s_state, state, (size_t)size);
     s_stateSize = size;
     s_stateTick = tick;
-    s_stateNext = 0;
-    s_stateSince = os_net_ms();
+    memset(s_stateNext, 0, sizeof s_stateNext);
+    s_stateSince = s_stateBegan = os_net_ms();
 }
 
 int NetRace_TakeState(const void **state, int *size)
@@ -240,31 +242,34 @@ static void take_piece(Wire *w)
     s_ask = 0;
 }
 
+/* Each guest gets the pieces in turn, as fast as its link takes them: over Bluetooth that is two or three seconds. */
 static void send_pieces(void)
 {
-    int n = pieces(s_stateSize), asked = 0;
+    int n = pieces(s_stateSize), under_way = 0;
+    double now = os_net_ms();
 
-    for (int i = 1; i < NET_PLAYERS; i++)
-        asked |= g_net.lobby.player[i].present && s_asked[i];
-    if (!asked || !n)
+    if (!n)
         return;
-    for (int k = 0; k < PIECES_A_TICK; k++) {
-        int i = s_stateNext++ % n;
-        int size = rr_clampi(s_stateSize - i * PIECE, 0, PIECE);
+    for (int g = 1; g < NET_PLAYERS; g++) {
+        if (!g_net.lobby.player[g].present || !s_asked[g])
+            continue;
+        for (int k = 0; k < PIECES_A_TICK; k++) {
+            int i = s_stateNext[g] % n;
+            Wire w = net_begin(PK_STATE, &g_netPeer[g]);
 
-        for (int g = 1; g < NET_PLAYERS; g++) {
-            Wire w;
-            if (!g_net.lobby.player[g].present || !s_asked[g])
-                continue;
-            w = net_begin(PK_STATE, &g_netPeer[g]);
             wire_put(&w, g_net.lobby.race, 1);
             wire_put(&w, (uint32_t)s_stateTick, 4);
             wire_put(&w, (uint32_t)s_stateSize, 4);
             wire_put(&w, (uint32_t)i, 1);
-            wire_bytes(&w, s_state + i * PIECE, size);
-            net_end(&w, &g_netPeer[g]);
+            wire_bytes(&w, s_state + i * PIECE, rr_clampi(s_stateSize - i * PIECE, 0, PIECE));
+            if (net_end(&w, &g_netPeer[g]) != 0)
+                break;                  /* the same one next time */
+            s_stateNext[g]++;
         }
+        under_way |= s_stateNext[g] < n;
     }
+    if (under_way && now - s_stateBegan < STATE_MS)
+        s_stateSince = now;
 }
 
 /* ---- the packets ---- */

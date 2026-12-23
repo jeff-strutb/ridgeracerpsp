@@ -973,8 +973,8 @@ static void make_rows(void)
     s_ui.rows = 0;
     switch (s_ui.page) {
     case PAGE_FIRST:
-        add_row(ACT_HOST, NetTexts_Message(MSG_HOST_RACE), NetTexts_Get(NT_HELP_HOST));
-        add_row(ACT_SEARCH, NetTexts_Message(MSG_SEARCH_RACE), NetTexts_Get(NT_HELP_SEARCH));
+        add_row(ACT_HOST, NetTexts_Message(MSG_HOST_RACE), NetTexts_Get(os_net_has_near() ? NT_HELP_HOST_NEAR : NT_HELP_HOST));
+        add_row(ACT_SEARCH, NetTexts_Message(MSG_SEARCH_RACE), NetTexts_Get(os_net_has_near() ? NT_HELP_SEARCH_NEAR : NT_HELP_SEARCH));
         add_row(ACT_BACK, NetTexts_Message(MSG_BACK), NetTexts_Get(NT_HELP_BACK));
         break;
     case PAGE_SEARCH:

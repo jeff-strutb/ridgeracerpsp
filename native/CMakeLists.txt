@@ -135,9 +135,10 @@ if(RR_HOST STREQUAL "null")
 elseif(RR_HOST STREQUAL "macos")
     list(APPEND host_src platform/host/macos/host_macos.m platform/host/apple/apple_pads.m)
 elseif(RR_HOST STREQUAL "ios")
-    list(APPEND host_src platform/host/ios/host_ios.m platform/host/apple/apple_pads.m)
+    list(APPEND host_src platform/host/ios/host_ios.m platform/host/ios/near_ios.m platform/host/ios/direct_ios.m
+         platform/host/near/near.c platform/host/apple/apple_pads.m)
 elseif(RR_HOST STREQUAL "android")
-    list(APPEND host_src platform/host/android/host_android.c)
+    list(APPEND host_src platform/host/android/host_android.c platform/host/android/near_android.c platform/host/near/near.c)
 elseif(RR_HOST STREQUAL "windows")
     list(APPEND host_src platform/host/windows/host_windows.c platform/host/sdl/sdl_pads.c)
 elseif(RR_HOST STREQUAL "linux")
@@ -181,7 +182,8 @@ endif()
 
 if(IOS)
     set_target_properties(ridgeracer PROPERTIES MACOSX_BUNDLE OFF)   # ios/build.sh puts the app together
-    foreach(f Foundation UIKit AVFoundation AudioToolbox CoreGraphics GameController QuartzCore Metal)
+    foreach(f Foundation UIKit AVFoundation AudioToolbox CoreBluetooth CoreGraphics GameController Network QuartzCore
+              Metal)
         target_link_libraries(ridgeracer PRIVATE "-framework ${f}")
     endforeach()
     target_link_libraries(ridgeracer PRIVATE objc)

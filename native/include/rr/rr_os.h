@@ -274,19 +274,23 @@ float os_ui_width(const char *text, float size);
 void  os_ui_text(GfxList *l, float x, float y, float size, GfxColor c, const char *text);
 
 /* ============================================================================================
-   Other machines on the local network
+   Other machines on the local network, and phones nearby
    ============================================================================================ */
 
 /* Datagrams, which may be lost, come twice or in another order. What is said with them is in net/NetSession.h. */
 typedef struct OsNetAddr {
-    uint32_t ip;                /* 192.168.0.1 is 0xC0A80001 */
+    uint32_t ip;                /* 192.168.0.1 is 0xC0A80001; below 1 << 24 a phone's that is linked to directly */
     uint16_t port;
 } OsNetAddr;
+/* The better of two ways to a machine is the higher one: 2 a network, 1 Wi-Fi without one, 0 Bluetooth. */
+static inline int os_net_rank(const OsNetAddr *a) { return a->ip >> 24 ? 2 : (int)(a->ip >> 23); }
 enum { OS_NET_MAX_DATA = 1400 };
 
-int  os_net_open(void);                     /* 0, or -1: there is no network to use */
+/* host: this machine has a game that others may find; else it looks for one. 0, or -1: there is no network to use */
+int  os_net_open(int host);
+int  os_net_has_near(void);                 /* 1: this machine also plays with those nearby, with no network */
 void os_net_close(void);
-int  os_net_send(const OsNetAddr *to, const void *data, int len);   /* 0, or -1 */
+int  os_net_send(const OsNetAddr *to, const void *data, int len);   /* 0, or -1: not now */
 /* To every machine nearby, and to the other programs on this one. An iPhone may not, and sends to each of the
    nearest 254 addresses instead: at most about once a second. */
 void os_net_send_all(const void *data, int len);
@@ -299,6 +303,9 @@ double os_net_ms(void);
 /* 1: others are in a game with this one. It then does not stand still without the focus, nor for the page of the
    controls. */
 void os_net_playing(int on);
+/* A guest's: 1: it has the way to its host that it will use. Nothing more is searched for nearby, which would take the
+   radio's time from the race. */
+void os_net_settled(int on);
 
 /* The ticks of machines that play together have to stay in step. on: a tick lasts a sixtieth of a second to the
    microsecond, whatever the display's refresh rate is, and lasts part of a tick longer (part above 0) or shorter,

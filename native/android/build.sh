@@ -78,7 +78,7 @@ fi
 
 # ---- the activity ----
 javac --release 11 -Xlint:all,-options -Werror -cp "$jar" -d "$w/classes" \
-    native/android/java/com/strutb/ridgeracer/GameActivity.java
+    native/android/java/com/strutb/ridgeracer/*.java
 find "$w/classes" -name '*.class' -exec "$tools/d8" --release --min-api $min_sdk --lib "$jar" --output "$w/files" {} +
 
 # ---- the package ----

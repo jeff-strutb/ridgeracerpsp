@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "host/host.h"
+#include "near_android.h"
 
 #define TAG             "ridgeracer"
 #define LET_GO_MS       2000            /* how long the system is kept waiting for the renderer */
@@ -56,8 +57,7 @@ static int wait_news(uint64_t t)
 
 static uint64_t in_ms(uint32_t ms) { return host_ticks_ns() + (uint64_t)ms * 1000000u; }
 
-/* Java, for the thread that asks */
-static JNIEnv *env_get(void)
+JNIEnv *host_android_env(void)
 {
     JNIEnv *env = NULL;
     if (s_vm && (*s_vm)->GetEnv(s_vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK)
@@ -498,14 +498,14 @@ float host_window_scale(void)
 
 void host_text_input(int on)
 {
-    JNIEnv *env = env_get();
+    JNIEnv *env = host_android_env();
     if (env)
         (*env)->CallStaticVoidMethod(env, s_java, s_call.text, (jboolean)(on != 0));
 }
 
 void host_touch_feedback(void)
 {
-    JNIEnv *env = env_get();
+    JNIEnv *env = host_android_env();
     if (env)
         (*env)->CallStaticVoidMethod(env, s_java, s_call.tap);
 }
@@ -513,7 +513,7 @@ void host_touch_feedback(void)
 /* host_posix.c: a socket has joined a group, or the last such one is closed */
 void host_android_multicast(int on)
 {
-    JNIEnv *env = env_get();
+    JNIEnv *env = host_android_env();
     if (env)
         (*env)->CallStaticVoidMethod(env, s_java, s_call.multicast, (jboolean)(on != 0));
 }
@@ -522,7 +522,7 @@ static int s_message_up;
 
 void host_message_box(const char *text, const char *caption)
 {
-    JNIEnv *env = env_get();
+    JNIEnv *env = host_android_env();
     jstring title, body;
     text = text ? text : "";
     caption = caption ? caption : "";
@@ -833,7 +833,7 @@ static void *game_run(void *arg)
     status = os_main(argc, argv);
     printf("ridgeracer: ended, status %d\n", status);
 
-    if ((env = env_get()) != NULL)
+    if ((env = host_android_env()) != NULL)
         (*env)->CallStaticVoidMethod(env, s_java, s_call.ended);
     lock();                             /* the screen goes first, or the system would start the app again */
     for (uint64_t until = in_ms(1500); !s_closing && wait_news(until);)
@@ -851,12 +851,15 @@ static void *game_run(void *arg)
 jint JNI_OnLoad(JavaVM *vm, void *reserved)
 {
     pthread_condattr_t a;
+    JNIEnv *env;
     (void)reserved;
     s_vm = vm;
     pthread_condattr_init(&a);
     pthread_condattr_setclock(&a, CLOCK_MONOTONIC);
     pthread_cond_init(&s_news, &a);
     pthread_condattr_destroy(&a);
+    if ((env = host_android_env()) != NULL)
+        near_android_init(env);
     return JNI_VERSION_1_6;
 }
 

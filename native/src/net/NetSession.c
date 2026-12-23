@@ -27,6 +27,7 @@ static uint32_t s_lobbyNumber;          /* the host's: of the lobby packets; a g
 static int s_changed;                   /* something is worth telling at once */
 static double s_announced, s_told, s_phaseSince;
 static NetGame s_asked;                 /* the game that is being joined */
+static OsNetAddr s_better;              /* a guest's: a better way to its host, which it has asked to be used */
 static uint8_t s_buffer[OS_NET_MAX_DATA];
 
 void NetSession_Setup(int (*fitCar)(int car, int carClass), uint32_t dataId)
@@ -57,16 +58,16 @@ Wire net_begin(int type, const Peer *to)
     return w;
 }
 
-void net_end(Wire *w, const Peer *to)
+int net_end(Wire *w, const Peer *to)
 {
     int n = (int)(w->p - s_buffer);
 
     if (w->bad)
-        return;
+        return -1;
     if (to)
-        os_net_send(&to->at, s_buffer, n);
-    else
-        os_net_send_all(s_buffer, n);
+        return os_net_send(&to->at, s_buffer, n);
+    os_net_send_all(s_buffer, n);
+    return 0;
 }
 
 float net_rtt_least(const Peer *p)
@@ -133,6 +134,7 @@ static void forget_everything(void)
     g_net.session = 0;
     s_rules = 0;
     s_lobbyNumber = 0;
+    s_better = (OsNetAddr){ 0 };
     s_announced = s_told = -1e9;
     s_own.ready = s_own.loaded = s_own.done = 0;
     net_race_reset();
@@ -142,14 +144,13 @@ static void forget_everything(void)
 static void end_with(int why)
 {
     forget_everything();
-    os_net_playing(0);
     os_net_close();
     net_race_free();
     g_net.state = NET_OFF;
     g_net.ended = why;
 }
 
-static int open_network(const NetPlayer *own)
+static int open_network(const NetPlayer *own, int host)
 {
     if (g_net.state != NET_OFF)
         NetSession_Leave();
@@ -160,7 +161,7 @@ static int open_network(const NetPlayer *own)
     s_own.name[NET_NAME - 1] = 0;
     g_net.games = 0;
     g_net.ended = NET_END_NONE;
-    if (os_net_open() != 0) {
+    if (os_net_open(host) != 0) {
         g_net.ended = NET_END_NO_NETWORK;
         return -1;
     }
@@ -169,7 +170,7 @@ static int open_network(const NetPlayer *own)
 
 int NetSession_Host(const NetPlayer *own, int course, int carClass)
 {
-    if (open_network(own) != 0)
+    if (open_network(own, 1) != 0)
         return -1;
     g_net.state = NET_IN_GAME;
     g_net.host = 1;
@@ -184,7 +185,7 @@ int NetSession_Host(const NetPlayer *own, int course, int carClass)
 
 int NetSession_Search(const NetPlayer *own)
 {
-    if (open_network(own) != 0)
+    if (open_network(own, 0) != 0)
         return -1;
     g_net.state = NET_SEARCHING;
     return 0;
@@ -439,25 +440,36 @@ static void send_player(void)
     net_end(&w, &g_netPeer[0]);
 }
 
-static void send_join(void)
+static void send_join(const Peer *to)
 {
     uint64_t id = os_net_id();
-    Wire w = net_begin(PK_JOIN, &g_netPeer[0]);
+    Wire w = net_begin(PK_JOIN, to);
 
     wire_put(&w, s_dataId, 4);
     wire_put(&w, (uint32_t)id, 4);
     wire_put(&w, (uint32_t)(id >> 32), 4);
     put_player(&w, &s_own);
-    net_end(&w, &g_netPeer[0]);
+    net_end(&w, to);
 }
 
 /* ---- hearing from them ---- */
+static int same_address(const OsNetAddr *a, const OsNetAddr *b) { return a->ip == b->ip && a->port == b->port; }
+
+/* Another way to the same machine from now on. */
+static void go_by(Peer *p, const OsNetAddr *at)
+{
+    p->at = *at;
+    p->rtts = 0;                        /* measured anew */
+    p->theirTime = 0;
+    p->heard = os_net_ms();
+}
+
 /* The host's: which guest a packet is from. A machine that comes with another address, having changed its network,
    is a stranger, and joins anew. */
 static int guest_at(const OsNetAddr *from)
 {
     for (int i = 1; i < NET_PLAYERS; i++)
-        if (g_net.lobby.player[i].present && g_netPeer[i].at.ip == from->ip && g_netPeer[i].at.port == from->port)
+        if (g_net.lobby.player[i].present && same_address(&g_netPeer[i].at, from))
             return i;
     return -1;
 }
@@ -509,7 +521,9 @@ static void take_join(Wire *w, const OsNetAddr *from, uint32_t time)
     }
     for (int i = NET_PLAYERS - 1; i > 0; i--) {
         if (g_net.lobby.player[i].present && g_netPeer[i].id == id) {
-            if (g_netPeer[i].at.ip == from->ip && g_netPeer[i].at.port == from->port) {
+            if (os_net_rank(from) > os_net_rank(&g_netPeer[i].at))
+                go_by(&g_netPeer[i], from);     /* it has found a better way here, and keeps its place */
+            if (same_address(&g_netPeer[i].at, from)) {
                 send_lobby(i);          /* it has not heard yet */
                 return;
             }
@@ -556,11 +570,20 @@ static void take_here(Wire *w, const OsNetAddr *from, uint32_t session)
             break;
     if (i == NET_GAMES)
         return;
-    /* A host on two networks is heard twice: the address that was first stays. */
-    if (i < g_net.games)
-        g.at = g_net.found[i].at;
-    else
+    g.heardThere = g.heard;
+    /* A host is heard by every way there is to it: the one that was first stays, unless it is silent now or the other is
+       better. */
+    if (i < g_net.games) {
+        const NetGame *had = &g_net.found[i];
+
+        if (g.heard - had->heardThere < FORGET_MS && os_net_rank(from) <= os_net_rank(&had->at)) {
+            g.at = had->at;
+            if (!same_address(&had->at, from))
+                g.heardThere = had->heardThere;
+        }
+    } else {
         g_net.games++;
+    }
     g_net.found[i] = g;
 }
 
@@ -614,6 +637,14 @@ static void take_lobby(Wire *w)
     g_net.me = me;
 }
 
+/* A guest that came by a slow way, because it was there first, goes over to a better one while everybody is in the
+   lobby. */
+static int may_change_way(void)
+{
+    return g_net.state == NET_IN_GAME && !g_net.host && g_net.lobby.phase == NET_PHASE_LOBBY &&
+           os_net_rank(&g_netPeer[0].at) < 2;
+}
+
 static void take_packet(uint8_t *data, int size, const OsNetAddr *from)
 {
     Wire w = { data, data + size, 0 };
@@ -639,8 +670,13 @@ static void take_packet(uint8_t *data, int size, const OsNetAddr *from)
         return;
     }
     if (type == PK_HERE) {
-        if (g_net.state == NET_SEARCHING)
+        if (g_net.state == NET_SEARCHING) {
             take_here(&w, from, session);
+        } else if (may_change_way() && session == g_net.session && os_net_rank(from) > os_net_rank(&g_netPeer[0].at)) {
+            Peer host = { .at = *from };
+            s_better = *from;
+            send_join(&host);           /* the host's answer, a lobby, comes by it: see below */
+        }
         return;
     }
     if (session != g_net.session || (g_net.state != NET_JOINING && g_net.state != NET_IN_GAME))
@@ -666,7 +702,11 @@ static void take_packet(uint8_t *data, int size, const OsNetAddr *from)
         }
         return;
     }
-    if (from->ip != g_netPeer[0].at.ip || from->port != g_netPeer[0].at.port)
+    if (type == PK_LOBBY && may_change_way() && s_better.ip && same_address(from, &s_better)) {
+        go_by(&g_netPeer[0], from);
+        s_better = (OsNetAddr){ 0 };
+    }
+    if (!same_address(from, &g_netPeer[0].at))
         return;
     heard(&g_netPeer[0], time, echo);
     switch (type) {
@@ -689,6 +729,15 @@ static void take_packet(uint8_t *data, int size, const OsNetAddr *from)
 }
 
 /* ---- the step ---- */
+static void send_query(double now)
+{
+    if (now - s_announced >= ANNOUNCE_MS) {
+        Wire w = net_begin(PK_QUERY, NULL);
+        net_end(&w, NULL);
+        s_announced = now;
+    }
+}
+
 static void step_search(double now)
 {
     int n = 0;
@@ -697,11 +746,7 @@ static void step_search(double now)
         if (now - g_net.found[i].heard < FORGET_MS)
             g_net.found[n++] = g_net.found[i];
     g_net.games = n;
-    if (now - s_announced >= ANNOUNCE_MS) {
-        Wire w = net_begin(PK_QUERY, NULL);
-        net_end(&w, NULL);
-        s_announced = now;
-    }
+    send_query(now);
 }
 
 static void step_host(double now)
@@ -767,10 +812,12 @@ static void step_guest(double now)
         search_again(NET_END_LOST);
         return;
     }
+    if (may_change_way() && os_net_rank(&g_netPeer[0].at) == 0)
+        send_query(now);                /* by Bluetooth: is there no other way? */
     if (!s_changed && now - s_told < REPEAT_MS)
         return;
     if (g_net.state == NET_JOINING)
-        send_join();
+        send_join(&g_netPeer[0]);
     else
         send_player();
     s_told = now;
@@ -795,6 +842,9 @@ void NetSession_Step(void)
         step_host(now);
     else if (g_net.state != NET_OFF)
         step_guest(now);
+    if (!g_net.host)
+        os_net_settled(g_net.state == NET_IN_GAME &&
+                       (g_net.lobby.phase != NET_PHASE_LOBBY || os_net_rank(&g_netPeer[0].at) > 0));
     if (g_net.state == NET_IN_GAME && g_net.lobby.phase == NET_PHASE_RACE)
         net_race_step();            /* unless the race has done it already */
     os_net_poll();

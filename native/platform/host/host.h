@@ -212,5 +212,25 @@ int        host_udp_send(host_sock *s, const host_addr *to, const void *p, int n
 /* one datagram into p: its size, or -1 when none arrives within wait_ms */
 int        host_udp_recv(host_sock *s, host_addr *from, void *p, int cap, uint32_t wait_ms);
 void       host_udp_close(host_sock *s);
+#if HOST_MOBILE
+int        host_udp_neighbours(void);           /* 1: on a network that can have others on it, not only the mobile one */
+
+/* ---- phones near each other, by Bluetooth or directly by Wi-Fi, without a network (host/near) ----
+   One is the host and the others look for it: every one in reach is linked to it by itself. A link carries datagrams
+   and has a number, never 0; one by Wi-Fi has bit 23 set. On Android the direct Wi-Fi is a small network that the host
+   makes: whoever is in it is reached by UDP, not by a link. */
+enum { HOST_NEAR_MAX = 1400, HOST_NEAR_ALL = 0 };
+enum {
+    HOST_NEAR_OFF,                      /* the links go too, a moment later */
+    HOST_NEAR_HOST,                     /* can be found */
+    HOST_NEAR_SEARCH,                   /* finds hosts and links to them */
+    HOST_NEAR_KEEP                      /* neither: the links there are stay, and the radio has nothing else to do */
+};
+/* The first time, the system asks the player for permission. Without it there is never a link. */
+void       host_near_set(int mode);
+/* to a link or to all: n, or -1 when there is none, or no room for a large one now */
+int        host_near_send(uint32_t to, const void *p, int n);
+int        host_near_recv(uint32_t *from, void *p, int cap);    /* its size, or -1: none waits */
+#endif
 
 #endif

@@ -1,4 +1,4 @@
-/* NetSession.h: a game with other machines on the local network: finding one, the lobby, and the race's
+/* NetSession.h: a game with other machines on the local network or nearby: finding one, the lobby, and the race's
  * controls. It knows nothing of cars or of drawing.
  *
  * One machine is the host. It announces its game, says who is in it and what is raced, and has the last word on
@@ -71,6 +71,7 @@ typedef struct NetGame {
     uint32_t session;
     OsNetAddr at;
     double heard;               /* os_net_ms */
+    double heardThere;          /* the same, from the address in at */
     uint8_t players, course, carClass, racing;
     uint8_t same;               /* its version is this one's */
     char host[NET_NAME];
