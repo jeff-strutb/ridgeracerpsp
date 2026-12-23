@@ -59,6 +59,14 @@ void os_request_quit(void);
 void os_title_here(int yes);
 int  os_title_requested(void);
 void os_title_done(void);
+/* The pause menu's other ways out of a race: from its start again, or to the end of it. The game says each tick whether there
+   is a race that can be left, and takes what was chosen, once. */
+enum { OS_RACE_GO_ON, OS_RACE_RESTART, OS_RACE_QUIT };
+void os_race_here(int yes);
+int  os_race_take(void);
+/* 1 in the tick in which the pause menu was asked for and did not open, because the game plays with other machines. The
+   game has a menu of its own then. */
+int  os_menu_refused(void);
 /* 1 while the game stands still because its window has lost the focus. os_frame_wait does not
    return meanwhile, so the game itself never sees it. */
 int  os_paused(void);

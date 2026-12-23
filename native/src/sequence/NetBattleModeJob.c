@@ -210,7 +210,7 @@ static void step_load_cars(NetBattleModeJob *self)
 /* Everybody begins when the last one has loaded. */
 static void step_wait_for_all(NetBattleModeJob *self)
 {
-    if (!in_game()) {
+    if (!in_game() || NetSession_CalledOff()) {
         ScreenMgr_RestartLoadingScreen(&g_screenManager);
         go_to(self, STEP_GIVE_UP);
     } else if (g_net.lobby.phase == NET_PHASE_RACE) {
@@ -281,17 +281,31 @@ static void end_race(NetBattleModeJob *self)
     go_to(self, STEP_LOAD_PICTURES);
 }
 
-/* A race between machines does not stand still for one of them: behind the choice to go on or leave it goes on, the car
-   rolling out by itself. START or HOME has to be held a moment, as in the original. */
+/* The race is ended before its end. */
+static void give_up(NetBattleModeJob *self)
+{
+    set_pause(self, false);
+    CBgm_StopAndClear(&g_bgm);
+    go_to(self, STEP_GIVE_UP);
+}
+
+/* A race between machines does not stand still for one of them: behind the choice to go on or not it goes on, the car
+   rolling out by itself. The host can quit the race, which takes everybody back to the lobby; a guest can only leave the
+   game. START or HOME has to be held a moment, as in the original; what opens the port's own pause menu elsewhere opens
+   this one at once. */
 static void step_race(NetBattleModeJob *self)
 {
-    int result = GetRulesResult();
+    int result = GetRulesResult(), off = NetSession_CalledOff();
 
     if (result) {
         CBgm_StopAndClear(&g_bgm);
-        if (in_game())
+        if (in_game() && !off)
             take_results();
         end_race(self);
+        return;
+    }
+    if (off) {
+        give_up(self);
         return;
     }
     if (TakeStartEvent() == 1)
@@ -299,15 +313,16 @@ static void step_race(NetBattleModeJob *self)
     if (NetSim_Waiting() && !self->paused)
         NetScreens_DrawWaiting();
     if (self->paused) {
-        switch (NetScreens_StepPause()) {
+        switch (os_menu_refused() ? 1 : NetScreens_StepPause()) {
         case 1:
             set_pause(self, false);
             break;
         case 2:
-            set_pause(self, false);
-            self->leaving = true;
-            CBgm_StopAndClear(&g_bgm);
-            go_to(self, STEP_GIVE_UP);
+            if (g_net.host)
+                NetSession_CallOff();
+            else
+                self->leaving = true;
+            give_up(self);
             break;
         }
         return;
@@ -318,7 +333,7 @@ static void step_race(NetBattleModeJob *self)
         self->pauseHeld++;
     else
         self->pauseHeld = 0;
-    if (self->pauseHeld >= (os_touch_active() ? 1 : PAUSE_TICKS)) {         /* a tap on the sign is short */
+    if (os_menu_refused() || self->pauseHeld >= (os_touch_active() ? 1 : PAUSE_TICKS)) {    /* a tap on the sign is short */
         self->pauseHeld = 0;
         if (IsRaceRunning())
             set_pause(self, true);

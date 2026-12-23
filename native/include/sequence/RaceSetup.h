@@ -126,6 +126,7 @@ void ClearSecondCarAndGhosts(void);
 /* The race mode is 2 or 6. */
 int  IsGhostMode(void);
 int  IsRaceRunning(void);
+bool RaceCanBeLeft(void);               /* before the player's end of it: the countdown too */
 /* Takes the race information's pending start event; 0 without one. */
 int  TakeStartEvent(void);
 /* A course number of the menus to its number in the race names; past 24 it is 1..24 reversed. */

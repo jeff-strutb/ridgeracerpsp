@@ -375,6 +375,34 @@ void NetSession_SetDone(void)
     s_changed = 1;
 }
 
+/* The host's, after a race. Who has left it is forgotten now, and everybody has to be ready anew. */
+static void open_lobby(void)
+{
+    NetLobby *l = &g_net.lobby;
+
+    l->phase = NET_PHASE_LOBBY;
+    s_rules++;
+    s_own.ready = 0;
+    for (int i = 0; i < NET_PLAYERS; i++)
+        if (l->player[i].present)
+            l->player[i].ready = 0;
+        else
+            memset(&l->player[i], 0, sizeof l->player[i]);
+    s_changed = 1;
+}
+
+void NetSession_CallOff(void)
+{
+    if (g_net.state == NET_IN_GAME && g_net.host && g_net.lobby.phase == NET_PHASE_RACE && s_own.done != g_net.lobby.race)
+        open_lobby();
+}
+
+/* The lobby is open, and the host has not seen the race's end. */
+int NetSession_CalledOff(void)
+{
+    return g_net.state == NET_IN_GAME && g_net.lobby.phase == NET_PHASE_LOBBY && g_net.lobby.player[0].done != g_net.lobby.race;
+}
+
 /* ---- telling the others ---- */
 static void send_here(const Peer *to)
 {
@@ -919,17 +947,8 @@ static void step_host(double now)
     } else if (l->phase == NET_PHASE_RACE) {
         if (l->player[0].done != l->race)
             s_phaseSince = now;         /* counts from the host's own end */
-        if (all_done || now - s_phaseSince > END_MS) {
-            l->phase = NET_PHASE_LOBBY;
-            s_rules++;
-            s_own.ready = 0;
-            for (int i = 0; i < NET_PLAYERS; i++)
-                if (l->player[i].present)
-                    l->player[i].ready = 0;
-                else
-                    memset(&l->player[i], 0, sizeof l->player[i]);
-            s_changed = 1;
-        }
+        if (all_done || now - s_phaseSince > END_MS)
+            open_lobby();
     }
 
     if (l->phase == NET_PHASE_LOBBY && now - s_announced >= ANNOUNCE_MS) {

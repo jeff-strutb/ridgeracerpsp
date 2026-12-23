@@ -115,6 +115,9 @@ int  NetSession_CanStart(void);         /* two or more, and all of them ready, t
 void NetSession_Start(uint32_t seed);
 void NetSession_SetLoaded(void);        /* this machine is ready for the race's first tick */
 void NetSession_SetDone(void);          /* and has seen its end */
+/* The host's: the race ends here and now for everybody, without a result, and the lobby is open again. */
+void NetSession_CallOff(void);
+int  NetSession_CalledOff(void);        /* the last race was ended like that */
 
 /* ---- the race's controls ---- */
 /* A player's controls in a tick are DriveBits.word (race/RidgeCarBase.h), 17 bits, and this one: from this tick on

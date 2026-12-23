@@ -17,9 +17,9 @@
 
 /* ---- texts: English, French, Spanish, German, Italian ---- */
 enum {
-    T_PAUSE, T_CONTROLS, T_DRIVING, T_MENUS, T_PRESS, T_RESUME, T_DEFAULTS, T_FULL, T_WINDOW, T_FPS, T_TITLE, T_QUIT, T_ON,
-    T_OFF, T_YES, T_NO, T_FOV, H_RESUME, H_DEFAULTS, H_FULL, H_WINDOW, H_FPS, H_TITLE, H_QUIT, H_CONTROL, H_WAIT, H_WAIT_PAD,
-    Q_TITLE, Q_QUIT, Q_LOST, N_CONNECT, N_CONNECT2, T_CHOOSE, T_BACK, TEXTS
+    T_PAUSE, T_CONTROLS, T_DRIVING, T_MENUS, T_PRESS, T_RESUME, T_RESTART, T_LEAVE, T_DEFAULTS, T_FULL, T_WINDOW, T_FPS,
+    T_TITLE, T_QUIT, T_ON, T_OFF, T_YES, T_NO, T_FOV, H_RESUME, H_RESTART, H_LEAVE, H_DEFAULTS, H_FULL, H_WINDOW, H_FPS, H_TITLE, H_QUIT, H_CONTROL,
+    H_WAIT, H_WAIT_PAD, Q_RESTART, Q_LEAVE, Q_TITLE, Q_QUIT, Q_RACE_LOST, Q_LOST, N_CONNECT, N_CONNECT2, T_CHOOSE, T_BACK, TEXTS
 };
 static const char *const k_text[TEXTS][5] = {
     [T_PAUSE]    = { "PAUSE", "PAUSE", "PAUSA", "PAUSE", "PAUSA" },
@@ -28,6 +28,8 @@ static const char *const k_text[TEXTS][5] = {
     [T_MENUS]    = { "MENUS", "MENUS", "MENÚS", "MENÜS", "MENU" },
     [T_PRESS]    = { "PRESS...", "APPUYEZ...", "PULSA...", "DRÜCKEN...", "PREMI..." },
     [T_RESUME]   = { "RESUME", "REPRENDRE", "REANUDAR", "FORTSETZEN", "RIPRENDI" },
+    [T_RESTART]  = { "RESTART RACE", "RECOMMENCER", "REINICIAR CARRERA", "RENNEN NEU STARTEN", "RICOMINCIA GARA" },
+    [T_LEAVE]    = { "QUIT RACE", "QUITTER LA COURSE", "SALIR DE LA CARRERA", "RENNEN VERLASSEN", "ESCI DALLA GARA" },
     [T_DEFAULTS] = { "DEFAULT CONTROLS", "COMMANDES PAR DÉFAUT", "CONTROLES INICIALES", "STANDARDSTEUERUNG",
                      "COMANDI PREDEFINITI" },
     [T_FULL]     = { "FULL SCREEN", "PLEIN ÉCRAN", "PANTALLA COMPLETA", "VOLLBILD", "SCHERMO INTERO" },
@@ -41,6 +43,12 @@ static const char *const k_text[TEXTS][5] = {
     [T_NO]       = { "NO", "NON", "NO", "NEIN", "NO" },
     [T_FOV]      = { "FIELD OF VIEW", "CHAMP DE VISION", "CAMPO DE VISIÓN", "SICHTFELD", "CAMPO VISIVO" },
     [H_RESUME]   = { "Go back to the game.", "Revenir au jeu.", "Volver al juego.", "Zurück zum Spiel.", "Torna al gioco." },
+    [H_RESTART]  = { "Begin this race again from the start.", "Reprendre cette course depuis le départ.",
+                     "Empezar esta carrera desde el principio.", "Dieses Rennen von vorn beginnen.",
+                     "Ricomincia questa gara dall'inizio." },
+    [H_LEAVE]    = { "End this race and go to the main menu.", "Arrêter cette course et aller au menu principal.",
+                     "Terminar esta carrera e ir al menú principal.", "Dieses Rennen beenden und zum Hauptmenü gehen.",
+                     "Termina questa gara e vai al menu principale." },
     [H_DEFAULTS] = { "Give every control its usual key and button again.", "Rendre à chaque commande sa touche habituelle.",
                      "Devolver a cada control su tecla y botón iniciales.", "Alle Tasten und Knöpfe wieder wie am Anfang belegen.",
                      "Ridai a ogni comando il tasto iniziale." },
@@ -64,9 +72,16 @@ static const char *const k_text[TEXTS][5] = {
     [H_WAIT_PAD] = { "Press a button. A tap leaves it as it was.", "Appuyez sur un bouton. Touchez l'écran pour annuler.",
                      "Pulsa un botón. Toca la pantalla para cancelar.", "Knopf drücken. Antippen lässt alles, wie es war.",
                      "Premi un pulsante. Tocca lo schermo per annullare." },
+    [Q_RESTART]  = { "Restart the race?", "Recommencer la course ?", "¿Reiniciar la carrera?", "Rennen neu starten?",
+                     "Ricominciare la gara?" },
+    [Q_LEAVE]    = { "Quit the race?", "Quitter la course ?", "¿Salir de la carrera?", "Rennen verlassen?",
+                     "Uscire dalla gara?" },
     [Q_TITLE]    = { "Quit to the title screen?", "Revenir à l'écran titre ?", "¿Ir a la pantalla de título?", "Zum Titelbild gehen?",
                      "Tornare alla schermata del titolo?" },
     [Q_QUIT]     = { "Quit the game?", "Quitter le jeu ?", "¿Salir del juego?", "Spiel beenden?", "Uscire dal gioco?" },
+    [Q_RACE_LOST] = { "What you have driven so far will be lost.", "Ce que vous avez parcouru sera perdu.",
+                     "Se perderá lo que llevas recorrido.", "Das bisher Gefahrene geht verloren.",
+                     "Quanto percorso finora andrà perso." },
     [Q_LOST]     = { "Anything not saved will be lost.", "Ce qui n'est pas sauvegardé sera perdu.", "Se perderá lo que no se haya guardado.",
                      "Nicht Gespeichertes geht verloren.", "Ciò che non è stato salvato andrà perso." },
     [N_CONNECT]  = { "Connect a controller", "Connectez une manette", "Conecta un mando",
@@ -107,7 +122,7 @@ static const char *const k_act[OS_ACTS][5] = {
 };
 
 /* ---- the state ---- */
-enum { ROW_RESUME, ROW_DEFAULTS, ROW_FULL, ROW_FPS, ROW_TITLE, ROW_QUIT, ROWS };
+enum { ROW_RESUME, ROW_RESTART, ROW_LEAVE, ROW_DEFAULTS, ROW_FULL, ROW_FPS, ROW_TITLE, ROW_QUIT, ROWS };
 enum { IN_PANEL, IN_FIRST, IN_SECOND };         /* where the cursor is: the panel, or a column of the controls */
 enum { SECOND = OS_ACT_UP, DRIVE_ROWS = SECOND, MENU_ROWS = OS_ACTS - SECOND };
 
@@ -116,7 +131,7 @@ static int   s_row[ROWS], s_rows;       /* the panel's */
 static int   s_in, s_at;                /* the cursor: where, and the row there */
 static int   s_wait;                    /* the next key or button is for the control chosen */
 static int   s_age;                     /* ticks since it opened */
-static int   s_ask, s_answer;           /* the question over it: ROW_TITLE or ROW_QUIT, 0 none; 0 yes, 1 no */
+static int   s_ask, s_answer;           /* the question over it: the row that asks, 0 none; 0 yes, 1 no */
 static float s_x, s_y;                  /* the pointer, in game pixels */
 static int   s_moved, s_clicked;
 
@@ -141,6 +156,10 @@ static void rows_now(void)
 {
     s_rows = 0;
     s_row[s_rows++] = ROW_RESUME;
+    if (os_race_shown()) {
+        s_row[s_rows++] = ROW_RESTART;
+        s_row[s_rows++] = ROW_LEAVE;
+    }
     if (s_l.controls)
         s_row[s_rows++] = ROW_DEFAULTS;
     if (!HOST_MOBILE)
@@ -288,6 +307,8 @@ static void choose(void)
     case ROW_FPS:
         os_view_set_fps(!os_view_fps());
         break;
+    case ROW_RESTART:
+    case ROW_LEAVE:
     case ROW_TITLE:
     case ROW_QUIT:
         s_ask = s_row[s_at];
@@ -305,8 +326,10 @@ static void answer(void)
     leave();
     if (what == ROW_QUIT)
         os_request_quit();
-    else
+    else if (what == ROW_TITLE)
         os_title_request();
+    else
+        os_race_request(what == ROW_RESTART ? OS_RACE_RESTART : OS_RACE_QUIT);
 }
 
 static void take_next(void)
@@ -640,7 +663,7 @@ static void draw_panel(GfxList *l)
 {
     int i;
     for (i = 0; i < s_rows; i++) {
-        static const int name[ROWS] = { T_RESUME, T_DEFAULTS, T_FULL, T_FPS, T_TITLE, T_QUIT };
+        static const int name[ROWS] = { T_RESUME, T_RESTART, T_LEAVE, T_DEFAULTS, T_FULL, T_FPS, T_TITLE, T_QUIT };
         int row = s_row[i], here = s_in == IN_PANEL && s_at == i;
         GfxColor c = here ? WHITE : BLACK;
         Box b = panel_box(i);
@@ -707,7 +730,7 @@ static void draw_touch(GfxList *l)
 
 static void draw_foot(GfxList *l)
 {
-    static const int help[ROWS] = { H_RESUME, H_DEFAULTS, H_FULL, H_FPS, H_TITLE, H_QUIT };
+    static const int help[ROWS] = { H_RESUME, H_RESTART, H_LEAVE, H_DEFAULTS, H_FULL, H_FPS, H_TITLE, H_QUIT };
     Box b = { s_l.window.x0, s_l.foot, s_l.window.x1, s_l.window.y1 };
     int t = s_wait ? os_touch_screen() ? H_WAIT_PAD : H_WAIT : s_in != IN_PANEL ? H_CONTROL : help[s_row[s_at]];
     float right = s_l.safe.x1 - 7, keys = 0;
@@ -727,13 +750,17 @@ static void draw_foot(GfxList *l)
 
 static void draw_question(GfxList *l)
 {
+    static const int question[ROWS] = {
+        [ROW_RESTART] = Q_RESTART, [ROW_LEAVE] = Q_LEAVE, [ROW_TITLE] = Q_TITLE, [ROW_QUIT] = Q_QUIT
+    };
     const GfxColor red = 0xd02828d8u;
     float mid = (s_l.window.y0 + s_l.window.y1) / 2, size = s_l.tall ? 18 : 15;
     Box s = s_l.safe;
     int i;
     fill(l, s_l.window, 0xd8000000u);
-    text_in(l, (Box){ s.x0 + 12, mid - size * 3.4f, s.x1 - 12, mid - size * 2.2f }, size, 0, WHITE, say(s_ask == ROW_QUIT ? Q_QUIT : Q_TITLE));
-    text_in(l, (Box){ s.x0 + 12, mid - size * 2, s.x1 - 12, mid - size * 0.8f }, size, 0, WHITE, say(Q_LOST));
+    text_in(l, (Box){ s.x0 + 12, mid - size * 3.4f, s.x1 - 12, mid - size * 2.2f }, size, 0, WHITE, say(question[s_ask]));
+    text_in(l, (Box){ s.x0 + 12, mid - size * 2, s.x1 - 12, mid - size * 0.8f }, size, 0, WHITE,
+            say(s_ask == ROW_RESTART || s_ask == ROW_LEAVE ? Q_RACE_LOST : Q_LOST));
     for (i = 0; i < 2; i++) {
         Box b = answer_box(i);
         float side = width(b) * 0.28f;

@@ -194,6 +194,28 @@ void os_title_request(void) { s_to_title = 1; }
 void os_title_done(void) { s_to_title = 0; }
 int  os_title_requested(void) { return s_to_title && !os_dialog_busy(); }
 
+/* ---- and out of a race, the same way ---- */
+static int s_race, s_race_way;
+
+void os_race_here(int yes)
+{
+    s_race = yes;
+    if (!yes)
+        s_race_way = OS_RACE_GO_ON;     /* it ended by itself */
+}
+
+int  os_race_shown(void) { return s_race; }
+void os_race_request(int way) { s_race_way = way; }
+
+int os_race_take(void)
+{
+    int way = s_race_way;
+    s_race_way = OS_RACE_GO_ON;
+    return way;
+}
+
+int os_menu_refused(void) { return os_menu_due() && os_net_busy(); }
+
 /* ---- pictures ---- */
 /* The display's refresh as the host knows it, followed when the window moves to another one. */
 static void read_display(void)

@@ -158,14 +158,17 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 - The controller used last plays; any other takes over once the first is let go. One that comes or goes is named on
   the screen for three seconds.
 - Escape, F1, both sticks pressed in or three fingers open the pause menu over anything (`platform/os/pause.c`). The
-  game and its sound stand still behind it; in a network game it does not open. START in a race is still the game's own
-  pause. Behind the menu is the game's last picture, made small and blurred once, when it opens.
+  game and its sound stand still behind it; in a network game it does not open, and what opens it opens that
+  race's own (`os_menu_refused`). START in a race is still the game's own pause. Behind the menu is the game's last picture, made small and blurred once, when it opens.
 - What is assigned is what the player does (`OS_ACT_*`): some while driving, some in the menus, the field of view in
   both. A key or button does one thing at a time; given to another, the two change places. The menu has keys of its own,
   so no assignment can lock the player out. Each change is written to `keys.cfg` at once.
 - A phone offers controls to change only while a controller is connected; until then the menu has the field of view.
 - "Quit to title" ends whatever runs, by what each part has for that itself (`src/system/BackToTitle.c`), and begins the
   game again without its logos. It waits for a save, a dialog or loading to finish.
+- "Restart race" and "Quit race" are there from the countdown until the player is home (`os_race_here`). The race mode takes
+  them (`os_race_take`) as the answers of the game's own pause menu, so both go the original's way: the same race with the
+  same grid, or the main menu.
 - The game's texts name what the player really presses: the key, or what is printed on the controller's button when
   a controller was used last (`system/PromptText.c`). The texts in the data are not changed.
 - The game steers by the stick from a quarter to about four fifths of its way, for the PSP's loose nub. The
@@ -266,6 +269,9 @@ the host.
   two to three seconds; the host makes no new one meanwhile.
 - A pause menu does not stop the race: the player's hands are off the controls meanwhile. A player who leaves or is silent for
   five seconds is out; when the host leaves, the session ends.
+- Only the host has "Quit race" in that menu. It ends the race for everybody, without a result, and all are back in the lobby
+  (`NetSession_CallOff`): the lobby opens although the host has not seen the race's end, by which the guests know it. A guest
+  has "Leave race" there, which leaves the game.
 - Only the same version with the same data can join. All cars and courses are open in this mode.
 - A race starts when all players are ready, the host too (`NetSession_CanStart`). Another class takes everybody's Ready back,
   another car the player's own.

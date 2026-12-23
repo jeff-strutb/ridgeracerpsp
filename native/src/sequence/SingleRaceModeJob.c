@@ -4,6 +4,7 @@
 #include <stdlib.h>
 
 #include "mode_int.h"
+#include "rr/rr_os.h"
 #include "sequence/InfoBase.h"
 #include "sequence/MainMenuModeJob.h"
 #include "sequence/RaceSetup.h"
@@ -21,7 +22,10 @@ enum { PAD_START_INPUT = 2, PAD_HOME_INPUT = 0x400000 };
 enum { KIND_TIME_ATTACK = 2, KIND_TOUR = 4, KIND_TOUR_LAST = 5 };
 
 /* What the pause menu answers. */
-enum { PAUSE_CONTINUE = 1, PAUSE_RETIRE = 2, PAUSE_TO_MENU = 4, PAUSE_RETRY = 5 };
+enum { PAUSE_CONTINUE = 1, PAUSE_RETRY = 2, PAUSE_TO_MENU = 4, PAUSE_RETIRE = 5 };
+
+/* The script's states with a race in them. */
+enum { SCRIPT_RACE = 8, SCRIPT_PAUSE = 9 };
 
 /* What the result menu answers. */
 enum { RESULT_RETRY = 1, RESULT_TO_CHOICE = 2, RESULT_TO_MENU = 3, RESULT_NEXT_RACE = 4 };
@@ -45,6 +49,7 @@ uint8_t g_newGhostResult;
 CResultMenuData g_screenRequest;
 char g_ghostSaveText[256];
 uint8_t *g_ghostBuffer;
+static int s_raceWay;                   /* OS_RACE_*: what the player chose in the port's own pause menu */
 
 /* @from 0x00d298 */
 void SingleRaceModeJob_InitStatics(void)
@@ -220,12 +225,15 @@ int CSingleRaceModeJob_Step(CSingleRaceModeJob *self)
         ScreenMgr_UpdateScreens(&g_screenManager);
         break;
     }
+    os_race_here((self->base.state == SCRIPT_RACE || self->base.state == SCRIPT_PAUSE) && RaceCanBeLeft());
     return 0;
 }
 
 /* @from 0x009868 */
 void CSingleRaceModeJob_End(CSingleRaceModeJob *self)
 {
+    os_race_here(0);
+    s_raceWay = OS_RACE_GO_ON;
     CSingleRaceModeJob_StoreRaceSetup(self);
 }
 
@@ -582,7 +590,7 @@ void CSingleRaceModeJob_SingleRaceState11StartRaceScene(CSingleRaceModeJob *self
 }
 
 /* @from 0x00ab18
-   START, and leaving the game by HOME, open the pause menu. */
+   START, and leaving the game by HOME, open the pause menu. What was chosen in the port's own goes the same way. */
 void CSingleRaceModeJob_SingleRaceState12RaceRunning(CSingleRaceModeJob *self)
 {
     if (GetRulesResult()) {
@@ -600,7 +608,8 @@ void CSingleRaceModeJob_SingleRaceState12RaceRunning(CSingleRaceModeJob *self)
         self->bgmMenuNo = g_bgmMenuNo;
         CBgm_StartGame(&g_bgm, g_bgmMenuNo);
     }
-    if (CCustomController_Trig(&g_pad[0], PAD_START_INPUT | PAD_HOME_INPUT) && IsRaceRunning()) {
+    s_raceWay = os_race_take();
+    if (s_raceWay || (CCustomController_Trig(&g_pad[0], PAD_START_INPUT | PAD_HOME_INPUT) && IsRaceRunning())) {
         g_mainLoopJob->pauseMenuOpen = true;
         CBgm_PauseMusic(&g_bgm);
         mode_push(&self->base, 7);
@@ -616,13 +625,19 @@ void CSingleRaceModeJob_SingleRaceState13Idle(CSingleRaceModeJob *self)
 /* @from 0x00ac5c */
 void CSingleRaceModeJob_SingleRaceState14PauseMenu(CSingleRaceModeJob *self)
 {
-    switch (StepRaceRulesAndEffects()) {
+    int answer;
+
+    if (!s_raceWay)
+        s_raceWay = os_race_take();
+    answer = s_raceWay == OS_RACE_RESTART ? PAUSE_RETRY : s_raceWay == OS_RACE_QUIT ? PAUSE_TO_MENU : StepRaceRulesAndEffects();
+    s_raceWay = OS_RACE_GO_ON;
+    switch (answer) {
     case PAUSE_CONTINUE:
         g_mainLoopJob->pauseMenuOpen = false;
         CBgm_ResumeMusic(&g_bgm);
         mode_push(&self->base, 6);
         break;
-    case PAUSE_RETRY:
+    case PAUSE_RETIRE:
         CStreamBase_Stop(&g_bgm.base);
         mode_push(&self->base, 10);
         break;
@@ -633,7 +648,7 @@ void CSingleRaceModeJob_SingleRaceState14PauseMenu(CSingleRaceModeJob *self)
         CBgm_StopAndClear(&g_bgm);
         mode_push(&self->base, 9);
         break;
-    case PAUSE_RETIRE:
+    case PAUSE_RETRY:
         CBgm_StopAndClear(&g_bgm);
         mode_push(&self->base, 11);
         break;

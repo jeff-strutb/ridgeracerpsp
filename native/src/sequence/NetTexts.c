@@ -18,6 +18,7 @@ static const char *const s_text[NET_TEXTS][LANGUAGES] = {
     [NT_START] = { "START RACE", "LANCER COURSE", "EMPEZAR", "RENNEN STARTEN", "AVVIA GARA" },
     [NT_LEAVE] = { "LEAVE", "QUITTER", "SALIR", "VERLASSEN", "ESCI" },
     [NT_LEAVE_RACE] = { "LEAVE RACE", "QUITTER LA COURSE", "SALIR DE LA CARRERA", "RENNEN VERLASSEN", "ESCI DALLA GARA" },
+    [NT_QUIT_RACE] = { "QUIT RACE", "ARRÊTER LA COURSE", "TERMINAR CARRERA", "RENNEN BEENDEN", "TERMINA GARA" },
     [NT_HOST] = { "HOST", "HÔTE", "ANFITRIÓN", "HOST", "HOST" },
     [NT_JOINING] = { "Entering the race...", "Accès à la course...", "Entrando en la carrera...",
                      "Rennen wird betreten...", "Ingresso nella gara..." },

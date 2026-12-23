@@ -97,7 +97,7 @@ On a phone it is played with the thumbs, held either way:
   plays, and the game's texts name its buttons, or the keys when the keyboard was used last.
 - **A pause menu** over anything the game shows, with the game blurred behind it: every control by what it does, to be
   given another key or button; the usual ones again; full screen; a counter of the pictures a second; the way back to
-  the title.
+  the title. In a race it also restarts or quits the race.
 - **The original movies.** Their H.264 pictures are the disc's own, bit for bit. Music, voices and sounds are converted
   without loss.
 - **Touch controls.** A steering wheel under the right thumb, which holds the gas as well, and boost and
@@ -112,7 +112,8 @@ On a phone it is played with the thumbs, held either way:
   Bluetooth in any mix, without being paired. The game takes the fastest way there is by itself, and when the Wi-Fi
   drops in a race it goes on over Bluetooth. Host a race or search for one, and meet in a lobby where each player picks
   a car by its maker's emblem, and the host the course, the class allowed and a handicap. The race can start once every
-  player, the host too, has chosen Ready. After the race everybody is back in the lobby. Every machine drives the whole
+  player, the host too, has chosen Ready. After the race everybody is back in the lobby. The host can also
+  quit a race, which takes everybody back there. Every machine drives the whole
   race itself and goes back to correct it when another player's controls arrive late, so your own car answers as it does
   alone.
 - **macOS, iPhone and iPad (Metal), Windows (Direct3D 12, or Direct3D 11 without it), Linux and Android (Vulkan)**

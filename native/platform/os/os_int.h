@@ -130,6 +130,8 @@ void os_menu_draw(GfxList *l);
 void os_menu_mouse(float x, float y, int click);        /* the pointer, 0 to 1 across the picture and down it */
 int  os_title_shown(void);              /* the game is at its title (os_title_here) */
 void os_title_request(void);            /* it is to go there (os_title_requested) */
+int  os_race_shown(void);               /* there is a race that can be left (os_race_here) */
+void os_race_request(int way);          /* OS_RACE_RESTART or OS_RACE_QUIT (os_race_take) */
 
 /* ---- overlay.c ---- */
 void  os_ui_begin(GfxList *l);          /* the state everything here is drawn with */

@@ -35,7 +35,8 @@ int  NetScreens_Step(void);
 /* The car on show and the pictures go. Before another sequence is started. */
 void NetScreens_Close(void);
 
-/* Over the race: whether to go on or leave. 0 while it is open, 1 go on, 2 leave. */
+/* Over the race: whether to go on. 0 while it is open, 1 go on, 2 the other choice: the host's is to quit the race, for
+   everybody, a guest's to leave. */
 void NetScreens_OpenPause(void);
 int  NetScreens_StepPause(void);
 /* The others are not to be heard. */

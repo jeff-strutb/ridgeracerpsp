@@ -1517,7 +1517,7 @@ void NetScreens_OpenPause(void) { s_ui.pauseCursor = 0; }
 
 int NetScreens_StepPause(void)
 {
-    const char *answer[2] = { NetTexts_Message(MSG_CONTINUE), NetTexts_Get(NT_LEAVE_RACE) };
+    const char *answer[2] = { NetTexts_Message(MSG_CONTINUE), NetTexts_Get(g_net.host ? NT_QUIT_RACE : NT_LEAVE_RACE) };
     bool taken;
 
     lay_out(0);

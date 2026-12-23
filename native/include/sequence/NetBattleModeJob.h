@@ -15,8 +15,8 @@ typedef struct NetBattleModeJob {
     int32_t step;
     int32_t frames;             /* in the step */
     int32_t pauseHeld;          /* ticks that the pause button has been held */
-    bool paused;                /* the choice to go on or leave lies over the race */
-    bool leaving;               /* the player has chosen to leave the race */
+    bool paused;                /* the choice to go on or not lies over the race */
+    bool leaving;               /* a guest has chosen to leave the game */
 } NetBattleModeJob;
 
 extern NetBattleModeJob g_netBattleModeJob;     /* defined in system/GameModeJob.c */

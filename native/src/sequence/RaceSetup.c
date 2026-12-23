@@ -10,6 +10,7 @@
 #include "race/MapManager.h"
 #include "race/PlayerInputProxy.h"
 #include "sequence/InfoBase.h"
+#include "sequence/InfoLaps.h"
 #include "sequence/MenuData.h"
 #include "sequence/RacePace.h"
 #include "sequence/RaceSetup.h"
@@ -122,6 +123,13 @@ int IsRaceRunning(void)
     const CInfoRace *info = g_raceSequence->info;
 
     return info ? info->raceRunning : 0;
+}
+
+bool RaceCanBeLeft(void)
+{
+    const CInfoRace *info = g_raceSequence ? g_raceSequence->info : NULL;
+
+    return info && (info->raceRunning || info->state == INFO_COUNTDOWN);
 }
 
 /* @from 0x014a28 */
