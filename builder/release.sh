@@ -8,7 +8,7 @@
 #   --no-build   publish what is in build/builder/dist already; it must be built from HEAD (build.sh writes the commit
 #                to dist/REV): for files built and tried before the release
 #
-# VERSION: 1.0 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
+# VERSION: 1.01 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
 # Running it again at the same version replaces the files of that release.
 set -e
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ for a in "$@"; do
         *) echo "release.sh: --dry-run or --no-build (got $a)" >&2; exit 2 ;;
     esac
 done
-VERSION=${VERSION:-1.0}
+VERSION=${VERSION:-1.01}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=RidgeRacerBuilder-$VERSION-macOS.zip
@@ -45,7 +45,7 @@ fi
 NOTES=$(mktemp)
 trap 'rm -f "$NOTES"' EXIT
 cat > "$NOTES" <<NOTES_END
-Ridge Racer Builder makes the native game of **Ridge Racer** (PSP, 2006) from your own copy of the disc: the decompilation's C, compiled for your device, with no emulator. On a Mac it builds for the Mac, for the iPhone and iPad, and for Android; on Windows, for Windows and Android; on Linux, for Linux and Android.
+Ridge Racer Builder makes the native game of **Ridge Racer** (PSP, 2005) from your own copy of the disc: the decompilation's C, compiled for your device, with no emulator. On a Mac it builds for the Mac, for the iPhone and iPad, and for Android; on Windows, for Windows and Android; on Linux, for Linux and Android.
 
 The game's data is copyrighted, so the builder does not include it. You choose an image of your disc; the builder checks it, converts its cars, courses, music and movies, and makes a game that runs on its own. None of the disc's program code is used, and the image is not needed once the build is done. Nothing else has to be installed: no compiler, no ffmpeg, no Android tools.
 
@@ -82,7 +82,8 @@ Saves are in your own user folder, not with the game, so building again keeps th
 - Network battle: races for two to four players on one local network, Mac, Windows, Linux, iPhone, iPad and Android together. It takes the place of the PSP's wireless battle.
 - iPhones, iPads and Android phones near each other can race without a network: Apple's devices by direct Wi-Fi with each other, Android phones by Wi-Fi Direct, and any mix of them by Bluetooth, without pairing. The game takes the fastest way by itself. This has not been tried between two real phones yet.
 - When the Wi-Fi drops in a race, phones near each other go on over Bluetooth. Each Android host has a Wi-Fi Direct network of its own, so several can play close by.
-- New in 1.0: the touch controls are smaller and drawn closer to the race's own display, and a tapped menu entry is chosen at once. A network race starts only when every player, the host too, has chosen Ready, and back leaves the lobby.
+- The touch controls are smaller and drawn closer to the race's own display, and a tapped menu entry is chosen at once. A network race starts only when every player, the host too, has chosen Ready, and back leaves the lobby.
+- New in 1.01: the pause menu restarts or quits a race. In a network race the host's quit brings everybody back to the lobby.
 - Keyboard and game controllers; touch controls on phones and tablets, held either way.
 - A pause menu over anything (Escape, both sticks pressed in, or three fingers): change every control, full screen, a frame counter, back to the title.
 

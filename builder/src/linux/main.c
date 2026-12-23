@@ -299,7 +299,7 @@ static void page_target(void)
     W *pc, *phone, *l;
     clear_page(1);
     text("<span size='x-large' weight='bold'>Ridge Racer Builder</span>");
-    text("Ridge Racer Builder makes the native game of Ridge Racer (PSP, 2006) from your own copy of the disc: the "
+    text("Ridge Racer Builder makes the native game of Ridge Racer (PSP, 2005) from your own copy of the disc: the "
          "decompilation's C, compiled for your device, with no emulator. Choose what to build it for.");
     pc = gtk.radio_button_new_with_label_from_widget(NULL, "Linux");
     gtk.box_pack_start(s_page_box, pc, 0, 0, 0);

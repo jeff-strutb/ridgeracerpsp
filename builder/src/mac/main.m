@@ -257,7 +257,7 @@ static void check_progress(void *ctx, double f, const char *s)
     };
     NSMutableArray<NSView *> *rows = [NSMutableArray arrayWithArray:@[
         label(@RB_BUILDER, 20, YES),
-        label(@RB_BUILDER " makes the native game of Ridge Racer (PSP, 2006) from your own copy of the disc: the decompilation's "
+        label(@RB_BUILDER " makes the native game of Ridge Racer (PSP, 2005) from your own copy of the disc: the decompilation's "
               @"C, compiled for your device, with no emulator. Choose what to build it for.", 13, NO) ]];
     self.page = 1;
     for (int i = 0; i < 3; i++) {

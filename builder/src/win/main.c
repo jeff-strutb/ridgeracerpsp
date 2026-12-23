@@ -121,7 +121,7 @@ static void page_target(void)
     HWND a, b;
     clear_page(1);
     text(L"Ridge Racer Builder", 24, 20, 540, 32, s_title);
-    text(L"Ridge Racer Builder makes the native game of Ridge Racer (PSP, 2006) from your own copy of the disc: the "
+    text(L"Ridge Racer Builder makes the native game of Ridge Racer (PSP, 2005) from your own copy of the disc: the "
          L"decompilation's C, compiled for your device, with no emulator. Choose what to build it for.", 24, 60, 540, 56, s_font);
     a = add(L"BUTTON", L"Windows", WS_TABSTOP | WS_GROUP | BS_AUTORADIOBUTTON, 24, 128, 540, 24, ID_WINDOWS, s_bold);
     text(L"A program for this PC: Windows 10 or later, 64-bit, drawn with Direct3D 12 or 11; played with the keyboard or a "
