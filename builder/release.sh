@@ -8,7 +8,7 @@
 #   --no-build   publish what is in build/builder/dist already; it must be built from HEAD (build.sh writes the commit
 #                to dist/REV): for files built and tried before the release
 #
-# VERSION: 0.9 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
+# VERSION: 0.91 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
 # Running it again at the same version replaces the files of that release.
 set -e
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ for a in "$@"; do
         *) echo "release.sh: --dry-run or --no-build (got $a)" >&2; exit 2 ;;
     esac
 done
-VERSION=${VERSION:-0.9}
+VERSION=${VERSION:-0.91}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=RidgeRacerBuilder-$VERSION-macOS.zip
@@ -80,6 +80,7 @@ Saves are in your own user folder, not with the game, so building again keeps th
 - The menus' lettering drawn anew in high resolution, in all five languages.
 - The original movies, bit for bit; music, voices and sounds converted without loss.
 - Network battle: races for two to four players on one local network, Mac, Windows, Linux, iPhone, iPad and Android together. It takes the place of the PSP's wireless battle.
+- New in 0.91: iPhones, iPads and Android phones near each other can race without a network. Apple's devices use direct Wi-Fi with each other, Android phones Wi-Fi Direct, and any mix of them Bluetooth, without pairing; the game takes the fastest way by itself. This has not been tried between two real phones yet.
 - Keyboard and game controllers; touch controls on phones and tablets, held either way.
 - A pause menu over anything (Escape, both sticks pressed in, or three fingers): change every control, full screen, a frame counter, back to the title.
 
