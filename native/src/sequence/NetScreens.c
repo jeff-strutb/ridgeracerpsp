@@ -1085,10 +1085,8 @@ static void go_back(void)
         break;
     case PAGE_SEARCH:
     case PAGE_JOIN:
-        leave_game();
-        break;
     case PAGE_LOBBY:
-        s_ui.cursor = s_ui.rows - 1;            /* to LEAVE first: nobody is to drop out by one press too many */
+        leave_game();
         break;
     case PAGE_CAR:
     case PAGE_COURSE:
@@ -1293,6 +1291,7 @@ static bool tap_rows(void)
         }
         if (tapped(b)) {
             s_ui.cursor = i;
+            s_ui.cursorAt = b.y0;               /* the band is there at once */
             if (r->value)
                 change_value(r->act, 1);
             else
