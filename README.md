@@ -9,8 +9,8 @@ back to the original bytes, and the native game made from it for macOS, Windows,
 [retro@strutb.com](mailto:retro@strutb.com)
 
 If you hold the rights to a classic game, I would love to help it live
-again. This repository shows what I do: I take a shipped cartridge back
-to readable, commented source that rebuilds the original ROM byte for
+again. This repository shows what I do: I take a shipped game back
+to readable, commented source that rebuilds the original program byte for
 byte, prove every routine behaves exactly as the original did, and then
 run that source natively on today's hardware, with no emulation of any
 processor. From there the game can grow: 60 frames a second, widescreen,
@@ -32,16 +32,17 @@ If you have a game you would like to see again, write to me at
 
 ## License, and no claim to the game
 
-**I claim no ownership whatsoever of the decompiled source code.** Stunt Race
-FX, its code and its assets belong to its rights holders. The C and assembly
-in this repository are a reconstruction of their work, recovered so that they
-rebuild the original bytes. It is not mine to own, license or give away, and
-nothing here says otherwise. No game data ships in this repository: every
-build starts from your own copy of the cartridge.
+**I claim no ownership whatsoever of the decompiled source code.** *Ridge
+Racer*, its code and its assets belong to its rights holders. The C and C++ in
+this repository are a reconstruction of their work, recovered so that they
+compile back to the original bytes, and the native game's C is made from it.
+It is not mine to own, license or give away, and nothing here says otherwise.
+No game data ships in this repository: every build starts from your own copy
+of the disc.
 
 This project exists for preservation and for love of this game, so that the
-Super FX racer Nintendo and Argonaut made in 1994 can still be read, studied,
-built and played long after the cartridges and hardware it shipped on are
+racer Namco made for the PSP's American launch in 2005 can still be read,
+studied, built and played long after the discs and hardware it shipped on are
 gone.
 
 The work that is my own (the tools, the test harness, the builder and the
