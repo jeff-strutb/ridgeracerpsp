@@ -5,12 +5,14 @@
  *
  *   a row       the page's band is the cursor: a wide low sprite with a text in it. The texts lined up with that
  *               one are the list. Up or down is pressed until the tapped one lies in the band, looking at the
- *               screen after each press (some lists run below a band that stands still, in others it moves),
+ *               page after each press (some lists run below a band that stands still, in others it moves),
  *               and then cross.
  *   an arrow    left or right; one beside another row of values goes to that row first.
  *   between     a page's two arrows: cross, for what they choose.
  *   a square    in the line below a chooser: left or right until it is the marked one.
  *   a prompt    a text that names a button presses it.
+ *
+ * The way there is not seen or heard: the movie runs through it at once, within the tick of the tap (rush).
  *
  * In an upright window the page's parts lie elsewhere; a tap is taken back to where the page has them first.
  *
@@ -54,8 +56,11 @@ static struct {
     float pressedAt;                    /* how far it was when a direction was last pressed */
 } s_go;
 
+/* The movie runs ahead, unseen: directions go straight into it. */
+static SwgPlayer *s_rushing;
 /* A main menu entry chosen by its name: cross follows once the page has turned. */
 static int s_crossIn;
+static uint32_t s_turnBy;               /* the direction it is to turn, not pressed yet */
 /* The main menu is turning this many ticks more: it hears nothing, so a tap waits. */
 enum { TURN = 42 };
 static int s_turning;
@@ -243,6 +248,14 @@ static int is_marked_square(const SwgDrawn *d)
 }
 
 /* ---- on the way ---- */
+static void press_direction(uint32_t button)
+{
+    if (s_rushing)
+        SwgMovieSendKey(s_rushing, button == OS_PAD_UP ? 'w' : button == OS_PAD_DOWN ? 'x' : button == OS_PAD_LEFT ? 'a' : 'd');
+    else
+        os_touch_press(button);
+}
+
 static void go_to(const SwgDrawn *d, uint32_t press)
 {
     memset(&s_go, 0, sizeof s_go);
@@ -275,6 +288,16 @@ static const SwgDrawn *find_goal(void)
     return best;
 }
 
+/* When the movie does not come along unseen, as when it waits for a car's files: the rest at its own pace. */
+static int walk_on(void)
+{
+    if (!s_rushing)
+        return 0;
+    s_go.lost = s_go.stuck = 0;
+    s_rushing = NULL;
+    return 1;
+}
+
 static void go_on(void)
 {
     const SwgDrawn *goal = find_goal(), *band = NULL, *chosen;
@@ -287,7 +310,7 @@ static void go_on(void)
     } else
         band = find_band(&chosen);
     if (!goal || !band) {
-        if (++s_go.lost > 20)
+        if (++s_go.lost > 20 && !walk_on())
             s_go.press = 0;             /* another page */
         return;
     }
@@ -318,7 +341,8 @@ static void go_on(void)
         return;
     if (fabsf(off - s_go.pressedAt) < 1.0f) {
         if (++s_go.stuck > 3) {
-            s_go.press = 0;
+            if (!walk_on())
+                s_go.press = 0;
             return;
         }
     } else {
@@ -334,7 +358,7 @@ static void go_on(void)
     }
     s_go.pressedAt = off;
     s_go.wait = 6;
-    os_touch_press(s_go.square ? (off < 0.0f ? OS_PAD_LEFT : OS_PAD_RIGHT) : (off < 0.0f ? OS_PAD_UP : OS_PAD_DOWN));
+    press_direction(s_go.square ? (off < 0.0f ? OS_PAD_LEFT : OS_PAD_RIGHT) : (off < 0.0f ? OS_PAD_UP : OS_PAD_DOWN));
 }
 
 /* ---- a tap ---- */
@@ -441,7 +465,7 @@ static int tap_main_menu(float x, float y)
             os_touch_press(off < 0.0f ? OS_PAD_UP : OS_PAD_DOWN);
     } else if (off < -60.0f || off > 60.0f) {
         if (x > 200.0f || off > 0.0f) {         /* the game's own name is at the upper left */
-            os_touch_press(off < 0.0f ? OS_PAD_UP : OS_PAD_DOWN);
+            s_turnBy = off < 0.0f ? OS_PAD_UP : OS_PAD_DOWN;
             s_crossIn = TURN;
         }
     } else
@@ -484,6 +508,33 @@ static int tap(const SwgPlayer *p, float x, float y)
     return arrows || rows > 1 || (!rows && SwgMovieKeyClip(p, 'x'));
 }
 
+/* The way to what was tapped, all of it in this tick: the movie's steps up to there are neither drawn nor heard, as
+   are those of a tick that came late. What is left when the movie does not come along goes on tick by tick. */
+static void rush(CBaseMenu *self)
+{
+    enum { MOST = 900 };                /* steps */
+    SwgPlayer *p = menu_player(self);
+
+    s_rushing = p;
+    SwgMovieSetCallback(p, NULL, NULL);
+    if (s_turnBy)
+        press_direction(s_turnBy);
+    s_turnBy = 0;
+    for (int i = 0; i < MOST && s_rushing && (s_go.press || s_crossIn) && !self->moviePlaying && !p->state; i++) {
+        SwgMovieStep(p);
+        if (s_crossIn) {
+            if (--s_crossIn == 0)
+                os_touch_press(OS_PAD_CROSS);
+            continue;
+        }
+        SwgMovieMeasure(p);
+        look(p);
+        go_on();
+    }
+    SwgMovieSetCallback(p, PlayMenuMovieSound, NULL);
+    s_rushing = NULL;
+}
+
 /* ---- each tick ---- */
 void MenuTouchStep(CBaseMenu *self)
 {
@@ -524,9 +575,11 @@ void MenuTouchStep(CBaseMenu *self)
     look(p);
     if (!tapped && !held)
         go_on();
-    else if (tap(p, x, y))
+    else if (tap(p, x, y)) {
         os_touch_take();
-    else if (held)
+        if (s_go.press || s_turnBy)
+            rush(self);
+    } else if (held)
         os_touch_press(OS_PAD_CROSS);   /* it was taken when it came */
 }
 

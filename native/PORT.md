@@ -178,7 +178,8 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
 `src/sequence/MenuTouch.c` finds what a tap in a menu is for.
 
 - The menus are movies without buttons, so a tap is matched with what the movie drew: rows, arrows, squares, the main
-  menu's names. The way there is walked by the game's own presses, so no menu needed a second logic.
+  menu's names. The way there is walked by the game's own presses, so no menu needed a second logic. The movie runs
+  through it within the tick of the tap, unseen and unheard, so a tapped entry is chosen at once.
 - In a race the finger on the wheel holds the gas. There is no pad for it; the brake is stronger.
 - The controls are drawn as the race's display is, not from pictures: tubes of light like the map's, the nitrous bottle
   with what the fullest one holds (`os_touch_nitrous`), the rev counter's line and lit panels, and leaning letters in a

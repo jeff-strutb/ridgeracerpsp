@@ -211,6 +211,7 @@ void SwgMovieRelease(SwgPlayer *self);
 void SwgMovieRestart(SwgPlayer *self);
 void SwgMovieSendPad(SwgPlayer *self);
 void SwgMovieSendPadRepeating(SwgPlayer *self);
+void SwgMovieSendKey(SwgPlayer *self, char key);        /* one of the letters the pad has for a movie */
 void SwgMovieDoNothing(SwgPlayer *self);
 void SwgMovieSetTextureTable(SwgPlayer *self, void *const *textures);
 void *const *SwgMovieGetTextureTable(SwgPlayer *self);
@@ -218,8 +219,9 @@ void SwgMovieAttachMessageText(SwgPlayer *self, void *file);
 SwgTextDrawer *SwgMovieGetTextDrawer(SwgPlayer *self);
 void SwgMovieStep(SwgPlayer *self);
 void SwgMovieDraw(SwgPlayer *self);
+void SwgMovieMeasure(SwgPlayer *self);  /* where everything lies now, without drawing it */
 /* What the movie drew last, in its order, for whoever wants to know what lies where: valid until the movie's next
-   step. text is a text's name ("TEXT003001004"), NULL for a sprite; what is not known to be seen has no size. */
+   step. text is a text's name ("TEXT003001004"), NULL for a sprite; what has never been drawn has no size. */
 typedef struct SwgDrawn {
     const MovieController *clip;
     const char *text;

@@ -147,9 +147,7 @@ void SwgMovieStep(SwgPlayer *self) { Movie_Update(self->movie, 1.0f); }
 /* @from 0x04b2b4 */
 void SwgMovieDraw(SwgPlayer *self)
 {
-    SwgRenderer *r = self->movie->renderer;
-    if (r && r->layout)
-        SwgLayout_Measure(r->layout, self->movie, swg_draws_itself(r));
+    SwgMovieMeasure(self);
     Movie_DrawWithMode(self->movie, 0);
 }
 
@@ -170,7 +168,7 @@ int SwgMovieDrawnCount(const SwgPlayer *self) { return layout_of(self) ? SwgLayo
 
 void SwgMovieGetDrawn(const SwgPlayer *self, int i, SwgDrawn *out)
 {
-    SwgLayout_Get(layout_of(self), self->movie, i, out);
+    SwgLayout_Get(layout_of(self), i, out);
 }
 
 void SwgMoviePoint(const SwgPlayer *self, float *x, float *y)
@@ -206,6 +204,13 @@ const MovieController *SwgMovieKeyClip(const SwgPlayer *self, char key)
     return self->movie ? key_clip(self->movie->root, (uint8_t)key) : NULL;
 }
 
+void SwgMovieMeasure(SwgPlayer *self)
+{
+    SwgRenderer *r = self->movie->renderer;
+    if (r && r->layout)
+        SwgLayout_Measure(r->layout, self->movie, swg_draws_itself(r));
+}
+
 /* @from 0x04b2d4 */
 void SwgMovieSetPaused(SwgPlayer *self, int paused) { self->movie->paused = paused != 0; }
 
@@ -222,7 +227,7 @@ void SwgMovieDoNothing(SwgPlayer *self) { (void)self; }
 /* ---- the pad ---- */
 enum { PAD_FACE = PAD_TRIANGLE | PAD_CIRCLE | PAD_CROSS | PAD_SQUARE };
 
-static void press_key(SwgPlayer *self, char key)
+void SwgMovieSendKey(SwgPlayer *self, char key)
 {
     SwgEvent e = { .type = SWG_EV_DOWN, .a.key = key };
     Movie_OnEvent(self->movie, &e);
@@ -251,10 +256,10 @@ static void send_keys(SwgPlayer *self, uint32_t directions, int vertical, int ho
         if ((pressed & faces[i].button) && !(held & PAD_FACE & ~faces[i].button))
             key = faces[i].key;
     if (key)
-        press_key(self, key);
+        SwgMovieSendKey(self, key);
     for (int i = 0; i < RR_COUNT(others); i++)
         if (pressed & others[i].button)
-            press_key(self, others[i].key);
+            SwgMovieSendKey(self, others[i].key);
 }
 
 /* @from 0x04ad54

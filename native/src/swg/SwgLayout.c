@@ -51,6 +51,8 @@ struct SwgLayout {
     Item *current;
     int32_t *group;             /* scratch of the solver */
     int32_t groupCapacity;
+    struct Said { Box box; uint8_t known; } *said;      /* by a text's name: what it covered last, wherever */
+    int32_t nsaid;
 };
 
 SwgLayout *SwgLayout_New(void) { return SWG_NEW(SwgLayout); }
@@ -61,6 +63,7 @@ void SwgLayout_Delete(SwgLayout *self)
         return;
     SwgHeapFree(self->items);
     SwgHeapFree(self->group);
+    SwgHeapFree(self->said);
     SwgHeapFree(self);
 }
 
@@ -448,6 +451,13 @@ int SwgLayout_Item(SwgLayout *self, MovieController *clip, const SwgPlace *comma
     return 1;
 }
 
+/* The text or picture that an item is, by its number among the movie's names; -1: none. */
+static int text_of(const Item *it, const Movie *movie)
+{
+    const SwgItem *item = &movie->data->items[it->part >> 8 & 0x3fff];
+    return it->sprite < 0 && item->kind == SWG_ITEM_PICTURES ? item->u.picture->index : -1;
+}
+
 /* After it was drawn: notes what a text or picture covered. */
 void SwgLayout_ItemEnd(SwgLayout *self, const SwgPlacement *p)
 {
@@ -457,6 +467,18 @@ void SwgLayout_ItemEnd(SwgLayout *self, const SwgPlacement *p)
         struct SwgSeen *s = find_seen(it->clip, it->part, self->tick);
         s->box = (Box){ n->x0 - p->matrix.tx, n->y0 - p->matrix.ty, n->x1 - p->matrix.tx, n->y1 - p->matrix.ty };
         s->boxed = 1;
+        int text = text_of(it, it->clip->owner);
+        if (text >= self->nsaid) {
+            struct Said *more = SwgHeapAlloc((size_t)(text + 64) * sizeof *more);
+            memset(more, 0, (size_t)(text + 64) * sizeof *more);
+            if (self->nsaid)
+                memcpy(more, self->said, (size_t)self->nsaid * sizeof *more);
+            SwgHeapFree(self->said);
+            self->said = more;
+            self->nsaid = text + 64;
+        }
+        if (text >= 0)
+            self->said[text] = (struct Said){ s->box, 1 };
     }
     self->current = NULL;
     if (self->tall)
@@ -475,17 +497,25 @@ SwgFit SwgLayout_Fit(const SwgLayout *self, int *moves)
 /* ---- what was drawn ---- */
 int SwgLayout_Count(const SwgLayout *self) { return self->count; }
 
-void SwgLayout_Get(const SwgLayout *self, const Movie *movie, int i, SwgDrawn *out)
+void SwgLayout_Get(const SwgLayout *self, int i, SwgDrawn *out)
 {
     const Item *it = &self->items[i];
-    const SwgItem *item = &movie->data->items[it->part >> 8 & 0x3fff];
     const Box *b = &it->box;
+    Box last;
     float s = it->fit.scale;
+    int text = text_of(it, it->clip->owner), known = it->known;
 
     *out = (SwgDrawn){ .clip = it->clip, .sprite = it->sprite, .alpha = it->clip->world.cxform.am };
-    if (it->sprite < 0 && item->kind == SWG_ITEM_PICTURES)
-        out->text = Movie_GetString(it->clip->owner, SWG_NAMES_PICTURE, item->u.picture->index);
-    if (!it->known || it->hidden || it->kind == SWG_DRAWN_NOTHING)
+    if (text >= 0)
+        out->text = Movie_GetString(it->clip->owner, SWG_NAMES_PICTURE, text);
+    if (!known && text >= 0 && text < self->nsaid && self->said[text].known) {
+        /* not drawn here yet, but as large as it was elsewhere (its box is only its origin so far) */
+        last = self->said[text].box;
+        last = (Box){ b->x0 + last.x0, b->y0 + last.y0, b->x0 + last.x1, b->y0 + last.y1 };
+        b = &last;
+        known = 1;
+    }
+    if (!known || it->hidden || it->kind == SWG_DRAWN_NOTHING)
         return;
     out->x0 = (b->x0 - STAGE_W / 2) * s + STAGE_W / 2 + it->fit.dx;
     out->x1 = (b->x1 - STAGE_W / 2) * s + STAGE_W / 2 + it->fit.dx;
