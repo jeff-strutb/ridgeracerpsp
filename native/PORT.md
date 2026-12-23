@@ -271,7 +271,7 @@ the host.
   five seconds is out; when the host leaves, the session ends.
 - Only the host has "Quit race" in that menu. It ends the race for everybody, without a result, and all are back in the lobby
   (`NetSession_CallOff`): the lobby opens although the host has not seen the race's end, by which the guests know it. A guest
-  has "Leave race" there, which leaves the game.
+  has "Leave game" there, and neither quits nor restarts the race for the others.
 - Only the same version with the same data can join. All cars and courses are open in this mode.
 - A race starts when all players are ready, the host too (`NetSession_CanStart`). Another class takes everybody's Ready back,
   another car the player's own.
