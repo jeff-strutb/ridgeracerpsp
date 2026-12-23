@@ -3,7 +3,61 @@
 A decompilation of *Ridge Racer* for the PSP (USA, `BOOT.BIN`) to C and C++ that compiles
 back to the original bytes, and the native game made from it for macOS, Windows, Linux, iPhone, iPad and Android.
 
+## Bring your classic game to a new generation
+
+**Jeffrey Wilbur, Strut B, LLC** ·
+[retro@strutb.com](mailto:retro@strutb.com)
+
+If you hold the rights to a classic game, I would love to help it live
+again. This repository shows what I do: I take a shipped cartridge back
+to readable, commented source that rebuilds the original ROM byte for
+byte, prove every routine behaves exactly as the original did, and then
+run that source natively on today's hardware, with no emulation of any
+processor. From there the game can grow: 60 frames a second, widescreen,
+3D drawn at full resolution on the GPU, new terrain, new camera views, and
+builds for macOS, Windows, Linux, iPhone, iPad and Android, all without
+losing the game your players remember.
+
+- **Preserve** it: source you own and can read, maintain and build on,
+  recovered from the code that shipped, checked against the original at
+  every step.
+- **Remaster** it: modern frame rates, screens and controls, on the
+  platforms your audience plays on today, with the feel of the original
+  intact.
+- **Reach new players**, and give your longtime fans the version they
+  always pictured.
+
+If you have a game you would like to see again, write to me at
+[retro@strutb.com](mailto:retro@strutb.com).
+
+## License, and no claim to the game
+
+**I claim no ownership whatsoever of the decompiled source code.** Stunt Race
+FX, its code and its assets belong to its rights holders. The C and assembly
+in this repository are a reconstruction of their work, recovered so that they
+rebuild the original bytes. It is not mine to own, license or give away, and
+nothing here says otherwise. No game data ships in this repository: every
+build starts from your own copy of the cartridge.
+
+This project exists for preservation and for love of this game, so that the
+Super FX racer Nintendo and Argonaut made in 1994 can still be read, studied,
+built and played long after the cartridges and hardware it shipped on are
+gone.
+
+The work that is my own (the tools, the test harness, the builder and the
+native game's platform code) is dedicated to the public domain under
+[CC0 1.0 Universal](LICENSE). Anyone may use it for any purpose, with no
+permission or credit needed.
+
+**Why CC0.** A preservation project should claim as little as possible. CC0
+asserts nothing over the reconstructed game, and it gives everything that is
+mine to the public domain, with a fallback licence for countries where
+copyright cannot be waived outright. That fallback is why CC0 was chosen over
+the Unlicense, which has the same intent but no fallback.
+
 ## The native game: Ridge Racer Remastered
+
+https://github.com/user-attachments/assets/40bfc1ac-fbbb-4723-a52d-684def222e12
 
 [`native/`](native/PORT.md) is the whole game as a native 64-bit program: races, menus, World Tours, replays,
 movies, music and saves, in about 143,000 lines of C ported from the decompiled source. No processor instructions
