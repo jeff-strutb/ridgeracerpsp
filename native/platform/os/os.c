@@ -376,7 +376,7 @@ static void pictures(int fresh)
 /* The pause menu, in place of the game, which stands still as it does without the focus. */
 static void menu_here(void)
 {
-    uint64_t t0 = host_ticks_ns();
+    uint64_t t0 = now_ns(), took;
     aud_suspend(1);
     os_menu_begin();
     while (os_menu_open() && !s_quit) {
@@ -397,8 +397,12 @@ static void menu_here(void)
     }
     gfx_cut();                          /* the game's next picture has nothing to do with the menu */
     aud_suspend(0);
-    if (!os_args.fast)
-        s_away += host_ticks_ns() - t0;
+    if (!os_args.fast) {
+        took = now_ns() - t0;           /* the game's clock goes back by it, and the pictures' with it */
+        s_away += took;
+        s_show -= (double)took;
+        s_due -= (double)took;
+    }
     s_tick_at = now_ns();
     os_frame_resync();
 }
