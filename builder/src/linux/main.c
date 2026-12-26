@@ -181,7 +181,8 @@ static void find_here(void)
 
 int rb_host_payload(const char *name, char *path, size_t n, char *err, size_t errlen)
 {
-    const char *rel = !strcmp(name, "game-x86_64") ? "linux-x86_64" : !strcmp(name, "game-arm64") ? "linux-arm64" : !strcmp(name, "apk") ? "android/game.apk" : NULL;
+    const char *rel = !strcmp(name, "game-x86_64") ? "linux-x86_64" : !strcmp(name, "game-arm64") ? "linux-arm64"
+                    : !strcmp(name, "apk") ? "android/game.apk" : NULL;
     struct stat st;
     if (rel)
         snprintf(path, n, "%s/%s", s_here, rel);

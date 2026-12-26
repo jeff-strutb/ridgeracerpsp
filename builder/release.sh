@@ -8,7 +8,7 @@
 #   --no-build   publish what is in build/builder/dist already; it must be built from HEAD (build.sh writes the commit
 #                to dist/REV): for files built and tried before the release
 #
-# VERSION: 1.04 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
+# VERSION: 1.05 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
 # Running it again at the same version replaces the files of that release.
 set -e
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ for a in "$@"; do
         *) echo "release.sh: --dry-run or --no-build (got $a)" >&2; exit 2 ;;
     esac
 done
-VERSION=${VERSION:-1.04}
+VERSION=${VERSION:-1.05}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=RidgeRacerBuilder-$VERSION-macOS.zip
@@ -57,7 +57,7 @@ The game's data is copyrighted, so the builder does not include it. You choose a
 | **macOS** 12 or later, Apple silicon and Intel | \`$MAC\`. Unzip it and open Ridge Racer Builder. It is not notarized: if macOS refuses to open it, allow it in System Settings, Privacy & Security. |
 | **Windows** 10 or later, 64-bit | \`$WIN\`. Unzip all of it and run \`RidgeRacerBuilder.exe\`; it needs the \`game\` folder beside it. It is not signed: if SmartScreen stops it, choose More info, then Run anyway. |
 | **Linux** x86-64, glibc 2.31 or later, GTK 3 for the window | \`$LINUX\`. Make it executable and run it. Without a desktop: \`./$LINUX --disc DISC.iso --dest FOLDER --build\`. |
-| **Linux** on 64-bit ARM, glibc 2.35 or later, GTK 3 for the window | \`$LINUX_ARM\`, used the same way. It has not been run on an ARM computer yet. |
+| **Linux** on 64-bit ARM, glibc 2.35 or later, GTK 3 for the window | \`$LINUX_ARM\`, used the same way. |
 
 ### What it needs
 | Your disc image | MD5 |
@@ -83,18 +83,17 @@ Saves are in your own user folder, not with the game, so building again keeps th
 - The menus' lettering drawn anew in high resolution, in all five languages.
 - The original movies, bit for bit; music, voices and sounds converted without loss.
 - Network battle: races for two to four players on one local network, Mac, Windows, Linux, iPhone, iPad and Android together. It takes the place of the PSP's wireless battle.
-- iPhones, iPads and Android phones near each other can race without a network: Apple's devices by direct Wi-Fi with each other, Android phones by Wi-Fi Direct, and any mix of them by Bluetooth, without pairing. The game takes the fastest way by itself. This has not been tried between two real phones yet.
+- iPhones, iPads and Android phones near each other can race without a network: Apple's devices by direct Wi-Fi with each other, Android phones by Wi-Fi Direct, and any mix of them by Bluetooth, without pairing. The game takes the fastest way by itself.
 - When the Wi-Fi drops in a race, phones near each other go on over Bluetooth. Each Android host has a Wi-Fi Direct network of its own, so several can play close by.
 - The touch controls are smaller and drawn closer to the race's own display, and a tapped menu entry is chosen at once. A network race starts only when every player, the host too, has chosen Ready, and back leaves the lobby.
 - The pause menu restarts or quits a race. In a network race the host's quit brings everybody back to the lobby.
 - In a network race a guest's pause menu says Leave game, so that it is not taken for the host's Quit race.
 - The other cars are drawn in full detail at any distance, in the mirror and in replays too.
-- Hits, landings, drifts, nitro, rough ground and the start's wheel spin are felt in the controller, or in the phone when it is played by touch. The pause menu turns it off. It has not been tried with a real controller or phone yet.
-- New in 1.04: the race's display fits the screen. Small windows and phones show it as large as the PSP did; on a larger screen the position, times, course map, mirror and speedometer take up less of the picture, down to a little over half.
+- Hits, landings, drifts, nitro, rough ground and the start's wheel spin are felt in the controller, or in the phone when it is played by touch. The pause menu turns it off.
+- The race's display fits the screen. Small windows and phones show it as large as the PSP did; on a larger screen the position, times, course map, mirror and speedometer take up less of the picture, down to a little over half.
+- New in 1.05: Linux on 64-bit ARM. The builder has a download for it, and on Linux it makes the game for x86-64 or ARM, whichever it runs on.
 - Keyboard and game controllers; touch controls on phones and tablets, held either way.
 - A pause menu over anything (Escape, both sticks pressed in, or three fingers): change every control, full screen, a frame counter, back to the title.
-
-What has not been tried yet is listed in the [README](https://github.com/jeff-strutb/ridgeracerpsp/blob/$REV/README.md#not-done).
 
 Source: [builder/](https://github.com/jeff-strutb/ridgeracerpsp/tree/$REV/builder), [native/](https://github.com/jeff-strutb/ridgeracerpsp/tree/$REV/native). The builder contains FFmpeg's ATRAC3plus decoder, under the LGPL 2.1; its notice is in Licenses.txt in each download and in [builder/LICENSES.txt](https://github.com/jeff-strutb/ridgeracerpsp/blob/$REV/builder/LICENSES.txt).
 NOTES_END

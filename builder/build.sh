@@ -19,7 +19,7 @@
 # The source is HEAD, or REV: a worktree of it at build/builder/tree, so what is released is what is committed.
 # --here takes the files as they are instead, to try something out; release.sh does not take the result.
 #
-# VERSION: 1.04 unless set. Needs a Mac with Xcode, CMake, Ninja, Python 3, mingw-w64, LLVM's lld, squashfs, the
+# VERSION: 1.05 unless set. Needs a Mac with Xcode, CMake, Ninja, Python 3, mingw-w64, LLVM's lld, squashfs, the
 # Android SDK and NDK and a JDK, Boss Rally's tools/toolchains, and a sysroot and an AppImage runtime for ARM
 # (toolchain/env.sh); FFmpeg's source is fetched once (toolchain/atrac3p.sh). The disc image (DISC) and its BOOT.BIN
 # (BOOT) are read to know where the tables are and to prove that nothing of them ships; by default references/ and
@@ -37,7 +37,7 @@ for a in "$@"; do
     esac
     case $a in macos) DO_MAC=1 ;; windows) DO_WIN=1 ;; linux) DO_LINUX=1 ;; esac
 done
-VERSION=${VERSION:-1.04}
+VERSION=${VERSION:-1.05}
 B=$ROOT/build/builder
 DIST=$B/dist
 LOG=$B/log
