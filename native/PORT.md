@@ -124,9 +124,11 @@ own resolution, and there are no bars, no locked shape and no upper limit.
 - **3D:** a wider window sees more to the sides, a taller one more above and below; nothing is stretched
   or cropped. The player's field-of-view setting multiplies the lens freely on top.
 - **What is drawn follows the lens:** every full-screen camera goes through `rr_view_lens`, and every
-  frustum, clip window, visibility set, screen-edge test and level-of-detail distance uses
+  frustum, clip window, visibility set and screen-edge test uses
   the opened view, so nothing pops or is missing at the edges. No bare 480 or 272 in a test for
   "on the screen": use `rr_view()`'s edges.
+- **Cars have one level of detail:** an opponent is always the finest of its file's three drawings, in the mirror too, and
+  keeps its shine at any distance (`CarManager.c`). The original changes to coarser ones from 20 and 30 metres on.
 - **HUD:** each piece keeps its size and shape, anchored to the edge or corner it sat by (`gfx_anchor`).
 - **Full-screen effects** (fades, flashes, clears, flares, reflections) reach the window's edges.
 - **Menus:** laid out as the original in the middle, their background covering the window; what slides
@@ -173,7 +175,10 @@ times the size when the disc is converted (`convert/conv_type.c`, `conv_font.c`)
   a controller was used last (`system/PromptText.c`). The texts in the data are not changed.
 - The game steers by the stick from a quarter to about four fifths of its way, for the PSP's loose nub. The
   controller's own dead zone (0.08) ends where that range begins, so the car answers from the first movement.
-- The PSP has no motor and the game no signal for one, so there is no rumble.
+- The PSP has no motor and the game no signal for one. `src/race/PadRumble.c` makes one from what the game works out for
+  the eye: hits and landings as they shake the camera, slides as they make the tyres smoke, rough ground, nitro and
+  the start's wheel spin. `platform/os/rumble.c` takes it to the controller that plays, or to a phone's own motor while
+  fingers do; said each tick, it ends by itself with the race, in a pause and in a replay. `RR_RUMBLE_LOG=1` prints it.
 
 ## Touch
 

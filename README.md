@@ -96,8 +96,12 @@ On a phone it is played with the thumbs, held either way:
   widths, on true baselines, in all five languages.
 - **Controllers.** Xbox, PlayStation and Switch controllers, with gas and brake on the triggers. The one used last
   plays, and the game's texts name its buttons, or the keys when the keyboard was used last.
+- **Vibration,** which the PSP does not have: hits, landings, drifts, nitro, rough ground and the wheels spinning at the
+  start, in the controller, or in the phone itself when it is played with fingers. The pause menu turns it off.
+- **Cars in full detail at any distance.** The original draws opponents with far fewer triangles from 20 metres on, and
+  again from 30.
 - **A pause menu** over anything the game shows, with the game blurred behind it: every control by what it does, to be
-  given another key or button; the usual ones again; full screen; a counter of the pictures a second; the way back to
+  given another key or button; the usual ones again; full screen; a counter of the pictures a second; vibration; the way back to
   the title. In a race it also restarts or quits the race.
 - **The original movies.** Their H.264 pictures are the disc's own, bit for bit. Music, voices and sounds are converted
   without loss.
@@ -124,8 +128,7 @@ On a phone it is played with the thumbs, held either way:
 
 - **Testing by hand.** The game has been run by machine: the menus, all 24 courses, and a World Tour race to its replay
   and results. It has not been played through, and the credits have not been looked at.
-- **Controllers** are written but have not been tried with a real one. There is no rumble: the PSP has no motor and the
-  game no signal for one.
+- **Controllers** are written but have not been tried with a real one, nor has the vibration, in a controller or a phone.
 - **Sound** has not yet been listened to through speakers.
 - **Network races** have run between copies of the game on one Mac only, with a slow and lossy network imitated: not yet
   between two machines, nor over real Wi-Fi.

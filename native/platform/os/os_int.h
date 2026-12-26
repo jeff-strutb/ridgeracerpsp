@@ -44,6 +44,8 @@ void os_view_fov_step(int dir);     /* 1 wider, -1 narrower, 0 the original's */
 float os_view_fov(void);            /* a multiple of the original's */
 int  os_view_fps(void);             /* the setting: pictures a second are shown */
 void os_view_set_fps(int on);
+int  os_view_vibration(void);       /* the setting: what os_rumble says is felt */
+void os_view_set_vibration(int on);
 int  os_fps(void);                  /* pictures shown in the last second (os.c) */
 void os_view_save(void);            /* writes what the player has changed */
 
@@ -55,6 +57,12 @@ void os_input_focus_lost(void);
 void os_input_frame(void);          /* the state for the tick that begins */
 int  os_input_device(void);         /* used last: 1 a controller, 0 the keyboard, 2 the screen; -1: nothing yet */
 int  os_input_has_pad(void);        /* a controller is connected */
+
+/* ---- rumble.c: the motors ---- */
+void os_rumble_frame(void);         /* once a tick, of the pause menu too: what the game has said goes to them */
+void os_rumble_stop(void);          /* still at once: no tick follows for a while */
+void os_rumble_sample(void);        /* a short one, to feel that it is on */
+int  os_rumble_can(void);           /* there may be a motor: a controller, or a phone that has one */
 
 /* ---- touch.c: fingers ---- */
 void os_touch_event(const host_event *e);

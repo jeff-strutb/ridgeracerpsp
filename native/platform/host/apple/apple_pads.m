@@ -1,4 +1,6 @@
-/* apple_pads.m: game controllers on macOS and iOS, through GameController. */
+/* apple_pads.m: game controllers on macOS and iOS, through GameController, and their motors and the iPhone's own, through
+ * CoreHaptics. */
+#import <CoreHaptics/CoreHaptics.h>
 #import <Foundation/Foundation.h>
 #import <GameController/GameController.h>
 
@@ -87,3 +89,137 @@ int host_pad_read(host_pad *o)
         return 1;
     }
 }
+
+/* ---- motors ----
+   CoreHaptics has no motors, only patterns: each of them plays one without end, whose strength is turned up and down. All
+   of it is on a queue of its own, since starting an engine can take longer than a picture lasts. */
+@interface RrMotor : NSObject
+- (instancetype)initWithEngine:(CHHapticEngine *)engine sharpness:(float)sharpness;
+- (void)run:(float)level;
+@end
+
+static dispatch_queue_t motor_queue(void)
+{
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ q = dispatch_queue_create("rumble", DISPATCH_QUEUE_SERIAL); });
+    return q;
+}
+
+@implementation RrMotor {
+    CHHapticEngine *_engine;
+    id<CHHapticPatternPlayer> _player;  /* while it runs */
+    float _sharpness;
+}
+
+- (instancetype)initWithEngine:(CHHapticEngine *)engine sharpness:(float)sharpness
+{
+    if (!engine || !(self = [super init]))
+        return nil;
+    _engine = engine;
+    _sharpness = sharpness;
+    engine.playsHapticsOnly = YES;      /* the sound is not its business */
+    __weak RrMotor *me = self;
+    engine.stoppedHandler = ^(CHHapticEngineStoppedReason why) {
+        (void)why;
+        dispatch_async(motor_queue(), ^{ [me lost]; });
+    };
+    engine.resetHandler = ^{ dispatch_async(motor_queue(), ^{ [me lost]; }); };
+    return self;
+}
+
+- (void)lost
+{
+    _player = nil;                      /* the next run starts the engine again */
+}
+
+- (BOOL)start:(float)level
+{
+    CHHapticEventParameter *full = [[CHHapticEventParameter alloc]
+        initWithParameterID:CHHapticEventParameterIDHapticIntensity value:1];
+    CHHapticEventParameter *sharp = [[CHHapticEventParameter alloc]
+        initWithParameterID:CHHapticEventParameterIDHapticSharpness value:_sharpness];
+    CHHapticEvent *e = [[CHHapticEvent alloc] initWithEventType:CHHapticEventTypeHapticContinuous
+                                                     parameters:@[ full, sharp ] relativeTime:0
+                                                       duration:GCHapticDurationInfinite];
+    CHHapticDynamicParameter *to = [[CHHapticDynamicParameter alloc]
+        initWithParameterID:CHHapticDynamicParameterIDHapticIntensityControl value:level relativeTime:0];
+    CHHapticPattern *p = [[CHHapticPattern alloc] initWithEvents:@[ e ] parameters:@[ to ] error:nil];
+    if (!p || ![_engine startAndReturnError:nil])
+        return NO;
+    _player = [_engine createPlayerWithPattern:p error:nil];
+    if (![_player startAtTime:CHHapticTimeImmediate error:nil])
+        _player = nil;
+    return _player != nil;
+}
+
+- (void)run:(float)level
+{
+    if (level <= 0) {
+        [_player stopAtTime:CHHapticTimeImmediate error:nil];
+        _player = nil;
+        return;
+    }
+    if (_player) {
+        CHHapticDynamicParameter *to = [[CHHapticDynamicParameter alloc]
+            initWithParameterID:CHHapticDynamicParameterIDHapticIntensityControl value:level relativeTime:0];
+        if ([_player sendParameters:@[ to ] atTime:CHHapticTimeImmediate error:nil])
+            return;
+        _player = nil;
+    }
+    [self start:level];
+}
+@end
+
+/* the controller's: the heavy motor is in its left handle, the light one in its right; or one for both */
+void host_pad_rumble(float heavy, float light)
+{
+    GCController *c;
+    @autoreleasepool {
+        c = playing();
+    }
+    dispatch_async(motor_queue(), ^{
+        static GCController *of;
+        static RrMotor *left, *right, *both;
+        if (c != of) {
+            [left run:0];
+            [right run:0];
+            [both run:0];
+            left = right = both = nil;
+            of = c;
+            NSSet<GCHapticsLocality> *there = c.haptics.supportedLocalities;
+            if ([there containsObject:GCHapticsLocalityLeftHandle] && [there containsObject:GCHapticsLocalityRightHandle]) {
+                left = [[RrMotor alloc] initWithEngine:[c.haptics createEngineWithLocality:GCHapticsLocalityLeftHandle]
+                                             sharpness:0];
+                right = [[RrMotor alloc] initWithEngine:[c.haptics createEngineWithLocality:GCHapticsLocalityRightHandle]
+                                              sharpness:0.7f];
+            } else {
+                both = [[RrMotor alloc] initWithEngine:[c.haptics createEngineWithLocality:GCHapticsLocalityDefault]
+                                             sharpness:0.3f];
+            }
+        }
+        [left run:heavy];
+        [right run:light];
+        [both run:MAX(heavy, light * 0.7f)];
+    });
+}
+
+#if TARGET_OS_IPHONE
+int host_phone_can_rumble(void)
+{
+    static int can = -1;
+    if (can < 0)
+        can = CHHapticEngine.capabilitiesForHardware.supportsHaptics;
+    return can;
+}
+
+void host_phone_rumble(float heavy, float light)
+{
+    dispatch_async(motor_queue(), ^{
+        static RrMotor *own;
+        if (!own)
+            own = [[RrMotor alloc] initWithEngine:[[CHHapticEngine alloc] initAndReturnError:nil] sharpness:0.3f];
+        [own run:MAX(heavy, light * 0.7f)];
+    });
+}
+#endif

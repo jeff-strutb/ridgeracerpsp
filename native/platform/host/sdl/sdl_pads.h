@@ -9,8 +9,9 @@
    runs there) */
 int  sdl_pads_init(int own_thread);
 void sdl_pads_quit(void);
-/* host_pad_read and host_pad_kind of these hosts */
+/* host_pad_read, host_pad_kind and host_pad_rumble of these hosts */
 int  sdl_pads_read(host_pad *p);
 int  sdl_pads_kind(char *name, int n);
+void sdl_pads_rumble(float heavy, float light);
 
 #endif

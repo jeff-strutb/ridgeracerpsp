@@ -47,5 +47,6 @@ void CPlayerInputProxy_EndFrame(CPlayerInputProxy *self);       /* writes out wh
 void CPlayerInputProxy_FinishRecording(CPlayerInputProxy *self);
 void CPlayerInputProxy_ResetChannels(CPlayerInputProxy *self);
 void CPlayerInputProxy_SetLastFrame(CPlayerInputProxy *self, const InputFrame *f);
+int  PlayerDrives(void);                /* a race is on and the player's own car is driven, not a replay's */
 
 #endif

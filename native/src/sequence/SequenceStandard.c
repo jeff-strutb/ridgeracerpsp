@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "race/CarJobCtrl.h"
+#include "race/PadRumble.h"
 #include "race/Race2DBase.h"
 #include "race/RaceEffects.h"
 #include "race/ReplayControl.h"
@@ -78,8 +79,10 @@ int CSequenceStandard_RaceState(CSequenceStandard *self)
         vt->StepInputProxy(&info->base);
     if (!Paused() && info->resultPulse == 0)
         CCarJobCtrlPSP_Step(self->carCtrl);
-    if (!Paused())
+    if (!Paused()) {
         result = vt->Step(&info->base);
+        StepPadRumble();
+    }
     ResetRaceCounterDup();
     if (info->resultPulse < 2)
         PlayReplay(self->camera);

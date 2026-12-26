@@ -112,6 +112,12 @@ int host_pad_kind(char *name, int n)
     return HOST_PADS_NONE;
 }
 
+void host_pad_rumble(float heavy, float light)
+{
+    (void)heavy;
+    (void)light;
+}
+
 int host_pad_read(host_pad *p)
 {
     memset(p, 0, sizeof *p);

@@ -40,7 +40,7 @@ static pthread_cond_t s_news;           /* something below has changed; on the m
 
 static JavaVM *s_vm;
 static jclass s_java;                   /* GameActivity, and its static methods */
-static struct { jmethodID text, tap, message, multicast, ended; } s_call;
+static struct { jmethodID text, tap, rumble, motor, message, multicast, ended; } s_call;
 static AAssetManager *s_assets;
 static char s_files[512], s_outside[512], s_locale[64], s_user[128], s_args[8192];
 
@@ -510,6 +510,23 @@ void host_touch_feedback(void)
         (*env)->CallStaticVoidMethod(env, s_java, s_call.tap);
 }
 
+/* device: a controller's, or -1 for the phone itself */
+static void rumble(int device, float heavy, float light)
+{
+    JNIEnv *env = host_android_env();
+    if (env)
+        (*env)->CallStaticVoidMethod(env, s_java, s_call.rumble, (jint)device, (jfloat)heavy, (jfloat)light,
+                                     (jint)HOST_RUMBLE_MS);
+}
+
+void host_phone_rumble(float heavy, float light) { rumble(-1, heavy, light); }
+
+int host_phone_can_rumble(void)
+{
+    JNIEnv *env = host_android_env();
+    return env && (*env)->CallStaticBooleanMethod(env, s_java, s_call.motor);
+}
+
 /* host_posix.c: a socket has joined a group, or the last such one is closed */
 void host_android_multicast(int on)
 {
@@ -707,6 +724,21 @@ int host_pad_kind(char *name, int n)
     return kind;
 }
 
+void host_pad_rumble(float heavy, float light)
+{
+    static int shaking = -1;            /* the one whose motors run */
+    int i, device;
+    lock();
+    i = pad_now();
+    device = i >= 0 ? s_pad[i].device : -1;
+    unlock();
+    if (shaking >= 0 && shaking != device)      /* another has taken over */
+        rumble(shaking, 0, 0);
+    if (device >= 0 && (heavy > 0 || light > 0 || shaking == device))
+        rumble(device, heavy, light);
+    shaking = heavy > 0 || light > 0 ? device : -1;
+}
+
 /* ---- the process, its folders, its data ---- */
 void host_set_app_name(const char *dir, const char *title)
 {
@@ -883,6 +915,8 @@ JAVA(void, nativeStart)(JNIEnv *env, jclass cls, jobject assets, jstring args, j
     s_java = (*env)->NewGlobalRef(env, cls);
     s_call.text = (*env)->GetStaticMethodID(env, cls, "textInput", "(Z)V");
     s_call.tap = (*env)->GetStaticMethodID(env, cls, "tap", "()V");
+    s_call.rumble = (*env)->GetStaticMethodID(env, cls, "rumble", "(IFFI)V");
+    s_call.motor = (*env)->GetStaticMethodID(env, cls, "hasMotor", "()Z");
     s_call.message = (*env)->GetStaticMethodID(env, cls, "message", "(Ljava/lang/String;Ljava/lang/String;)V");
     s_call.multicast = (*env)->GetStaticMethodID(env, cls, "multicast", "(Z)V");
     s_call.ended = (*env)->GetStaticMethodID(env, cls, "ended", "()V");

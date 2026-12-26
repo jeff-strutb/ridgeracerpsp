@@ -182,8 +182,8 @@ endif()
 
 if(IOS)
     set_target_properties(ridgeracer PROPERTIES MACOSX_BUNDLE OFF)   # ios/build.sh puts the app together
-    foreach(f Foundation UIKit AVFoundation AudioToolbox CoreBluetooth CoreGraphics GameController Network QuartzCore
-              Metal)
+    foreach(f Foundation UIKit AVFoundation AudioToolbox CoreBluetooth CoreGraphics CoreHaptics GameController Network
+              QuartzCore Metal)
         target_link_libraries(ridgeracer PRIVATE "-framework ${f}")
     endforeach()
     target_link_libraries(ridgeracer PRIVATE objc)
@@ -191,7 +191,7 @@ elseif(ANDROID)
     target_link_libraries(ridgeracer PRIVATE android vulkan aaudio log m)
     target_link_options(ridgeracer PRIVATE -Wl,-z,max-page-size=16384)
 elseif(APPLE)
-    foreach(f Cocoa AudioToolbox CoreAudio GameController QuartzCore Metal)
+    foreach(f Cocoa AudioToolbox CoreAudio CoreHaptics GameController QuartzCore Metal)
         target_link_libraries(ridgeracer PRIVATE "-framework ${f}")
     endforeach()
 elseif(WIN32)

@@ -559,3 +559,4 @@ void host_audio_close(void)
 /* ---- game controllers: SDL's (host/sdl/sdl_pads.c) ---- */
 int host_pad_read(host_pad *o) { return sdl_pads_read(o); }
 int host_pad_kind(char *name, int n) { return sdl_pads_kind(name, n); }
+void host_pad_rumble(float heavy, float light) { sdl_pads_rumble(heavy, light); }

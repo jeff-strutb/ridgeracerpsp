@@ -18,6 +18,7 @@
 static SDL_Gamepad *s_pads[PADS];
 static int s_npads, s_up;
 static SDL_JoystickID s_playing;        /* the one used last */
+static SDL_JoystickID s_shaking;        /* the one whose motors run */
 static Uint64 s_looked;                 /* when the list was last looked at (ms) */
 
 int sdl_pads_init(int own_thread)
@@ -179,4 +180,20 @@ int sdl_pads_kind(char *name, int n)
     default:
         return HOST_PADS_XBOX;
     }
+}
+
+void sdl_pads_rumble(float heavy, float light)
+{
+    SDL_JoystickID id;
+    int i, now, runs = heavy > 0 || light > 0;
+    if (!s_up || !s_npads)
+        return;
+    now = playing();
+    id = SDL_GetGamepadID(s_pads[now]);
+    for (i = 0; i < s_npads; i++)       /* another has taken over */
+        if (i != now && s_shaking == SDL_GetGamepadID(s_pads[i]))
+            SDL_RumbleGamepad(s_pads[i], 0, 0, 0);
+    if (runs || s_shaking == id)
+        SDL_RumbleGamepad(s_pads[now], (Uint16)(heavy * 65535.0f), (Uint16)(light * 65535.0f), runs ? HOST_RUMBLE_MS : 0);
+    s_shaking = runs ? id : 0;
 }

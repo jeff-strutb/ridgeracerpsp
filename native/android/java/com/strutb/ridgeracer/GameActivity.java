@@ -3,6 +3,7 @@
  * platform/host/android/host_android.c, which calls the static methods below from the game's thread. */
 package com.strutb.ridgeracer;
 
+import android.annotation.TargetApi;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
@@ -20,8 +21,12 @@ import android.media.AudioManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.CombinedVibration;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Display;
@@ -73,6 +78,7 @@ public final class GameActivity extends Activity
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static GameActivity now;            /* main thread only */
     private static WifiManager.MulticastLock multicast;
+    private static volatile boolean motor;      /* the phone has one */
 
     private Screen screen;
     private AudioFocusRequest audioFocus;
@@ -86,6 +92,7 @@ public final class GameActivity extends Activity
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         now = this;
+        motor = getSystemService(Vibrator.class).hasVibrator();
         Window w = getWindow();
         w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         w.setFormat(PixelFormat.RGBA_8888);
@@ -604,6 +611,59 @@ public final class GameActivity extends Activity
             if (now != null)
                 now.screen.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
         });
+    }
+
+    static boolean hasMotor() {
+        return motor;
+    }
+
+    /* The motors of a controller, or of the phone (-1): the heavy and the light one, 0 to 1, for ms at the most. */
+    @SuppressWarnings("deprecation")
+    static void rumble(int device, float heavy, float light, int ms) {
+        main.post(() -> {
+            if (now == null)
+                return;
+            InputDevice pad = device >= 0 ? InputDevice.getDevice(device) : null;
+            if (device >= 0 && pad == null)
+                return;
+            if (pad != null && Build.VERSION.SDK_INT >= 31 && twoMotors(pad.getVibratorManager(), heavy, light, ms))
+                return;
+            one(pad != null ? pad.getVibrator() : now.getSystemService(Vibrator.class), Math.max(heavy, light * 0.7f), ms);
+        });
+    }
+
+    private static VibrationEffect strong(float level, int ms) {
+        return VibrationEffect.createOneShot(ms, Math.max(1, Math.min(255, Math.round(level * 255))));
+    }
+
+    /* false: it has not two */
+    @TargetApi(31)
+    private static boolean twoMotors(VibratorManager m, float heavy, float light, int ms) {
+        int[] id = m.getVibratorIds();
+        if (id.length < 2)
+            return false;
+        if (heavy <= 0 && light <= 0) {
+            m.cancel();
+            return true;
+        }
+        CombinedVibration.ParallelCombination both = CombinedVibration.startParallel();
+        if (heavy > 0)
+            both.addVibrator(id[0], strong(heavy, ms));
+        if (light > 0)
+            both.addVibrator(id[1], strong(light, ms));
+        m.vibrate(both.combine());
+        return true;
+    }
+
+    /* One that knows only on and off is on for what is strong. */
+    @SuppressWarnings("deprecation")
+    private static void one(Vibrator v, float level, int ms) {
+        boolean fine = v.hasAmplitudeControl();
+        if (level <= 0 || (!fine && level < 0.45f))
+            v.cancel();
+        else
+            v.vibrate(fine ? strong(level, ms) : VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE),
+                      new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
     }
 
     static void message(String title, String text) {

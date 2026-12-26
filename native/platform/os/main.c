@@ -18,6 +18,7 @@ void os_shutdown(void)
         return;
     s_shut = 1;
     os_stats_print();
+    os_rumble_stop();
     os_view_save();
     os_net_close();
     aud_shutdown();

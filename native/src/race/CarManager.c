@@ -125,9 +125,14 @@ void CCarManager_SortCars(CCarManager *self)
     CCarManager_SortEntriesByDepth(self, 0, self->n - 1);
 }
 
-/* How far away a car is for its detail, fading and darkening: its depth over the lens's scale, so that a
-   telephoto lens brings it nearer. A window that is taller than the original's screen shows more above and
-   below but the car as large as before: only what the lens itself opens counts. */
+/* What CCarModel.detail draws. The player's own file has one drawing, the others' three: this one, and two coarser
+   that the original takes from 20000 and 30000 units on, and in the mirror. Here a car is always the finest, so that
+   none changes as it comes nearer. */
+enum { DETAIL_OWN = 0, DETAIL_FINE = 1 };
+
+/* How far away a car is: its depth over the lens's scale, so that a telephoto lens brings it nearer. A window that
+   is taller than the original's screen shows more above and below but the car as large as before: only what the
+   lens itself opens counts. */
 static int SeenDistance(const CView *view, const CCarModel *car)
 {
     float open = view->ownFrame ? 1.0f : view->openY / rr_view()->ky;
@@ -187,7 +192,8 @@ static void SetShadowDepth(CModel *m, const Mat44 *proj)
 
 /* @from 0x0cac88
    Draws the cars of the player's view, in the order of their distance. A car outside it is marked as
-   hidden, unless it is in a jump scene. The shine darkens between 15000 and 30000 units. */
+   hidden, unless it is in a jump scene. The original darkens the shine between 15000 and 30000 units, up to where
+   its coarsest cars have none; here it stays. */
 void CCarManager_DrawCars(CCarManager *self, int flags, CView *view, GfxList *l)
 {
     Matrix proj = view->proj;
@@ -204,9 +210,6 @@ void CCarManager_DrawCars(CCarManager *self, int flags, CView *view, GfxList *l)
 
     WriteStencilBegin(l);
     for (i = 0; i < self->n; i++) {
-        GfxColor tint = 0xffffff;
-        int distance, level = 0;
-
         e = self->order[i];
         car = e->car;
         if (car->hiddenBits)
@@ -219,21 +222,8 @@ void CCarManager_DrawCars(CCarManager *self, int flags, CView *view, GfxList *l)
             continue;
         if (e->kind == KIND_CLEAR)
             continue;
-        distance = SeenDistance(view, car);
-        if (e->kind != KIND_PLAYER) {
-            level = 1;
-            if (distance < -19999)
-                level = distance < -29999 ? 3 : 2;
-        }
-        car->detail = (int8_t)level;
-        if (distance < -29999) {
-            tint = 0;
-        } else if (distance < -14999) {
-            int c = (-30000 - distance) * 255 / -15000;
-
-            tint = (GfxColor)(c | c << 8 | c << 16);
-        }
-        SetModelTint(&car->model, tint);
+        car->detail = e->kind == KIND_PLAYER ? DETAIL_OWN : DETAIL_FINE;
+        SetModelTint(&car->model, 0xffffff);
         CCarModel_DrawFirstPass(car, MODEL_PASS_SHADOW, l);
     }
     WriteStencilOff(l);
@@ -284,8 +274,8 @@ void CCarManager_DrawCars(CCarManager *self, int flags, CView *view, GfxList *l)
 }
 
 /* @from 0x0cb114
-   Draws the cars in the mirror, but the player's, in the reverse order: coarse, dark and without shadows,
-   lights' trails or flares. */
+   Draws the cars in the mirror, but the player's, in the reverse order: dark and without shadows, lights' trails
+   or flares. */
 void CCarManager_DrawSubScreenCars(CCarManager *self, CView *view, GfxList *l)
 {
     int i;
@@ -294,7 +284,6 @@ void CCarManager_DrawSubScreenCars(CCarManager *self, CView *view, GfxList *l)
     for (i = self->n - 1; i >= 0; i--) {
         CarDrawEntry *e = self->order[i];
         CCarModel *car = e->car;
-        int level = 0;
 
         if (car->hiddenBits & 1)
             continue;
@@ -305,9 +294,7 @@ void CCarManager_DrawSubScreenCars(CCarManager *self, CView *view, GfxList *l)
             car->hiddenBits = 2;
             continue;
         }
-        if (e->kind != KIND_CLEAR)
-            level = SeenDistance(view, car) < -29999 ? 3 : 2;
-        car->detail = (int8_t)level;
+        car->detail = e->kind == KIND_CLEAR ? DETAIL_OWN : DETAIL_FINE;
         SetModelTint(&car->model, 0);
         ApplyPalettes(&car->res);
         if (e->kind != KIND_CLEAR)

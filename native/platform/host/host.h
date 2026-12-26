@@ -141,6 +141,9 @@ float host_window_scale(void);
 void host_text_input(int on);
 /* a short tap of the phone's own motor under a finger, where it has one */
 void host_touch_feedback(void);
+/* host_pad_rumble with the phone's own motor in place of a controller's; and whether it has one */
+void host_phone_rumble(float heavy, float light);
+int  host_phone_can_rumble(void);
 #endif
 
 #ifdef __ANDROID__
@@ -191,6 +194,10 @@ int host_pad_read(host_pad *p);         /* 0 when none is connected (*p reads ce
 /* that controller's name, as its maker gives it, and what is printed on its buttons */
 enum { HOST_PADS_NONE, HOST_PADS_XBOX, HOST_PADS_PLAYSTATION, HOST_PADS_NINTENDO };
 int host_pad_kind(char *name, int n);   /* HOST_PADS_... */
+/* The motors of the controller that plays, the heavy one and the light one, 0 to 1 each, where it has them. They run on
+   until told otherwise, but where the system wants an end, no longer than HOST_RUMBLE_MS. */
+enum { HOST_RUMBLE_MS = 800 };
+void host_pad_rumble(float heavy, float light);
 /* 1: a button is down, or a stick or trigger is moved on purpose, not only off its centre */
 static inline int host_pad_in_use(const host_pad *p)
 {

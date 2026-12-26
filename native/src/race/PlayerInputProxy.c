@@ -114,12 +114,20 @@ static InputFrame ReadInputs(const CPlayerInputProxy *self)
     return s;
 }
 
-/* A touch screen shows its wheel and pedals from the countdown until the player is over the line. */
+/* From the countdown until the player is over the line. */
+int PlayerDrives(void)
+{
+    const RaceInfo *r = g_raceInfoOwner;
+
+    return r && r->playerCar && !r->replay && !NetSim_HandsOff() && r->phase != RACE_FINISHED && r->phase != RACE_RESULT;
+}
+
+/* A touch screen shows its wheel and pedals meanwhile. */
 static void SayDriving(void)
 {
     const RaceInfo *r = g_raceInfoOwner;
 
-    if (r && r->playerCar && !r->replay && !NetSim_HandsOff() && r->phase != RACE_FINISHED && r->phase != RACE_RESULT) {
+    if (PlayerDrives()) {
         os_touch_driving(r->playerCar->engine.manual == TRANSMISSION_MANUAL);
         os_touch_nitrous(r->boostGauge);
     }

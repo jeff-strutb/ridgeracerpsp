@@ -103,6 +103,10 @@ void os_pad_set_drive_buttons(uint32_t gas, uint32_t brake);
    stick, which needs far less of one than the PSP's, begins at the one and has the other near its end. */
 void os_pad_set_stick_range(float from, float to);
 
+/* What the player's car does to the hands, 0 to 1: the controller's heavy motor and its light one, or a phone's own
+   while fingers play. Said each tick; not said for a tick, they stand still. */
+void os_rumble(float heavy, float light);
+
 /* ============================================================================================
    Fingers on the screen (phones and tablets; elsewhere nothing ever comes)
    ============================================================================================ */
