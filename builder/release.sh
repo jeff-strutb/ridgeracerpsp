@@ -8,7 +8,7 @@
 #   --no-build   publish what is in build/builder/dist already; it must be built from HEAD (build.sh writes the commit
 #                to dist/REV): for files built and tried before the release
 #
-# VERSION: 1.03 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
+# VERSION: 1.04 unless set. The release is tagged at HEAD as it is when this starts, which must already be on GitHub.
 # Running it again at the same version replaces the files of that release.
 set -e
 cd "$(dirname "$0")/.."
@@ -20,7 +20,7 @@ for a in "$@"; do
         *) echo "release.sh: --dry-run or --no-build (got $a)" >&2; exit 2 ;;
     esac
 done
-VERSION=${VERSION:-1.03}
+VERSION=${VERSION:-1.04}
 TAG=v$VERSION
 DIST=build/builder/dist
 MAC=RidgeRacerBuilder-$VERSION-macOS.zip
@@ -85,8 +85,9 @@ Saves are in your own user folder, not with the game, so building again keeps th
 - The touch controls are smaller and drawn closer to the race's own display, and a tapped menu entry is chosen at once. A network race starts only when every player, the host too, has chosen Ready, and back leaves the lobby.
 - The pause menu restarts or quits a race. In a network race the host's quit brings everybody back to the lobby.
 - In a network race a guest's pause menu says Leave game, so that it is not taken for the host's Quit race.
-- New in 1.03: the other cars are drawn in full detail at any distance, in the mirror and in replays too.
-- New in 1.03: hits, landings, drifts, nitro, rough ground and the start's wheel spin are felt in the controller, or in the phone when it is played by touch. The pause menu turns it off. It has not been tried with a real controller or phone yet.
+- The other cars are drawn in full detail at any distance, in the mirror and in replays too.
+- Hits, landings, drifts, nitro, rough ground and the start's wheel spin are felt in the controller, or in the phone when it is played by touch. The pause menu turns it off. It has not been tried with a real controller or phone yet.
+- New in 1.04: the race's display fits the screen. Small windows and phones show it as large as the PSP did; on a larger screen the position, times, course map, mirror and speedometer take up less of the picture, down to a little over half.
 - Keyboard and game controllers; touch controls on phones and tablets, held either way.
 - A pause menu over anything (Escape, both sticks pressed in, or three fingers): change every control, full screen, a frame counter, back to the title.
 
