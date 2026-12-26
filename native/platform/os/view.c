@@ -65,6 +65,7 @@ void os_view_update(void)
         s_h = h;
     }
     rr_view_update(s_w, s_h, s_fov);
+    rr_view_point(os_touch_scale());
     if (os_touch_screen()) {
         float edge[4], x, k, y;
         os_touch_safe_area(edge);

@@ -390,6 +390,8 @@ double host_display_hz(void)
 
 void *host_window_handle(void) { return (__bridge void *)s_layer; }
 
+float host_window_scale(void) { return s_win ? (float)[s_win backingScaleFactor] : 1.0f; }
+
 /* The layer's drawable is kept at the view's size in pixels: a renderer draws one pixel per window
    pixel. */
 void host_window_pixels(int *w, int *h)

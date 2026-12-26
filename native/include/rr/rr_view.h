@@ -33,12 +33,16 @@ typedef struct RrView {
     float foot_y;               /* in an upright window it goes above them instead: this far up from the lower edge */
     float edge_k;               /* what is anchored to an edge is drawn this much larger: 1 but in an upright window */
     float race_top;             /* and there the race's display begins this far below the top: the mirror is above it */
+    float race_k;               /* the race's display and mirror are drawn this much smaller, on top of edge_k: 1 in a
+                                   window of up to 960 x 544 points, down to 272 / 480 on a large screen */
 } RrView;
 
 /* This frame's view. It changes only between frames. */
 const RrView *rr_view(void);
 /* The platform's: the window's size and the setting for the next frame. */
 void rr_view_update(int win_w, int win_h, float lens);
+/* The same for how many of the window's pixels are a point, the size things have on the desk or in the hand. */
+void rr_view_point(float pixels);
 /* The same for how much of each edge is hidden, in the window's pixels, and for the pedals' corner. */
 void rr_view_safe(float left, float top, float right, float bottom);
 void rr_view_foot(float x, float k, float y);

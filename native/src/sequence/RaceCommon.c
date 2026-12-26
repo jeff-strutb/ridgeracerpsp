@@ -394,7 +394,7 @@ void DrawSubScreen(RaceView *mirror, RaceView *view, int unused)
     (void)unused;
     os_touch_below((float)(bottom + border));
     gfx_object(l, NULL, 0);
-    gfx_anchor(l, GFX_ANCHOR_TOP);
+    gfx_anchor(l, GFX_ANCHOR_MIRROR | GFX_ANCHOR_TOP);
     gfx_disable(l, GFX_DEPTH_TEST);
     gfx_disable(l, GFX_BLEND);
     DrawRect2D(r, (GfxColor)(g_subScreenBorderBlue << 16 | g_subScreenBorderGreen << 8 | g_subScreenBorderRed)

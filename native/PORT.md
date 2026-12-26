@@ -129,7 +129,11 @@ own resolution, and there are no bars, no locked shape and no upper limit.
   "on the screen": use `rr_view()`'s edges.
 - **Cars have one level of detail:** an opponent is always the finest of its file's three drawings, in the mirror too, and
   keeps its shine at any distance (`CarManager.c`). The original changes to coarser ones from 20 and 30 metres on.
-- **HUD:** each piece keeps its size and shape, anchored to the edge or corner it sat by (`gfx_anchor`).
+- **HUD:** each piece keeps its shape, anchored to the edge or corner it sat by (`gfx_anchor`).
+- **HUD size:** the race's display, its mirror and the names over the cars follow the size of the window in points, not
+  pixels (`RrView.race_k`, `platform/gfx/view.c`). Up to 960 x 544 they fill what they did on the PSP. In a larger window
+  they grow no further until 480 of their pixels, not 272, fill its height, and keep that share from there on. Menus,
+  the replay's band and the touch controls are not part of it.
 - **Full-screen effects** (fades, flashes, clears, flares, reflections) reach the window's edges.
 - **Menus:** laid out as the original in the middle, their background covering the window; what slides
   in and out does so from the window's edges.
@@ -137,7 +141,7 @@ own resolution, and there are no bars, no locked shape and no upper limit.
 - Mirrors, reflections and pictures in a frame of their own keep their own shape.
 - The view changes what is seen, never what happens: game logic, physics, the computer's cars and replays do
   not depend on it.
-- At 480:272 and the default field of view the picture is the original's.
+- At 480:272, up to 960 x 544 points, and the default field of view the picture is the original's.
 
 ## Lettering
 

@@ -145,15 +145,11 @@ int os_touch_screen(void)
 }
 
 /* pixels in a point */
-static float scale(void)
+float os_touch_scale(void)
 {
     float k;
     script_open();
-#if HOST_MOBILE
-    k = host_window_scale();
-#else
-    k = s_script_scale;
-#endif
+    k = s_script ? s_script_scale : host_window_scale();
     return k > 0.1f ? k : 1.0f;
 }
 
@@ -202,7 +198,7 @@ typedef struct Screen {
 static Screen screen(void)
 {
     const RrView *v = rr_view();
-    float k = scale(), edge[4];
+    float k = os_touch_scale(), edge[4];
     Screen s;
 
     os_touch_safe_area(edge);
@@ -219,7 +215,7 @@ static Screen screen(void)
 static Point to_game(Point p)
 {
     const RrView *v = rr_view();
-    float k = v->w * scale() / (float)v->win_w;
+    float k = v->w * os_touch_scale() / (float)v->win_w;
     return (Point){ v->x0 + p.x * k, v->y0 + p.y * k };
 }
 
@@ -258,13 +254,13 @@ static Pads pads(const Screen *s)
     top = fmaxf(s->y0, 6) + 2;
     if (s_below_ticks) {
         const RrView *v = rr_view();
-        top = fmaxf(top, (v->safe_y0 - v->y0 + s_below) * (float)v->win_w / (v->w * scale()) + 2);
+        top = fmaxf(top, (v->safe_y0 - v->y0 + s_below * v->race_k) * (float)v->win_w / (v->w * os_touch_scale()) + 2);
     }
     p.pause = (Rect){ s->w / 2 - 28, top, 56, 44 };
     p.view = (Rect){ s->w / 2 + 34, top, 56, 44 };
     if (rr_view()->tall) {              /* on either side of the mirror, above the race's display */
         const RrView *v = rr_view();
-        float beside = (v->w - 182 * v->edge_k) / 2 / s->game;
+        float beside = (v->w - 182 * v->edge_k * v->race_k) / 2 / s->game;
         top = fmaxf(s->y0 + v->race_top / s->game / 2 - 22, 6);
         p.pause = (Rect){ fminf(fmaxf(beside / 2 - 28, 0), 24), top, 56, 44 };
         p.view = (Rect){ s->w - p.pause.x - 56, top, 56, 44 };
@@ -464,7 +460,7 @@ static void rest_fingers(void)
 void os_touch_event(const host_event *e)
 {
     const RrView *v = rr_view();
-    float k = scale();
+    float k = os_touch_scale();
     Point at = { e->x * (float)v->win_w / k, e->y * (float)v->win_h / k };
     Finger *f = NULL;
     int i;
@@ -931,8 +927,8 @@ static void draw_begin(GfxList *l)
     gfx_anchor(l, GFX_ANCHOR_CENTRE);
     s_n = 0;
     s_list = l;
-    s_soft = 1 / scale();
-    s_k = v->w * scale() / (float)v->win_w;
+    s_soft = 1 / os_touch_scale();
+    s_k = v->w * os_touch_scale() / (float)v->win_w;
     s_x = v->x0;
     s_y = v->y0;
 }

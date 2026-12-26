@@ -92,6 +92,8 @@ On a phone it is played with the thumbs, held either way:
 - **The window's own pixels.** Everything is drawn at the window's resolution, not at the console's 480 x 272.
 - **Any window, any shape, any field of view.** A wider or taller window shows more of the course, and the race display
   moves out with the window's edges. `[` and `]` narrow and widen the lens, `\` puts it back.
+- **A race display that fits the screen.** Small windows and phones show it as large as the PSP did. On a larger screen
+  the position, times, course map, mirror and speedometer take up less of the picture, down to a little over half.
 - **High-resolution lettering.** The menus' two fonts are drawn anew, fitted to the original's shapes, weights and
   widths, on true baselines, in all five languages.
 - **Controllers.** Xbox, PlayStation and Switch controllers, with gas and brake on the triggers. The one used last

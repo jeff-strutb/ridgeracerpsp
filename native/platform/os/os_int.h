@@ -80,6 +80,7 @@ int  os_touch_typing(void);         /* it is up */
 void os_touch_escape(void);         /* the phone's back, outside the dialogs */
 void os_touch_safe_area(float edge[4]);     /* host_safe_area: left, top, right, bottom */
 void os_touch_foot(float *x, float *k, float *y);     /* rr_view_foot, for the pedals */
+float os_touch_scale(void);          /* pixels in a point, on a computer's display too */
 float os_touch_points(float n);      /* n points in game pixels */
 void os_touch_hints(GfxList *l, const char *text, float y);     /* os_ui_hints as buttons to tap */
 void os_pad_drive_buttons(uint32_t *gas, uint32_t *brake);      /* os_pad_set_drive_buttons' */

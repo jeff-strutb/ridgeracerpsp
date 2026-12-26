@@ -364,6 +364,19 @@ void host_window_pixels(int *w, int *h)
     }
 }
 
+float host_window_scale(void)
+{
+    static UINT (WINAPI *dpi)(HWND);    /* Windows 10 1607 on */
+    static int asked;
+    UINT n;
+    if (!asked) {
+        asked = 1;
+        dpi = (UINT (WINAPI *)(HWND))(void *)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");
+    }
+    n = s_win && dpi ? dpi(s_win) : 0;
+    return n ? (float)n / 96.0f : 1.0f;
+}
+
 int host_poll_event(host_event *ev, uint32_t wait_ms)
 {
     MSG m;

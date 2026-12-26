@@ -163,7 +163,7 @@ void CDispName_Render(CDispName *self, CView *view, Vec4 *pos, GfxList *l)
         k = g_nameMinSize;
     if (g_nameMaxSize < w)
         k = g_nameMaxSize;
-    k = k / w * win->edge_k;            /* larger where the window's 480 pixels are few points */
+    k = k / w * win->edge_k * win->race_k;  /* larger where the window's 480 pixels are few points, smaller where many */
     w = w * k;
     h = h * k;
     x -= self->width * 0.5f * w;

@@ -243,6 +243,12 @@ void host_window_pixels(int *w, int *h)
         *w = *h = 0;
 }
 
+float host_window_scale(void)
+{
+    float k = s_win ? SDL_GetWindowDisplayScale(s_win) : 1.0f;
+    return k > 0.0f ? k : 1.0f;
+}
+
 int host_linux_vk_extensions(const char *const **names, uint32_t *n)
 {
     static int loaded;

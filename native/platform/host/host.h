@@ -130,12 +130,13 @@ void *host_window_handle(void);
 /* the drawing area in the display's own pixels, high-density displays too, the layer kept to it on
    macOS (0 x 0 without a window) */
 void host_window_pixels(int *w, int *h);
+/* pixels in a point: 1/160 inch or near it on a phone, the size of what a finger aims at; on a computer the unit its
+   desktop is laid out in. 1 without a window */
+float host_window_scale(void);
 #if HOST_MOBILE
 /* how much of each edge of the drawing area, in its pixels, a finger or the eye cannot use: the camera's housing,
    round corners, the system's own bars. The picture goes under them, what must be read or touched does not. */
 void host_safe_area(float *left, float *top, float *right, float *bottom);
-/* pixels in a point, 1/160 inch or near it: the size of what a finger aims at */
-float host_window_scale(void);
 /* The phone's own keyboard comes up (1) or goes (0). What is typed comes as HOST_EV_CHAR, its return as 13, its delete
    as 8; put away by the player, it sends 27. host_safe_area's bottom covers it while it is up. */
 void host_text_input(int on);

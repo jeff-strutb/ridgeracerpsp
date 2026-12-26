@@ -10,10 +10,14 @@
 
 enum { GAME_W = 480, GAME_H = 272 };
 enum { MIRROR_H = 52, COLUMN_H = 155 };         /* a race's mirror and the columns at the sides, from the top */
+/* The race's display on a large screen. One of its pixels is at most two points, which it is in a window of 960 x 544,
+   until 480 of them, not 272, fill the window's height; from there on it keeps that share of the window. */
+#define RACE_POINTS 2.0f
+#define RACE_LEAST  (272.0f / 480.0f)
 
-static RrView s_view = { 0, 0, GAME_W, GAME_H, GAME_W, GAME_H, 1, 1, 1, GAME_W, GAME_H, 0, 0, 0, GAME_W, GAME_H, 0, 1, 0, 1, 0 };
+static RrView s_view = { 0, 0, GAME_W, GAME_H, GAME_W, GAME_H, 1, 1, 1, GAME_W, GAME_H, 0, 0, 0, GAME_W, GAME_H, 0, 1, 0, 1, 0, 1 };
 static int s_nextW = GAME_W, s_nextH = GAME_H;
-static float s_nextLens = 1.0f;
+static float s_nextLens = 1.0f, s_nextPoint = 1.0f;
 static float s_nextSafe[4];             /* left, top, right, bottom, in pixels */
 static float s_nextFootX, s_nextFootK = 1.0f, s_nextFootY;
 static int s_begun;                     /* a tick has been submitted: changes wait for the next */
@@ -53,8 +57,11 @@ void gfx_view_next(void)
         float k = (v->h * 0.42f - (v->safe_y0 - v->y0)) / (MIRROR_H + COLUMN_H);
 
         v->edge_k = k < 1.0f ? 1.0f : k > 1.7f ? 1.7f : k;
-        v->race_top = MIRROR_H * v->edge_k;
     }
+    v->race_k = RACE_POINTS * s_nextPoint * v->h / ((float)v->win_h * v->edge_k);
+    v->race_k = v->race_k < RACE_LEAST ? RACE_LEAST : v->race_k > 1.0f ? 1.0f : v->race_k;
+    if (v->tall)
+        v->race_top = MIRROR_H * v->edge_k * v->race_k;
     s_begun = 1;
 }
 
@@ -77,6 +84,11 @@ void rr_view_update(int win_w, int win_h, float lens)
         gfx_view_next();
         s_begun = 0;
     }
+}
+
+void rr_view_point(float pixels)
+{
+    s_nextPoint = pixels > 0.1f ? pixels : 1.0f;
 }
 
 void rr_view_safe(float left, float top, float right, float bottom)
@@ -106,6 +118,8 @@ static void place_tall(const RrView *v, int anchor, float p[4])
         if ((anchor & GFX_ANCHOR_LEFT) && v->foot_y > 0.0f)
             bottom = v->h - v->foot_y;
     }
+    if (anchor & (GFX_ANCHOR_RACE | GFX_ANCHOR_MIRROR))
+        k *= v->race_k;
     p[0] = p[2] = k;
     p[1] = anchor & GFX_ANCHOR_LEFT ? v->safe_x0 - v->x0
          : anchor & GFX_ANCHOR_RIGHT ? v->safe_x1 - v->x0 - GAME_W * k : (v->w - GAME_W * k) * 0.5f;
@@ -129,18 +143,17 @@ void gfx_view_place(const RrView *v, int anchor, float p[4])
     } else if (v->tall && anchor != GFX_ANCHOR_CENTRE) {
         place_tall(v, anchor, p);
     } else {
-        if (anchor & GFX_ANCHOR_LEFT)
-            p[1] = v->safe_x0 - v->x0;
-        else if (anchor & GFX_ANCHOR_RIGHT)
-            p[1] = v->w - GAME_W - (v->x1 - v->safe_x1);
-        if (anchor & GFX_ANCHOR_TOP)
-            p[3] = v->safe_y0 - v->y0;
-        else if (anchor & GFX_ANCHOR_BOTTOM)
-            p[3] = v->h - GAME_H - (v->y1 - v->safe_y1);
+        float k = anchor & (GFX_ANCHOR_RACE | GFX_ANCHOR_MIRROR) ? v->race_k : 1.0f;
+
+        p[0] = p[2] = k;
+        p[1] = anchor & GFX_ANCHOR_LEFT ? v->safe_x0 - v->x0
+             : anchor & GFX_ANCHOR_RIGHT ? v->w - GAME_W * k - (v->x1 - v->safe_x1) : (v->w - GAME_W * k) * 0.5f;
+        p[3] = anchor & GFX_ANCHOR_TOP ? v->safe_y0 - v->y0
+             : anchor & GFX_ANCHOR_BOTTOM ? v->h - GAME_H * k - (v->y1 - v->safe_y1) : (v->h - GAME_H * k) * 0.5f;
         if (v->foot_x > 0.0f && (anchor & ~GFX_ANCHOR_RACE) == (GFX_ANCHOR_LEFT | GFX_ANCHOR_BOTTOM)) {
-            p[0] = p[2] = v->foot_k;            /* beside the pedals */
+            p[0] = p[2] = fminf(v->foot_k, k);  /* beside the pedals */
             p[1] = v->foot_x;
-            p[3] = v->h - GAME_H * v->foot_k - (v->y1 - v->safe_y1);
+            p[3] = v->h - GAME_H * p[2] - (v->y1 - v->safe_y1);
         }
     }
 }
