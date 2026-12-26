@@ -5,7 +5,7 @@
  *   this Mac has it (rb_ios_signing), else unsigned for the player to sign
  * Android: "Ridge Racer.apk", the package with assets/rrdata.bin, signed with a key of the player's own (apk.c)
  * Windows, Linux: the folder "Ridge Racer" with the program and rrdata.bin; on Linux also a launcher for the
- *   folder where it is, "Ridge Racer.desktop"
+ *   folder where it is, "Ridge Racer.desktop", unless the game is for another processor than this computer's
  *
  * rrdata.bin is the disc's data as the game reads it, made here by native/convert.
  *
@@ -38,13 +38,14 @@ extern char **environ;
 const char *rb_target_name(int t)
 {
     return t == RB_MACOS ? "Mac" : t == RB_IOS ? "iPhone and iPad" : t == RB_ANDROID ? "Android"
-         : t == RB_LINUX ? "Linux" : "Windows";
+         : t == RB_LINUX ? "Linux" : t == RB_LINUX_ARM ? "Linux (ARM)" : "Windows";
 }
 
 const char *rb_output_name(int t)
 {
     return t == RB_MACOS ? RB_PRODUCT ".app" : t == RB_IOS ? RB_PRODUCT ".ipa" : t == RB_ANDROID ? RB_PRODUCT ".apk"
-         : RB_PRODUCT;
+         : t == RB_WINDOWS || t == RB_LINUX_HERE ? RB_PRODUCT
+         : t == RB_LINUX_ARM ? RB_PRODUCT " (ARM)" : RB_PRODUCT " (x86-64)";
 }
 
 void rb_output_path(const rb_job *job, char *out, size_t n)
@@ -246,7 +247,8 @@ static int stage(Build *b)
         snprintf(dir, sizeof dir, "%s", b->made);
         rb_join(b->data, sizeof b->data, dir, t == RB_MACOS ? "Contents/Resources/" DATA : DATA);
     }
-    if (!rb_host_payload(t == RB_IOS ? "ios-app" : "game", from, sizeof from, b->run.err, b->run.errlen))
+    if (!rb_host_payload(t == RB_IOS ? "ios-app" : t == RB_LINUX ? "game-x86_64" : t == RB_LINUX_ARM ? "game-arm64" : "game",
+                         from, sizeof from, b->run.err, b->run.errlen))
         return 0;
     return rb_copy_tree(from, dir) ? 1 : FAIL(b, "cannot copy the game to %s", dir);
 }
@@ -374,11 +376,13 @@ static int finish_folder(Build *b)
 
     if (!write_marker(b, b->made))
         return 0;
-    if (b->job->target != RB_LINUX)
+    if (b->job->target == RB_WINDOWS)
         return 1;
     rb_output_path(b->job, out, sizeof out);
     rb_join(path, sizeof path, b->made, RB_PRODUCT);
     rb_set_exec(path);
+    if (b->job->target != RB_LINUX_HERE)                /* (a launcher names the folder on the computer it is for) */
+        return 1;
     snprintf(buf, sizeof buf,
              "[Desktop Entry]\n"
              "Type=Application\n"

@@ -3,7 +3,7 @@
 #include <string.h>
 #include "rb.h"
 
-static const char *const kName[] = { "mac", "ios", "windows", "linux", "android" };     /* by target */
+static const char *const kName[] = { "mac", "ios", "windows", "linux-x86_64", "linux-arm64", "android" };  /* by target */
 
 static int usage(const int *targets, int n)
 {
@@ -43,7 +43,7 @@ int rb_read_args(int argc, char **argv, const int *targets, int ntargets, rb_arg
         } else if (!strcmp(k, "--target")) {
             int found = 0;
             for (int t = 0; t < ntargets; t++)
-                if (!strcmp(v, kName[targets[t]])) {
+                if (!strcmp(v, kName[targets[t]]) || (targets[t] == RB_LINUX_HERE && !strcmp(v, "linux"))) {
                     out->target = targets[t];
                     found = 1;
                 }

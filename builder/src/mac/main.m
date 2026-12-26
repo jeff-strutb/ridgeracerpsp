@@ -253,7 +253,8 @@ static void check_progress(void *ctx, double f, const char *s)
     static NSString *const kWhat[] = {
         @"An app for this Mac: macOS 12 or later, Apple silicon and Intel.",
         @"An app for iOS and iPadOS 16 or later, played by touch or with a game controller.",
-        @"An app for phones and tablets with Android 10 or later and Vulkan 1.1, played by touch or with a game controller.",
+        @"An app for Android 10 or later with Vulkan 1.1, on ARM (64-bit) or x86-64: the one .apk is for both. Played by touch or "
+        @"with a game controller.",
     };
     NSMutableArray<NSView *> *rows = [NSMutableArray arrayWithArray:@[
         label(@RB_BUILDER, 20, YES),

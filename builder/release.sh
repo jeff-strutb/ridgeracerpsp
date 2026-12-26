@@ -26,6 +26,7 @@ DIST=build/builder/dist
 MAC=RidgeRacerBuilder-$VERSION-macOS.zip
 WIN=RidgeRacerBuilder-$VERSION-Windows.zip
 LINUX=RidgeRacerBuilder-$VERSION-Linux-x86_64.AppImage
+LINUX_ARM=RidgeRacerBuilder-$VERSION-Linux-arm64.AppImage
 
 if [ -n "$(git status --porcelain -- builder native)" ]; then
     echo "release.sh: builder/ or native/ has uncommitted changes; commit them first" >&2
@@ -38,14 +39,15 @@ if [ -z "$DRY" ]; then
     if [ -n "$BUILD" ]; then
         VERSION=$VERSION REV=$REV builder/build.sh
     fi
-    [ "$(cat $DIST/REV 2> /dev/null)" = "$REV" ] && [ -f "$DIST/$MAC" ] && [ -f "$DIST/$WIN" ] && [ -f "$DIST/$LINUX" ] ||
+    [ "$(cat $DIST/REV 2> /dev/null)" = "$REV" ] && [ -f "$DIST/$MAC" ] && [ -f "$DIST/$WIN" ] && [ -f "$DIST/$LINUX" ] &&
+        [ -f "$DIST/$LINUX_ARM" ] ||
         { echo "release.sh: the files in $DIST are not built from HEAD ($REV); build them first" >&2; exit 1; }
 fi
 
 NOTES=$(mktemp)
 trap 'rm -f "$NOTES"' EXIT
 cat > "$NOTES" <<NOTES_END
-Ridge Racer Builder makes the native game of **Ridge Racer** (PSP, 2005) from your own copy of the disc: the decompilation's C, compiled for your device, with no emulator. On a Mac it builds for the Mac, for the iPhone and iPad, and for Android; on Windows, for Windows and Android; on Linux, for Linux and Android.
+Ridge Racer Builder makes the native game of **Ridge Racer** (PSP, 2005) from your own copy of the disc: the decompilation's C, compiled for your device, with no emulator. On a Mac it builds for the Mac, for the iPhone and iPad, and for Android; on Windows, for Windows and Android; on Linux, x86-64 or ARM, for Linux on either processor and Android.
 
 The game's data is copyrighted, so the builder does not include it. You choose an image of your disc; the builder checks it, converts its cars, courses, music and movies, and makes a game that runs on its own. None of the disc's program code is used, and the image is not needed once the build is done. Nothing else has to be installed: no compiler, no ffmpeg, no Android tools.
 
@@ -55,6 +57,7 @@ The game's data is copyrighted, so the builder does not include it. You choose a
 | **macOS** 12 or later, Apple silicon and Intel | \`$MAC\`. Unzip it and open Ridge Racer Builder. It is not notarized: if macOS refuses to open it, allow it in System Settings, Privacy & Security. |
 | **Windows** 10 or later, 64-bit | \`$WIN\`. Unzip all of it and run \`RidgeRacerBuilder.exe\`; it needs the \`game\` folder beside it. It is not signed: if SmartScreen stops it, choose More info, then Run anyway. |
 | **Linux** x86-64, glibc 2.31 or later, GTK 3 for the window | \`$LINUX\`. Make it executable and run it. Without a desktop: \`./$LINUX --disc DISC.iso --dest FOLDER --build\`. |
+| **Linux** on 64-bit ARM, glibc 2.35 or later, GTK 3 for the window | \`$LINUX_ARM\`, used the same way. It has not been run on an ARM computer yet. |
 
 ### What it needs
 | Your disc image | MD5 |
@@ -68,9 +71,9 @@ A build takes about 2 GB, and up to 4 GB while it is made.
 ### What it makes
 - **Mac:** \`Ridge Racer.app\`, for macOS 12 or later.
 - **iPhone and iPad** (iOS 16 or later), from the Mac: \`Ridge Racer.ipa\`. When your Mac has Xcode signing (a certificate with a provisioning profile), it is signed with that, ready to install from Xcode or Apple Configurator. Otherwise the builder says so and you sign it yourself, for example with AltStore or Sideloadly.
-- **Android** (10 or later, with Vulkan 1.1), from any of the three: \`Ridge Racer.apk\`, signed with a key made for you and kept on your computer. Builds from the same computer update an installed game and keep its saves.
+- **Android** (10 or later, with Vulkan 1.1), from any of them: \`Ridge Racer.apk\`, one file for ARM (64-bit) and x86-64 devices, signed with a key made for you and kept on your computer. Builds from the same computer update an installed game and keep its saves.
 - **Windows:** a folder, \`Ridge Racer\`, with \`Ridge Racer.exe\` in it. It draws with Direct3D 12, or 11 where that is missing.
-- **Linux:** a folder, \`Ridge Racer\`, with the program and a launcher in it. It draws with Vulkan. Add to Applications puts it in your desktop's menu, where Steam's Add a Non-Steam Game finds it.
+- **Linux:** a folder, \`Ridge Racer\`, with the program and a launcher in it. It draws with Vulkan. Add to Applications puts it in your desktop's menu, where Steam's Add a Non-Steam Game finds it. The game for the other processor has that in its folder's name and is copied to the computer it is for.
 
 Saves are in your own user folder, not with the game, so building again keeps them.
 
@@ -105,10 +108,10 @@ if gh release view "$TAG" > /dev/null 2>&1; then
     # the same version again: its tag moves to the source that these files are from
     git tag -f "$TAG" "$REV" > /dev/null
     git push -q -f origin "refs/tags/$TAG"
-    gh release upload "$TAG" "$DIST/$MAC" "$DIST/$WIN" "$DIST/$LINUX" --clobber
+    gh release upload "$TAG" "$DIST/$MAC" "$DIST/$WIN" "$DIST/$LINUX" "$DIST/$LINUX_ARM" --clobber
     gh release edit "$TAG" --notes-file "$NOTES"
 else
-    gh release create "$TAG" "$DIST/$MAC" "$DIST/$WIN" "$DIST/$LINUX" --target "$REV" \
+    gh release create "$TAG" "$DIST/$MAC" "$DIST/$WIN" "$DIST/$LINUX" "$DIST/$LINUX_ARM" --target "$REV" \
         --title "Ridge Racer Builder $VERSION" --notes-file "$NOTES"
 fi
 gh release view "$TAG" --json url -q .url

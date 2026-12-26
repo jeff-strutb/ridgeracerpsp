@@ -7,7 +7,11 @@
 #                                                               the Mac, the iPhone and iPad, or Android
 #   build/builder/dist/RidgeRacerBuilder-VERSION-Windows.zip    Ridge Racer Builder\RidgeRacerBuilder.exe and game\,
 #                                                               x64: builds for Windows or Android
-#   build/builder/dist/RidgeRacerBuilder-VERSION-Linux-x86_64.AppImage    builds for Linux or Android
+#   build/builder/dist/RidgeRacerBuilder-VERSION-Linux-x86_64.AppImage    for a PC, and
+#   build/builder/dist/RidgeRacerBuilder-VERSION-Linux-arm64.AppImage     for a 64-bit ARM processor: each builds for
+#                                                               Linux on either processor, or Android
+#
+# The .apk that each of them makes is for ARM and x86-64 both.
 #
 # Each carries the game (native/) compiled with none of the disc's data in it, and the converter that takes the data
 # from the player's own disc image. check_payload.py proves the first before anything is packaged.
@@ -16,9 +20,10 @@
 # --here takes the files as they are instead, to try something out; release.sh does not take the result.
 #
 # VERSION: 1.04 unless set. Needs a Mac with Xcode, CMake, Ninja, Python 3, mingw-w64, LLVM's lld, squashfs, the
-# Android SDK and NDK and a JDK, and Boss Rally's tools/toolchains (toolchain/env.sh); FFmpeg's source is fetched
-# once (toolchain/atrac3p.sh). The disc image (DISC) and its BOOT.BIN (BOOT) are read to know where the tables are
-# and to prove that nothing of them ships; by default references/ and orig/us/, here or in the main checkout.
+# Android SDK and NDK and a JDK, Boss Rally's tools/toolchains, and a sysroot and an AppImage runtime for ARM
+# (toolchain/env.sh); FFmpeg's source is fetched once (toolchain/atrac3p.sh). The disc image (DISC) and its BOOT.BIN
+# (BOOT) are read to know where the tables are and to prove that nothing of them ships; by default references/ and
+# orig/us/, here or in the main checkout.
 set -e
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -66,7 +71,7 @@ echo "Ridge Racer Builder $VERSION, from $REV"
 rm -f "$DIST/REV"
 cd "$TREE"
 . builder/toolchain/env.sh
-WSTRIP=x86_64-w64-mingw32-strip         # (mingw-w64's binutils read ELF too)
+WSTRIP=x86_64-w64-mingw32-strip
 
 run atrac3p builder/toolchain/atrac3p.sh
 
@@ -103,20 +108,25 @@ if [ -n "$DO_WIN" ]; then
     set -- "$@" "$P/windows/Ridge Racer.exe"
 fi
 if [ -n "$DO_LINUX" ]; then
-    run game-linux cross linux
-    mkdir -p "$P/linux"
-    $WSTRIP -o "$P/linux/Ridge Racer" "$G/bare-linux/ridgeracer"
-    # SDL's assertions name the files that it was built from: without the folder of this computer they were in
-    python3 - "$P/linux/Ridge Racer" "$RR_TOOLCHAINS/" <<'PY'
+    run sdl3-arm64 native/tools/toolchains/sdl3-arm64.sh
+    for A in x86_64 arm64; do
+        [ $A = arm64 ] && SYS=linux-arm64 || SYS=linux
+        D=$P/linux-$A
+        run game-linux-$A cross $SYS
+        mkdir -p "$D"
+        "$LLVM_BIN/llvm-strip" -o "$D/Ridge Racer" "$G/bare-$SYS/ridgeracer"
+        # SDL's assertions name the files that it was built from: without the folder of this computer they were in
+        python3 - "$D/Ridge Racer" "$RR_TOOLCHAINS/" <<'PY'
 import re, sys
 path, folder = sys.argv[1], sys.argv[2].encode()
 b = open(path, 'rb').read()
 b = re.sub(re.escape(folder) + rb'([^\0]*)', lambda m: m.group(1) + bytes(len(folder)), b)
 open(path, 'wb').write(b)
 PY
-    chmod 755 "$P/linux/Ridge Racer"
-    cp native/icon/linux.png "$P/linux/icon.png"
-    set -- "$@" "$P/linux/Ridge Racer"
+        chmod 755 "$D/Ridge Racer"
+        cp native/icon/linux.png "$D/icon.png"
+        set -- "$@" "$D/Ridge Racer"
+    done
 fi
 
 # ---- the builder's own program for each system ----
@@ -124,7 +134,7 @@ builder() { # SYSTEM OUT COMPILER ARGS...: the core, the converter and FFmpeg's 
     sys=$1 out=$2
     shift 2
     # shellcheck disable=SC2046
-    "$@" -std=gnu17 -O2 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing "-ffile-prefix-map=$B/=" \
+    "$@" -std=gnu17 -O2 -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -fsigned-char "-ffile-prefix-map=$B/=" \
         -DRRC_LIBRARY -DRR_TABLES_DATA=1 "-DRB_VERSION=\"$VERSION\"" -Inative/include -Inative/platform \
         -Inative/convert -Ibuilder/src/core "-I$RR_BUILD_TOOLS/atrac3p/$sys/include" \
         builder/src/core/*.c $(ls native/convert/*.c | grep -v conv_at3.c) native/platform/audio/flac.c \
@@ -162,13 +172,16 @@ HEADER
     set -- "$@" "$WIN/RidgeRacerBuilder.exe"
 fi
 if [ -n "$DO_LINUX" ]; then
-    AD=$W/linux/RidgeRacerBuilder.AppDir
-    SHARE=$AD/usr/share/ridge-racer-builder
-    mkdir -p "$AD/usr/bin" "$SHARE/game"
     LIBS="-ldl -lm -lpthread"
-    run builder-linux builder linux "$AD/usr/bin/RidgeRacerBuilder" "$LINUXCC" -static-libgcc builder/src/linux/main.c
-    $WSTRIP "$AD/usr/bin/RidgeRacerBuilder"
-    set -- "$@" "$AD/usr/bin/RidgeRacerBuilder"
+    for A in x86_64 arm64; do
+        [ $A = arm64 ] && CPU=aarch64 || CPU=$A
+        AD=$W/linux-$A/RidgeRacerBuilder.AppDir
+        mkdir -p "$AD/usr/bin"
+        run builder-linux-$A builder linux-$A "$AD/usr/bin/RidgeRacerBuilder" "$LINUXCC" $CPU -static-libgcc \
+            builder/src/linux/main.c
+        "$LLVM_BIN/llvm-strip" "$AD/usr/bin/RidgeRacerBuilder"
+        set -- "$@" "$AD/usr/bin/RidgeRacerBuilder"
+    done
 fi
 
 # ---- nothing of the disc, and nothing of this computer ----
@@ -204,14 +217,21 @@ if [ -n "$DO_WIN" ]; then
     (cd "$W/win" && zip -qrX "$DIST/RidgeRacerBuilder-$VERSION-Windows.zip" "Ridge Racer Builder")
 fi
 
-# ---- Linux: the AppImage: its runtime, and after it a squashfs of the AppDir ----
+# ---- Linux: the AppImages: the runtime, and after it a squashfs of the AppDir ----
 if [ -n "$DO_LINUX" ]; then
-    cp -R "$P/linux" "$P/android" "$SHARE/game/"
-    cp "$W/Licenses.txt" "$SHARE/"
-    ln -s usr/bin/RidgeRacerBuilder "$AD/AppRun"
-    cp native/icon/linux.png "$AD/ridge-racer-builder.png"
-    ln -s ridge-racer-builder.png "$AD/.DirIcon"
-    cat > "$AD/ridge-racer-builder.desktop" <<DESKTOP
+    rm -f "$DIST"/RidgeRacerBuilder-*-Linux-*.AppImage
+    for A in x86_64 arm64; do
+        [ $A = arm64 ] && RUNTIME=$ARM_RUNTIME || RUNTIME=$RR_TOOLCHAINS/linux/appimage/runtime-x86_64
+        AD=$W/linux-$A/RidgeRacerBuilder.AppDir
+        SHARE=$AD/usr/share/ridge-racer-builder
+        IMAGE=$DIST/RidgeRacerBuilder-$VERSION-Linux-$A.AppImage
+        mkdir -p "$SHARE/game"
+        cp -R "$P/linux-x86_64" "$P/linux-arm64" "$P/android" "$SHARE/game/"
+        cp "$W/Licenses.txt" "$SHARE/"
+        ln -s usr/bin/RidgeRacerBuilder "$AD/AppRun"
+        cp native/icon/linux.png "$AD/ridge-racer-builder.png"
+        ln -s ridge-racer-builder.png "$AD/.DirIcon"
+        cat > "$AD/ridge-racer-builder.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=Ridge Racer Builder
@@ -222,11 +242,10 @@ Terminal=false
 Categories=Game;
 X-AppImage-Version=$VERSION
 DESKTOP
-    mksquashfs "$AD" "$W/builder.squashfs" -root-owned -noappend -no-xattrs -comp zstd -quiet -no-progress
-    rm -f "$DIST"/RidgeRacerBuilder-*-Linux-x86_64.AppImage
-    cat "$RR_TOOLCHAINS/linux/appimage/runtime-x86_64" "$W/builder.squashfs" \
-        > "$DIST/RidgeRacerBuilder-$VERSION-Linux-x86_64.AppImage"
-    chmod 755 "$DIST/RidgeRacerBuilder-$VERSION-Linux-x86_64.AppImage"
+        mksquashfs "$AD" "$W/builder-$A.squashfs" -root-owned -noappend -no-xattrs -comp zstd -quiet -no-progress
+        cat "$RUNTIME" "$W/builder-$A.squashfs" > "$IMAGE"
+        chmod 755 "$IMAGE"
+    done
 fi
 
 if [ -z "$HERE" ]; then

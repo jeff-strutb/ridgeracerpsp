@@ -1,9 +1,10 @@
 #!/bin/sh
 # Builds the game and its data.
 #
-#   native/build.sh [macos|linux|windows] [--render R] [--no-data] [--no-media] [cmake -D options]
+#   native/build.sh [macos|linux|linux-arm64|windows] [--render R] [--no-data] [--no-media] [cmake -D options]
 #
 #   macos, linux, windows   the system to build for (default: this one); the others are cross builds
+#   linux-arm64             Linux on a 64-bit ARM processor, as a cross build; a cross build for linux is for x86-64
 #   --render R              metal, vulkan, d3d or null (default: the system's own)
 #   --no-data               only the program, not rrdata.bin
 #   --no-media              rrdata.bin without music and movies
@@ -20,7 +21,7 @@ case $(uname -s) in
 esac
 sys=$here targets="ridgeracer rrdata" render="" media=OFF
 for a in "$@"; do
-    case $a in macos|linux|windows) sys=$a ;; esac
+    case $a in macos|linux|linux-arm64|windows) sys=$a ;; esac
 done
 out=build/native/$sys
 n=$#
@@ -29,7 +30,7 @@ while [ "$n" -gt 0 ]; do                # what is not ours stays for cmake
     shift
     n=$((n - 1))
     case $a in
-        macos|linux|windows) ;;
+        macos|linux|linux-arm64|windows) ;;
         --render) render=$1; shift; n=$((n - 1)) ;;
         --no-data) targets=ridgeracer ;;
         --no-media) media=ON ;;
@@ -42,6 +43,7 @@ if [ -n "$render" ]; then
     set -- "$@" "-DRR_RENDER=$render"
     out=$out-$render
 fi
+[ "$sys" != linux-arm64 ] || native/tools/toolchains/sdl3-arm64.sh
 if [ "$sys" != "$here" ]; then
     set -- "$@" "-DCMAKE_TOOLCHAIN_FILE=$PWD/native/tools/toolchains/$sys.cmake"
 fi

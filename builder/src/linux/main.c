@@ -1,6 +1,6 @@
 /* main.c: the release builder's Linux front end (GTK 3, loaded while it runs).
  *
- *   1 what to build for: this computer, or Android (an .apk)
+ *   1 what to build for: this computer, Linux on the other processor (x86-64 or ARM), or Android (an .apk)
  *   2 the player's own disc image, checked by MD5, and the folder to build into
  *   3 the build (core/build.c), with progress
  *   4 the result: the game's folder (which the player can add to the desktop's applications, where Steam's Add a
@@ -11,7 +11,7 @@
  * AppImage in usr/share/ridge-racer-builder/game beside usr/bin, else in game/ beside the builder.
  *
  * Arguments fill in the choices, and --build builds in the terminal, with no window (core/cli.c):
- *   --target linux|android  --dest DIR  --disc FILE  --build */
+ *   --target linux|linux-x86_64|linux-arm64|android  --dest DIR  --disc FILE  --build */
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <limits.h>
@@ -181,7 +181,7 @@ static void find_here(void)
 
 int rb_host_payload(const char *name, char *path, size_t n, char *err, size_t errlen)
 {
-    const char *rel = !strcmp(name, "game") ? "linux" : !strcmp(name, "apk") ? "android/game.apk" : NULL;
+    const char *rel = !strcmp(name, "game-x86_64") ? "linux-x86_64" : !strcmp(name, "game-arm64") ? "linux-arm64" : !strcmp(name, "apk") ? "android/game.apk" : NULL;
     struct stat st;
     if (rel)
         snprintf(path, n, "%s/%s", s_here, rel);
@@ -193,8 +193,9 @@ int rb_host_payload(const char *name, char *path, size_t n, char *err, size_t er
 }
 
 /* ---- state ---- */
-static const int kTargets[] = { RB_LINUX, RB_ANDROID };
-static W *s_wnd, *s_page_box, *s_bar, *s_status, *s_build, *s_disctext, *s_destlabel, *s_buttons, *s_android;
+enum { OTHER = RB_LINUX_HERE == RB_LINUX ? RB_LINUX_ARM : RB_LINUX, TARGETS = 3 };     /* Linux, not for this computer */
+static const int kTargets[TARGETS] = { RB_LINUX_HERE, OTHER, RB_ANDROID };
+static W *s_wnd, *s_page_box, *s_bar, *s_status, *s_build, *s_disctext, *s_destlabel, *s_buttons, *s_choice[TARGETS];
 static int s_page, s_checking, s_percent, s_result, s_dest_chosen, s_quit;
 static volatile int s_cancel;
 static rb_args s_a;                      /* the choices */
@@ -216,7 +217,8 @@ static void clear_page(int page)
     s_buttons = gtk.box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk.widget_set_halign(s_buttons, GTK_ALIGN_END);
     gtk.box_pack_end(s_page_box, s_buttons, 0, 0, 0);
-    s_bar = s_status = s_build = s_disctext = s_destlabel = s_android = NULL;
+    s_bar = s_status = s_build = s_disctext = s_destlabel = NULL;
+    memset(s_choice, 0, sizeof s_choice);
 }
 
 /* fmt is markup; the strings that go into it are escaped */
@@ -287,33 +289,46 @@ static void quit(void) { gtk.main_quit(); }
 
 static void on_target(void)
 {
-    if (!s_android)
-        return;
-    s_a.target = gtk.toggle_button_get_active(s_android) ? RB_ANDROID : RB_LINUX;
+    for (int i = 0; i < TARGETS; i++)
+        if (s_choice[i] && gtk.toggle_button_get_active(s_choice[i]))
+            s_a.target = kTargets[i];
     if (!s_dest_chosen)
         rb_default_dest(s_a.target, s_a.dest, sizeof s_a.dest);
 }
 
 static void page_target(void)
 {
-    W *pc, *phone, *l;
+    static const char *const kArm = "Linux on ARM", *const kPc = "Linux on x86-64";
+    static const char *const kArmWhat = "a computer or handheld with a 64-bit ARM processor and glibc 2.35 or later (any distribution "
+                                        "from 2022 on)";
+    static const char *const kPcWhat = "a PC or a Steam Deck, x86-64 with glibc 2.31 or later (any distribution from 2020 on)";
+    char what[512];
+    W *w[TARGETS], *l;
+    int arm = RB_LINUX_HERE == RB_LINUX_ARM;
     clear_page(1);
     text("<span size='x-large' weight='bold'>Ridge Racer Builder</span>");
     text("Ridge Racer Builder makes the native game of Ridge Racer (PSP, 2005) from your own copy of the disc: the "
          "decompilation's C, compiled for your device, with no emulator. Choose what to build it for.");
-    pc = gtk.radio_button_new_with_label_from_widget(NULL, "Linux");
-    gtk.box_pack_start(s_page_box, pc, 0, 0, 0);
-    l = text("A program for this computer or a Steam Deck: x86-64, glibc 2.31 or later (any distribution from 2020 on), "
-             "drawn with Vulkan; played with the keyboard or a game controller.");
-    gtk.widget_set_margin_start(l, 26);
-    phone = gtk.radio_button_new_with_label_from_widget(pc, "Android (an .apk)");
-    gtk.box_pack_start(s_page_box, phone, 0, 0, 0);
-    l = text("An app for phones and tablets with Android 10 or later and Vulkan 1.1, played by touch or with a game "
-             "controller.");
-    gtk.widget_set_margin_start(l, 26);
-    gtk.toggle_button_set_active(s_a.target == RB_ANDROID ? phone : pc, 1);
-    s_android = phone;
-    on(phone, "toggled", on_target, NULL);
+    for (int i = 0; i < TARGETS; i++) {
+        int is_arm = i ? !arm : arm;                    /* (of the first two) */
+        w[i] = gtk.radio_button_new_with_label_from_widget(i ? w[0] : NULL, i == 2 ? "Android (an .apk)" : is_arm ? kArm : kPc);
+        gtk.box_pack_start(s_page_box, w[i], 0, 0, 0);
+        if (i == 2)
+            snprintf(what, sizeof what, "An app for phones, tablets and handhelds with Android 10 or later and Vulkan 1.1, ARM "
+                     "(64-bit) or x86-64: the one .apk is for both. Played by touch or with a game controller.");
+        else
+            snprintf(what, sizeof what, "%s %s, drawn with Vulkan; played with the keyboard or a game controller.",
+                     i ? "Not for this computer: a program for" : "For this computer: a program for", is_arm ? kArmWhat : kPcWhat);
+        l = text(what);
+        gtk.widget_set_margin_start(l, 26);
+    }
+    for (int i = 0; i < TARGETS; i++)
+        if (s_a.target == kTargets[i])
+            gtk.toggle_button_set_active(w[i], 1);
+    for (int i = 0; i < TARGETS; i++) {
+        s_choice[i] = w[i];
+        on(w[i], "toggled", on_target, NULL);
+    }
     button("Continue", page_disc, 1);
     show();
 }
@@ -366,8 +381,7 @@ static void page_disc(void)
 static void page_build(void)
 {
     clear_page(3);
-    text(s_a.target == RB_ANDROID ? "<span size='x-large' weight='bold'>Building Ridge Racer for Android</span>"
-                                  : "<span size='x-large' weight='bold'>Building Ridge Racer for Linux</span>");
+    markup(text(""), "<span size='x-large' weight='bold'>Building Ridge Racer for %s</span>%s", rb_target_name(s_a.target), "");
     s_bar = gtk.progress_bar_new();
     gtk.box_pack_start(s_page_box, s_bar, 0, 0, 8);
     s_status = text("Starting");
@@ -387,6 +401,13 @@ static void page_result(void)
                  "opened it. From a computer: <tt>adb install -r \"Ridge Racer.apk\"</tt>");
             text("It is signed with a key made for you, kept in <tt>~/.local/share/Ridge Racer Builder</tt>. Builds from this "
                  "computer go over an installed one and keep its saves.");
+            button("Done", quit, 0);
+            button("Open Folder", open_folder, 1);
+        } else if (s_a.target == OTHER) {
+            text("It is for another processor than this computer's. Copy the whole folder to the computer it is for and start "
+                 "<tt>Ridge Racer</tt> in it.");
+            text("It is played with the keyboard or a game controller; Escape, or both sticks pressed in, opens the pause menu. "
+                 "Saves are in <tt>~/.local/share/Ridge Racer</tt> there, not with the game.");
             button("Done", quit, 0);
             button("Open Folder", open_folder, 1);
         } else {
@@ -680,7 +701,7 @@ int main(int argc, char **argv)
 {
     char icon[PATH_MAX + 32];
     find_here();
-    if (!rb_read_args(argc, argv, kTargets, 2, &s_a))
+    if (!rb_read_args(argc, argv, kTargets, TARGETS, &s_a))
         return 2;
     if (s_a.build)
         return rb_run_args(&s_a);
@@ -696,7 +717,7 @@ int main(int argc, char **argv)
     gtk.window_set_default_size(s_wnd, 620, 460);
     gtk.window_set_resizable(s_wnd, 0);
     gtk.container_set_border_width(s_wnd, 20);
-    snprintf(icon, sizeof icon, "%s/linux/icon.png", s_here);
+    snprintf(icon, sizeof icon, "%s/linux-x86_64/icon.png", s_here);      /* (the same for both) */
     gtk.window_set_icon_from_file(s_wnd, icon, NULL);
     on(s_wnd, "delete-event", on_delete, NULL);
     on(s_wnd, "destroy", quit, NULL);

@@ -2,7 +2,8 @@
 # builder/toolchain/atrac3p.sh: FFmpeg's ATRAC3plus decoder, and nothing else of FFmpeg, as a static
 # library for each system the builder runs on.
 #
-#   builder/toolchain/atrac3p.sh [macos-arm64] [macos-x86_64] [windows] [linux]   (none named: all)
+#   builder/toolchain/atrac3p.sh [macos-arm64] [macos-x86_64] [windows] [linux-x86_64] [linux-arm64]
+#                                (none named: all)
 #
 # The jingles and the movies' sound on the disc are ATRAC3plus. A build from source has the ffmpeg program
 # decode them (native/convert/conv_at3.c); players have none, so the builder carries the decoder
@@ -20,7 +21,7 @@ T=${RR_BUILD_TOOLS:-$PWD/build/toolchains}
 OUT=${OUT:-$T/atrac3p}
 SRC=$T/ffmpeg-src
 . builder/toolchain/env.sh
-[ $# -gt 0 ] || set -- macos-arm64 macos-x86_64 windows linux
+[ $# -gt 0 ] || set -- macos-arm64 macos-x86_64 windows linux-x86_64 linux-arm64
 need=
 for s in "$@"; do [ -f "$OUT/$s/lib/libavcodec.a" ] || need="$need $s"; done
 [ -n "$need" ] || exit 0
@@ -40,8 +41,10 @@ for s in $need; do
         macos-*) a=${s#macos-}
             set -- --enable-cross-compile --target-os=darwin --arch=$a "--cc=clang -arch $a -mmacosx-version-min=12.0" ;;
         windows) set -- --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- ;;
-        linux) set -- --enable-cross-compile --target-os=linux --arch=x86_64 "--cc=$LINUXCC" "--ld=$LINUXCC" \
-                   --ar=x86_64-w64-mingw32-ar --ranlib=x86_64-w64-mingw32-ranlib --nm=x86_64-w64-mingw32-nm ;;
+        linux-*) a=${s#linux-}
+            [ $a = x86_64 ] || a=aarch64
+            set -- --enable-cross-compile --target-os=linux --arch=$a "--cc=$LINUXCC $a" "--ld=$LINUXCC $a" \
+                   "--ar=$LLVM_BIN/llvm-ar" "--ranlib=$LLVM_BIN/llvm-ranlib" "--nm=$LLVM_BIN/llvm-nm" ;;
         *) echo "atrac3p.sh: unknown system $s" >&2; exit 2 ;;
     esac
     if ! (cd "$b" && "$SRC/configure" --prefix="$OUT/$s" "$@" --disable-everything --disable-autodetect --disable-asm \

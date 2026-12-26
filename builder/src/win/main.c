@@ -127,7 +127,8 @@ static void page_target(void)
     text(L"A program for this PC: Windows 10 or later, 64-bit, drawn with Direct3D 12 or 11; played with the keyboard or a "
          L"game controller.", 44, 154, 520, 44, s_font);
     b = add(L"BUTTON", L"Android (an .apk)", BS_AUTORADIOBUTTON, 24, 212, 540, 24, ID_ANDROID, s_bold);
-    text(L"An app for phones and tablets with Android 10 or later and Vulkan 1.1, played by touch or with a game controller.",
+    text(L"An app for Android 10 or later with Vulkan 1.1, on ARM (64-bit) or x86-64: the one .apk is for both. Played by touch or "
+         L"with a game controller.",
          44, 238, 520, 44, s_font);
     SendMessageW(s_a.target == RB_ANDROID ? b : a, BM_SETCHECK, BST_CHECKED, 0);
     button(L"Continue", 464, BOTTOM, 100, ID_NEXT, 1);

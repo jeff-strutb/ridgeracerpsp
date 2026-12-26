@@ -50,7 +50,8 @@ set(CMAKE_C_STANDARD 17)
 set(CMAKE_C_EXTENSIONS ON)
 set(CMAKE_OBJC_STANDARD 17)
 set(CMAKE_OBJC_EXTENSIONS ON)
-set(RR_FLAGS -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing)
+# A plain char has a sign, as on the PSP, on x86 and on a Mac: on Linux and Android for ARM it would have none.
+set(RR_FLAGS -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing -fsigned-char)
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT CMAKE_OSX_ARCHITECTURES)
     list(APPEND RR_FLAGS -march=x86-64-v2)
 endif()
@@ -66,7 +67,7 @@ if(CMAKE_CROSSCOMPILING)
     file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/host-tools")
     add_custom_command(OUTPUT "${rrconvert}"
         COMMAND ${RR_HOST_CC} -std=gnu17 -O2 -g -Wall -Wno-unused-function -ffp-contract=off -fno-strict-aliasing
-                -I include -I platform -I convert ${convert_all} -o "${rrconvert}" -lm -lpthread
+                -fsigned-char -I include -I platform -I convert ${convert_all} -o "${rrconvert}" -lm -lpthread
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         DEPENDS ${convert_all} ${headers} COMMENT "Building rrconvert for this machine" VERBATIM)
     add_custom_target(rrconvert DEPENDS "${rrconvert}")

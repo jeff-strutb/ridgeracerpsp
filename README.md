@@ -140,7 +140,8 @@ On a phone it is played with the thumbs, held either way:
   Android part has only been built. Computers do not take part: they need the network.
 - **Saves from a PSP** have not been tried.
 - **Linux.** The game has run on a Linux machine without a window only (Vulkan, on a Radeon RX 6950 XT in a virtual
-  machine); its window, sound and controllers there are untried.
+  machine); its window, sound and controllers there are untried. The game and the builder for 64-bit ARM are built, but
+  have not been run on an ARM computer yet.
 - **Phones.** The game has run in the iPhone simulator and an Android emulator only, not on a real phone, and its speed
   there has not been measured. On the iPad only the start
   has been seen.
@@ -160,7 +161,10 @@ own disc image, with nothing else to install ([how it works](builder/README.md))
 |---|---|
 | macOS 12 or later | the Mac, iPhone and iPad (an .ipa), Android (an .apk) |
 | Windows 10 or later, 64-bit | Windows, Android |
-| Linux x86-64, glibc 2.31 or later (an AppImage) | Linux, Android |
+| Linux on x86-64, glibc 2.31 or later (an AppImage) | Linux on x86-64 or ARM, Android |
+| Linux on 64-bit ARM, glibc 2.35 or later (an AppImage) | the same |
+
+The .apk is one file for 64-bit ARM and x86-64 devices, whichever computer makes it.
 
 It needs a plain `.iso` of Ridge Racer (USA) (En,Fr,De,Es,It), ULUS-10001, MD5 `ef89c58442f1c17ca3d060f0077d67b0`, and
 up to 4 GB of room; a build takes about a minute on a fast computer. The .ipa is signed with your Xcode signing when the
@@ -178,7 +182,7 @@ mkdir -p orig/us
 python3 tools/common/isoget.py "references/Ridge Racer (USA) (En,Fr,De,Es,It).iso" PSP_GAME/SYSDIR/BOOT.BIN orig/us/BOOT.BIN
 native/package_app.sh            # build/native/Ridge Racer.app
 native/build.sh                  # or without the app, for this system: build/native/<system>/
-native/build.sh windows          # or linux: a cross build
+native/build.sh windows          # or linux (x86-64), linux-arm64: a cross build
 native/ios/build.sh              # iPhone and iPad, iOS 16 or later; --sim for the simulator
 native/android/build.sh          # one APK for Android 10 or later: build/native/android/ridgeracer.apk
 ```
@@ -186,7 +190,9 @@ native/android/build.sh          # one APK for Android 10 or later: build/native
 It needs `clang`, CMake, Ninja, Python 3 and `ffmpeg` (for the jingles and the movies' sound). Windows is built with mingw-w64. Windows and Linux also need
 SDL 3, and Linux built on another system a sysroot: both are looked for in
 [Boss Rally's](https://github.com/jeff-strutb/brally) `tools/toolchains`, in a checkout beside this one, or where
-`RR_TOOLCHAINS` says; the `setup.sh` in its `linux` and `windows` folders makes them. The iPhone build needs Xcode, and your own certificate to go
+`RR_TOOLCHAINS` says; the `setup.sh` in its `linux` and `windows` folders makes them. For `linux-arm64` the sysroot is
+Ubuntu 22.04's for ARM, at `~/jammy-sysroot-arm64` or where `ARM_SYSROOT` says, and SDL 3 is built from the same source by
+`native/tools/toolchains/sdl3-arm64.sh`. The iPhone build needs Xcode, and your own certificate to go
 on a phone; Android's needs the SDK, its NDK and a JDK. Both carry the data inside, so each is about 2 GB, and both take
 `--install`. `ridgeracer --help` lists the
 options.

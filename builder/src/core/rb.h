@@ -4,7 +4,7 @@
  * program ships inside the builder, compiled with none of the disc's data in it; the data is converted from the
  * image as the builder builds (native/convert, linked in), into the one file the game reads. The result needs no
  * disc image once built. It is for the system the builder runs on, or for Android; on a Mac also for the iPhone
- * and iPad.
+ * and iPad, on Linux for either processor, x86-64 or 64-bit ARM.
  *
  * Paths are UTF-8 everywhere. Every long call reports progress through an rb_progress and stops early (with an
  * error) when *cancel becomes nonzero.
@@ -20,7 +20,14 @@ extern "C" {
 #endif
 
 /* what the build is for */
-enum { RB_MACOS, RB_IOS, RB_WINDOWS, RB_LINUX, RB_ANDROID };
+enum { RB_MACOS, RB_IOS, RB_WINDOWS, RB_LINUX, RB_LINUX_ARM, RB_ANDROID };      /* RB_LINUX: on x86-64 */
+
+/* Linux on the processor that this builder is compiled for */
+#ifdef __aarch64__
+#define RB_LINUX_HERE RB_LINUX_ARM
+#else
+#define RB_LINUX_HERE RB_LINUX
+#endif
 
 /* status may be NULL: as before */
 typedef void (*rb_progress)(void *ctx, double fraction, const char *status);
@@ -32,9 +39,10 @@ typedef void (*rb_progress)(void *ctx, double fraction, const char *status);
 
 #define RB_PRODUCT "Ridge Racer"
 #define RB_BUILDER "Ridge Racer Builder"
-const char *rb_target_name(int target);       /* "Mac", "iPhone and iPad", "Windows", "Linux", "Android" */
+const char *rb_target_name(int target);       /* "Mac", "iPhone and iPad", "Windows", "Linux", "Linux (ARM)", "Android" */
 /* what the build is called in the destination folder: "Ridge Racer.app" (Mac), "Ridge Racer.ipa" (iPhone),
- * "Ridge Racer.apk" (Android), the folder "Ridge Racer" (Windows, Linux) */
+ * "Ridge Racer.apk" (Android), the folder "Ridge Racer" (Windows, Linux), with the processor in its name when that
+ * is not this computer's: "Ridge Racer (ARM)", "Ridge Racer (x86-64)" */
 const char *rb_output_name(int target);
 
 /* ---- checking what the player provides ---- */
@@ -83,7 +91,8 @@ int rb_run_args(const rb_args *a);
 
 /* ---- supplied by each front end ---- */
 /* where a piece shipped inside the builder is; 1 on success:
- *   "game"      the game for this system without its data: an app (macOS) or a folder (Windows, Linux)
+ *   "game"      the game for this system without its data: an app (macOS) or a folder (Windows)
+ *   "game-x86_64", "game-arm64"   the same on Linux, for each processor
  *   "ios-app"   the iPhone app's folder, "ios-sign" the script that signs it (macOS)
  *   "apk"       the Android package without its data and signature */
 int rb_host_payload(const char *name, char *path, size_t n, char *err, size_t errlen);
