@@ -24,8 +24,8 @@ typedef struct CCarJobCtrlPSP {
     int32_t otherCarCount;
     CRidgeMycar *myCars;
     CRidgeComcar *otherCars;
-    CRidgeCar **allCars;        /* the player's first */
-    CRidgeCar **sortedCars;     /* in the order of the race */
+    CRidgeCar **allCars;        /* in the order of the race: sorted every tick */
+    CRidgeCar **sortedCars;     /* as they were made, the player's first; never sorted */
     int32_t startSeed;
     int32_t raceSeed;
     int32_t stepTime;           /* how long a step took */

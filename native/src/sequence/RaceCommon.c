@@ -194,11 +194,13 @@ void BeginRaceSequence(CCarJobCtrlPSP *cars, int mirrored, void *sequence)
     SetUpRaceTexture();
     g_showRivalNames = *(const uint8_t *)CDataBase_Get(&g_raceDataBase, "SequenceNumber",
                                                        g_raceInfo->sequence.name, 0, 0) == SEQUENCE_WIRELESS;
+    /* By the list that keeps its order: allCars changes with every overtaking, and a car's flames, sparks and skid
+       marks would go to another. */
     for (int i = 0; i < n; i++)
-        g_raceEffects.carEffects.cars[i].car = cars->allCars[i];
+        g_raceEffects.carEffects.cars[i].car = cars->sortedCars[i];
     CCarManager_CarListAllocate(&g_carManager, n);
     for (int i = 0; i < n; i++) {
-        CRidgeCar *car = cars->allCars[i];
+        CRidgeCar *car = cars->sortedCars[i];
 
         car->base.model.model.ownColour = 0xff000000;
         CCarManager_CarListSet(&g_carManager, i, &car->base.model, manager_kind(car), car->base.playerName);
@@ -274,7 +276,7 @@ void DrawRaceCars(int unused, RaceView *view, CCarJobCtrlPSP *cars, CRidgeCar *u
     (void)unused;
     (void)unusedCar;
     for (int i = 0; i < cars->myCarCount + cars->otherCarCount; i++) {
-        CRidgeCar *car = cars->allCars[i];
+        CRidgeCar *car = cars->sortedCars[i];
         const CarPhys *course = &car->base.course;
         Vec4 pos, ground, up;
 
